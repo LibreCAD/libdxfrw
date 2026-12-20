@@ -40,13 +40,16 @@ static bool source(const std::filesystem::path& p,bool binary,int mode=0,bool ac
  return s(0,"ENDSEC")&&s(0,"EOF")&&!w->hasWriteError();}
 static bool graph(const dx_data& d){if(!d.hasNamedObjectDictionary||d.materials.size()!=3||d.rawMaterialObjects.size()!=3)return false;const auto root=d.namedObjectDictionary.handle;const DRW_Dictionary* dict=nullptr;for(const auto& x:d.dictionaries)if(x.handle==0x67)dict=&x;if(!dict||dict->parentHandle!=root||dict->m_entries.size()!=3)return false;for(const auto& m:d.materials){if(!m.requiresRawDxfMaterialReplay()||m.m_hasDiffuseMapSource||m.m_channelFlags!=127||m.parentHandle!=dict->handle||m.reactorHandles.size()!=1||m.reactorHandles[0]!=dict->handle)return false;bool found=false;for(const auto& e:dict->m_entries)if(e.m_handle==m.handle&&e.m_name==m.m_name)found=true;if(!found)return false;}for(const auto& r:d.rawMaterialObjects){if(r.groups.size()!=9||r.groups[7].code()!=72||r.groups[7].i_val()!=1||r.groups[8].code()!=94||r.groups[8].i_val()!=127||r.parentHandle!=dict->handle)return false;}return true;}
 
-// Locally authored AC1024/AC1027/AC1032 default-material carriers. No drawing fixture is
+// Locally authored AC1021/AC1024/AC1027/AC1032 default-material carriers. No drawing fixture is
 // stored in the repository; the ambiguous second group 73 stays opaque.
 static bool defaultSource(const std::filesystem::path& path, bool binary, bool collision, DRW::Version version, bool multiPlot=false, const char* xrecordReactor=nullptr, bool wideGraph=false, const char* extraWideReference=nullptr, bool duplicateLayerHandle=false, unsigned extraWide=0u, bool sharedRecord=false, unsigned crossReference=0u, int sharedReferenceCode=340, unsigned extraSelectedPointers=0u, const char* description="", const char* payload="payload", double factor=0.5, bool line=false) {
  std::ofstream f(path,std::ios::binary|std::ios::trunc);
  if(binary)f<<"AutoCAD Binary DXF\r\n"<<char(26)<<'\0';
  std::unique_ptr<dxfWriter> w=binary?std::unique_ptr<dxfWriter>(new dxfWriterBinary(&f)):std::unique_ptr<dxfWriter>(new dxfWriterAscii(&f));
- const char* versionName=version==DRW::AC1024?"AC1024":version==DRW::AC1027?"AC1027":"AC1032";
+ const char* versionName=nullptr;
+ for(const auto& item:DRW::dwgVersionStrings)
+  if(item.second==version)versionName=item.first;
+ if(!versionName)return false;
  w->setVersion(versionName,true);
  const auto s=[&](int c,const char* v){return w->writeString(c,v);};
  const auto h=[&](int c,int v){return w->writeInt16(c,v);};
@@ -138,6 +141,9 @@ static bool defaultGraph(const dx_data& data, DRW::Version version) {
 
 static bool defaultRoundTrip(const std::filesystem::path& in,const std::filesystem::path& out,bool binary,bool collision,DRW::Version version,bool line=false) {
  if(!defaultSource(in,binary,collision,version,false,nullptr,false,nullptr,false,0u,false,0u,340,0u,"","payload",0.5,line))return false;
+ Old unaware;
+ dxfRW direct(in.string().c_str());
+ if(direct.read(&unaware,false)||unaware.typed||unaware.raw)return false;
  dx_data data;Exporter io;
  if(!io.fileImport(in.string(),&data,false)||!defaultGraph(data,version))return false;
  std::uint32_t sourceControl=0u,sourceDictionary=0u;
@@ -871,10 +877,13 @@ static bool wideSourceTest() {
 int main(int argc,char**argv){
  if(argc==5&&std::string(argv[1])=="--emit-default-material-source") {
   const std::filesystem::path destination(argv[2]);const std::string version(argv[3]),encoding(argv[4]);
+  DRW::Version target=DRW::UNKNOWNV;
+  for(const auto& item:DRW::dwgVersionStrings)
+   if(version==item.first)target=item.second;
   if(std::filesystem::exists(destination)||std::filesystem::is_symlink(destination)
-      ||(version!="AC1024"&&version!="AC1027"&&version!="AC1032")
+      ||!dxfMaterial::supportsEzdxfDefaultVersion(target)
       ||(encoding!="ascii"&&encoding!="binary"))return 1;
-  return defaultSource(destination,encoding=="binary",false,version=="AC1024"?DRW::AC1024:version=="AC1027"?DRW::AC1027:DRW::AC1032,
+  return defaultSource(destination,encoding=="binary",false,target,
       false,nullptr,false,nullptr,false,0u,false,0u,340,0u,"C:\\textures\\tile.png")?0:1;
  }
  auto dir=std::filesystem::temp_directory_path()/("compact-material-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));std::filesystem::create_directories(dir);struct Cleanup{std::filesystem::path p;~Cleanup(){std::error_code e;std::filesystem::remove_all(p,e);}}cleanup{dir};auto in=dir/"in.dxf",out=dir/"out.dxf";
@@ -922,7 +931,7 @@ int main(int argc,char**argv){
    if(ac1024Io.fileExport(out.string(),DRW::AC1024,binary,&ac1024Data,false,true)||bytes(out)!="sentinel")return 69;}
  }
  if(argc==1)for(bool binary:{false,true})for(bool collision:{false,true})
-  for(const auto version:{DRW::AC1024,DRW::AC1027,DRW::AC1032})
+  for(const auto version:{DRW::AC1021,DRW::AC1024,DRW::AC1027,DRW::AC1032})
    if(!defaultRoundTrip(in,out,binary,collision,version))return 33;
  if(argc==1)for(bool binary:{false,true})for(bool collision:{false,true})
   if(!defaultRoundTrip(in,out,binary,collision,DRW::AC1032,true))return 145;

@@ -498,6 +498,11 @@ For admitted DXF MATERIAL scalar carriers, strict conversion checks the rooted
 dictionary links, frozen replay source, staged fields and final emitted
 identities. Unsupported carriers and unresolved resources still fail closed.
 
+The [default MATERIAL profile](LIBRECAD_SYNC.md) preserves the 61-group
+ezdxf 1.4.4 shape in AC1021, AC1024, AC1027 and AC1032 through explicit
+raw capture. The CLI verifies same-revision replay. Consumers must retain
+the original record when `requiresRawDxfMaterialReplay()` is true.
+
 Compatible DXF reexport remaps known DIMSTYLE STYLE, arrow BLOCK_RECORD and
 LTYPE references to their actual emitted rows. The focused AC1015–AC1032
 ASCII/binary controls cover repeated conversion, explicit nulls and atomic

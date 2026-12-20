@@ -328,11 +328,10 @@ inline bool reconcile(const DRW_RawDxfObject& baseline,const DRW_RawDxfObject& r
         const CommonEqual& commonEqual) {
     const bool sourceBinary=!baseline.hasRawValues;
     if (typed.requiresRawDxfMaterialReplay()) {
-        // The AC1024/AC1027/AC1032 default shape has an ambiguous second group 73. Replay
+        // The ezdxf default shape has an ambiguous second group 73. Replay
         // only its unchanged source, after matching the
         // modeled prefix; staged OBJECTS inspection still verifies output.
-        if ((baseline.m_version==DRW::AC1024 || baseline.m_version==DRW::AC1027
-             || baseline.m_version==DRW::AC1032)
+        if (dxfMaterial::supportsEzdxfDefaultVersion(baseline.m_version)
             && dxfMaterial::hasEzdxfDefaultShape(baseline.groups)) {
             if ((binary!=sourceBinary && !safeOpaqueTranscode(baseline.groups))
                 || raw.name!=baseline.name || raw.handle!=baseline.handle

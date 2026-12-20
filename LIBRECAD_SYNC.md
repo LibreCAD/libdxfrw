@@ -104,8 +104,23 @@ and two layers and passes an independent audit. An R12 line round trip also
 passes. For MATERIAL, the reader accepts the alternate specular color method
 code 73 after a complete diffuse matrix and gloss field. The
 [Autodesk MATERIAL reference](https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-E540C5BB-E166-44FA-B36C-5C739878B272.htm)
-uses 76, which remains the typed output spelling. Sparse records without the
-matrix retain their existing raw-replay restrictions.
+uses 76, which remains the typed output spelling.
+
+For AC1021, AC1024, AC1027 and AC1032, ezdxf 1.4.4 writes a different
+61-group default MATERIAL record without the diffuse matrix. Its second 73
+remains opaque. Consumers opting into `DRW_DxfSparseMaterialRawPolicy`
+must retain the raw object whenever `requiresRawDxfMaterialReplay()` is
+true. The typed record alone cannot be written to DXF or DWG. The strict
+adapter replays the unchanged body at the source revision and checks the
+dictionary, owner and reactor links. AC1018 and readers without this policy
+still reject this shape before MATERIAL callbacks.
+
+With `LIBDXFRW_ENABLE_INDEPENDENT_DXF_ORACLE`, the default material test
+uses ezdxf to produce the ACAD_MATERIAL dictionary with ByBlock, ByLayer
+and Global. It checks ASCII and binary output in each encoding and verifies
+that an AC1018 refusal preserves the destination. This evidence covers
+that selected graph. Strict CLI export of whole ezdxf drawings in AC1021
+and AC1024 can still fail the separate LAYER plot-style checks.
 
 Empty named-block SORTENTSTABLE output remains opt-in. Generated ASCII and
 binary DXF files across AC1015–AC1032 retain the block, extension dictionary,

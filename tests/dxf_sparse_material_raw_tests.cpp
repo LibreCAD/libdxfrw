@@ -256,6 +256,7 @@ bool minimalChannelSource(const std::filesystem::path& path,bool binary,bool ver
 }
 // A locally generated ezdxf default-material shape. Mode 1 truncates its tail;
 // mode 2 changes the final mask; mode 3 adds a group beyond the bounded shape.
+// Mode 4 uses a non-Boolean value for the ambiguous second group 73.
 bool ezdxfDefaultSource(const std::filesystem::path& path,bool binary,int mode,const char* handle="1F",const char* version="AC1024"){
  std::ofstream f(path,std::ios::binary|std::ios::trunc);if(!f)return false;
  if(binary){const char signature[]="AutoCAD Binary DXF\r\n\x1a";f.write(signature,sizeof(signature));}
@@ -264,12 +265,12 @@ bool ezdxfDefaultSource(const std::filesystem::path& path,bool binary,int mode,c
  const auto h=[&](int c,int v){return w->writeInt16(c,v);};
  const auto i=[&](int c,int v){return w->writeInt32(c,v);};
  const auto d=[&](int c,double v){return w->writeDouble(c,v);};
- if(!s(0,"SECTION")||!s(2,"HEADER")||!s(9,"$ACADVER")||!s(1,mode==4?"AC1018":mode==10?"AC1021":version)||!s(0,"ENDSEC")
+ if(!s(0,"SECTION")||!s(2,"HEADER")||!s(9,"$ACADVER")||!s(1,version)||!s(0,"ENDSEC")
   ||!s(0,"SECTION")||!s(2,"OBJECTS")||!s(0,"MATERIAL")||!s(5,handle)
   ||!s(102,"{ACAD_REACTORS")||!s(330,"E")||!s(102,"}")||!s(330,mode==5?"D":"E")
   ||!s(100,"AcDbMaterial")||!s(1,mode==6?"Other":mode==8?"ByLayer":mode==9?"Global":"ByBlock")||!s(2,"")||!h(70,0)||!d(40,1)
   ||!h(71,1)||!d(41,1)||!i(91,-1023410177)||!d(42,1)||!h(72,1)||!s(3,"")
-  ||!h(73,1)||!h(74,1)||!h(75,1)||!d(44,0.5)||!h(73,mode==7?1:0)||!d(45,1)||!d(46,1)
+  ||!h(73,1)||!h(74,1)||!h(75,1)||!d(44,0.5)||!h(73,mode==7?1:mode==4?2:0)||!d(45,1)||!d(46,1)
   ||!h(77,1)||!s(4,"")||!h(78,1)||!h(79,1)||!h(170,1)||!d(48,1)||!h(171,1)
   ||!s(6,"")||!h(172,1)||!h(173,1)||!h(174,1)||!d(140,1)||!d(141,1)
   ||!h(175,1)||!s(7,"")||!h(176,1)||!h(177,1)||!h(178,1)||!d(143,1)
@@ -852,26 +853,35 @@ int main(){
    Reader retry;if(!input.read(&retry,false)||retry.materials.size()!=1u||retry.raw.size()!=1u)return 141;
   }
  }
- for(bool binary:{false,true})for(const auto version:{DRW::AC1024,DRW::AC1027,DRW::AC1032}){
+ // The same body in AC1018 remains out of scope even with raw capture enabled.
+ for(bool binary:{false,true}){
+  const auto path=dir/"ezdxf-ac1018.dxf";
+  if(!ezdxfDefaultSource(path,binary,0,"1F","AC1018"))return 45;
+  dxfRW input(path.string().c_str());Reader enabled;
+  if(input.read(&enabled,false)||!enabled.materials.empty()||!enabled.raw.empty())return 46;
+ }
+ for(bool binary:{false,true})for(const auto version:{DRW::AC1021,DRW::AC1024,DRW::AC1027,DRW::AC1032}){
   const auto inputPath=dir/(binary?"ezdxf-binary.dxf":"ezdxf-ascii.dxf");
   const auto inputName=inputPath.string();dxfRW input(inputName.c_str());Reader sink;
-  for(int mode:{1,2,3,4,5,6,10,7,8,9,0}){
-   const char* versionName=version==DRW::AC1024?"AC1024":version==DRW::AC1027?"AC1027":"AC1032";
+  const char* versionName=version==DRW::AC1021?"AC1021":version==DRW::AC1024?"AC1024":
+                          version==DRW::AC1027?"AC1027":"AC1032";
+  for(int mode:{1,2,3,4,5,6,7,8,9,0}){
    if(!ezdxfDefaultSource(inputPath,binary,mode,"1F",versionName))return 45;
    sink.materials.clear();sink.raw.clear();const bool ok=input.read(&sink,false);
-   if((mode>=1&&mode<=6)||mode==10){if(ok||!sink.materials.empty()||!sink.raw.empty())return 46;continue;}
+   if(mode>=1&&mode<=6){if(ok||!sink.materials.empty()||!sink.raw.empty())return 46;continue;}
    if(!ok||sink.materials.size()!=1u||sink.raw.size()!=1u
       ||!sink.materials[0].requiresRawDxfMaterialReplay()
-      ||sink.materials[0].m_hasSpecularColorMethod
+      ||sink.raw[0].m_version!=version||sink.materials[0].m_hasSpecularColorMethod
       ||sink.materials[0].m_hasChannelFlags
       ||sink.raw[0].groups.size()!=61u||sink.raw[0].groups[20].code()!=73
       ||sink.raw[0].groups[20].i_val()!=(mode==7?1:0)||sink.raw[0].groups.back().i_val()!=63)return 47;
   }
   LegacyReader legacy;if(input.read(&legacy,false)||legacy.materialCallbacks||legacy.rawCallbacks)return 48;
-  Reader disabled;disabled.enabled=false;if(input.read(&disabled,false)||!disabled.raw.empty())return 49;
+  Reader disabled;disabled.enabled=false;
+  if(input.read(&disabled,false)||!disabled.materials.empty()||!disabled.raw.empty())return 49;
   disabled.enabled=true;if(!input.read(&disabled,false)||disabled.materials.size()!=1u)return 50;
   DwgProbe probe;static_cast<DRW_Material&>(probe)=sink.materials[0];dwgBufferW data,strings,handles;
-  if(probe.encodeDwg(DRW::AC1024,&data,&strings,&handles)
+  if(probe.encodeDwg(version,&data,&strings,&handles)
      ||!data.data().empty()||!strings.data().empty()||!handles.data().empty())return 61;
   const auto dest=dir/(binary?"ezdxf-out-binary.dxf":"ezdxf-out-ascii.dxf");
   {std::ofstream f(dest);f<<"prior";}
@@ -899,6 +909,7 @@ int main(){
    if(index==0){if(std::string(b.c_str())!="F000")return 55;continue;}
    if(a.type()==DRW_Variant::STRING&&std::string(a.c_str())!=std::string(b.c_str()))return 56;
    if(a.type()==DRW_Variant::INTEGER&&a.i_val()!=b.i_val())return 57;
+   if(a.type()==DRW_Variant::INTEGER64&&a.i64_val()!=b.i64_val())return 57;
    if(a.type()==DRW_Variant::DOUBLE&&a.d_val()!=b.d_val())return 58;
   }
   {std::ofstream f(dest);f<<"prior version";}
