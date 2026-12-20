@@ -902,6 +902,12 @@ bool DRW_Dimstyle::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
 
 bool DRW_UCS::encodeDwg(DRW::Version version, dwgBufferW *buf,
                         dwgBufferW *strBuf, dwgBufferW *hdlBuf) const {
+    return encodeDwgForWriter(version, buf, strBuf, hdlBuf, false);
+}
+
+bool DRW_UCS::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
+                                 dwgBufferW *strBuf, dwgBufferW *hdlBuf,
+                                 bool typedNullReferences) const {
     if (buf == nullptr || !validatePayloadFields())
         return false;
     try {
@@ -942,12 +948,19 @@ bool DRW_UCS::encodeDwg(DRW::Version version, dwgBufferW *buf,
 
         putCommonObjectHandlePrefix(
             hb, kUcsControl, reactorCount, xDictFlag, &reactorHandles,
-            xDictHandle);
-        hb->putHandle(makeRefW(xrefBlockHandle.ref, DRW::DwgHardPointer));
+            xDictHandle, DRW::DwgSoftPointer, false, typedNullReferences);
+        // ODA writes typed nulls for the UCS hard-pointer fields and XDic.
+        const auto hardReference = [typedNullReferences](std::uint32_t ref) {
+            dwgHandle value = makeRefW(ref, DRW::DwgHardPointer);
+            if (typedNullReferences && ref == 0u)
+                value.code = DRW::DwgHardPointer;
+            return value;
+        };
+        hb->putHandle(hardReference(xrefBlockHandle.ref));
 
         if (version > DRW::AC1014) {
-            hb->putHandle(makeRefW(baseUcsHandle.ref, DRW::DwgHardPointer));
-            hb->putHandle(makeRefW(namedUcsHandle.ref, DRW::DwgHardPointer));
+            hb->putHandle(hardReference(baseUcsHandle.ref));
+            hb->putHandle(hardReference(namedUcsHandle.ref));
         }
         if (!buf->isGood() || !sb->isGood() || !hb->isGood())
             return false;

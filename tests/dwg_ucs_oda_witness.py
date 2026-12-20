@@ -9,7 +9,6 @@ import shlex
 import subprocess
 import tempfile
 
-import ezdxf
 
 VERSIONS = (
     ("R2000", "ACAD2000", "AC1015"), ("R2004", "ACAD2004", "AC1018"),
@@ -65,6 +64,8 @@ def compare(path, reader, dwgread):
 
 
 def main():
+    import ezdxf
+
     parser = argparse.ArgumentParser()
     parser.add_argument("--reader", required=True)
     parser.add_argument("--dwgread", required=True)

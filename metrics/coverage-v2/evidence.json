@@ -3959,6 +3959,25 @@
           "docs/research/pr106-ucs-oda-witness.md"
         ],
         "reason": "Six ODA-converted DXF files match source and LibreDWG for UCS identity, origin, axes, elevation, two orthographic options and a base UCS reference. Named references, all option types, graph closure and native output remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "witnesses": [
+          "tests/dwg_ucs_native_writer.cpp",
+          "tests/dwg_ucs_native_witness.py",
+          "docs/research/pr106-ucs-oda-witness.md"
+        ],
+        "reason": "Two named UCS records survive native ODA resave in six versions with source and LibreDWG field checks, including two orthographic options and a base reference. Named references, all option types and graph closure remain open."
       }
     }
   },
@@ -3982,6 +4001,25 @@
           "docs/research/pr106-ucs-oda-witness.md"
         ],
         "reason": "Six ODA-converted DXF files match source and LibreDWG for UCS identity, origin, axes, elevation, two orthographic options and a base UCS reference. Named references, all option types, graph closure and native output remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "witnesses": [
+          "tests/dwg_ucs_native_writer.cpp",
+          "tests/dwg_ucs_native_witness.py",
+          "docs/research/pr106-ucs-oda-witness.md"
+        ],
+        "reason": "Two named UCS records survive native ODA resave in six versions with source and LibreDWG field checks, including two orthographic options and a base reference. Named references, all option types and graph closure remain open."
       }
     }
   }

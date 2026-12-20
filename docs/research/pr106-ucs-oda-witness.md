@@ -9,8 +9,13 @@ The six output versions are AC1015, AC1018, AC1021, AC1024, AC1027 and
 AC1032. The generated inputs are synthetic, and ODA conversion is the
 independent producer for this test.
 
+The optional `libdxfrw_dwg_ucs_native_witness` generates the same two
+records through the libdxfrw writer. It checks both the original output and
+ODA-resaved files against the source fields and LibreDWG in all six versions.
+The writer emits typed null hard references and XDic handles for UCS records.
+
 This evidence does not cover named UCS references, all orthographic
-option types, graph closure or native libdxfrw output. The test adds the documented
+option types or graph closure. The test adds the documented
 DXF fields directly because ezdxf does not model them. ODA v5.4.1 §20.4.62
 describes the UCS record.
 

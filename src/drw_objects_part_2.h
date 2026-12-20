@@ -1062,6 +1062,10 @@ protected:
                                dwgBufferW *strBuf = nullptr,
                                dwgBufferW *handleBuf = nullptr) const;
 
+  LIBDXFRW_NODISCARD bool encodeDwgForWriter(
+      DRW::Version version, dwgBufferW *buf, dwgBufferW *strBuf,
+      dwgBufferW *handleBuf, bool typedNullReferences) const;
+
 public:
   //! Exact DWG handle-stream spans for common and R2000+ UCS refs.
   LIBDXFRW_NODISCARD const std::vector<DRW_DwgSubrecordRange>&

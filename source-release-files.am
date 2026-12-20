@@ -888,6 +888,8 @@ EXTRA_DIST = \
     tests/dwg_text_witness.py \
     tests/dwg_tika_source_reference.py \
     tests/dwg_tilted_mline_callback_tests.cpp \
+    tests/dwg_ucs_native_witness.py \
+    tests/dwg_ucs_native_writer.cpp \
     tests/dwg_ucs_oda_witness.py \
     tests/dwg_vertex_tangent_units_tests.cpp \
     tests/dwg_view_angle_units_tests.cpp \

@@ -438,6 +438,22 @@ if(LIBDXFRW_ENABLE_ODA_UCS_WITNESS)
             --oda-converter ${LIBDXFRW_UCS_ODA}
         LABELS "dwg;ucs;native;source-witness"
         TIMEOUT 600)
+    add_executable(libdxfrw_dwg_ucs_native_writer
+        ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ucs_native_writer.cpp)
+    target_compile_features(libdxfrw_dwg_ucs_native_writer PRIVATE cxx_std_17)
+    target_compile_options(libdxfrw_dwg_ucs_native_writer PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+    target_include_directories(libdxfrw_dwg_ucs_native_writer PRIVATE ${CMAKE_SOURCE_DIR}/src)
+    target_link_libraries(libdxfrw_dwg_ucs_native_writer PRIVATE dxfrw)
+    libdxfrw_add_test(NAME libdxfrw_dwg_ucs_native_witness
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ucs_native_witness.py
+            --writer $<TARGET_FILE:libdxfrw_dwg_ucs_native_writer>
+            --reader $<TARGET_FILE:libdxfrw_dwg_class_witness>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+            --oda-converter ${LIBDXFRW_UCS_ODA}
+        LABELS "dwg;ucs;native;independent-output"
+        TIMEOUT 300)
+
 endif()
 
 set(_polyline_width_oracle)
