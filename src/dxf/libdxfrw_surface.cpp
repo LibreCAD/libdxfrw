@@ -671,6 +671,160 @@ bool writeDxfSatTextPayloadChunks(
 }
 }
 
+namespace {
+struct SurfaceNames {
+    const char *record, *subclass;
+};
+
+// Only the two built-in plane representations can share a record. Reject
+// derived runtime types before opening the record to avoid slicing payloads.
+SurfaceNames surfaceNames(const DRW_Surface& s) {
+    switch (s.eType) {
+    case DRW::PLANESURFACE:
+        if (typeid(s) == typeid(DRW_PlaneSurface) || typeid(s) == typeid(DRW_Surface))
+            return {"PLANESURFACE", nullptr};
+        break;
+    case DRW::EXTRUDEDSURFACE:
+        if (typeid(s) == typeid(DRW_ExtrudedSurface))
+            return {"EXTRUDEDSURFACE", "AcDbExtrudedSurface"};
+        break;
+    case DRW::REVOLVEDSURFACE:
+        if (typeid(s) == typeid(DRW_RevolvedSurface))
+            return {"REVOLVEDSURFACE", "AcDbRevolvedSurface"};
+        break;
+    case DRW::SWEPTSURFACE:
+        if (typeid(s) == typeid(DRW_SweptSurface))
+            return {"SWEPTSURFACE", "AcDbSweptSurface"};
+        break;
+    case DRW::LOFTEDSURFACE:
+        if (typeid(s) == typeid(DRW_LoftedSurface))
+            return {"LOFTEDSURFACE", "AcDbLoftedSurface"};
+        break;
+    case DRW::NURBSURFACE:
+        if (typeid(s) == typeid(DRW_NurbsSurface))
+            return {"NURBSURFACE", "AcDbNurbSurface"};
+        break;
+    default: break;
+    }
+    return {};
+}
+
+template<class Matrix>
+bool finiteMatrix(const Matrix& matrix) {
+    return std::all_of(matrix.begin(), matrix.end(), [](double v) { return std::isfinite(v); });
+}
+
+void writeSurfacePoint(dxfWriter* writer, int code, const DRW_Coord& p) {
+    writer->writeDouble(code, p.x);
+    writer->writeDouble(code + 10, p.y);
+    writer->writeDouble(code + 20, p.z);
+}
+
+bool validSurfaceData(std::uint32_t id, const std::vector<std::uint8_t>& bytes) {
+    return id <= static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max())
+        && bytes.size() <= DRW::kMaxDxfBinaryPayloadBytes;
+}
+
+void writeSurfaceData(dxfWriter* writer, std::uint32_t id, const std::vector<std::uint8_t>& bytes) {
+    writer->writeInt32(90, static_cast<std::int32_t>(id));
+    writer->writeInt32(90, static_cast<std::int32_t>(bytes.size()));
+    if (!bytes.empty())
+        writeDxfBinaryChunks(writer, bytes);
+}
+
+template<class Surface>
+bool validSweep(const Surface& s) {
+    return isFiniteDxfCoord(s.referenceVector)
+        && s.sweepAlignmentFlags >= 0 && s.sweepAlignmentFlags <= 3
+        && s.pathFlags >= 0 && s.pathFlags <= std::numeric_limits<std::int16_t>::max()
+        && finiteMatrix(s.sweepEntityTransform) && finiteMatrix(s.pathEntityTransform)
+        && std::isfinite(s.draftAngle) && std::isfinite(s.draftStartDistance)
+        && std::isfinite(s.draftEndDistance) && std::isfinite(s.twistAngle)
+        && std::isfinite(s.scaleFactor) && std::isfinite(s.alignAngle);
+}
+
+template<class Surface>
+void writeSweepOptions(dxfWriter* writer, const Surface& s) {
+    writer->writeDouble(42, s.draftAngle);
+    writer->writeDouble(43, s.draftStartDistance);
+    writer->writeDouble(44, s.draftEndDistance);
+    writer->writeDouble(45, s.twistAngle);
+    writer->writeDouble(48, s.scaleFactor);
+    writer->writeDouble(49, s.alignAngle);
+    for (double value : s.sweepEntityTransform)
+        writer->writeDouble(46, value);
+    for (double value : s.pathEntityTransform)
+        writer->writeDouble(47, value);
+    writer->writeBool(290, s.solid);
+    writer->writeInt16(70, s.sweepAlignmentFlags);
+    writer->writeInt16(71, s.pathFlags);
+    writer->writeBool(292, s.alignStart);
+    writer->writeBool(293, s.bank);
+    writer->writeBool(294, s.basePointSet);
+    writer->writeBool(295, s.sweepEntityTransformComputed);
+    writer->writeBool(296, s.pathEntityTransformComputed);
+    writeSurfacePoint(writer, 11, s.referenceVector);
+}
+
+bool writeLoftedFields(dxfWriter* writer, const DRW_LoftedSurface& s) {
+    // The original 90/310 tokens have no verified projection from DWG
+    // cross-section, path or guide handles. Reject unresolved dependencies.
+    if (s.numCrossSections != 0 || s.numGuideCurves != 0 || s.pathCurveHandle != 0
+        || !s.crossSectionHandles.empty() || !s.guideCurveHandles.empty()
+        || s.planeNormalLoftingType < 0
+        || s.planeNormalLoftingType > std::numeric_limits<std::int16_t>::max()
+        || s.dxfReferenceData.size() > DRW_LoftedSurface::kMaxReferenceTokenCount
+        || !finiteMatrix(s.loftEntityTransform)
+        || !std::isfinite(s.startDraftAngle) || !std::isfinite(s.endDraftAngle)
+        || !std::isfinite(s.startDraftMagnitude) || !std::isfinite(s.endDraftMagnitude))
+        return false;
+    std::size_t referenceDataSize = 0;
+    for (const DRW_Variant& value : s.dxfReferenceData) {
+        if (value.code() == 90 && value.type() == DRW_Variant::INTEGER) {
+            if (value.i_val() < 0
+                || value.i_val() > static_cast<std::int32_t>(
+                       DRW_LoftedSurface::kMaxReferenceTokenCount)) {
+                return false;
+            }
+        } else if (value.code() == 310
+                   && value.type() == DRW_Variant::BINARY) {
+            const auto *bytes = value.binary();
+            if (bytes == nullptr
+                || bytes->size() > DRW_LoftedSurface::kMaxReferenceDataSize
+                || referenceDataSize >
+                       DRW_LoftedSurface::kMaxReferenceDataSize - bytes->size()) {
+                return false;
+            }
+            referenceDataSize += bytes->size();
+        } else {
+            return false;
+        }
+    }
+    for (double value : s.loftEntityTransform)
+        writer->writeDouble(40, value);
+    for (const DRW_Variant& value : s.dxfReferenceData) {
+        if (value.code() == 90)
+            writer->writeInt32(90, value.i_val());
+        else
+            writeDxfBinaryChunks(writer, *value.binary());
+    }
+    writer->writeInt16(70, s.planeNormalLoftingType);
+    writer->writeDouble(41, s.startDraftAngle);
+    writer->writeDouble(42, s.endDraftAngle);
+    writer->writeDouble(43, s.startDraftMagnitude);
+    writer->writeDouble(44, s.endDraftMagnitude);
+    writer->writeBool(290, s.arcLengthParameterization);
+    writer->writeBool(291, s.noTwist);
+    writer->writeBool(292, s.alignDirection);
+    writer->writeBool(293, s.simpleSurfaces);
+    writer->writeBool(294, s.closedSurfaces);
+    writer->writeBool(295, s.solid);
+    writer->writeBool(296, s.ruledSurface);
+    writer->writeBool(297, s.virtualGuide);
+    return true;
+}
+} // namespace
+
 bool dxfRW::writeSurface(DRW_Surface *ent){
     if (ent == nullptr) {
         m_writeError = true;
@@ -690,28 +844,9 @@ bool dxfRW::writeSurface(DRW_Surface *ent){
         || ent->vIsolines < 0
         || ent->vIsolines > std::numeric_limits<std::int16_t>::max())
         return false;
-    const bool runtimeTypeMatches = [&]() {
-        switch (ent->eType) {
-        case DRW::PLANESURFACE:
-            // Preserve the two historical built-in plane representations, but
-            // never slice a user-derived surface with additional payload.
-            return typeid(*ent) == typeid(DRW_PlaneSurface)
-                || typeid(*ent) == typeid(DRW_Surface);
-        case DRW::EXTRUDEDSURFACE:
-            return typeid(*ent) == typeid(DRW_ExtrudedSurface);
-        case DRW::REVOLVEDSURFACE:
-            return typeid(*ent) == typeid(DRW_RevolvedSurface);
-        case DRW::SWEPTSURFACE:
-            return typeid(*ent) == typeid(DRW_SweptSurface);
-        case DRW::LOFTEDSURFACE:
-            return typeid(*ent) == typeid(DRW_LoftedSurface);
-        case DRW::NURBSURFACE:
-            return typeid(*ent) == typeid(DRW_NurbsSurface);
-        default:
-            return false;
-        }
-    }();
-    if (!runtimeTypeMatches)
+    const auto kind = ent->eType;
+    const auto names = surfaceNames(*ent);
+    if (!names.record)
         return fail();
     if (ent->hasRawDwgBody || ent->rawDwgBodyBitSize != 0
         || ent->dwgPayloadDecoded || ent->dwgClassNum != 0
@@ -722,34 +857,8 @@ bool dxfRW::writeSurface(DRW_Surface *ent){
                 || !hasDxfTextPayloadChunks(ent->rawAcisData,
                                             ent->dxfPayloadChunks))))
         return fail();
-    std::string entType;
-    const char *subclassType = nullptr;
-    switch (ent->eType) {
-    case DRW::PLANESURFACE: entType = "PLANESURFACE"; break;
-    case DRW::EXTRUDEDSURFACE:
-        entType = "EXTRUDEDSURFACE";
-        subclassType = "AcDbExtrudedSurface";
-        break;
-    case DRW::REVOLVEDSURFACE:
-        entType = "REVOLVEDSURFACE";
-        subclassType = "AcDbRevolvedSurface";
-        break;
-    case DRW::SWEPTSURFACE:
-        entType = "SWEPTSURFACE";
-        subclassType = "AcDbSweptSurface";
-        break;
-    case DRW::LOFTEDSURFACE:
-        entType = "LOFTEDSURFACE";
-        subclassType = "AcDbLoftedSurface";
-        break;
-    case DRW::NURBSURFACE:
-        entType = "NURBSURFACE";
-        subclassType = "AcDbNurbSurface";
-        break;
-    default: return fail();
-    }
     EntityRecordScope scope(*this, ent);
-    writer->writeString(0, entType);
+    writer->writeString(0, names.record);
     if (!writeEntity(ent))
         return false;
     writer->writeString(100, "AcDbEntity");
@@ -760,298 +869,82 @@ bool dxfRW::writeSurface(DRW_Surface *ent){
     writer->writeString(100, "AcDbSurface");
     writer->writeInt16(71, ent->uIsolines);
     writer->writeInt16(72, ent->vIsolines);
-    if (subclassType != nullptr)
-        writer->writeString(100, subclassType);
-    if (ent->eType == DRW::REVOLVEDSURFACE) {
-        const auto *revolved = dynamic_cast<const DRW_RevolvedSurface *>(ent);
-        if (revolved == nullptr
-            || revolved->id >
-                   static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max())
-            || revolved->dxfBinaryData.size() >
-                   DRW::kMaxDxfBinaryPayloadBytes
-            || !std::isfinite(revolved->axisPoint.x)
-            || !std::isfinite(revolved->axisPoint.y)
-            || !std::isfinite(revolved->axisPoint.z)
-            || !std::isfinite(revolved->axisVector.x)
-            || !std::isfinite(revolved->axisVector.y)
-            || !std::isfinite(revolved->axisVector.z)
-            || !std::isfinite(revolved->revolveAngle)
-            || !std::isfinite(revolved->startAngle)
-            || !std::isfinite(revolved->draftAngle)
-            || !std::isfinite(revolved->draftStartDistance)
-            || !std::isfinite(revolved->draftEndDistance)
-            || !std::isfinite(revolved->twistAngle)
-            || !std::all_of(revolved->transform.begin(), revolved->transform.end(),
-                            [](double value) { return std::isfinite(value); })) {
+    if (names.subclass != nullptr)
+        writer->writeString(100, names.subclass);
+    // surfaceNames checked the exact runtime type for each of these casts.
+    switch (kind) {
+    case DRW::REVOLVEDSURFACE: {
+        const auto& s = static_cast<const DRW_RevolvedSurface&>(*ent);
+        if (!validSurfaceData(s.id, s.dxfBinaryData) || !isFiniteDxfCoord(s.axisPoint)
+            || !isFiniteDxfCoord(s.axisVector) || !std::isfinite(s.revolveAngle)
+            || !std::isfinite(s.startAngle) || !std::isfinite(s.draftAngle)
+            || !std::isfinite(s.draftStartDistance) || !std::isfinite(s.draftEndDistance)
+            || !std::isfinite(s.twistAngle) || !finiteMatrix(s.transform))
             return fail();
-        }
-        writer->writeInt32(90, static_cast<std::int32_t>(revolved->id));
-        writer->writeInt32(90,
-                           static_cast<std::int32_t>(revolved->dxfBinaryData.size()));
-        if (!revolved->dxfBinaryData.empty())
-            writeDxfBinaryChunks(writer.get(), revolved->dxfBinaryData);
-        writer->writeDouble(10, revolved->axisPoint.x);
-        writer->writeDouble(20, revolved->axisPoint.y);
-        writer->writeDouble(30, revolved->axisPoint.z);
-        writer->writeDouble(11, revolved->axisVector.x);
-        writer->writeDouble(21, revolved->axisVector.y);
-        writer->writeDouble(31, revolved->axisVector.z);
-        writer->writeDouble(40, revolved->revolveAngle);
-        writer->writeDouble(41, revolved->startAngle);
-        for (double value : revolved->transform)
+        writeSurfaceData(writer.get(), s.id, s.dxfBinaryData);
+        writeSurfacePoint(writer.get(), 10, s.axisPoint);
+        writeSurfacePoint(writer.get(), 11, s.axisVector);
+        writer->writeDouble(40, s.revolveAngle);
+        writer->writeDouble(41, s.startAngle);
+        for (double value : s.transform)
             writer->writeDouble(42, value);
-        writer->writeDouble(43, revolved->draftAngle);
-        writer->writeDouble(44, revolved->draftStartDistance);
-        writer->writeDouble(45, revolved->draftEndDistance);
-        writer->writeDouble(46, revolved->twistAngle);
-        writer->writeBool(290, revolved->solid);
-        writer->writeBool(291, revolved->closeToAxis);
-    } else if (ent->eType == DRW::EXTRUDEDSURFACE) {
-        const auto *extruded = dynamic_cast<const DRW_ExtrudedSurface *>(ent);
-        const auto finiteCoord = [](const DRW_Coord& value) {
-            return std::isfinite(value.x) && std::isfinite(value.y)
-                && std::isfinite(value.z);
-        };
-        const auto validPathFlags = [](std::int32_t value) {
-            return value >= 0 && value <=
-                static_cast<std::int32_t>(std::numeric_limits<std::int16_t>::max());
-        };
-        if (extruded == nullptr
-            || extruded->classId >
-                   static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max())
-            || extruded->dxfBinaryData.size() >
-                   DRW::kMaxDxfBinaryPayloadBytes
-            || !finiteCoord(extruded->sweepVector)
-            || !finiteCoord(extruded->referenceVector)
-            || extruded->sweepAlignmentFlags < 0
-            || extruded->sweepAlignmentFlags > 3
-            || !validPathFlags(extruded->pathFlags)
-            || !std::all_of(extruded->extrudedTransform.begin(),
-                            extruded->extrudedTransform.end(),
-                            [](double value) { return std::isfinite(value); })
-            || !std::all_of(extruded->sweepEntityTransform.begin(),
-                            extruded->sweepEntityTransform.end(),
-                            [](double value) { return std::isfinite(value); })
-            || !std::all_of(extruded->pathEntityTransform.begin(),
-                            extruded->pathEntityTransform.end(),
-                            [](double value) { return std::isfinite(value); })
-            || !std::isfinite(extruded->draftAngle)
-            || !std::isfinite(extruded->draftStartDistance)
-            || !std::isfinite(extruded->draftEndDistance)
-            || !std::isfinite(extruded->twistAngle)
-            || !std::isfinite(extruded->scaleFactor)
-            || !std::isfinite(extruded->alignAngle)) {
+        writer->writeDouble(43, s.draftAngle);
+        writer->writeDouble(44, s.draftStartDistance);
+        writer->writeDouble(45, s.draftEndDistance);
+        writer->writeDouble(46, s.twistAngle);
+        writer->writeBool(290, s.solid);
+        writer->writeBool(291, s.closeToAxis);
+        break;
+    }
+    case DRW::EXTRUDEDSURFACE: {
+        const auto& s = static_cast<const DRW_ExtrudedSurface&>(*ent);
+        if (!validSurfaceData(s.classId, s.dxfBinaryData) || !isFiniteDxfCoord(s.sweepVector)
+            || !finiteMatrix(s.extrudedTransform) || !validSweep(s))
             return fail();
-        }
-        writer->writeInt32(90, static_cast<std::int32_t>(extruded->classId));
-        writer->writeInt32(90,
-                           static_cast<std::int32_t>(extruded->dxfBinaryData.size()));
-        if (!extruded->dxfBinaryData.empty())
-            writeDxfBinaryChunks(writer.get(), extruded->dxfBinaryData);
-        writer->writeDouble(10, extruded->sweepVector.x);
-        writer->writeDouble(20, extruded->sweepVector.y);
-        writer->writeDouble(30, extruded->sweepVector.z);
-        for (double value : extruded->extrudedTransform)
+        writeSurfaceData(writer.get(), s.classId, s.dxfBinaryData);
+        writeSurfacePoint(writer.get(), 10, s.sweepVector);
+        for (double value : s.extrudedTransform)
             writer->writeDouble(40, value);
-        writer->writeDouble(42, extruded->draftAngle);
-        writer->writeDouble(43, extruded->draftStartDistance);
-        writer->writeDouble(44, extruded->draftEndDistance);
-        writer->writeDouble(45, extruded->twistAngle);
-        writer->writeDouble(48, extruded->scaleFactor);
-        writer->writeDouble(49, extruded->alignAngle);
-        for (double value : extruded->sweepEntityTransform)
-            writer->writeDouble(46, value);
-        for (double value : extruded->pathEntityTransform)
-            writer->writeDouble(47, value);
-        writer->writeBool(290, extruded->solid);
-        writer->writeInt16(70, extruded->sweepAlignmentFlags);
-        writer->writeInt16(71, extruded->pathFlags);
-        writer->writeBool(292, extruded->alignStart);
-        writer->writeBool(293, extruded->bank);
-        writer->writeBool(294, extruded->basePointSet);
-        writer->writeBool(295, extruded->sweepEntityTransformComputed);
-        writer->writeBool(296, extruded->pathEntityTransformComputed);
-        writer->writeDouble(11, extruded->referenceVector.x);
-        writer->writeDouble(21, extruded->referenceVector.y);
-        writer->writeDouble(31, extruded->referenceVector.z);
-    } else if (ent->eType == DRW::SWEPTSURFACE) {
-        const auto *swept = dynamic_cast<const DRW_SweptSurface *>(ent);
-        const auto finiteCoord = [](const DRW_Coord& value) {
-            return std::isfinite(value.x) && std::isfinite(value.y)
-                && std::isfinite(value.z);
-        };
-        const auto validPathFlags = [](std::int32_t value) {
-            return value >= 0 && value <=
-                static_cast<std::int32_t>(std::numeric_limits<std::int16_t>::max());
-        };
-        const auto finiteMatrix = [](const auto& matrix) {
-            return std::all_of(matrix.begin(), matrix.end(),
-                               [](double value) { return std::isfinite(value); });
-        };
-        if (swept == nullptr
-            || swept->sweepEntityId >
-                   static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max())
-            || swept->pathEntityId >
-                   static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max())
-            || swept->sweepData.size() > DRW::kMaxDxfBinaryPayloadBytes
-            || swept->pathData.size() > DRW::kMaxDxfBinaryPayloadBytes
-            || !finiteCoord(swept->referenceVector)
-            || swept->sweepAlignmentFlags < 0
-            || swept->sweepAlignmentFlags > 3
-            || !validPathFlags(swept->pathFlags)
-            || !finiteMatrix(swept->sweepEntityTransformed)
-            || !finiteMatrix(swept->pathEntityTransformed)
-            || !finiteMatrix(swept->sweepEntityTransform)
-            || !finiteMatrix(swept->pathEntityTransform)
-            || !std::isfinite(swept->draftAngle)
-            || !std::isfinite(swept->draftStartDistance)
-            || !std::isfinite(swept->draftEndDistance)
-            || !std::isfinite(swept->twistAngle)
-            || !std::isfinite(swept->scaleFactor)
-            || !std::isfinite(swept->alignAngle)) {
+        writeSweepOptions(writer.get(), s);
+        break;
+    }
+    case DRW::SWEPTSURFACE: {
+        const auto& s = static_cast<const DRW_SweptSurface&>(*ent);
+        if (!validSurfaceData(s.sweepEntityId, s.sweepData)
+            || !validSurfaceData(s.pathEntityId, s.pathData)
+            || !finiteMatrix(s.sweepEntityTransformed) || !finiteMatrix(s.pathEntityTransformed)
+            || !validSweep(s))
             return fail();
-        }
-        writer->writeInt32(90, static_cast<std::int32_t>(swept->sweepEntityId));
-        writer->writeInt32(90,
-                           static_cast<std::int32_t>(swept->sweepData.size()));
-        if (!swept->sweepData.empty())
-            writeDxfBinaryChunks(writer.get(), swept->sweepData);
-        writer->writeInt32(90, static_cast<std::int32_t>(swept->pathEntityId));
-        writer->writeInt32(90,
-                           static_cast<std::int32_t>(swept->pathData.size()));
-        if (!swept->pathData.empty())
-            writeDxfBinaryChunks(writer.get(), swept->pathData);
-        for (double value : swept->sweepEntityTransformed)
+        writeSurfaceData(writer.get(), s.sweepEntityId, s.sweepData);
+        writeSurfaceData(writer.get(), s.pathEntityId, s.pathData);
+        for (double value : s.sweepEntityTransformed)
             writer->writeDouble(40, value);
-        for (double value : swept->pathEntityTransformed)
+        for (double value : s.pathEntityTransformed)
             writer->writeDouble(41, value);
-        writer->writeDouble(42, swept->draftAngle);
-        writer->writeDouble(43, swept->draftStartDistance);
-        writer->writeDouble(44, swept->draftEndDistance);
-        writer->writeDouble(45, swept->twistAngle);
-        writer->writeDouble(48, swept->scaleFactor);
-        writer->writeDouble(49, swept->alignAngle);
-        for (double value : swept->sweepEntityTransform)
-            writer->writeDouble(46, value);
-        for (double value : swept->pathEntityTransform)
-            writer->writeDouble(47, value);
-        writer->writeBool(290, swept->solid);
-        writer->writeInt16(70, swept->sweepAlignmentFlags);
-        writer->writeInt16(71, swept->pathFlags);
-        writer->writeBool(292, swept->alignStart);
-        writer->writeBool(293, swept->bank);
-        writer->writeBool(294, swept->basePointSet);
-        writer->writeBool(295, swept->sweepEntityTransformComputed);
-        writer->writeBool(296, swept->pathEntityTransformComputed);
-        writer->writeDouble(11, swept->referenceVector.x);
-        writer->writeDouble(21, swept->referenceVector.y);
-        writer->writeDouble(31, swept->referenceVector.z);
-    } else if (ent->eType == DRW::LOFTEDSURFACE) {
-        const auto *lofted = dynamic_cast<const DRW_LoftedSurface *>(ent);
-        const auto finiteMatrix = [](const auto& matrix) {
-            return std::all_of(matrix.begin(), matrix.end(),
-                               [](double value) { return std::isfinite(value); });
-        };
-        if (lofted == nullptr
-            || lofted->numCrossSections < 0
-            || lofted->numGuideCurves < 0
-            || lofted->numCrossSections >
-                   static_cast<std::int32_t>(DRW_LoftedSurface::kMaxReferenceTokenCount)
-            || lofted->numGuideCurves >
-                   static_cast<std::int32_t>(DRW_LoftedSurface::kMaxReferenceTokenCount)
-            // These are DWG handle-stream dependencies. The DXF model retains
-            // only the original group-90/group-310 token sequence, so emitting
-            // this surface without a verified handle-to-token projection
-            // would silently drop or mis-map its source references.
-            || lofted->numCrossSections != 0
-            || lofted->numGuideCurves != 0
-            || !lofted->crossSectionHandles.empty()
-            || !lofted->guideCurveHandles.empty()
-            || lofted->planeNormalLoftingType < 0
-            || lofted->planeNormalLoftingType >
-                   std::numeric_limits<std::int16_t>::max()
-            || lofted->dxfReferenceData.size() >
-                   DRW_LoftedSurface::kMaxReferenceTokenCount
-            || lofted->pathCurveHandle != 0u
-            || !finiteMatrix(lofted->loftEntityTransform)
-            || !std::isfinite(lofted->startDraftAngle)
-            || !std::isfinite(lofted->endDraftAngle)
-            || !std::isfinite(lofted->startDraftMagnitude)
-            || !std::isfinite(lofted->endDraftMagnitude)) {
+        writeSweepOptions(writer.get(), s);
+        break;
+    }
+    case DRW::LOFTEDSURFACE:
+        if (!writeLoftedFields(writer.get(), static_cast<const DRW_LoftedSurface&>(*ent)))
             return fail();
-        }
-        std::size_t referenceDataSize = 0;
-        for (const DRW_Variant& value : lofted->dxfReferenceData) {
-            if (value.code() == 90 && value.type() == DRW_Variant::INTEGER) {
-                if (value.i_val() < 0
-                    || value.i_val() > static_cast<std::int32_t>(
-                           DRW_LoftedSurface::kMaxReferenceTokenCount)) {
-                    return fail();
-                }
-            } else if (value.code() == 310
-                       && value.type() == DRW_Variant::BINARY) {
-                const auto *bytes = value.binary();
-                if (bytes == nullptr
-                    || bytes->size() > DRW_LoftedSurface::kMaxReferenceDataSize
-                    || referenceDataSize >
-                           DRW_LoftedSurface::kMaxReferenceDataSize - bytes->size()) {
-                    return fail();
-                }
-                referenceDataSize += bytes->size();
-            } else {
-                return fail();
-            }
-        }
-        for (double value : lofted->loftEntityTransform)
-            writer->writeDouble(40, value);
-        for (const DRW_Variant& value : lofted->dxfReferenceData) {
-            if (value.code() == 90)
-                writer->writeInt32(90, value.i_val());
-            else
-                writeDxfBinaryChunks(writer.get(), *value.binary());
-        }
-        writer->writeInt16(70, lofted->planeNormalLoftingType);
-        writer->writeDouble(41, lofted->startDraftAngle);
-        writer->writeDouble(42, lofted->endDraftAngle);
-        writer->writeDouble(43, lofted->startDraftMagnitude);
-        writer->writeDouble(44, lofted->endDraftMagnitude);
-        writer->writeBool(290, lofted->arcLengthParameterization);
-        writer->writeBool(291, lofted->noTwist);
-        writer->writeBool(292, lofted->alignDirection);
-        writer->writeBool(293, lofted->simpleSurfaces);
-        writer->writeBool(294, lofted->closedSurfaces);
-        writer->writeBool(295, lofted->solid);
-        writer->writeBool(296, lofted->ruledSurface);
-        writer->writeBool(297, lofted->virtualGuide);
-    } else if (ent->eType == DRW::NURBSURFACE) {
-        const auto *nurbs = dynamic_cast<const DRW_NurbsSurface *>(ent);
-        const auto finiteCoord = [](const DRW_Coord& value) {
-            return std::isfinite(value.x) && std::isfinite(value.y)
-                && std::isfinite(value.z);
-        };
-        if (nurbs == nullptr
-            || nurbs->short170 >
-                   static_cast<std::uint16_t>(std::numeric_limits<std::int16_t>::max())
-            || !finiteCoord(nurbs->uvec1) || !finiteCoord(nurbs->vvec1)
-            || !finiteCoord(nurbs->uvec2) || !finiteCoord(nurbs->vvec2)) {
+        break;
+    case DRW::NURBSURFACE: {
+        const auto& s = static_cast<const DRW_NurbsSurface&>(*ent);
+        if (s.short170 > std::numeric_limits<std::int16_t>::max()
+            || !isFiniteDxfCoord(s.uvec1) || !isFiniteDxfCoord(s.vvec1)
+            || !isFiniteDxfCoord(s.uvec2) || !isFiniteDxfCoord(s.vvec2))
             return fail();
-        }
         if (version >= DRW::AC1027) {
-            writer->writeInt16(170, nurbs->short170);
-            writer->writeBool(290, nurbs->cvHullDisplay);
-            writer->writeDouble(10, nurbs->uvec1.x);
-            writer->writeDouble(20, nurbs->uvec1.y);
-            writer->writeDouble(30, nurbs->uvec1.z);
-            writer->writeDouble(11, nurbs->vvec1.x);
-            writer->writeDouble(21, nurbs->vvec1.y);
-            writer->writeDouble(31, nurbs->vvec1.z);
-            writer->writeDouble(12, nurbs->uvec2.x);
-            writer->writeDouble(22, nurbs->uvec2.y);
-            writer->writeDouble(32, nurbs->uvec2.z);
-            writer->writeDouble(13, nurbs->vvec2.x);
-            writer->writeDouble(23, nurbs->vvec2.y);
-            writer->writeDouble(33, nurbs->vvec2.z);
+            writer->writeInt16(170, s.short170);
+            writer->writeBool(290, s.cvHullDisplay);
+            writeSurfacePoint(writer.get(), 10, s.uvec1);
+            writeSurfacePoint(writer.get(), 11, s.vvec1);
+            writeSurfacePoint(writer.get(), 12, s.uvec2);
+            writeSurfacePoint(writer.get(), 13, s.vvec2);
         }
+        break;
+    }
+    default: break; // Plane surfaces carry only the common fields.
     }
     if (!ent->extData.empty() && !writeExtData(ent->extData))
         return fail();
