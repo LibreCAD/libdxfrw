@@ -514,6 +514,7 @@ src/intern/dwgwriter15_detail.h
 src/intern/dwgwriter15_entities.cpp
 src/intern/dwgwriter15_frames.cpp
 src/intern/dwgwriter15_header.cpp
+src/intern/dwgwriter15_links.h
 src/intern/dwgwriter15_objects.cpp
 src/intern/dwgwriter15_preamble.h
 src/intern/dwgwriter15_tables.cpp

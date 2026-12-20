@@ -196,6 +196,7 @@ set(LIBDXFRW_PRIVATE_HEADERS
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgvaluekind.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgwriter.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgwriter15.h"
+    "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgwriter15_links.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgwriter15_detail.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgwriter18.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgwriter21.h"

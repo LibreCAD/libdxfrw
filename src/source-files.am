@@ -222,6 +222,7 @@ dist_noinst_HEADERS = \
     intern/dwgvaluekind.h \
     intern/dwgwriter.h \
     intern/dwgwriter15.h \
+    intern/dwgwriter15_links.h \
     intern/dwgwriter15_detail.h \
     intern/dwgwriter18.h \
     intern/dwgwriter21.h \
