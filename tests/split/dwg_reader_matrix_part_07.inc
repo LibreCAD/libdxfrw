@@ -977,6 +977,14 @@ public:
         : dwgReader24(std::make_unique<dwgBuffer>(bytes.data(), bytes.size()), nullptr) {
         version = v; decoder.setVersion(v, false);
     }
+    void addBackgroundClass(std::uint16_t ordinal, const char* name) {
+        auto definition = std::make_unique<DRW_Class>();
+        definition->classNum = ordinal;
+        definition->recName = "GRADIENT_BACKGROUND";
+        definition->className = name;
+        definition->entityFlag = 0;
+        if (classesmap.emplace(ordinal, definition.get()).second) definition.release();
+    }
     void addIdBufferClass() {
         auto definition = std::make_unique<DRW_Class>();
         definition->classNum = 500u; definition->recName = "IDBUFFER";
@@ -1026,6 +1034,8 @@ public:
 
 class GeneratedObjectDispatchSink final : public dx_iface {
 public:
+    void addBackground(const DRW_Background& value) override { backgrounds.emplace(value.handle, value); }
+    std::map<std::uint32_t, DRW_Background> backgrounds;
     void addGroup(const DRW_Group& value) override { groups.push_back(value.handle); }
     void addUnsupportedObject(const DRW_UnsupportedObject& value) override {
         raw.push_back(value.m_handle); rawRecords.push_back(value);
@@ -1049,6 +1059,39 @@ public:
     std::vector<DRW_UnsupportedObject> rawRecords;
     std::vector<DRW_DwgFramePublication> publications;
 };
+
+void testBackgroundClassDispatch(TestContext& t) {
+    DRW_Header header;
+    dwgWriter32 writer(nullptr, &header);
+    DRW_Background bg;
+    bg.handle = 0xA650u;
+    bg.parentHandle = 0xA601u;
+    bg.m_kind = DRW_Background::GroundPlane;
+    bg.m_classVersion = 1;
+    bg.m_colorSkyZenith = bg.m_colorSkyHorizon = bg.m_colorNear = static_cast<int>(0xC2010203u);
+    bg.m_colorUndergroundHorizon = bg.m_colorUndergroundAzimuth = bg.m_colorFar = static_cast<int>(0xC2040506u);
+    DRW::DwgObjectFrameReceipt ground, gradient;
+    const bool first = writer.writeBackground(bg) && writer.getLastDwgObjectFrame(ground);
+    const auto next = static_cast<std::uint32_t>(writer.buffer().size());
+    bg.handle++;
+    bg.m_kind = DRW_Background::Gradient;
+    bg.m_colorTop = bg.m_colorMiddle = bg.m_colorBottom = bg.m_colorNear;
+    bg.m_rotation = 0.25;
+    const bool second = writer.writeBackground(bg) && writer.getLastDwgObjectFrame(gradient);
+    auto bytes = writer.buffer();
+    GeneratedObjectDispatchReader reader(bytes, DRW::AC1032);
+    reader.addBackgroundClass(ground.classNumber, "AcDbGroundPlaneBackground");
+    reader.addBackgroundClass(gradient.classNumber, "AcDbGradientBackground");
+    GeneratedObjectDispatchSink sink;
+    const auto& objects = sink.backgrounds;
+    t.expect(first && second && reader.readPair(bytes, next, sink) && objects.size() == 2u
+        && reader.failures() == 0u && objects.count(0xA650u) && objects.count(0xA651u)
+        && objects.at(0xA650u).m_kind == DRW_Background::GroundPlane
+        && objects.at(0xA650u).m_colorFar == bg.m_colorFar
+        && objects.at(0xA651u).m_kind == DRW_Background::Gradient
+        && objects.at(0xA651u).m_rotation == bg.m_rotation,
+        "AC1032 GRADIENT_BACKGROUND identifies both ground plane and gradient by native class");
+}
 
 bool makeGroupRoleDispatchFrame(DRW::Version version, std::uint32_t self,
                                 std::uint8_t role, bool truncated,

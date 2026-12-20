@@ -76,6 +76,9 @@ std::optional<DRW_RenderSettings::Kind> renderSettingsKind(const DRW_Class& cls)
 std::optional<DRW_Background::Kind> backgroundKind(const DRW_Class& cls) {
   const auto& rn = cls.recName;
   const auto& cn = cls.className;
+  // ODA ACAD2018 saves ground planes under the gradient record name.
+  if (rn == "GRADIENT_BACKGROUND" && cn == "AcDbGroundPlaneBackground")
+    return DRW_Background::GroundPlane;
   if (rn == "GRADIENTBACKGROUND" || rn == "GRADIENT_BACKGROUND"
       || cn == "AcDbGradientBackground")
     return DRW_Background::Gradient;

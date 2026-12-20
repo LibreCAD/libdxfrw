@@ -1382,6 +1382,7 @@ int main(int argc, char** argv) {
     testR2004SectionMapPublication(context);
     testR2004SystemTerminators(context);
     testModelerBlockRecordDispatch(context);
+    testBackgroundClassDispatch(context);
     testLayerIndexReferenceDispatch(context);
     testIdBufferReferenceDispatch(context);
     testGroupMemberRoleDispatch(context);
