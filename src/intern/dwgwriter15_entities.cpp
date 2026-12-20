@@ -719,6 +719,30 @@ bool dwgWriter15::writeSection(const DRW_Section& section) {
     return !objectWriteFailed();
 }
 
+// These are raw AcCmEntityColor words. ODA reads revisions 0 and 1
+// natively, rejects untagged RGB, LayerOff and ACI indices above 257,
+// and treats higher revisions as proxies.
+static bool validBackgroundColors(const DRW_Background& bg) {
+    if (bg.m_classVersion != 0 && bg.m_classVersion != 1)
+        return true;
+    const auto valid = [](std::uint32_t color) {
+        const auto method = color >> 24u;
+        return method >= dwgColor::BYLAYER && method <= dwgColor::NONE
+            && method != dwgColor::LAYER_OFF
+            && (method != dwgColor::ACI || (color & 0xffffu) <= 257u);
+    };
+    switch (bg.m_kind) {
+    case DRW_Background::Solid: return valid(bg.m_solidColor);
+    case DRW_Background::Gradient:
+        return valid(bg.m_colorTop) && valid(bg.m_colorMiddle) && valid(bg.m_colorBottom);
+    case DRW_Background::GroundPlane:
+        return valid(bg.m_colorSkyZenith) && valid(bg.m_colorSkyHorizon)
+            && valid(bg.m_colorUndergroundHorizon) && valid(bg.m_colorUndergroundAzimuth)
+            && valid(bg.m_colorNear) && valid(bg.m_colorFar);
+    default: return true;
+    }
+}
+
 bool dwgWriter15::writeBackground(const DRW_Background& background) {
     const int kind = static_cast<int>(background.m_kind);
     if (m_version < DRW::AC1015
@@ -726,7 +750,7 @@ bool dwgWriter15::writeBackground(const DRW_Background& background) {
         || kind > static_cast<int>(DRW_Background::Skylight)
         || background.reactorHandles.size() > dwgSafety::MaxReactorCount
         || background.extensionDictionaryFlag() > 1
-        || background.hasDataStorageBinaryData())
+        || background.hasDataStorageBinaryData() || !validBackgroundColors(background))
         return false;
 
     DRW_Background object = background;
@@ -742,50 +766,20 @@ bool dwgWriter15::writeBackground(const DRW_Background& background) {
     if (!registerBackgroundObjectClass(object.m_kind, object.handle))
         return false;
 
-    const char* className = "AcDbSolidBackground";
-    const char* recordName = "SOLIDBACKGROUND";
-    std::uint16_t fallbackClassNum = DRW_Background::kDwgClassNumSolid;
-    switch (object.m_kind) {
-    case DRW_Background::Gradient:
-        className = "AcDbGradientBackground";
-        recordName = "GRADIENTBACKGROUND";
-        fallbackClassNum = DRW_Background::kDwgClassNumGradient;
-        break;
-    case DRW_Background::GroundPlane:
-        className = "AcDbGroundPlaneBackground";
-        recordName = "GROUNDPLANEBACKGROUND";
-        fallbackClassNum = DRW_Background::kDwgClassNumGroundPlane;
-        break;
-    case DRW_Background::Image:
-        className = "AcDbImageBackground";
-        recordName = "IMAGEBACKGROUND";
-        fallbackClassNum = DRW_Background::kDwgClassNumImage;
-        break;
-    case DRW_Background::Ibl:
-        className = "AcDbIBLBackground";
-        recordName = "IBLBACKGROUND";
-        fallbackClassNum = DRW_Background::kDwgClassNumIbl;
-        break;
-    case DRW_Background::Skylight:
-        className = "AcDbSkyBackground";
-        recordName = "SKYLIGHTBACKGROUND";
-        fallbackClassNum = DRW_Background::kDwgClassNumSkylight;
-        break;
-    case DRW_Background::Solid:
-        break;
-    }
-
+    std::uint16_t ordinal = 0;
+    if (!getDwgClassInstanceClass(object.handle, ordinal))
+        return false;
     dwgBufferW& body = beginObject(object.handle);
     dwgBufferW *sb = nullptr;
     dwgBufferW *hb = nullptr;
     if (!emitRecordPreamble(
             body, m_version,
-            typedDwgClassNum(className, recordName, fallbackClassNum),
+            ordinal,
             object.handle, m_objectStrings, m_objectHandles, sb, hb,
             object.reactorCount(), object.extensionDictionaryFlag(),
             object.hasDataStorageBinaryData(), &object.extData, &appIdRefs,
             &layerRefs, fileCodePageId())
-        || !object.encodeDwg(m_version, &body, sb, hb)) {
+        || !drw_detail::encodeBackground(object, m_version, &body, sb, hb, true)) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }

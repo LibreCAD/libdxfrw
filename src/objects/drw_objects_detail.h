@@ -369,6 +369,8 @@ bool encodeLinkedObject(const DRW_ObjectPtr& object, DRW::Version version,
                         dwgBufferW* body, dwgBufferW* handles, bool file);
 bool encodeLinkedObject(const DRW_PartialViewingIndex& object, DRW::Version version,
                         dwgBufferW* body, dwgBufferW* handles, bool file);
+bool encodeBackground(const DRW_Background& bg, DRW::Version version, dwgBufferW* body,
+                      dwgBufferW* strings, dwgBufferW* handles, bool file);
 bool encodeSunStudy(const DRW_SunStudy& study, DRW::Version version, dwgBufferW* body,
                     dwgBufferW* strings, dwgBufferW* handles, bool typedNulls);
 bool encodePointCloudDef(const DRW_PointCloudDef& item, DRW::Version version,

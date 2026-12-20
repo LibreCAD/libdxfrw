@@ -1556,7 +1556,7 @@ void LocalDwgInterface::writeEnvironmentAndUtilityObjects(DRW_Dictionary& dictio
         solidBackground.parentHandle = dictionary.handle;
         solidBackground.m_kind = DRW_Background::Solid;
         solidBackground.m_classVersion = 1;
-        solidBackground.m_solidColor = 0x010203;
+        solidBackground.m_solidColor = static_cast<int>(0xC2010203u);
         wroteSolidBackground_ = registeredSolidBackground_
             && writer_->writeBackground(&solidBackground)
             && solidBackground.handle != 0;
@@ -1566,9 +1566,9 @@ void LocalDwgInterface::writeEnvironmentAndUtilityObjects(DRW_Dictionary& dictio
         gradientBackground.parentHandle = dictionary.handle;
         gradientBackground.m_kind = DRW_Background::Gradient;
         gradientBackground.m_classVersion = 1;
-        gradientBackground.m_colorTop = 0x101112;
-        gradientBackground.m_colorMiddle = 0x202122;
-        gradientBackground.m_colorBottom = 0x303132;
+        gradientBackground.m_colorTop = static_cast<int>(0xC2101112u);
+        gradientBackground.m_colorMiddle = static_cast<int>(0xC2202122u);
+        gradientBackground.m_colorBottom = static_cast<int>(0xC2303132u);
         gradientBackground.m_horizon = 0.1;
         gradientBackground.m_height = 0.2;
         gradientBackground.m_rotation = 0.3;
@@ -1581,12 +1581,12 @@ void LocalDwgInterface::writeEnvironmentAndUtilityObjects(DRW_Dictionary& dictio
         groundPlaneBackground.parentHandle = dictionary.handle;
         groundPlaneBackground.m_kind = DRW_Background::GroundPlane;
         groundPlaneBackground.m_classVersion = 1;
-        groundPlaneBackground.m_colorSkyZenith = 0x404142;
-        groundPlaneBackground.m_colorSkyHorizon = 0x505152;
-        groundPlaneBackground.m_colorUndergroundHorizon = 0x606162;
-        groundPlaneBackground.m_colorUndergroundAzimuth = 0x707172;
-        groundPlaneBackground.m_colorNear = 0x808182;
-        groundPlaneBackground.m_colorFar = 0x909192;
+        groundPlaneBackground.m_colorSkyZenith = static_cast<int>(0xC2404142u);
+        groundPlaneBackground.m_colorSkyHorizon = static_cast<int>(0xC2505152u);
+        groundPlaneBackground.m_colorUndergroundHorizon = static_cast<int>(0xC2606162u);
+        groundPlaneBackground.m_colorUndergroundAzimuth = static_cast<int>(0xC2707172u);
+        groundPlaneBackground.m_colorNear = static_cast<int>(0xC2808182u);
+        groundPlaneBackground.m_colorFar = static_cast<int>(0xC2909192u);
         wroteGroundPlaneBackground_ = registeredGroundPlaneBackground_
             && writer_->writeBackground(&groundPlaneBackground)
             && groundPlaneBackground.handle != 0;

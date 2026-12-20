@@ -292,20 +292,20 @@ public:
             background_.m_classVersion = 0;
             if (kind_ == 35) {
                 background_.m_kind = DRW_Background::Solid;
-                background_.m_solidColor = 0x123456;
+                background_.m_solidColor = static_cast<int>(0xC2123456u);
             } else if (kind_ == 36) {
                 background_.m_kind = DRW_Background::GroundPlane;
-                background_.m_colorSkyZenith = 0x112233;
-                background_.m_colorSkyHorizon = 0x223344;
-                background_.m_colorUndergroundHorizon = 0x334455;
-                background_.m_colorUndergroundAzimuth = 0x445566;
-                background_.m_colorNear = 0x556677;
-                background_.m_colorFar = 0x667788;
+                background_.m_colorSkyZenith = static_cast<int>(0xC2112233u);
+                background_.m_colorSkyHorizon = static_cast<int>(0xC2223344u);
+                background_.m_colorUndergroundHorizon = static_cast<int>(0xC2334455u);
+                background_.m_colorUndergroundAzimuth = static_cast<int>(0xC2445566u);
+                background_.m_colorNear = static_cast<int>(0xC2556677u);
+                background_.m_colorFar = static_cast<int>(0xC2667788u);
             } else if (kind_ == 37) {
                 background_.m_kind = DRW_Background::Gradient;
-                background_.m_colorTop = 0x112233;
-                background_.m_colorMiddle = 0x223344;
-                background_.m_colorBottom = 0x334455;
+                background_.m_colorTop = static_cast<int>(0xC2112233u);
+                background_.m_colorMiddle = static_cast<int>(0xC2223344u);
+                background_.m_colorBottom = static_cast<int>(0xC2334455u);
                 background_.m_horizon = 0.2;
                 background_.m_height = 0.8;
                 background_.m_rotation = 1.5;

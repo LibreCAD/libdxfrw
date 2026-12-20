@@ -796,100 +796,96 @@ bool DRW_Background::parseDwg(DRW::Version version, dwgBuffer *buf,
 bool DRW_Background::encodeDwg(DRW::Version version, dwgBufferW *buf,
                                dwgBufferW *strBuf,
                                dwgBufferW *handleBuf) const {
+    return drw_detail::encodeBackground(*this, version, buf, strBuf, handleBuf, false);
+}
+
+bool drw_detail::encodeBackground(const DRW_Background& bg, DRW::Version version,
+                                  dwgBufferW* buf, dwgBufferW* strBuf, dwgBufferW* handleBuf,
+                                  bool file) {
     const auto finite2D = [](const DRW_Coord& point) {
         return std::isfinite(point.x) && std::isfinite(point.y);
     };
-    auto kind = rawEnumValue(m_kind);
+    auto kind = rawEnumValue(bg.m_kind);
     if (buf == nullptr || version < DRW::AC1015
-        || kind < static_cast<decltype(kind)>(Solid)
-        || kind > static_cast<decltype(kind)>(Skylight)
-        || reactorHandles.size() > dwgSafety::MaxReactorCount
-        || extensionDictionaryFlag() > 1)
+        || kind < static_cast<decltype(kind)>(DRW_Background::Solid)
+        || kind > static_cast<decltype(kind)>(DRW_Background::Skylight)
+        || bg.reactorHandles.size() > dwgSafety::MaxReactorCount
+        || bg.extensionDictionaryFlag() > 1)
         return false;
 
-    switch (m_kind) {
-    case Gradient:
-        if (!std::isfinite(m_horizon) || !std::isfinite(m_height)
-            || !std::isfinite(m_rotation))
+    switch (bg.m_kind) {
+    case DRW_Background::Gradient:
+        if (!std::isfinite(bg.m_horizon) || !std::isfinite(bg.m_height)
+            || !std::isfinite(bg.m_rotation))
             return false;
         break;
-    case Image:
-        if (!finite2D(m_offset) || !finite2D(m_scale))
+    case DRW_Background::Image:
+        if (!finite2D(bg.m_offset) || !finite2D(bg.m_scale))
             return false;
         break;
-    case Ibl:
-        if (!std::isfinite(m_rotation))
+    case DRW_Background::Ibl:
+        if (!std::isfinite(bg.m_rotation))
             return false;
         break;
-    case Solid:
-    case GroundPlane:
-    case Skylight:
+    case DRW_Background::Solid:
+    case DRW_Background::GroundPlane:
+    case DRW_Background::Skylight:
         break;
     }
 
     try {
-        drw_detail::DwgOutputStreams streams(version, buf, strBuf, handleBuf);
+        DwgOutputStreams streams(version, buf, strBuf, handleBuf);
         buf = streams.body();
-        strBuf = streams.strings();
-        handleBuf = streams.handles();
-        dwgBufferW *sb = strBuf != nullptr && version > DRW::AC1018
-            ? strBuf : buf;
-        dwgBufferW *hb = handleBuf != nullptr && version > DRW::AC1014
-            ? handleBuf : buf;
-        buf->putBitLong(m_classVersion);
-        switch (m_kind) {
-        case Solid:
-            buf->putBitLong(m_solidColor);
+        auto* sb = streams.strings();
+        auto* hb = streams.handles();
+        buf->putBitLong(bg.m_classVersion);
+        switch (bg.m_kind) {
+        case DRW_Background::Solid:
+            buf->putBitLong(bg.m_solidColor);
             break;
-        case Gradient:
-            buf->putBitLong(m_colorTop);
-            buf->putBitLong(m_colorMiddle);
-            buf->putBitLong(m_colorBottom);
-            buf->putBitDouble(m_horizon);
-            buf->putBitDouble(m_height);
-            buf->putBitDouble(m_rotation);
+        case DRW_Background::Gradient:
+            buf->putBitLong(bg.m_colorTop);
+            buf->putBitLong(bg.m_colorMiddle);
+            buf->putBitLong(bg.m_colorBottom);
+            buf->putBitDouble(bg.m_horizon);
+            buf->putBitDouble(bg.m_height);
+            buf->putBitDouble(bg.m_rotation);
             break;
-        case GroundPlane:
-            buf->putBitLong(m_colorSkyZenith);
-            buf->putBitLong(m_colorSkyHorizon);
-            buf->putBitLong(m_colorUndergroundHorizon);
-            buf->putBitLong(m_colorUndergroundAzimuth);
-            buf->putBitLong(m_colorNear);
-            buf->putBitLong(m_colorFar);
+        case DRW_Background::GroundPlane:
+            buf->putBitLong(bg.m_colorSkyZenith);
+            buf->putBitLong(bg.m_colorSkyHorizon);
+            buf->putBitLong(bg.m_colorUndergroundHorizon);
+            buf->putBitLong(bg.m_colorUndergroundAzimuth);
+            buf->putBitLong(bg.m_colorNear);
+            buf->putBitLong(bg.m_colorFar);
             break;
-        case Image:
-            sb->putVariableText(version, m_fileName);
-            buf->putBit(m_fitToScreen ? 1 : 0);
-            buf->putBit(m_maintainAspect ? 1 : 0);
-            buf->putBit(m_useTiling ? 1 : 0);
-            buf->putBitDouble(m_offset.x);
-            buf->putBitDouble(m_offset.y);
-            buf->putBitDouble(m_scale.x);
-            buf->putBitDouble(m_scale.y);
+        case DRW_Background::Image:
+            sb->putVariableText(version, bg.m_fileName);
+            buf->putBit(bg.m_fitToScreen ? 1 : 0);
+            buf->putBit(bg.m_maintainAspect ? 1 : 0);
+            buf->putBit(bg.m_useTiling ? 1 : 0);
+            buf->putBitDouble(bg.m_offset.x);
+            buf->putBitDouble(bg.m_offset.y);
+            buf->putBitDouble(bg.m_scale.x);
+            buf->putBitDouble(bg.m_scale.y);
             break;
-        case Ibl: {
-            buf->putBit(m_enabled ? 1 : 0);
-            sb->putVariableText(version, m_iblName);
-            buf->putBitDouble(m_rotation);
-            buf->putBit(m_displayImage ? 1 : 0);
+        case DRW_Background::Ibl:
+            buf->putBit(bg.m_enabled ? 1 : 0);
+            sb->putVariableText(version, bg.m_iblName);
+            buf->putBitDouble(bg.m_rotation);
+            buf->putBit(bg.m_displayImage ? 1 : 0);
+            break;
+        case DRW_Background::Skylight:
             break;
         }
-        case Skylight: {
-            break;
-        }
-        }
-        const std::uint8_t effectiveXDictFlag = version > DRW::AC1015
-            ? extensionDictionaryFlag() : 0;
-        putCommonObjectHandlePrefix(
-            hb, static_cast<std::uint32_t>(parentHandle),
-            static_cast<std::int32_t>(reactorHandles.size()),
-            effectiveXDictFlag, &reactorHandles, xDictHandle);
-        if (m_kind == Ibl) {
-            hb->putHandle(makeRefW(m_secondaryBackgroundHandle,
-                                   DRW::DwgHardPointer));
-        } else if (m_kind == Skylight) {
-            hb->putHandle(makeRefW(m_sunHandle, DRW::DwgHardPointer));
-        }
+        putCommonObjectHandlePrefix(hb, bg.parentHandle, static_cast<std::int32_t>(bg.reactorHandles.size()),
+            version > DRW::AC1015 ? bg.extensionDictionaryFlag() : 0, &bg.reactorHandles,
+            bg.xDictHandle, DRW::DwgSoftPointer, false, file);
+        const ObjectReferences pointer{file};
+        if (bg.m_kind == DRW_Background::Ibl)
+            hb->putHandle(pointer(bg.m_secondaryBackgroundHandle));
+        else if (bg.m_kind == DRW_Background::Skylight)
+            hb->putHandle(pointer(bg.m_sunHandle));
         if (!buf->isGood() || !sb->isGood() || !hb->isGood())
             return false;
         streams.commit();

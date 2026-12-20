@@ -1813,7 +1813,56 @@ void testBackgroundHandleWidths(TestContext& t) {
     }
 }
 
+void testBackgroundFileRoles(TestContext& t) {
+    DRW_TextCodec codec;
+    codec.setVersion(DRW::AC1024, false);
+    for (int revision : {0, 1}) {
+        for (auto kind : {DRW_Background::Solid, DRW_Background::Gradient, DRW_Background::GroundPlane,
+                          DRW_Background::Image, DRW_Background::Ibl, DRW_Background::Skylight}) {
+            BackgroundCodecProbe bg;
+            bg.handle = 0xA100u;
+            bg.parentHandle = 0xA200u;
+            bg.m_classVersion = revision;
+            bg.m_kind = kind;
+            bg.m_colorTop = bg.m_colorMiddle = static_cast<int>(0xC2010203u);
+            bg.m_colorSkyZenith = bg.m_colorSkyHorizon = static_cast<int>(0xC3000101u);
+            bg.m_colorUndergroundHorizon = static_cast<int>(0xC0000000u);
+            bg.m_colorUndergroundAzimuth = static_cast<int>(0xC1000000u);
+            bg.m_colorNear = static_cast<int>(0xC5000000u);
+            DRW_Header header;
+            dwgWriter24 writer(nullptr, &header);
+            if (kind <= DRW_Background::GroundPlane) {
+                auto& color = kind == DRW_Background::Solid ? bg.m_solidColor
+                    : kind == DRW_Background::Gradient ? bg.m_colorBottom : bg.m_colorFar;
+                const auto before = writer.buffer();
+                for (auto word : {0x00010203u, 0xC3000102u, 0xC6000000u, 0xFF010203u}) {
+                    color = static_cast<int>(word);
+                    std::uint16_t ordinal = 0;
+                    t.expect(!writer.writeBackground(bg) && writer.buffer() == before
+                                 && !writer.getDwgClassInstanceClass(bg.handle, ordinal)
+                                 && static_cast<unsigned>(color) == word,
+                             "invalid raw background color refused before frame and class admission");
+                }
+                color = revision ? static_cast<int>(0xC2000000u) : static_cast<int>(0xC3000007u);
+            }
+            const bool linked = kind == DRW_Background::Ibl || kind == DRW_Background::Skylight;
+            dwgBufferW body(&codec), strings(&codec), handles(&codec);
+            const auto& refs = handles.handleOccurrences();
+            DRW::DwgObjectFrameReceipt receipt;
+            const auto& wire = receipt.occurrences;
+            t.expect(bg.encodeDwg(DRW::AC1024, &body, &strings, &handles)
+                         && refs.size() == (linked ? 3u : 2u) && !refs[1].code && !refs.back().code
+                         && writer.writeBackground(bg) && writer.getLastDwgObjectFrame(receipt)
+                         && wire.size() == refs.size() + 1u && wire[1].token.reference == bg.parentHandle
+                         && wire[2].token.code == 3u && !wire[2].token.reference
+                         && (!linked || (wire.back().token.code == 5u && !wire.back().token.reference)),
+                     "BACKGROUND file roles, retry and standalone nulls");
+        }
+    }
+}
+
 void testBackgroundObjectHandleStream(TestContext& t) {
+    testBackgroundFileRoles(t);
     testBackgroundHandleWidths(t);
     constexpr DRW::Version version = DRW::AC1024;
     constexpr std::uint32_t objectHandle = 0xA100u;

@@ -251,14 +251,14 @@ void LocalDwgInterface::addBackground(const DRW_Background& data)  {
             readSolidBackgroundSeen_ = data.parentHandle == 0xA601u
                 && data.m_kind == DRW_Background::Solid
                 && data.m_classVersion == 1
-                && data.m_solidColor == 0x010203;
+                && data.m_solidColor == static_cast<int>(0xC2010203u);
         if (data.handle == 0xE100u)
             readGradientBackgroundSeen_ = data.parentHandle == 0xA601u
                 && data.m_kind == DRW_Background::Gradient
                 && data.m_classVersion == 1
-                && data.m_colorTop == 0x101112
-                && data.m_colorMiddle == 0x202122
-                && data.m_colorBottom == 0x303132
+                && data.m_colorTop == static_cast<int>(0xC2101112u)
+                && data.m_colorMiddle == static_cast<int>(0xC2202122u)
+                && data.m_colorBottom == static_cast<int>(0xC2303132u)
                 && data.m_horizon == 0.1
                 && data.m_height == 0.2
                 && data.m_rotation == 0.3;
@@ -266,8 +266,12 @@ void LocalDwgInterface::addBackground(const DRW_Background& data)  {
             readGroundPlaneBackgroundSeen_ = data.parentHandle == 0xA601u
                 && data.m_kind == DRW_Background::GroundPlane
                 && data.m_classVersion == 1
-                && data.m_colorSkyZenith == 0x404142
-                && data.m_colorFar == 0x909192;
+                && data.m_colorSkyZenith == static_cast<int>(0xC2404142u)
+                && data.m_colorSkyHorizon == static_cast<int>(0xC2505152u)
+                && data.m_colorUndergroundHorizon == static_cast<int>(0xC2606162u)
+                && data.m_colorUndergroundAzimuth == static_cast<int>(0xC2707172u)
+                && data.m_colorNear == static_cast<int>(0xC2808182u)
+                && data.m_colorFar == static_cast<int>(0xC2909192u);
         if (data.handle == 0xE300u)
             readImageBackgroundSeen_ = data.parentHandle == 0xA601u
                 && data.m_kind == DRW_Background::Image
