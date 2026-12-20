@@ -87,13 +87,7 @@ bool decodeEval(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& raw, dxfRe
         && integerGroup(body[3], 99, minor)
         && nodeId >= 0 && major == 33 && minor == 29;
     if (completeBody) {
-        data.m_nodeId = static_cast<std::uint32_t>(nodeId);
-        data.m_major = static_cast<std::uint32_t>(major);
-        data.m_minor = static_cast<std::uint32_t>(minor);
-        data.m_parentId =
-            std::numeric_limits<std::uint32_t>::max();
-        data.m_valueCode = -9999;
-        data.m_evalExprParsed = true;
+        publishDynamicEval(data, nodeId, major, minor);
     }
     data.m_bodyFullyDecoded = completeBody;
     return true;
@@ -290,20 +284,10 @@ bool decodeBasePoint(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& raw, 
                 reader->retainedByteBudget(), std::strlen(name)))
             return false;
         try {
-            data.m_nodeId = static_cast<std::uint32_t>(nodeId);
-            data.m_major = static_cast<std::uint32_t>(evalMajor);
-            data.m_minor = static_cast<std::uint32_t>(evalMinor);
-            data.m_parentId =
-                std::numeric_limits<std::uint32_t>::max();
-            data.m_valueCode = -9999;
-            data.m_evalExprParsed = true;
+            publishDynamicEval(data, nodeId, evalMajor, evalMinor);
             data.m_elementParsed = true;
             data.m_elementName = name;
-            data.m_elementMajor =
-                static_cast<std::uint32_t>(elementMajor);
-            data.m_elementMinor =
-                static_cast<std::uint32_t>(elementMinor);
-            data.m_eed1071 = eed1071;
+            publishDynamicElementFields(data, elementMajor, elementMinor, eed1071);
             data.m_showProperties = showProperties != 0;
             data.m_chainActions = chainActions != 0;
             data.m_defPoint = DRW_Coord(
@@ -725,21 +709,11 @@ bool decodeTwoPoint(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& raw, d
                 if (!data.addExtData(std::move(value)))
                     return false;
             }
-            data.m_nodeId = static_cast<std::uint32_t>(prefix.nodeId);
-            data.m_major = static_cast<std::uint32_t>(prefix.evalMajor);
-            data.m_minor = static_cast<std::uint32_t>(prefix.evalMinor);
-            data.m_parentId =
-                std::numeric_limits<std::uint32_t>::max();
-            data.m_valueCode = -9999;
-            data.m_evalExprParsed = true;
+            publishDynamicEval(data, prefix.nodeId, prefix.evalMajor, prefix.evalMinor);
             data.m_elementParsed = true;
             data.m_elementName.assign(
                 prefix.elementName.data(), prefix.elementName.size());
-            data.m_elementMajor =
-                static_cast<std::uint32_t>(prefix.elementMajor);
-            data.m_elementMinor =
-                static_cast<std::uint32_t>(prefix.elementMinor);
-            data.m_eed1071 = prefix.eed1071;
+            publishDynamicElementFields(data, prefix.elementMajor, prefix.elementMinor, prefix.eed1071);
             data.m_showProperties = prefix.showProperties != 0;
             data.m_chainActions = prefix.chainActions != 0;
             data.m_firstPoint = DRW_Coord(
@@ -864,20 +838,10 @@ bool decodeAlignment(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& raw, 
             }
         }
         try {
-            data.m_nodeId = static_cast<std::uint32_t>(prefix.nodeId);
-            data.m_major = static_cast<std::uint32_t>(prefix.evalMajor);
-            data.m_minor = static_cast<std::uint32_t>(prefix.evalMinor);
-            data.m_parentId =
-                std::numeric_limits<std::uint32_t>::max();
-            data.m_valueCode = -9999;
-            data.m_evalExprParsed = true;
+            publishDynamicEval(data, prefix.nodeId, prefix.evalMajor, prefix.evalMinor);
             data.m_elementParsed = true;
             data.m_elementName = name;
-            data.m_elementMajor =
-                static_cast<std::uint32_t>(prefix.elementMajor);
-            data.m_elementMinor =
-                static_cast<std::uint32_t>(prefix.elementMinor);
-            data.m_eed1071 = prefix.eed1071;
+            publishDynamicElementFields(data, prefix.elementMajor, prefix.elementMinor, prefix.eed1071);
             data.m_showProperties = prefix.showProperties != 0;
             data.m_chainActions = prefix.chainActions != 0;
             data.m_firstPoint = DRW_Coord(

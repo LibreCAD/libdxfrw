@@ -45,6 +45,26 @@ inline bool markerGroup(const DRW_Variant* group, std::string_view marker) {
     return stringGroup(group, 100) && std::string_view(group->c_str()) == marker;
 }
 
+// Publish the common DXF evaluation expression and element fields only after
+// the caller has validated the body and acquired any retained-byte lease.
+inline void publishDynamicEval(DRW_DynamicBlockObject& data, std::int32_t node,
+                               std::int32_t major, std::int32_t minor) {
+    data.m_nodeId = static_cast<std::uint32_t>(node);
+    data.m_major = static_cast<std::uint32_t>(major);
+    data.m_minor = static_cast<std::uint32_t>(minor);
+    data.m_parentId = std::numeric_limits<std::uint32_t>::max();
+    data.m_valueCode = -9999;
+    data.m_evalExprParsed = true;
+}
+
+inline void publishDynamicElementFields(DRW_DynamicBlockObject& data,
+                                        std::int32_t major, std::int32_t minor,
+                                        std::int32_t eed1071) {
+    data.m_elementMajor = static_cast<std::uint32_t>(major);
+    data.m_elementMinor = static_cast<std::uint32_t>(minor);
+    data.m_eed1071 = eed1071;
+}
+
 // A failed read consumes the same group as the individual body parsers.
 struct DynamicBlockGroups {
     const DRW_RawDxfObject& raw;

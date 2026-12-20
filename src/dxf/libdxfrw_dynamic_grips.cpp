@@ -219,20 +219,10 @@ bool decodeVisibilityGrip(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& 
                 elementNameValue.size()))
             return false;
         try {
-            data.m_nodeId = static_cast<std::uint32_t>(nodeId);
-            data.m_major = static_cast<std::uint32_t>(evalMajor);
-            data.m_minor = static_cast<std::uint32_t>(evalMinor);
-            data.m_parentId =
-                std::numeric_limits<std::uint32_t>::max();
-            data.m_valueCode = -9999;
-            data.m_evalExprParsed = true;
+            publishDynamicEval(data, nodeId, evalMajor, evalMinor);
             data.m_elementName.assign(
                 elementNameValue.data(), elementNameValue.size());
-            data.m_elementMajor =
-                static_cast<std::uint32_t>(elementMajor);
-            data.m_elementMinor =
-                static_cast<std::uint32_t>(elementMinor);
-            data.m_eed1071 = eed1071;
+            publishDynamicElementFields(data, elementMajor, elementMinor, eed1071);
             data.m_gripValue91 = grip91;
             data.m_gripValue92 = grip92;
             data.m_gripLocation = DRW_Coord(
@@ -347,22 +337,12 @@ bool decodeGrip(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& raw, dxfRe
                 reader->retainedByteBudget(), std::strlen(name)))
             return false;
         try {
-            data.m_nodeId = static_cast<std::uint32_t>(nodeId);
-            data.m_major = static_cast<std::uint32_t>(evalMajor);
-            data.m_minor = static_cast<std::uint32_t>(evalMinor);
             // EvalExpr.parentId has no DXF group in this admitted
             // profile. Match LibreDWG's DXF-import default (-1)
             // instead of the unrelated null-handle value (0).
-            data.m_parentId =
-                std::numeric_limits<std::uint32_t>::max();
-            data.m_valueCode = -9999;
-            data.m_evalExprParsed = true;
+            publishDynamicEval(data, nodeId, evalMajor, evalMinor);
             data.m_elementName = name;
-            data.m_elementMajor =
-                static_cast<std::uint32_t>(elementMajor);
-            data.m_elementMinor =
-                static_cast<std::uint32_t>(elementMinor);
-            data.m_eed1071 = eed1071;
+            publishDynamicElementFields(data, elementMajor, elementMinor, eed1071);
             data.m_elementParsed = true;
             data.m_gripValue91 = grip91;
             data.m_gripValue92 = grip92;
@@ -730,22 +710,12 @@ bool decodeVisibilityParameter(DRW_DynamicBlockObject& data, const DRW_RawDxfObj
                 reader->retainedByteBudget(), typedStringBytes))
             return false;
         try {
-            data.m_nodeId = static_cast<std::uint32_t>(nodeId);
-            data.m_major = static_cast<std::uint32_t>(evalMajor);
-            data.m_minor = static_cast<std::uint32_t>(evalMinor);
             // EvalExpr.parentId has no DXF group in this admitted
             // profile. Match LibreDWG's DXF-import default (-1)
             // instead of the unrelated null-handle value (0).
-            data.m_parentId =
-                std::numeric_limits<std::uint32_t>::max();
-            data.m_valueCode = -9999;
-            data.m_evalExprParsed = true;
+            publishDynamicEval(data, nodeId, evalMajor, evalMinor);
             data.m_elementName = std::move(elementName);
-            data.m_elementMajor =
-                static_cast<std::uint32_t>(elementMajor);
-            data.m_elementMinor =
-                static_cast<std::uint32_t>(elementMinor);
-            data.m_eed1071 = eed1071;
+            publishDynamicElementFields(data, elementMajor, elementMinor, eed1071);
             data.m_elementParsed = true;
             data.m_showProperties = showProperties != 0;
             data.m_chainActions = chainActions != 0;

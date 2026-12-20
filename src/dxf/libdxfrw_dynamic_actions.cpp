@@ -20,20 +20,10 @@ struct ActionPrefix {
 // Publish only inside the caller's allocation guard and field checkpoint.
 void publishActionPrefix(DRW_DynamicBlockObject& data, ActionPrefix& prefix,
                          std::string_view name) {
-    data.m_nodeId = static_cast<std::uint32_t>(prefix.nodeId);
-    data.m_major = static_cast<std::uint32_t>(prefix.evalMajor);
-    data.m_minor = static_cast<std::uint32_t>(prefix.evalMinor);
-    data.m_parentId =
-        std::numeric_limits<std::uint32_t>::max();
-    data.m_valueCode = -9999;
-    data.m_evalExprParsed = true;
+    publishDynamicEval(data, prefix.nodeId, prefix.evalMajor, prefix.evalMinor);
     data.m_elementParsed = true;
     data.m_elementName.assign(name.data(), name.size());
-    data.m_elementMajor =
-        static_cast<std::uint32_t>(prefix.elementMajor);
-    data.m_elementMinor =
-        static_cast<std::uint32_t>(prefix.elementMinor);
-    data.m_eed1071 = prefix.eed1071;
+    publishDynamicElementFields(data, prefix.elementMajor, prefix.elementMinor, prefix.eed1071);
     data.m_actionCount = prefix.actionCount;
     data.m_actionIndexes = std::move(prefix.actionIndexes);
     data.m_dependencyCount = prefix.dependencyCount;
