@@ -712,6 +712,15 @@ void LocalDwgInterface::writeMaterialAndIndexObjects(DRW_Dictionary& dictionary)
             && writer_->writeVisualStyle(&visualStyle)
             && visualStyle.handle != 0;
 
+        const auto writeRender = [this](DRW_RenderSettings& object, std::uint32_t handle) {
+            DRW::DwgObjectFrameReceipt frame;
+            return writer_->writeRenderSettings(&object) && object.handle == handle
+                && writer_->getLastDwgObjectFrame(frame) && frame.objectHandle == handle
+                && frame.occurrences.size() == 3u && frame.occurrences[1].token.code == 4u
+                && frame.occurrences[1].token.reference == object.parentHandle
+                && frame.occurrences[2].token.code == 3u && frame.occurrences[2].token.reference == 0u;
+        };
+
         DRW_RenderSettings renderSettings;
         renderSettings.handle = 0xC100u;
         renderSettings.parentHandle = dictionary.handle;
@@ -723,8 +732,7 @@ void LocalDwgInterface::writeMaterialAndIndexObjects(DRW_Dictionary& dictionary)
         renderSettings.m_bools = {true, false, true, false};
         renderSettings.m_description = "LOCAL_RENDER_DESC";
         wroteRenderSettings_ = registeredRenderSettings_
-            && writer_->writeRenderSettings(&renderSettings)
-            && renderSettings.handle != 0;
+            && writeRender(renderSettings, 0xC100u);
 
         DRW_RenderSettings renderEnvironment;
         renderEnvironment.handle = 0xC200u;
@@ -737,8 +745,7 @@ void LocalDwgInterface::writeMaterialAndIndexObjects(DRW_Dictionary& dictionary)
         renderEnvironment.m_bytes = {10, 20, 30};
         renderEnvironment.m_doubles = {0.1, 0.9, 2.0, 3.0};
         wroteRenderEnvironment_ = registeredRenderEnvironment_
-            && writer_->writeRenderSettings(&renderEnvironment)
-            && renderEnvironment.handle != 0;
+            && writeRender(renderEnvironment, 0xC200u);
 
         DRW_RenderSettings renderGlobal;
         renderGlobal.handle = 0xC300u;
@@ -749,8 +756,7 @@ void LocalDwgInterface::writeMaterialAndIndexObjects(DRW_Dictionary& dictionary)
         renderGlobal.m_strings = {"LOCAL_RENDER_GLOBAL"};
         renderGlobal.m_longs = {1, 7, 8};
         wroteRenderGlobal_ = registeredRenderGlobal_
-            && writer_->writeRenderSettings(&renderGlobal)
-            && renderGlobal.handle != 0;
+            && writeRender(renderGlobal, 0xC300u);
 
         DRW_RenderSettings renderEntry;
         renderEntry.handle = 0xC400u;
@@ -763,8 +769,7 @@ void LocalDwgInterface::writeMaterialAndIndexObjects(DRW_Dictionary& dictionary)
         renderEntry.m_shorts = {1, 2, 3, 4, 5, 6};
         renderEntry.m_doubles = {1.5};
         wroteRenderEntry_ = registeredRenderEntry_
-            && writer_->writeRenderSettings(&renderEntry)
-            && renderEntry.handle != 0;
+            && writeRender(renderEntry, 0xC400u);
 
         DRW_RenderSettings renderRapid;
         renderRapid.handle = 0xC600u;
@@ -783,13 +788,8 @@ void LocalDwgInterface::writeMaterialAndIndexObjects(DRW_Dictionary& dictionary)
         renderRapid.m_hasPredefined = true;
         const bool rejectedTrue = !writer_->writeRenderSettings(&renderRapid);
         renderRapid.m_longs[2] = 3;
-        DRW::DwgObjectFrameReceipt rapidFrame;
         wroteRenderRapid_ = registeredRenderRapid_ && rejectedFalse && rejectedTrue
-            && writer_->writeRenderSettings(&renderRapid)
-            && writer_->getLastDwgObjectFrame(rapidFrame)
-            && rapidFrame.objectHandle == 0xC600u && rapidFrame.occurrences.size() == 3u
-            && rapidFrame.occurrences.back().token.code == 3u
-            && rapidFrame.occurrences.back().token.reference == 0u;
+            && writeRender(renderRapid, 0xC600u);
 
         DRW_RenderSettings renderMental;
         renderMental.handle = 0xC700u;
@@ -809,8 +809,7 @@ void LocalDwgInterface::writeMaterialAndIndexObjects(DRW_Dictionary& dictionary)
         renderMental.m_hasPredefined = expectedVersion_ >= DRW::AC1032;
         renderMental.m_hasPredefinedPresent = expectedVersion_ >= DRW::AC1032;
         wroteRenderMental_ = registeredRenderMental_
-            && writer_->writeRenderSettings(&renderMental)
-            && renderMental.handle != 0;
+            && writeRender(renderMental, 0xC700u);
 
         DRW_Material material;
         material.handle = 0xC800u;

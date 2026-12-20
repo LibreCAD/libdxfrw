@@ -1079,11 +1079,6 @@ bool dwgWriter15::writeRenderSettings(const DRW_RenderSettings& settings) {
     dwgBufferW& body = beginObject(object.handle);
     dwgBufferW *sb = nullptr;
     dwgBufferW *hb = nullptr;
-    // When the R2004+ missing flag is clear, RENDERENTRY and RapidRT
-    // retain the hard-owner slot even when its target is null (ODA §20.1).
-    const bool typedNullXdict = m_version == DRW::AC1015
-        || object.m_kind == DRW_RenderSettings::Entry
-        || object.m_kind == DRW_RenderSettings::RapidRT;
     if (!emitRecordPreamble(
             body, m_version,
             typedDwgClassNum(className, recordName, fallbackClassNum),
@@ -1091,8 +1086,7 @@ bool dwgWriter15::writeRenderSettings(const DRW_RenderSettings& settings) {
             object.reactorCount(), object.extensionDictionaryFlag(),
             object.hasDataStorageBinaryData(), &object.extData, &appIdRefs,
             &layerRefs, fileCodePageId())
-        || !drw_detail::encodeRenderSettings(object, m_version, &body, sb, hb,
-                                            typedNullXdict)) {
+        || !drw_detail::encodeRenderSettings(object, m_version, &body, sb, hb, true)) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
