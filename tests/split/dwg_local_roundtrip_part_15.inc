@@ -868,7 +868,7 @@ bool independentLayoutDictionaryEntriesMatch(
          : receipt.occurrences) {
         if (occurrence.objectHandle != probe.dictionaryHandle)
             return fail("non-dictionary handle occurrence");
-        if (version == DRW::AC1015 && occurrence.token.reference == 0u) {
+        if (occurrence.token.reference == 0u) {
             if (occurrence.token.code != DRW::DwgHardOwnership || parentCount != 1u
                 || !observedChildren.empty()
                 || !independentSerializedHandleOccurrenceMatches(
@@ -878,8 +878,7 @@ bool independentLayoutDictionaryEntriesMatch(
             continue;
         }
         if (occurrence.token.code == DRW::DwgNullReference
-            && (occurrence.token.reference == 0u
-                || occurrence.token.reference == probe.dictionaryHandle))
+            && occurrence.token.reference == probe.dictionaryHandle)
             continue;
         if (occurrence.token.reference
             == DRW::DwgNamedObjectsDictionaryHandle) {
@@ -909,7 +908,7 @@ bool independentLayoutDictionaryEntriesMatch(
     expectedChildren.reserve(expectedEntries.size());
     for (const auto& entry : expectedEntries)
         expectedChildren.push_back(entry.second);
-    if (parentCount != 1u || extensionCount != (version == DRW::AC1015 ? 1u : 0u)
+    if (parentCount != 1u || extensionCount != 1u
         || observedChildren != expectedChildren)
         return fail("parent/child membership order");
     return true;
