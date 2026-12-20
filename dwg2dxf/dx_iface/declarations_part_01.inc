@@ -1581,12 +1581,11 @@
     AerialDwgByBlockMaterialSource m_dwgAerialByBlockMaterial;
     AerialDwgByBlockMaterialSource m_dwgAerialByLayerMaterial;
     bool m_dwgAerialByBlockMaterialInspected{false};
-    void retainAerialDwgGlobalMaterialEedPublication(
+    void retainAerialDwgMaterialEedPublication(
         const DRW_DwgFramePublication&) noexcept;
-    void retainAerialDwgOtherMaterialEedPublication(
-        const DRW_DwgFramePublication&) noexcept;
-    void finishAerialDwgGlobalMaterialEedSource() noexcept;
-    void finishAerialDwgOtherMaterialEedSources() noexcept;
+    void finishAerialDwgMaterialEedSources() noexcept;
+    bool hasAerialMaterialEedSnapshot(
+        const dx_data&, const AerialDwgMaterialEedSource&) const noexcept;
     void finishMechanicalBasicMaterialSources() noexcept;
     bool hasQualifiedMechanicalBasicMaterialSource(
         const dx_data&, std::uint32_t handle) const noexcept;

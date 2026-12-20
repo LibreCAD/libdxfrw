@@ -631,8 +631,7 @@ void dx_iface::addDwgFramePublication(const DRW_DwgFramePublication& data) {
             bound ? m_classEvidenceReadAttempt : 0u);
     }
     retainAerialMaterialAppIdPublication(data);
-    retainAerialDwgGlobalMaterialEedPublication(data);
-    retainAerialDwgOtherMaterialEedPublication(data);
+    retainAerialDwgMaterialEedPublication(data);
     retainAerialDwgMLeaderPublication(data);
     retainAerialDwgTableStylePublication(data);
     retainAerialDwgVisualStylePublication(data);

@@ -1620,8 +1620,7 @@ bool dx_iface::fileImport(const std::string& fileI, dx_data *fData, bool debug,
             finishAerialDwgTableStyleSource();
             finishAerialDwgVisualStyleSource();
             finishAerialDwgByBlockMaterialSource();
-            finishAerialDwgGlobalMaterialEedSource();
-            finishAerialDwgOtherMaterialEedSources();
+            finishAerialDwgMaterialEedSources();
             finishMechanicalBasicMaterialSources();
         }
         if (!success) {

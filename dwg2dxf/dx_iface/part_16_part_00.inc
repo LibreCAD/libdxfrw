@@ -894,9 +894,13 @@ bool dx_iface::hasUnchangedDxfMaterialSources() const noexcept {
     } catch (...) { return false; }
 }
 
-void dx_iface::retainAerialDwgGlobalMaterialEedPublication(
+void dx_iface::retainAerialDwgMaterialEedPublication(
         const DRW_DwgFramePublication& event) noexcept {
-    if (event.m_version != DRW::AC1024 || event.m_handle != 0x98u
+    if (event.m_version != DRW::AC1024)
+        return;
+    const bool global = event.m_handle == dx_ac1024_material_eed_wire::profiles.front().handle;
+    const auto index = global ? 0u : dx_ac1024_material_eed_wire::otherProfileIndex(event.m_handle);
+    if ((!global && index >= m_dwgAerialOtherMaterialEed.size())
         || (event.m_recordName != "MATERIAL"
             && event.m_className != "AcDbMaterial")
         || typeid(*this) != typeid(dx_iface) || cData == nullptr
@@ -906,7 +910,7 @@ void dx_iface::retainAerialDwgGlobalMaterialEedPublication(
         || cData->m_classEvidenceAttempt != m_classEvidenceReadAttempt
         || cData->m_classEvidenceGeneration != cData->importGeneration)
         return;
-    auto& proof = m_dwgAerialGlobalMaterialEed;
+    auto& proof = global ? m_dwgAerialGlobalMaterialEed : m_dwgAerialOtherMaterialEed[index];
     if (proof.frame.generation != 0u || proof.captureFailed) {
         proof = {};
         proof.captureFailed = true;
@@ -939,113 +943,36 @@ void dx_iface::retainAerialDwgGlobalMaterialEedPublication(
     }
 }
 
-void dx_iface::finishAerialDwgGlobalMaterialEedSource() noexcept {
-    auto& proof = m_dwgAerialGlobalMaterialEed;
-    if (cData == nullptr || typeid(*this) != typeid(dx_iface)
-        || proof.captureFailed || proof.owner != cData
-        || proof.frame.generation != cData->importGeneration
-        || proof.frame.attempt == 0u
-        || proof.frame.attempt != aerialMaterialAppIdClassAttempt())
-        return;
-    try {
-        const auto* material = uniqueDwgSourceRecord(cData->materials, 0x98u);
-        if (material == nullptr)
-            return;
-        const auto* raw = boundAc1024DwgClassObject(
-            *cData, 0x98u, proof.frame, nullptr);
-        const auto appIdSource = [this](std::uint32_t handle,
-                                        std::string_view name) noexcept {
-            return hasQualifiedDwgStandardAppIdSource(handle, name);
-        };
-        if (raw == nullptr
-            || (!dx_ac1024_material_eed_wire::observeGlobal(
-                    *raw, *material, appIdSource)
-                && !dx_ac1024_material_eed_wire::observeMechanicalGlobal(
-                    *raw, *material, appIdSource)))
-            return;
-        proof.material = *material;
-        proof.body = raw->m_rawBytes;
-    } catch (...) {
-        proof.material.reset();
-        proof.body.clear();
-        proof.captureFailed = true;
-    }
-}
-
-void dx_iface::retainAerialDwgOtherMaterialEedPublication(
-        const DRW_DwgFramePublication& event) noexcept {
-    if (event.m_version != DRW::AC1024
-        || dx_ac1024_material_eed_wire::otherProfileIndex(event.m_handle)
-            >= m_dwgAerialOtherMaterialEed.size()
-        || (event.m_recordName != "MATERIAL"
-            && event.m_className != "AcDbMaterial")
-        || typeid(*this) != typeid(dx_iface) || cData == nullptr
-        || m_classEvidenceReadData != cData
-        || m_classEvidenceReadAttempt == 0u
-        || cData->m_classEvidenceOwner != this
-        || cData->m_classEvidenceAttempt != m_classEvidenceReadAttempt
-        || cData->m_classEvidenceGeneration != cData->importGeneration)
-        return;
-    const auto index = dx_ac1024_material_eed_wire::otherProfileIndex(
-        event.m_handle);
-    auto& proof = m_dwgAerialOtherMaterialEed[index];
-    if (proof.frame.generation != 0u || proof.captureFailed) {
-        proof = {};
-        proof.captureFailed = true;
-        return;
-    }
-    const bool valid = event.m_hasSourceLocation
-        && (event.m_sourceOffsetSpace == DRW_DwgFrameOffsetSpace::PhysicalFile
-            || event.m_sourceOffsetSpace
-                == DRW_DwgFrameOffsetSpace::DecodedBuffer)
-        && event.m_recordName == "MATERIAL"
-        && event.m_className == "AcDbMaterial"
-        && event.m_encodedType == 505 && event.m_resolvedType == 505
-        && !event.m_isEntity && event.m_isCustomClass
-        && event.m_carrier
-            == DRW_DwgFramePublication::Carrier::TypedAndRaw
-        && event.m_classStreamOrdinal.has_value()
-        && event.m_controlHandles.empty();
-    if (!valid) {
-        proof.captureFailed = true;
-        return;
-    }
-    try {
-        proof.owner = cData;
-        proof.frame.publication = event;
-        proof.frame.generation = cData->importGeneration;
-        proof.frame.attempt = m_classEvidenceReadAttempt;
-    } catch (...) {
-        proof = {};
-        proof.captureFailed = true;
-    }
-}
-
-void dx_iface::finishAerialDwgOtherMaterialEedSources() noexcept {
+void dx_iface::finishAerialDwgMaterialEedSources() noexcept {
     if (cData == nullptr || typeid(*this) != typeid(dx_iface))
         return;
-    for (std::size_t index = 0u;
-         index < m_dwgAerialOtherMaterialEed.size(); ++index) {
-        auto& proof = m_dwgAerialOtherMaterialEed[index];
-        const auto& profile = dx_ac1024_material_eed_wire::profiles[index + 1u];
+    const auto& profiles = dx_ac1024_material_eed_wire::profiles;
+    static_assert(std::tuple_size<decltype(m_dwgAerialOtherMaterialEed)>::value + 1u
+                  == dx_ac1024_material_eed_wire::profiles.size());
+    const auto appIdSource = [this](std::uint32_t handle, std::string_view name) noexcept {
+        return hasQualifiedDwgStandardAppIdSource(handle, name);
+    };
+    for (std::size_t i = 0u; i < profiles.size(); ++i) {
+        const bool global = i == 0u;
+        auto& proof = global ? m_dwgAerialGlobalMaterialEed : m_dwgAerialOtherMaterialEed[i - 1u];
         if (proof.captureFailed || proof.owner != cData
             || proof.frame.generation != cData->importGeneration
             || proof.frame.attempt == 0u
             || proof.frame.attempt != aerialMaterialAppIdClassAttempt())
             continue;
         try {
-            const auto* material = uniqueDwgSourceRecord(
-                cData->materials, profile.handle);
-            const auto* raw = material == nullptr ? nullptr
-                : boundAc1024DwgClassObject(
-                    *cData, profile.handle, proof.frame, nullptr);
-            if (material == nullptr || raw == nullptr
-                || !dx_ac1024_material_eed_wire::observeOther(
-                    *raw, *material,
-                    [this](std::uint32_t handle,
-                           std::string_view name) noexcept {
-                        return hasQualifiedDwgStandardAppIdSource(handle, name);
-                    }))
+            const auto handle = profiles[i].handle;
+            const auto* material = uniqueDwgSourceRecord(cData->materials, handle);
+            if (material == nullptr)
+                continue;
+            const auto* raw = boundAc1024DwgClassObject(*cData, handle, proof.frame, nullptr);
+            if (raw == nullptr)
+                continue;
+            const bool observed = global
+                ? dx_ac1024_material_eed_wire::observeGlobal(*raw, *material, appIdSource)
+                    || dx_ac1024_material_eed_wire::observeMechanicalGlobal(*raw, *material, appIdSource)
+                : dx_ac1024_material_eed_wire::observeOther(*raw, *material, appIdSource);
+            if (!observed)
                 continue;
             proof.material = *material;
             proof.body = raw->m_rawBytes;
@@ -1057,19 +984,20 @@ void dx_iface::finishAerialDwgOtherMaterialEedSources() noexcept {
     }
 }
 
+bool dx_iface::hasAerialMaterialEedSnapshot(
+        const dx_data& data, const AerialDwgMaterialEedSource& proof) const noexcept {
+    return &data == cData && typeid(*this) == typeid(dx_iface)
+        && !proof.captureFailed && proof.owner == &data
+        && data.sourceFormat == dx_source_format::DWG && data.sourceVersion == DRW::AC1024
+        && data.importGeneration != 0u && proof.frame.generation == data.importGeneration
+        && proof.frame.attempt != 0u && proof.frame.attempt == aerialMaterialAppIdClassAttempt()
+        && proof.material && !proof.body.empty() && hasQualifiedAerialMaterialAppIdSource();
+}
+
 bool dx_iface::hasQualifiedAc1024AerialGlobalMaterialEed(
         const dx_data& data) const noexcept {
     const auto& proof = m_dwgAerialGlobalMaterialEed;
-    if (&data != cData || typeid(*this) != typeid(dx_iface)
-        || proof.captureFailed || proof.owner != &data
-        || data.sourceFormat != dx_source_format::DWG
-        || data.sourceVersion != DRW::AC1024
-        || data.importGeneration == 0u
-        || proof.frame.generation != data.importGeneration
-        || proof.frame.attempt == 0u
-        || proof.frame.attempt != aerialMaterialAppIdClassAttempt()
-        || !proof.material || proof.body.empty()
-        || !hasQualifiedAerialMaterialAppIdSource())
+    if (!hasAerialMaterialEedSnapshot(data, proof))
         return false;
     try {
         const auto* root = uniqueDwgSourceRecord(data.dictionaries, 0x72u);
@@ -1278,16 +1206,7 @@ bool dx_iface::hasQualifiedAc1024AerialOtherMaterialEed(
     if (index >= m_dwgAerialOtherMaterialEed.size())
         return false;
     const auto& proof = m_dwgAerialOtherMaterialEed[index];
-    if (&data != cData || typeid(*this) != typeid(dx_iface)
-        || proof.captureFailed || proof.owner != &data
-        || data.sourceFormat != dx_source_format::DWG
-        || data.sourceVersion != DRW::AC1024
-        || data.importGeneration == 0u
-        || proof.frame.generation != data.importGeneration
-        || proof.frame.attempt == 0u
-        || proof.frame.attempt != aerialMaterialAppIdClassAttempt()
-        || !proof.material || proof.body.empty()
-        || !hasQualifiedAerialMaterialAppIdSource())
+    if (!hasAerialMaterialEedSnapshot(data, proof))
         return false;
     try {
         const auto* material = uniqueDwgSourceRecord(data.materials, handle);
