@@ -767,124 +767,8 @@ bool DRW_Surface::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t b
     // payload. Keep it opaque, matching the cross-project reader contract;
     // interpreting its bytes as subtype fields can fabricate counts and make
     // a valid surface fail while reading a nonexistent handle tail.
-    if (bodyEndBit > bodyStartBit && !hasDsData) {
-        SurfaceDwgPayloadInfo payload;
-        if (readSurfaceDwgPayload(
-                rawAcisData, bodyEndBit - bodyStartBit, version, eType,
-                surfaceHasModelerFormatVersion(eType),
-                surfaceModelerFormatVersionLimit(eType), payload)) {
-            acisEmpty = payload.acisEmpty;
-            acisVersion = payload.acisVersion;
-            modelerFormatVersion = payload.modelerFormatVersion;
-            uIsolines = payload.uIsolines;
-            vIsolines = payload.vIsolines;
-            if (payload.extrudedFieldsValid
-                && eType == DRW::EXTRUDEDSURFACE) {
-                auto *extruded = static_cast<DRW_ExtrudedSurface *>(this);
-                extruded->sweepVector = payload.extrudedSweepVector;
-                extruded->extrudedTransform = payload.extrudedTransform;
-                extruded->sweepEntityTransform =
-                    payload.extrudedSweepEntityTransform;
-                extruded->pathEntityTransform =
-                    payload.extrudedPathEntityTransform;
-                extruded->draftAngle = payload.extrudedDraftAngle;
-                extruded->draftStartDistance =
-                    payload.extrudedDraftStartDistance;
-                extruded->draftEndDistance = payload.extrudedDraftEndDistance;
-                extruded->twistAngle = payload.extrudedTwistAngle;
-                extruded->scaleFactor = payload.extrudedScaleFactor;
-                extruded->alignAngle = payload.extrudedAlignAngle;
-                extruded->solid = payload.extrudedSolid;
-                extruded->sweepAlignmentFlags =
-                    payload.extrudedSweepAlignmentFlags;
-                extruded->pathFlags = payload.extrudedPathFlags;
-                extruded->alignStart = payload.extrudedAlignStart;
-                extruded->bank = payload.extrudedBank;
-                extruded->basePointSet = payload.extrudedBasePointSet;
-                extruded->sweepEntityTransformComputed =
-                    payload.extrudedSweepEntityTransformComputed;
-                extruded->pathEntityTransformComputed =
-                    payload.extrudedPathEntityTransformComputed;
-                extruded->referenceVector = payload.extrudedReferenceVector;
-            }
-            if (payload.sweptFieldsValid && eType == DRW::SWEPTSURFACE) {
-                auto *swept = static_cast<DRW_SweptSurface *>(this);
-                swept->classVersion = payload.sweptClassVersion;
-                swept->sweepEntityId = payload.sweptEntityId;
-                swept->sweepData = payload.sweptData;
-                swept->pathEntityId = payload.sweptPathEntityId;
-                swept->pathData = payload.sweptPathData;
-                swept->sweepEntityTransform = payload.sweptEntityTransform;
-                swept->pathEntityTransform = payload.sweptPathEntityTransform;
-                swept->draftAngle = payload.sweptDraftAngle;
-                swept->draftStartDistance = payload.sweptDraftStartDistance;
-                swept->draftEndDistance = payload.sweptDraftEndDistance;
-                swept->twistAngle = payload.sweptTwistAngle;
-                swept->scaleFactor = payload.sweptScaleFactor;
-                swept->alignAngle = payload.sweptAlignAngle;
-                swept->solid = payload.sweptSolid;
-                swept->sweepAlignmentFlags = payload.sweptAlignmentFlags;
-                swept->pathFlags = payload.sweptPathFlags;
-                swept->alignStart = payload.sweptAlignStart;
-                swept->bank = payload.sweptBank;
-                swept->basePointSet = payload.sweptBasePointSet;
-                swept->sweepEntityTransformComputed =
-                    payload.sweptEntityTransformComputed;
-                swept->pathEntityTransformComputed =
-                    payload.sweptPathEntityTransformComputed;
-                swept->referenceVector = payload.sweptReferenceVector;
-            }
-            if (payload.loftedFieldsValid && eType == DRW::LOFTEDSURFACE) {
-                auto *lofted = static_cast<DRW_LoftedSurface *>(this);
-                lofted->loftEntityTransform = payload.loftedEntityTransform;
-                lofted->planeNormalLoftingType =
-                    payload.loftedPlaneNormalLoftingType;
-                lofted->startDraftAngle = payload.loftedStartDraftAngle;
-                lofted->endDraftAngle = payload.loftedEndDraftAngle;
-                lofted->startDraftMagnitude =
-                    payload.loftedStartDraftMagnitude;
-                lofted->endDraftMagnitude = payload.loftedEndDraftMagnitude;
-                lofted->arcLengthParameterization =
-                    payload.loftedArcLengthParameterization;
-                lofted->noTwist = payload.loftedNoTwist;
-                lofted->alignDirection = payload.loftedAlignDirection;
-                lofted->simpleSurfaces = payload.loftedSimpleSurfaces;
-                lofted->closedSurfaces = payload.loftedClosedSurfaces;
-                lofted->solid = payload.loftedSolid;
-                lofted->ruledSurface = payload.loftedRuledSurface;
-                lofted->virtualGuide = payload.loftedVirtualGuide;
-                lofted->numCrossSections = payload.loftedNumCrossSections;
-                lofted->numGuideCurves = payload.loftedNumGuideCurves;
-            }
-            if (payload.nurbsFieldsValid && eType == DRW::NURBSURFACE) {
-                auto *nurbs = static_cast<DRW_NurbsSurface *>(this);
-                nurbs->short170 = payload.nurbsShort170;
-                nurbs->cvHullDisplay = payload.nurbsCvHullDisplay;
-                nurbs->uvec1 = payload.nurbsUvec1;
-                nurbs->vvec1 = payload.nurbsVvec1;
-                nurbs->uvec2 = payload.nurbsUvec2;
-                nurbs->vvec2 = payload.nurbsVvec2;
-            }
-            dwgPayloadDecoded = true;
-            if (payload.revolvedFieldsValid
-                && eType == DRW::REVOLVEDSURFACE) {
-                auto *revolved = static_cast<DRW_RevolvedSurface *>(this);
-                revolved->classId = payload.revolvedClassId;
-                revolved->id = payload.revolvedId;
-                revolved->axisPoint = payload.revolvedAxisPoint;
-                revolved->axisVector = payload.revolvedAxisVector;
-                revolved->revolveAngle = payload.revolvedAngle;
-                revolved->startAngle = payload.revolvedStartAngle;
-                revolved->transform = payload.revolvedTransform;
-                revolved->draftAngle = payload.revolvedDraftAngle;
-                revolved->draftStartDistance = payload.revolvedDraftStartDistance;
-                revolved->draftEndDistance = payload.revolvedDraftEndDistance;
-                revolved->twistAngle = payload.revolvedTwistAngle;
-                revolved->solid = payload.revolvedSolid;
-                revolved->closeToAxis = payload.revolvedCloseToAxis;
-            }
-        }
-    }
+    if (hasRawDwgBody && !hasDsData)
+        dwgPayloadDecoded = readSurfaceDwgPayload(*this, rawDwgBodyBitSize, version);
 
     // R13-R2004 keep the handle stream inline; seek to the documented body
     // boundary before the common handle parser. R2007+ performs that seek in
@@ -948,406 +832,280 @@ bool DRW_Surface::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t b
     return true;
 }
 
+namespace {
+bool surfaceTypeMatches(const DRW_Surface& entity) {
+    // Historical plane records may use the base class directly.
+    switch (entity.eType) {
+    case DRW::PLANESURFACE:
+        return typeid(entity) == typeid(DRW_Surface)
+            || dynamic_cast<const DRW_PlaneSurface*>(&entity) != nullptr;
+    case DRW::EXTRUDEDSURFACE:
+        return dynamic_cast<const DRW_ExtrudedSurface*>(&entity) != nullptr;
+    case DRW::REVOLVEDSURFACE:
+        return dynamic_cast<const DRW_RevolvedSurface*>(&entity) != nullptr;
+    case DRW::SWEPTSURFACE:
+        return dynamic_cast<const DRW_SweptSurface*>(&entity) != nullptr;
+    case DRW::LOFTEDSURFACE:
+        return dynamic_cast<const DRW_LoftedSurface*>(&entity) != nullptr;
+    case DRW::NURBSURFACE:
+        return dynamic_cast<const DRW_NurbsSurface*>(&entity) != nullptr;
+    default:
+        return false;
+    }
+}
+
+bool validSurfaceShort(int value) {
+    return value >= 0 && value <= std::numeric_limits<std::uint16_t>::max();
+}
+
+template<class Surface>
+bool validSweepOptions(const Surface& s) {
+    return std::isfinite(s.draftAngle)
+        && std::isfinite(s.draftStartDistance)
+        && std::isfinite(s.draftEndDistance)
+        && std::isfinite(s.twistAngle)
+        && std::isfinite(s.scaleFactor)
+        && std::isfinite(s.alignAngle)
+        && finiteSurfaceCoord(s.referenceVector)
+        && validSurfaceShort(s.sweepAlignmentFlags)
+        && validSurfaceShort(s.pathFlags)
+        && finiteSurfaceMatrix(s.sweepEntityTransform)
+        && finiteSurfaceMatrix(s.pathEntityTransform);
+}
+
+bool validTypedSurface(const DRW_Surface& entity, DRW::Version version) {
+    // DXF ACIS/SAB bytes cannot stand in for a bit-packed DWG modeler body.
+    if (!entity.acisEmpty && !entity.rawAcisData.empty())
+        return false;
+    if (surfaceHasModelerFormatVersion(entity.eType)
+        && (entity.modelerFormatVersion < 0
+            || entity.modelerFormatVersion > surfaceModelerFormatVersionLimit(entity.eType)))
+        return false;
+    if (!validSurfaceShort(entity.uIsolines) || !validSurfaceShort(entity.vIsolines))
+        return false;
+
+    switch (entity.eType) {
+    case DRW::EXTRUDEDSURFACE: {
+        const auto& s = static_cast<const DRW_ExtrudedSurface&>(entity);
+        return validSweepOptions(s) && finiteSurfaceCoord(s.sweepVector)
+            && finiteSurfaceMatrix(s.extrudedTransform);
+    }
+    case DRW::LOFTEDSURFACE: {
+        const auto *surface = static_cast<const DRW_LoftedSurface *>(&entity);
+        const auto validCount = [](std::int32_t count, std::size_t size) {
+            return count >= 0 && static_cast<std::size_t>(count) == size
+                && size <= DRW_LoftedSurface::kMaxReferenceTokenCount;
+        };
+        return std::isfinite(surface->startDraftAngle)
+            && std::isfinite(surface->endDraftAngle)
+            && std::isfinite(surface->startDraftMagnitude)
+            && std::isfinite(surface->endDraftMagnitude)
+            && validCount(surface->numCrossSections, surface->crossSectionHandles.size())
+            && validCount(surface->numGuideCurves, surface->guideCurveHandles.size())
+            && finiteSurfaceMatrix(surface->loftEntityTransform);
+    }
+    case DRW::REVOLVEDSURFACE: {
+        const auto *surface = static_cast<const DRW_RevolvedSurface *>(&entity);
+        return surface->classId <= std::numeric_limits<std::int32_t>::max()
+            && surface->id <= std::numeric_limits<std::int32_t>::max()
+            && finiteSurfaceCoord(surface->axisPoint)
+            && finiteSurfaceCoord(surface->axisVector)
+            && std::isfinite(surface->revolveAngle)
+            && std::isfinite(surface->startAngle)
+            && std::isfinite(surface->draftAngle)
+            && std::isfinite(surface->draftStartDistance)
+            && std::isfinite(surface->draftEndDistance)
+            && std::isfinite(surface->twistAngle)
+            && finiteSurfaceMatrix(surface->transform);
+    }
+    case DRW::SWEPTSURFACE: {
+        const auto *surface = static_cast<const DRW_SweptSurface *>(&entity);
+        return surface->classVersion <= 10
+            && surface->sweepEntityId
+                <= std::numeric_limits<std::int32_t>::max()
+            && surface->pathEntityId
+                <= std::numeric_limits<std::int32_t>::max()
+            && surface->sweepData.size()
+                <= DRW_SweptSurface::kMaxSweepDataSize
+            && surface->pathData.size()
+                <= DRW_SweptSurface::kMaxSweepDataSize
+            && validSweepOptions(*surface);
+    }
+    case DRW::NURBSURFACE: {
+        const auto& s = static_cast<const DRW_NurbsSurface&>(entity);
+        if (version < DRW::AC1027) {
+            // Older typed records carry only the common surface fields.
+            const auto empty = [](const DRW_Coord& v) {
+                return v.x == 0 && v.y == 0 && v.z == 0;
+            };
+            return !s.short170 && !s.cvHullDisplay && empty(s.uvec1)
+                && empty(s.vvec1) && empty(s.uvec2) && empty(s.vvec2);
+        }
+        return finiteSurfaceCoord(s.uvec1) && finiteSurfaceCoord(s.vvec1)
+            && finiteSurfaceCoord(s.uvec2) && finiteSurfaceCoord(s.vvec2);
+    }
+    case DRW::PLANESURFACE:
+        return true;
+    default:
+        return false;
+    }
+}
+
+template<class Surface>
+void putSweepOptions(dwgBufferW& body, const Surface& s) {
+    body.putBitDouble(s.draftAngle);
+    body.putBitDouble(s.draftStartDistance);
+    body.putBitDouble(s.draftEndDistance);
+    body.putBitDouble(s.twistAngle);
+    body.putBitDouble(s.scaleFactor);
+    body.putBitDouble(s.alignAngle);
+    for (double value : s.sweepEntityTransform)
+        body.putBitDouble(value);
+    for (double value : s.pathEntityTransform)
+        body.putBitDouble(value);
+    body.putBit(s.solid);
+    body.putBitShort(static_cast<std::uint16_t>(s.sweepAlignmentFlags));
+    body.putBitShort(static_cast<std::uint16_t>(s.pathFlags));
+    body.putBit(s.alignStart);
+    body.putBit(s.bank);
+    body.putBit(s.basePointSet);
+    body.putBit(s.sweepEntityTransformComputed);
+    body.putBit(s.pathEntityTransformComputed);
+    body.put3BitDouble(s.referenceVector);
+}
+
+// The typed path has passed validTypedSurface before the transaction begins.
+bool putTypedSurface(dwgBufferW& body, const DRW_Surface& entity, DRW::Version version) {
+    body.putBit(1); // Empty modeler body
+    if (surfaceHasModelerFormatVersion(entity.eType))
+        body.putBitShort(static_cast<std::uint16_t>(entity.modelerFormatVersion));
+    body.putBitShort(static_cast<std::uint16_t>(entity.uIsolines));
+    body.putBitShort(static_cast<std::uint16_t>(entity.vIsolines));
+
+    switch (entity.eType) {
+    case DRW::EXTRUDEDSURFACE: {
+        const auto& s = static_cast<const DRW_ExtrudedSurface&>(entity);
+        putSweepOptions(body, s);
+        body.put3BitDouble(s.sweepVector);
+        for (double value : s.extrudedTransform)
+            body.putBitDouble(value);
+        break;
+    }
+    case DRW::LOFTEDSURFACE: {
+        const auto& s = static_cast<const DRW_LoftedSurface&>(entity);
+        for (double value : s.loftEntityTransform)
+            body.putBitDouble(value);
+        body.putBitLong(s.planeNormalLoftingType);
+        body.putBitDouble(s.startDraftAngle);
+        body.putBitDouble(s.endDraftAngle);
+        body.putBitDouble(s.startDraftMagnitude);
+        body.putBitDouble(s.endDraftMagnitude);
+        body.putBit(s.arcLengthParameterization);
+        body.putBit(s.noTwist);
+        body.putBit(s.alignDirection);
+        body.putBit(s.simpleSurfaces);
+        body.putBit(s.closedSurfaces);
+        body.putBit(s.solid);
+        body.putBit(s.ruledSurface);
+        body.putBit(s.virtualGuide);
+        body.putBitShort(static_cast<std::uint16_t>(s.numCrossSections));
+        body.putBitShort(static_cast<std::uint16_t>(s.numGuideCurves));
+        break;
+    }
+    case DRW::REVOLVEDSURFACE: {
+        const auto& s = static_cast<const DRW_RevolvedSurface&>(entity);
+        body.putBitLong(static_cast<std::int32_t>(s.classId));
+        body.putBitLong(static_cast<std::int32_t>(s.id));
+        body.put3BitDouble(s.axisPoint);
+        body.put3BitDouble(s.axisVector);
+        body.putBitDouble(s.revolveAngle);
+        body.putBitDouble(s.startAngle);
+        for (double value : s.transform)
+            body.putBitDouble(value);
+        body.putBitDouble(s.draftAngle);
+        body.putBitDouble(s.draftStartDistance);
+        body.putBitDouble(s.draftEndDistance);
+        body.putBitDouble(s.twistAngle);
+        body.putBit(s.solid);
+        body.putBit(s.closeToAxis);
+        break;
+    }
+    case DRW::SWEPTSURFACE: {
+        const auto& s = static_cast<const DRW_SweptSurface&>(entity);
+        body.putBitLong(static_cast<std::int32_t>(s.classVersion));
+        body.putBitLong(static_cast<std::int32_t>(s.sweepEntityId));
+        body.putBitLong(static_cast<std::int32_t>(s.sweepData.size()));
+        if (!s.sweepData.empty())
+            body.putBytes(s.sweepData.data(), s.sweepData.size());
+        body.putBitLong(static_cast<std::int32_t>(s.pathEntityId));
+        body.putBitLong(static_cast<std::int32_t>(s.pathData.size()));
+        if (!s.pathData.empty())
+            body.putBytes(s.pathData.data(), s.pathData.size());
+        putSweepOptions(body, s);
+        break;
+    }
+    case DRW::NURBSURFACE: {
+        if (version < DRW::AC1027)
+            break;
+        const auto& s = static_cast<const DRW_NurbsSurface&>(entity);
+        body.putBitShort(s.short170);
+        body.putBit(s.cvHullDisplay);
+        body.put3BitDouble(s.uvec1);
+        body.put3BitDouble(s.vvec1);
+        body.put3BitDouble(s.uvec2);
+        body.put3BitDouble(s.vvec2);
+        break;
+    }
+    case DRW::PLANESURFACE:
+        break;
+    default:
+        return false;
+    }
+    return true;
+}
+} // namespace
+
 bool DRW_Surface::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs,
                              dwgBufferW *strBuf, dwgBufferW *handleBuf) {
     (void)bs;
     if (buf == nullptr || version < DRW::AC1021 || dwgClassNum == 0)
         return false;
 
-    // The public discriminator selects the subtype-specific fields below.
-    // Check it against the runtime object before any static_cast or common
-    // body write, so a rejected callback can safely be corrected and retried
-    // with the same handle. The historical base DRW_Surface plane profile is
-    // still valid, alongside the concrete DRW_PlaneSurface subtype.
-    bool runtimeTypeMatches = false;
-    switch (eType) {
-    case DRW::PLANESURFACE:
-        runtimeTypeMatches = typeid(*this) == typeid(DRW_Surface)
-            || dynamic_cast<const DRW_PlaneSurface *>(this) != nullptr;
-        break;
-    case DRW::EXTRUDEDSURFACE:
-        runtimeTypeMatches = dynamic_cast<const DRW_ExtrudedSurface *>(this)
-            != nullptr;
-        break;
-    case DRW::REVOLVEDSURFACE:
-        runtimeTypeMatches = dynamic_cast<const DRW_RevolvedSurface *>(this)
-            != nullptr;
-        break;
-    case DRW::SWEPTSURFACE:
-        runtimeTypeMatches = dynamic_cast<const DRW_SweptSurface *>(this)
-            != nullptr;
-        break;
-    case DRW::LOFTEDSURFACE:
-        runtimeTypeMatches = dynamic_cast<const DRW_LoftedSurface *>(this)
-            != nullptr;
-        break;
-    case DRW::NURBSURFACE:
-        runtimeTypeMatches = dynamic_cast<const DRW_NurbsSurface *>(this)
-            != nullptr;
-        break;
-    default:
+    // Check the public discriminator before any subtype cast or buffer write.
+    if (!surfaceTypeMatches(*this))
         return false;
-    }
-    if (!runtimeTypeMatches)
-        return false;
-
-    const auto validBitShort = [](int value) {
-        return value >= 0
-            && value <= std::numeric_limits<std::uint16_t>::max();
-    };
-    const auto validCount = [](std::int32_t value, std::size_t limit) {
-        return value >= 0 && static_cast<std::size_t>(value) <= limit;
-    };
-    const auto validTypedPayload = [&]() {
-        if (!acisEmpty && !rawAcisData.empty())
-            return false;
-        if (surfaceHasModelerFormatVersion(eType)
-            && (!validBitShort(modelerFormatVersion)
-                || (eType == DRW::LOFTEDSURFACE
-                    && modelerFormatVersion
-                        > surfaceModelerFormatVersionLimit(eType))))
-            return false;
-        if (!validBitShort(uIsolines) || !validBitShort(vIsolines))
-            return false;
-
-        switch (eType) {
-        case DRW::EXTRUDEDSURFACE: {
-            const auto *surface = static_cast<const DRW_ExtrudedSurface *>(this);
-            return std::isfinite(surface->draftAngle)
-                && std::isfinite(surface->draftStartDistance)
-                && std::isfinite(surface->draftEndDistance)
-                && std::isfinite(surface->twistAngle)
-                && std::isfinite(surface->scaleFactor)
-                && std::isfinite(surface->alignAngle)
-                && finiteSurfaceCoord(surface->referenceVector)
-                && finiteSurfaceCoord(surface->sweepVector)
-                && validBitShort(surface->sweepAlignmentFlags)
-                && validBitShort(surface->pathFlags)
-                && finiteSurfaceMatrix(surface->extrudedTransform)
-                && finiteSurfaceMatrix(surface->sweepEntityTransform)
-                && finiteSurfaceMatrix(surface->pathEntityTransform);
-        }
-        case DRW::LOFTEDSURFACE: {
-            const auto *surface = static_cast<const DRW_LoftedSurface *>(this);
-            return std::isfinite(surface->startDraftAngle)
-                && std::isfinite(surface->endDraftAngle)
-                && std::isfinite(surface->startDraftMagnitude)
-                && std::isfinite(surface->endDraftMagnitude)
-                && validCount(surface->numCrossSections,
-                              DRW_LoftedSurface::kMaxReferenceTokenCount)
-                && validCount(surface->numGuideCurves,
-                              DRW_LoftedSurface::kMaxReferenceTokenCount)
-                && surface->crossSectionHandles.size()
-                    == static_cast<std::size_t>(surface->numCrossSections)
-                && surface->guideCurveHandles.size()
-                    == static_cast<std::size_t>(surface->numGuideCurves)
-                && finiteSurfaceMatrix(surface->loftEntityTransform);
-        }
-        case DRW::REVOLVEDSURFACE: {
-            const auto *surface = static_cast<const DRW_RevolvedSurface *>(this);
-            return surface->classId <= std::numeric_limits<std::int32_t>::max()
-                && surface->id <= std::numeric_limits<std::int32_t>::max()
-                && finiteSurfaceCoord(surface->axisPoint)
-                && finiteSurfaceCoord(surface->axisVector)
-                && std::isfinite(surface->revolveAngle)
-                && std::isfinite(surface->startAngle)
-                && std::isfinite(surface->draftAngle)
-                && std::isfinite(surface->draftStartDistance)
-                && std::isfinite(surface->draftEndDistance)
-                && std::isfinite(surface->twistAngle)
-                && finiteSurfaceMatrix(surface->transform);
-        }
-        case DRW::SWEPTSURFACE: {
-            const auto *surface = static_cast<const DRW_SweptSurface *>(this);
-            return surface->classVersion <= 10
-                && surface->sweepEntityId
-                    <= std::numeric_limits<std::int32_t>::max()
-                && surface->pathEntityId
-                    <= std::numeric_limits<std::int32_t>::max()
-                && surface->sweepData.size()
-                    <= DRW_SweptSurface::kMaxSweepDataSize
-                && surface->pathData.size()
-                    <= DRW_SweptSurface::kMaxSweepDataSize
-                && std::isfinite(surface->draftAngle)
-                && std::isfinite(surface->draftStartDistance)
-                && std::isfinite(surface->draftEndDistance)
-                && std::isfinite(surface->twistAngle)
-                && std::isfinite(surface->scaleFactor)
-                && std::isfinite(surface->alignAngle)
-                && finiteSurfaceCoord(surface->referenceVector)
-                && validBitShort(surface->sweepAlignmentFlags)
-                && validBitShort(surface->pathFlags)
-                && finiteSurfaceMatrix(surface->sweepEntityTransform)
-                && finiteSurfaceMatrix(surface->pathEntityTransform);
-        }
-        case DRW::NURBSURFACE: {
-            const auto& s = static_cast<const DRW_NurbsSurface&>(*this);
-            if (version < DRW::AC1027) {
-                // Older typed records carry only the common surface fields.
-                const auto empty = [](const DRW_Coord& v) {
-                    return v.x == 0 && v.y == 0 && v.z == 0;
-                };
-                return !s.short170 && !s.cvHullDisplay && empty(s.uvec1)
-                    && empty(s.vvec1) && empty(s.uvec2) && empty(s.vvec2);
-            }
-            return finiteSurfaceCoord(s.uvec1) && finiteSurfaceCoord(s.vvec1)
-                && finiteSurfaceCoord(s.uvec2) && finiteSurfaceCoord(s.vvec2);
-        }
-        case DRW::PLANESURFACE:
-            return true;
-        default:
-            return false;
-        }
-    };
-
-    if (hasRawDwgBody && rawDwgBodyVersion == version) {
+    const bool replay = hasRawDwgBody && rawDwgBodyVersion == version;
+    if (replay) {
         if (rawDwgBodyBitSize == 0
             || rawDwgBodyBitSize > surfaceRawBitCapacity(rawAcisData))
             return false;
-    } else if (!validTypedPayload()) {
+    } else if (!validTypedSurface(*this, version)) {
         return false;
     }
     return encodeEntityDwgTransaction(
         oType, buf, strBuf, handleBuf,
-        [&](dwgBufferW *body, dwgBufferW *strings,
-            dwgBufferW *handles) {
-        if (!encodeDwgCommon(version, body, strings))
-            return false;
-
-        if (hasRawDwgBody && rawDwgBodyVersion == version) {
-            if (!putSurfaceRawBits(body, rawAcisData, rawDwgBodyBitSize))
+        [&](dwgBufferW *body, dwgBufferW *strings, dwgBufferW *handles) {
+            if (!encodeDwgCommon(version, body, strings))
                 return false;
-        } else {
-            // DXF ACIS/SAB bytes are not the bit-packed DWG ACTION_3DSOLID body.
-            // Do not place them directly into a DWG object. Native ACIS emission
-            // remains a separate conversion step; empty modeler bodies are valid
-            // and allow metadata-only surfaces to round-trip safely.
-            if (!acisEmpty && !rawAcisData.empty())
-                return false;
-            body->putBit(1); // ACTION_3DSOLID: no ACIS body
-
-            const bool hasModelerFormat = surfaceHasModelerFormatVersion(eType);
-            if (hasModelerFormat) {
-                if (modelerFormatVersion < 0
-                    || modelerFormatVersion > 0xFFFF
-                    || (eType == DRW::LOFTEDSURFACE && modelerFormatVersion > 3))
+            if (replay) {
+                if (!putSurfaceRawBits(body, rawAcisData, rawDwgBodyBitSize))
                     return false;
-                body->putBitShort(static_cast<std::uint16_t>(modelerFormatVersion));
-            }
-            if (uIsolines < 0 || uIsolines > 0xFFFF
-                || vIsolines < 0 || vIsolines > 0xFFFF)
-                return false;
-            body->putBitShort(static_cast<std::uint16_t>(uIsolines));
-            body->putBitShort(static_cast<std::uint16_t>(vIsolines));
-
-            auto putCoord = [&](const DRW_Coord& value) {
-                if (!finiteSurfaceCoord(value))
-                    return false;
-                body->put3BitDouble(value);
-                return true;
-            };
-            auto putBool = [&](bool value) { body->putBit(value ? 1 : 0); };
-            auto putCount = [&](std::int32_t value, std::size_t limit) {
-                return value >= 0 && static_cast<std::size_t>(value) <= limit;
-            };
-
-            switch (eType) {
-            case DRW::EXTRUDEDSURFACE: {
-                const auto *surface = static_cast<const DRW_ExtrudedSurface *>(this);
-                if (!std::isfinite(surface->draftAngle)
-                    || !std::isfinite(surface->draftStartDistance)
-                    || !std::isfinite(surface->draftEndDistance)
-                    || !std::isfinite(surface->twistAngle)
-                    || !std::isfinite(surface->scaleFactor)
-                    || !std::isfinite(surface->alignAngle)
-                    || !finiteSurfaceCoord(surface->referenceVector)
-                    || !finiteSurfaceCoord(surface->sweepVector)
-                    || surface->sweepAlignmentFlags < 0
-                    || surface->sweepAlignmentFlags > 0xFFFF
-                    || surface->pathFlags < 0 || surface->pathFlags > 0xFFFF
-                    || !finiteSurfaceMatrix(surface->sweepEntityTransform)
-                    || !finiteSurfaceMatrix(surface->pathEntityTransform))
-                    return false;
-                body->putBitDouble(surface->draftAngle);
-                body->putBitDouble(surface->draftStartDistance);
-                body->putBitDouble(surface->draftEndDistance);
-                body->putBitDouble(surface->twistAngle);
-                body->putBitDouble(surface->scaleFactor);
-                body->putBitDouble(surface->alignAngle);
-                // The matrices were validated above; emit them in their specified
-                // position after SweepOptions' scalar fields.
-                for (double value : surface->sweepEntityTransform)
-                    body->putBitDouble(value);
-                for (double value : surface->pathEntityTransform)
-                    body->putBitDouble(value);
-                putBool(surface->solid);
-                body->putBitShort(static_cast<std::uint16_t>(surface->sweepAlignmentFlags));
-                body->putBitShort(static_cast<std::uint16_t>(surface->pathFlags));
-                putBool(surface->alignStart);
-                putBool(surface->bank);
-                putBool(surface->basePointSet);
-                putBool(surface->sweepEntityTransformComputed);
-                putBool(surface->pathEntityTransformComputed);
-                if (!finiteSurfaceCoord(surface->referenceVector)
-                    || !finiteSurfaceCoord(surface->sweepVector)
-                    || !finiteSurfaceMatrix(surface->extrudedTransform))
-                    return false;
-                putCoord(surface->referenceVector);
-                putCoord(surface->sweepVector);
-                for (double value : surface->extrudedTransform)
-                    body->putBitDouble(value);
-                break;
-            }
-            case DRW::LOFTEDSURFACE: {
-                const auto *surface = static_cast<const DRW_LoftedSurface *>(this);
-                if (!std::isfinite(surface->startDraftAngle)
-                    || !std::isfinite(surface->endDraftAngle)
-                    || !std::isfinite(surface->startDraftMagnitude)
-                    || !std::isfinite(surface->endDraftMagnitude)
-                    || !putCount(surface->numCrossSections,
-                                 DRW_LoftedSurface::kMaxReferenceTokenCount)
-                    || !putCount(surface->numGuideCurves,
-                                 DRW_LoftedSurface::kMaxReferenceTokenCount)
-                    || !finiteSurfaceMatrix(surface->loftEntityTransform))
-                    return false;
-                for (double value : surface->loftEntityTransform)
-                    body->putBitDouble(value);
-                body->putBitLong(surface->planeNormalLoftingType);
-                body->putBitDouble(surface->startDraftAngle);
-                body->putBitDouble(surface->endDraftAngle);
-                body->putBitDouble(surface->startDraftMagnitude);
-                body->putBitDouble(surface->endDraftMagnitude);
-                putBool(surface->arcLengthParameterization);
-                putBool(surface->noTwist);
-                putBool(surface->alignDirection);
-                putBool(surface->simpleSurfaces);
-                putBool(surface->closedSurfaces);
-                putBool(surface->solid);
-                putBool(surface->ruledSurface);
-                putBool(surface->virtualGuide);
-                body->putBitShort(static_cast<std::uint16_t>(surface->numCrossSections));
-                body->putBitShort(static_cast<std::uint16_t>(surface->numGuideCurves));
-                break;
-            }
-            case DRW::REVOLVEDSURFACE: {
-                const auto *surface = static_cast<const DRW_RevolvedSurface *>(this);
-                if (surface->classId > std::numeric_limits<std::int32_t>::max()
-                    || surface->id > std::numeric_limits<std::int32_t>::max()
-                    || !finiteSurfaceCoord(surface->axisPoint)
-                    || !finiteSurfaceCoord(surface->axisVector)
-                    || !std::isfinite(surface->revolveAngle)
-                    || !std::isfinite(surface->startAngle)
-                    || !std::isfinite(surface->draftAngle)
-                    || !std::isfinite(surface->draftStartDistance)
-                    || !std::isfinite(surface->draftEndDistance)
-                    || !std::isfinite(surface->twistAngle)
-                    || !finiteSurfaceMatrix(surface->transform))
-                    return false;
-                body->putBitLong(static_cast<std::int32_t>(surface->classId));
-                body->putBitLong(static_cast<std::int32_t>(surface->id));
-                body->put3BitDouble(surface->axisPoint);
-                body->put3BitDouble(surface->axisVector);
-                body->putBitDouble(surface->revolveAngle);
-                body->putBitDouble(surface->startAngle);
-                for (double value : surface->transform)
-                    body->putBitDouble(value);
-                body->putBitDouble(surface->draftAngle);
-                body->putBitDouble(surface->draftStartDistance);
-                body->putBitDouble(surface->draftEndDistance);
-                body->putBitDouble(surface->twistAngle);
-                putBool(surface->solid);
-                putBool(surface->closeToAxis);
-                break;
-            }
-            case DRW::SWEPTSURFACE: {
-                const auto *surface = static_cast<const DRW_SweptSurface *>(this);
-                if (surface->classVersion > 10
-                    || surface->sweepEntityId > std::numeric_limits<std::int32_t>::max()
-                    || surface->pathEntityId > std::numeric_limits<std::int32_t>::max()
-                    || surface->sweepData.size() > DRW_SweptSurface::kMaxSweepDataSize
-                    || surface->pathData.size() > DRW_SweptSurface::kMaxSweepDataSize
-                    || !std::isfinite(surface->draftAngle)
-                    || !std::isfinite(surface->draftStartDistance)
-                    || !std::isfinite(surface->draftEndDistance)
-                    || !std::isfinite(surface->twistAngle)
-                    || !std::isfinite(surface->scaleFactor)
-                    || !std::isfinite(surface->alignAngle)
-                    || !finiteSurfaceCoord(surface->referenceVector)
-                    || surface->sweepAlignmentFlags < 0
-                    || surface->sweepAlignmentFlags > 0xFFFF
-                    || surface->pathFlags < 0 || surface->pathFlags > 0xFFFF
-                    || !finiteSurfaceMatrix(surface->sweepEntityTransform)
-                    || !finiteSurfaceMatrix(surface->pathEntityTransform))
-                    return false;
-                body->putBitLong(static_cast<std::int32_t>(surface->classVersion));
-                body->putBitLong(static_cast<std::int32_t>(surface->sweepEntityId));
-                body->putBitLong(static_cast<std::int32_t>(surface->sweepData.size()));
-                if (!surface->sweepData.empty())
-                    body->putBytes(surface->sweepData.data(), surface->sweepData.size());
-                body->putBitLong(static_cast<std::int32_t>(surface->pathEntityId));
-                body->putBitLong(static_cast<std::int32_t>(surface->pathData.size()));
-                if (!surface->pathData.empty())
-                    body->putBytes(surface->pathData.data(), surface->pathData.size());
-                body->putBitDouble(surface->draftAngle);
-                body->putBitDouble(surface->draftStartDistance);
-                body->putBitDouble(surface->draftEndDistance);
-                body->putBitDouble(surface->twistAngle);
-                body->putBitDouble(surface->scaleFactor);
-                body->putBitDouble(surface->alignAngle);
-                for (double value : surface->sweepEntityTransform)
-                    body->putBitDouble(value);
-                for (double value : surface->pathEntityTransform)
-                    body->putBitDouble(value);
-                putBool(surface->solid);
-                body->putBitShort(static_cast<std::uint16_t>(surface->sweepAlignmentFlags));
-                body->putBitShort(static_cast<std::uint16_t>(surface->pathFlags));
-                putBool(surface->alignStart);
-                putBool(surface->bank);
-                putBool(surface->basePointSet);
-                putBool(surface->sweepEntityTransformComputed);
-                putBool(surface->pathEntityTransformComputed);
-                if (!finiteSurfaceCoord(surface->referenceVector))
-                    return false;
-                putCoord(surface->referenceVector);
-                break;
-            }
-            case DRW::NURBSURFACE: {
-                if (version < DRW::AC1027)
-                    break;
-                const auto *surface = static_cast<const DRW_NurbsSurface *>(this);
-                if (!finiteSurfaceCoord(surface->uvec1)
-                    || !finiteSurfaceCoord(surface->vvec1)
-                    || !finiteSurfaceCoord(surface->uvec2)
-                    || !finiteSurfaceCoord(surface->vvec2))
-                    return false;
-                body->putBitShort(surface->short170);
-                putBool(surface->cvHullDisplay);
-                body->put3BitDouble(surface->uvec1);
-                body->put3BitDouble(surface->vvec1);
-                body->put3BitDouble(surface->uvec2);
-                body->put3BitDouble(surface->vvec2);
-                break;
-            }
-            case DRW::PLANESURFACE:
-                break;
-            default:
+            } else if (!putTypedSurface(*body, *this, version)) {
                 return false;
             }
-        }
-
-        if (!encodeDwgEntHandle(version, body, handles))
-            return false;
-        if (eType == DRW::LOFTEDSURFACE) {
-            dwgBufferW *hb = handles != nullptr ? handles : body;
-            for (std::uint32_t ref : crossSectionHandles)
-                putSurfaceHandle(hb, ref);
-            for (std::uint32_t ref : guideCurveHandles)
-                putSurfaceHandle(hb, ref);
-            putSurfaceHandle(hb,
-                             static_cast<const DRW_LoftedSurface *>(this)
-                                 ->pathCurveHandle);
-        }
-        return true;
+            if (!encodeDwgEntHandle(version, body, handles))
+                return false;
+            if (eType == DRW::LOFTEDSURFACE) {
+                dwgBufferW *hb = handles != nullptr ? handles : body;
+                for (std::uint32_t ref : crossSectionHandles)
+                    putSurfaceHandle(hb, ref);
+                for (std::uint32_t ref : guideCurveHandles)
+                    putSurfaceHandle(hb, ref);
+                putSurfaceHandle(hb,
+                                 static_cast<const DRW_LoftedSurface *>(this)
+                                     ->pathCurveHandle);
+            }
+            return true;
         });
 }
 
