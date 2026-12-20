@@ -35,52 +35,118 @@ using DwgAssociativeObjectMap =
 using DwgAssociativeBlockRecordMap =
     std::unordered_map<std::uint32_t, const DRW_Block_Record*>;
 
-void auditAssociativeDwgNetworkClosure(
-        dx_data& data, dx_associativeDwgImportReceipt& receipt,
-        std::size_t retained, const DwgAssociativeObjectMap& byHandle,
-        DwgAssociativeObjectMap& networksByHandle,
-        DwgAssociativeBlockRecordMap& blockRecordsByHandle,
-        bool& blockRecordHandlesUnique,
-        bool& blockRecordControlMembershipComplete) {
-    const auto isRecord = [](const DRW_AssociativeObject& object,
-                             const char* fullName,
-                             const char* shortName) {
-        return sameAsciiName(object.m_recordName, fullName)
-            || sameAsciiName(object.m_recordName, shortName);
-    };
-    const auto hasCompletePrefix = [](
-            const DRW_AssociativeObject& object,
-            DRW_AssociativePrefixStatus::Kind kind) {
-        return std::any_of(
-            object.m_prefixStatuses.begin(), object.m_prefixStatuses.end(),
-            [kind](const DRW_AssociativePrefixStatus& status) {
-                return status.m_kind == kind
-                    && status.m_status
-                        == DRW_AssociativePrefixStatus::ParseStatus::Complete;
-            });
-    };
-    const auto hasCompletePrefixCount = [](
-            const DRW_AssociativeObject& object,
-            DRW_AssociativePrefixStatus::Kind kind,
-            std::size_t count) {
-        return std::any_of(
-            object.m_prefixStatuses.begin(), object.m_prefixStatuses.end(),
-            [kind, count](const DRW_AssociativePrefixStatus& status) {
-                return status.m_kind == kind
-                    && status.m_status
-                        == DRW_AssociativePrefixStatus::ParseStatus::Complete
-                    && status.m_decodedCountValue >= 0
-                    && static_cast<std::size_t>(
-                           status.m_decodedCountValue) == count;
-            });
+// All indexes refer to the same retained AC1024 import range. Keep them local
+// to the audit so partial results can never be reused by a later import.
+class DwgAssociativeAudit {
+public:
+    explicit DwgAssociativeAudit(const dx_data& source,
+                                 dx_associativeDwgImportReceipt& result)
+        : data(source), receipt(result) {}
+
+    void run(std::size_t retained);
+
+private:
+    using Prefix = DRW_AssociativePrefixStatus::Kind;
+    using Object = DRW_AssociativeObject;
+    enum class DependencyKind { Value, Regular };
+    enum class TargetKind { Unknown, Dimension, BlockParameter };
+    struct OwnerRoute {
+        std::uint32_t network{0u};
+        bool group{false};
+        bool verified{false};
     };
 
+    static bool isRecord(const Object& object, const char* fullName,
+                         const char* shortName) {
+        return sameAsciiName(object.m_recordName, fullName)
+            || sameAsciiName(object.m_recordName, shortName);
+    }
+
+    static bool hasCompletePrefix(const Object& object, Prefix kind);
+    static bool hasCompleteActionList(const Object& network);
+    static bool hasGroupAction(const Object& group, std::uint32_t handle);
+    static bool isGroupGeometry(const Object& group, const Object& dependency);
+    static bool reciprocalLink(const Object& source, const Object& target,
+                               bool read);
+    static bool verified(bool valid, std::size_t& counter) {
+        if (valid)
+            ++counter;
+        return valid;
+    }
+
+    void auditEmptyActionReferences();
+    void indexNetworks(std::size_t retained);
+    void auditNetworkOwners();
+    void auditNetworkActions();
+    void auditNetworkParents();
+    bool indexEntities();
+    bool hasEntityOwnerRoute(const DwgAssociativeEntityLocation& location) const;
+    void auditConstraintGroups(bool inventoryComplete);
+    void auditConstraintNodes(const Object& group, bool& nodesComplete,
+                              bool& geometryComplete);
+    bool auditGeometryDependencies(const Object& group);
+    bool auditGeometryLink(const Object& group, const Object& dependency,
+                           std::uint32_t handle, bool read);
+    bool indexActionMemberships();
+    bool hasNetworkMembership(const Object& action) const;
+    OwnerRoute dependencyOwner(const Object& dependency, DependencyKind kind) const;
+    bool auditLink(const Object& dependency, DependencyKind kind,
+                   std::uint32_t ownerNetwork, std::uint32_t targetHandle,
+                   bool read);
+    void auditValueDependencies();
+    bool auditValueTarget(const Object& dependency, std::uint32_t ownerNetwork);
+    void auditDependencies(bool inventoryComplete);
+    bool indexDynamicObjects();
+    bool auditDependencyTarget(const Object& dependency, TargetKind& kind,
+                               std::size_t& reactorWork);
+    bool auditDependencyBody(const Object& dependency, TargetKind kind);
+    void auditDimensionEdges();
+
+    const dx_data& data;
+    dx_associativeDwgImportReceipt& receipt;
+    DwgAssociativeObjectMap byHandle;
+    DwgAssociativeObjectMap networksByHandle;
+    DwgAssociativeBlockRecordMap blockRecordsByHandle;
+    bool blockRecordHandlesUnique{false};
+    bool blockRecordControlMembershipComplete{false};
+    std::unordered_map<std::uint32_t, std::size_t> dependencyBodyOwners;
+    std::unordered_map<std::uint32_t, DwgAssociativeEntityLocation> entities;
+    std::unordered_map<std::uint32_t, DwgAssociativeActionMembership> networkActions;
+    std::unordered_map<std::uint32_t, DwgConstraintActionMembership> groupActions;
+    std::unordered_map<std::uint32_t, const DRW_DynamicBlockObject*> dynamicObjects;
+    std::unordered_map<std::uint32_t, const DRW_EvaluationGraph*> evaluationGraphs;
+    std::unordered_map<std::uint64_t, std::size_t> expressionReferences;
+};
+
+bool DwgAssociativeAudit::hasCompletePrefix(const Object& object, Prefix kind) {
+    for (const auto& status : object.m_prefixStatuses) {
+        if (status.m_kind == kind
+            && status.m_status == DRW_AssociativePrefixStatus::ParseStatus::Complete)
+            return true;
+    }
+    return false;
+}
+
+bool DwgAssociativeAudit::hasCompleteActionList(const Object& network) {
+    if (!hasCompletePrefix(network, Prefix::AcDbAssocAction))
+        return false;
+    for (const auto& status : network.m_prefixStatuses) {
+        if (status.m_kind == Prefix::AcDbAssocNetwork
+            && status.m_status == DRW_AssociativePrefixStatus::ParseStatus::Complete
+            && status.m_decodedCountValue >= 0
+            && static_cast<std::size_t>(status.m_decodedCountValue)
+                == network.m_actions.size())
+            return true;
+    }
+    return false;
+}
+
+void DwgAssociativeAudit::indexNetworks(std::size_t retained) {
     networksByHandle.reserve(retained);
     bool networkDictionaryEntriesComplete = true;
     for (std::size_t index = receipt.typedRange.begin;
          index < receipt.typedRange.end; ++index) {
-        const DRW_AssociativeObject& object =
-            data.dwgAssociativeObjects[index];
+        const Object& object = data.dwgAssociativeObjects[index];
         if (isRecord(object, "ACDBASSOCNETWORK", "ASSOCNETWORK")) {
             networksByHandle.emplace(object.handle, &object);
             ++receipt.associativeNetworkRecords;
@@ -100,7 +166,9 @@ void auditAssociativeDwgNetworkClosure(
         && networkDictionaryEntriesComplete
         && receipt.associativeNetworkDictionaryEntriesVerified
             == receipt.associativeNetworkDictionaryEntryReferences;
+}
 
+void DwgAssociativeAudit::auditNetworkOwners() {
     bool networkDictionaryOwnerChainsComplete =
         receipt.associativeNetworkRecords > 0u;
     const std::uint32_t nodHandle = data.namedObjectDictionary.handle;
@@ -133,15 +201,14 @@ void auditAssociativeDwgNetworkClosure(
     std::unordered_set<std::uint32_t> visitedDictionaries;
     visitedDictionaries.reserve(8u);
     for (const auto& networkEntry : networksByHandle) {
-        const DRW_AssociativeObject& network = *networkEntry.second;
+        const Object& network = *networkEntry.second;
         ++receipt.associativeNetworkDictionaryOwnerChainReferences;
         visitedDictionaries.clear();
         std::uint32_t currentDictionary = network.parentHandle;
         bool chainAnchored = false;
         while (true) {
             if (ownerChainWork >= kMaxAssociativeDwgOwnerChainWork) {
-                receipt.associativeNetworkDictionaryOwnerChainLimitExceeded =
-                    true;
+                receipt.associativeNetworkDictionaryOwnerChainLimitExceeded = true;
                 networkDictionaryOwnerChainsComplete = false;
                 break;
             }
@@ -165,10 +232,8 @@ void auditAssociativeDwgNetworkClosure(
                 if (data.hasCompleteDwgDictionaryEntry(
                         nodHandle, "ACAD_ASSOCNETWORK",
                         currentDictionary)) {
-                    ++receipt
-                        .associativeNetworkDictionaryOwnerEdgesVerified;
-                    ++receipt
-                        .associativeNetworkDictionaryNodAnchorsVerified;
+                    ++receipt.associativeNetworkDictionaryOwnerEdgesVerified;
+                    ++receipt.associativeNetworkDictionaryNodAnchorsVerified;
                     chainAnchored = true;
                 }
                 networkDictionaryOwnerChainsComplete &= chainAnchored;
@@ -184,8 +249,7 @@ void auditAssociativeDwgNetworkClosure(
                     networkDictionaryOwnerChainsComplete = false;
                     break;
                 }
-                ++receipt
-                    .associativeNetworkDictionaryOwnerEdgesVerified;
+                ++receipt.associativeNetworkDictionaryOwnerEdgesVerified;
                 currentDictionary = ownerHandle;
                 continue;
             }
@@ -196,10 +260,8 @@ void auditAssociativeDwgNetworkClosure(
                 && blockRecord != blockRecordsByHandle.end()
                 && blockRecord->second->xDictHandle
                     == currentDictionary) {
-                ++receipt
-                    .associativeNetworkDictionaryOwnerEdgesVerified;
-                ++receipt
-                    .associativeNetworkDictionaryBlockRecordAnchorsVerified;
+                ++receipt.associativeNetworkDictionaryOwnerEdgesVerified;
+                ++receipt.associativeNetworkDictionaryBlockRecordAnchorsVerified;
                 chainAnchored = true;
             }
             networkDictionaryOwnerChainsComplete &= chainAnchored;
@@ -212,19 +274,16 @@ void auditAssociativeDwgNetworkClosure(
         && receipt.associativeNetworkDictionaryOwnerChainReferences
             == receipt.associativeNetworkRecords
         && receipt.associativeNetworkDictionaryNodAnchorsVerified
-            + receipt
-                .associativeNetworkDictionaryBlockRecordAnchorsVerified
+            + receipt.associativeNetworkDictionaryBlockRecordAnchorsVerified
             == receipt.associativeNetworkDictionaryOwnerChainReferences;
+}
 
+void DwgAssociativeAudit::auditNetworkActions() {
     bool networkActionListsComplete = true;
     bool networkActionTargetsComplete = true;
     for (const auto& networkEntry : networksByHandle) {
-        const DRW_AssociativeObject& network = *networkEntry.second;
-        if (!hasCompletePrefix(
-                network, DRW_AssociativePrefixStatus::Kind::AcDbAssocAction)
-            || !hasCompletePrefixCount(
-                network, DRW_AssociativePrefixStatus::Kind::AcDbAssocNetwork,
-                network.m_actions.size())) {
+        const Object& network = *networkEntry.second;
+        if (!hasCompleteActionList(network)) {
             networkActionListsComplete = false;
             networkActionTargetsComplete = false;
             continue;
@@ -254,12 +313,10 @@ void auditAssociativeDwgNetworkClosure(
                 networkActionTargetsComplete = false;
                 continue;
             }
-            const DRW_AssociativeObject& action = *actionIt->second;
+            const Object& action = *actionIt->second;
             if (isRecord(action, "ACDBASSOCNETWORK", "ASSOCNETWORK")) {
                 const auto childNetwork = networksByHandle.find(action.handle);
-                if (!hasCompletePrefix(
-                        action,
-                        DRW_AssociativePrefixStatus::Kind::AcDbAssocAction)
+                if (!hasCompletePrefix(action, Prefix::AcDbAssocAction)
                     || actionRef.m_isOwned
                     || childNetwork == networksByHandle.end()
                     || action.m_owningNetworkHandle != network.handle) {
@@ -271,9 +328,7 @@ void auditAssociativeDwgNetworkClosure(
                                 "ASSOC2DCONSTRAINTGROUP")
                        || isRecord(action, "ACDBASSOCVARIABLE",
                                    "ASSOCVARIABLE")) {
-                if (!hasCompletePrefix(
-                        action,
-                        DRW_AssociativePrefixStatus::Kind::AcDbAssocAction)
+                if (!hasCompletePrefix(action, Prefix::AcDbAssocAction)
                     || !actionRef.m_isOwned
                     || action.m_owningNetworkHandle != network.handle
                     || action.parentHandle != network.handle) {
@@ -295,7 +350,9 @@ void auditAssociativeDwgNetworkClosure(
             == receipt.associativeNetworkRecords
         && receipt.associativeNetworkActionTargetsVerified
             == receipt.associativeNetworkActionReferences;
+}
 
+void DwgAssociativeAudit::auditNetworkParents() {
     bool networkParentChainsComplete =
         receipt.associativeNetworkRecords > 0u
         && receipt.associativeNetworkRootRecords > 0u
@@ -342,58 +399,32 @@ void auditAssociativeDwgNetworkClosure(
         networkParentChainsComplete
         && receipt.associativeNetworkActionClosureComplete
         && receipt.associativeNetworkDictionaryEntryClosureComplete;
-
 }
 
-void auditAssociativeDwgValueDependencies(
-        const dx_data& data, dx_associativeDwgImportReceipt& receipt,
-        const DwgAssociativeObjectMap& byHandle,
-        const DwgAssociativeObjectMap& networksByHandle,
-        std::unordered_map<std::uint32_t,
-            DwgAssociativeActionMembership>& actionMembershipByHandle,
-        std::unordered_map<std::uint32_t,
-            DwgConstraintActionMembership>& constraintActionMembershipByHandle) {
-    const auto isRecord = [](const DRW_AssociativeObject& object,
-                             const char* fullName,
-                             const char* shortName) {
-        return sameAsciiName(object.m_recordName, fullName)
-            || sameAsciiName(object.m_recordName, shortName);
-    };
-    const auto hasCompletePrefix = [](
-            const DRW_AssociativeObject& object,
-            DRW_AssociativePrefixStatus::Kind kind) {
-        return std::any_of(
-            object.m_prefixStatuses.begin(), object.m_prefixStatuses.end(),
-            [kind](const DRW_AssociativePrefixStatus& status) {
-                return status.m_kind == kind
-                    && status.m_status
-                        == DRW_AssociativePrefixStatus::ParseStatus::Complete;
-            });
-    };
-    actionMembershipByHandle.reserve(
-        receipt.associativeNetworkActionReferences);
+bool DwgAssociativeAudit::indexActionMemberships() {
+    networkActions.reserve(receipt.associativeNetworkActionReferences);
     std::size_t networkActionMembershipWork = 0u;
-    bool valueDependencyGraphComplete =
+    bool complete =
         receipt.associativeNetworkActionClosureComplete
         && receipt.constraintGroupActionClosureComplete;
     for (const auto& networkEntry : networksByHandle) {
-        const DRW_AssociativeObject& network = *networkEntry.second;
+        const Object& network = *networkEntry.second;
         if (network.m_actions.size()
             > kMaxAssociativeDwgActionReferences
                 - networkActionMembershipWork) {
             receipt.associativeValueDependencyLimitExceeded = true;
-            valueDependencyGraphComplete = false;
+            complete = false;
             break;
         }
         networkActionMembershipWork += network.m_actions.size();
         for (const DRW_AssociativeHandleRef& actionRef : network.m_actions) {
             if (actionRef.m_handle == 0u
                 || actionRef.m_handle == DRW::NoHandle) {
-                valueDependencyGraphComplete = false;
+                complete = false;
                 continue;
             }
             DwgAssociativeActionMembership& membership =
-                actionMembershipByHandle[actionRef.m_handle];
+                networkActions[actionRef.m_handle];
             if (membership.m_references == 0u)
                 membership.m_networkHandle = network.handle;
             else if (membership.m_networkHandle != network.handle)
@@ -404,13 +435,11 @@ void auditAssociativeDwgValueDependencies(
         }
     }
 
-    constraintActionMembershipByHandle.reserve(
-        receipt.constraintGroupActionReferences);
+    groupActions.reserve(receipt.constraintGroupActionReferences);
     std::size_t constraintActionMembershipWork = 0u;
     for (std::size_t index = receipt.typedRange.begin;
          index < receipt.typedRange.end; ++index) {
-        const DRW_AssociativeObject& group =
-            data.dwgAssociativeObjects[index];
+        const Object& group = data.dwgAssociativeObjects[index];
         if (!isRecord(group, "ACDBASSOC2DCONSTRAINTGROUP",
                       "ASSOC2DCONSTRAINTGROUP")
             || !group.m_constraintActionsParsed)
@@ -419,18 +448,18 @@ void auditAssociativeDwgValueDependencies(
             > kMaxAssociativeDwgActionReferences
                 - constraintActionMembershipWork) {
             receipt.associativeValueDependencyLimitExceeded = true;
-            valueDependencyGraphComplete = false;
+            complete = false;
             break;
         }
         constraintActionMembershipWork +=
             group.m_constraintActions.size();
         for (std::uint32_t actionHandle : group.m_constraintActions) {
             if (actionHandle == 0u || actionHandle == DRW::NoHandle) {
-                valueDependencyGraphComplete = false;
+                complete = false;
                 continue;
             }
             DwgConstraintActionMembership& membership =
-                constraintActionMembershipByHandle[actionHandle];
+                groupActions[actionHandle];
             if (membership.m_references == 0u)
                 membership.m_groupHandle = group.handle;
             else if (membership.m_groupHandle != group.handle)
@@ -438,234 +467,182 @@ void auditAssociativeDwgValueDependencies(
             ++membership.m_references;
         }
     }
+    return complete;
+}
 
-    const auto hasNetworkActionMembership =
-        [&](const DRW_AssociativeObject& action,
-            std::uint32_t networkHandle) {
-            if (networkHandle == 0u || networkHandle == DRW::NoHandle
-                || action.parentHandle != networkHandle
-                || action.m_owningNetworkHandle != networkHandle)
-                return false;
-            const auto networkIt = networksByHandle.find(networkHandle);
-            if (networkIt == networksByHandle.end()
-                || !hasCompletePrefix(
-                    *networkIt->second,
-                    DRW_AssociativePrefixStatus::Kind::AcDbAssocAction)
-                || !hasCompletePrefix(
-                    *networkIt->second,
-                    DRW_AssociativePrefixStatus::Kind::AcDbAssocNetwork))
-                return false;
-            const auto membership =
-                actionMembershipByHandle.find(action.handle);
-            return membership != actionMembershipByHandle.end()
-                && membership->second.m_references == 1u
-                && membership->second.m_ownedReferences == 1u
-                && !membership->second.m_multipleNetworks
-                && membership->second.m_networkHandle == networkHandle;
-        };
+bool DwgAssociativeAudit::hasNetworkMembership(const Object& action) const {
+    const auto networkHandle = action.m_owningNetworkHandle;
+    if (networkHandle == 0u || networkHandle == DRW::NoHandle
+        || action.parentHandle != networkHandle)
+        return false;
+    const auto networkIt = networksByHandle.find(networkHandle);
+    if (networkIt == networksByHandle.end()
+        || !hasCompletePrefix(*networkIt->second, Prefix::AcDbAssocAction)
+        || !hasCompletePrefix(*networkIt->second, Prefix::AcDbAssocNetwork))
+        return false;
+    const auto membership = networkActions.find(action.handle);
+    return membership != networkActions.end()
+        && membership->second.m_references == 1u
+        && membership->second.m_ownedReferences == 1u
+        && !membership->second.m_multipleNetworks
+        && membership->second.m_networkHandle == networkHandle;
+}
 
-    const auto valueDependencyOwnerNetwork =
-        [&](const DRW_AssociativeObject& dependency,
-            std::uint32_t& networkHandle,
-            bool& groupOwned) {
-            groupOwned = false;
-            if (dependency.parentHandle == 0u
-                || dependency.parentHandle == DRW::NoHandle)
-                return false;
-            const auto ownerIt = byHandle.find(dependency.parentHandle);
-            if (ownerIt == byHandle.end())
-                return false;
-            const DRW_AssociativeObject& owner = *ownerIt->second;
-            if (isRecord(owner, "ACDBASSOC2DCONSTRAINTGROUP",
-                         "ASSOC2DCONSTRAINTGROUP")) {
-                if (!hasCompletePrefix(
-                        owner,
-                        DRW_AssociativePrefixStatus::Kind::AcDbAssocAction)
-                    || !owner.m_constraintActionsParsed
-                    || owner.m_owningNetworkHandle == 0u
-                    || owner.m_owningNetworkHandle == DRW::NoHandle)
-                    return false;
-                const auto actionMembership =
-                    constraintActionMembershipByHandle.find(
-                        dependency.handle);
-                if (actionMembership
-                        == constraintActionMembershipByHandle.end()
-                    || actionMembership->second.m_references != 1u
-                    || actionMembership->second.m_multipleGroups
-                    || actionMembership->second.m_groupHandle
-                        != owner.handle)
-                    return false;
-                networkHandle = owner.m_owningNetworkHandle;
-                groupOwned = true;
-            } else if (isRecord(owner, "ACDBASSOCVARIABLE",
-                                "ASSOCVARIABLE")) {
-                if (!hasCompletePrefix(
-                        owner,
-                        DRW_AssociativePrefixStatus::Kind::AcDbAssocAction)
-                    || !owner.m_variableOwnedDependenciesParsed
-                    || std::count_if(
-                        owner.m_variableOwnedDependencies.begin(),
-                        owner.m_variableOwnedDependencies.end(),
-                        [&dependency](
-                                const DRW_AssociativeHandleRef& ref) {
-                            return ref.m_isOwned
-                                && ref.m_handle == dependency.handle;
-                        }) != 1)
-                    return false;
-                networkHandle = owner.m_owningNetworkHandle;
-            } else {
-                return false;
-            }
-            return hasNetworkActionMembership(owner, networkHandle);
-        };
+DwgAssociativeAudit::OwnerRoute DwgAssociativeAudit::dependencyOwner(
+        const Object& dependency, DependencyKind kind) const {
+    // Only nonzero, unique handles enter byHandle.
+    const auto ownerIt = byHandle.find(dependency.parentHandle);
+    if (ownerIt == byHandle.end())
+        return {};
+    const Object& owner = *ownerIt->second;
+    const bool group = isRecord(owner, "ACDBASSOC2DCONSTRAINTGROUP",
+                                "ASSOC2DCONSTRAINTGROUP");
+    if (!hasCompletePrefix(owner, Prefix::AcDbAssocAction))
+        return {};
+    if (group) {
+        const auto entry = groupActions.find(dependency.handle);
+        if (!owner.m_constraintActionsParsed
+            || owner.m_owningNetworkHandle == 0u
+            || owner.m_owningNetworkHandle == DRW::NoHandle
+            || entry == groupActions.end()
+            || entry->second.m_references != 1u
+            || entry->second.m_multipleGroups
+            || entry->second.m_groupHandle != owner.handle)
+            return {};
+    } else {
+        if (kind != DependencyKind::Value
+            || !isRecord(owner, "ACDBASSOCVARIABLE", "ASSOCVARIABLE")
+            || !owner.m_variableOwnedDependenciesParsed)
+            return {};
+        const auto& owned = owner.m_variableOwnedDependencies;
+        if (std::count_if(owned.begin(), owned.end(), [&](const auto& ref) {
+                return ref.m_isOwned && ref.m_handle == dependency.handle;
+            }) != 1)
+            return {};
+    }
+    // Value-edge diagnostics also compare the declared network when the
+    // owner's own membership is incomplete.
+    return {owner.m_owningNetworkHandle, group, hasNetworkMembership(owner)};
+}
 
-    std::size_t valueDependencyLinkWork = 0u;
+bool DwgAssociativeAudit::reciprocalLink(
+        const Object& source, const Object& target, bool read) {
+    return (read ? target.m_writeDependencyHandle : target.m_readDependencyHandle)
+        == source.handle;
+}
+
+bool DwgAssociativeAudit::auditLink(
+        const Object& dependency, DependencyKind kind, std::uint32_t ownerNetwork,
+        std::uint32_t targetHandle, bool read) {
+    if (targetHandle == 0u)
+        return true;
+    const bool value = kind == DependencyKind::Value;
+    auto& references = value ? receipt.associativeValueDependencyLinkReferences
+                             : receipt.associativeDependencyLinkReferences;
+    if (references >= kMaxAssociativeDwgActionReferences) {
+        if (value)
+            receipt.associativeValueDependencyLimitExceeded = true;
+        else
+            receipt.associativeDependencyLimitExceeded = true;
+        return false;
+    }
+    ++references;
+    const auto target = byHandle.find(targetHandle);
+    if (target == byHandle.end())
+        return false;
+    const Object& linked = *target->second;
+    const bool expectedKind = value
+        ? isRecord(linked, "ACDBASSOCVALUEDEPENDENCY", "ASSOCVALUEDEPENDENCY")
+        : isRecord(linked, "ACDBASSOCDEPENDENCY", "ASSOCDEPENDENCY");
+    if (!expectedKind || !hasCompletePrefix(linked, Prefix::AcDbAssocDependency))
+        return false;
+
+    // Count every check independently, including edges of incomplete graphs.
+    const bool sameTarget = linked.m_dependencyHandle == dependency.m_dependencyHandle;
+    const bool reciprocal = reciprocalLink(dependency, linked, read);
+    bool complete = true;
+    if (value) {
+        ++receipt.associativeValueDependencyLinkTargetsVerified;
+        complete &= verified(sameTarget,
+            receipt.associativeValueDependencyLinkSourceEdgesVerified);
+        complete &= verified(reciprocal,
+            receipt.associativeValueDependencyLinkReciprocalEdgesVerified);
+        const OwnerRoute owner = dependencyOwner(linked, kind);
+        complete &= verified(owner.verified && owner.network == ownerNetwork,
+            receipt.associativeValueDependencyLinkNetworkEdgesVerified);
+    } else {
+        ++receipt.associativeDependencyLinkTargetsVerified;
+        complete &= verified(sameTarget,
+            receipt.associativeDependencyLinkTargetEdgesVerified);
+        complete &= verified(reciprocal,
+            receipt.associativeDependencyLinkReciprocalEdgesVerified);
+        complete &= verified(dependencyOwner(linked, kind).verified,
+            receipt.associativeDependencyLinkOwnerRoutesVerified);
+    }
+    return complete;
+}
+
+bool DwgAssociativeAudit::auditValueTarget(
+        const Object& dependency, std::uint32_t ownerNetwork) {
+    ++receipt.associativeValueDependencyReferences;
+    const auto target = byHandle.find(dependency.m_dependencyHandle);
+    if (target == byHandle.end())
+        return false;
+    const Object& variable = *target->second;
+    if (!isRecord(variable, "ACDBASSOCVARIABLE", "ASSOCVARIABLE")
+        || !hasCompletePrefix(variable, Prefix::AcDbAssocAction)
+        || !hasNetworkMembership(variable))
+        return false;
+    ++receipt.associativeValueDependencyTargetsVerified;
+    const bool sameNetwork = verified(
+        variable.m_owningNetworkHandle == ownerNetwork,
+        receipt.associativeValueDependencyNetworkEdgesVerified);
+    const bool backlink = verified(
+        std::count(variable.reactorHandles.begin(), variable.reactorHandles.end(),
+                   dependency.handle) == 1,
+        receipt.associativeValueDependencyReactorBacklinksVerified);
+    return sameNetwork && backlink;
+}
+
+void DwgAssociativeAudit::auditValueDependencies() {
+    bool complete = indexActionMemberships();
     for (std::size_t index = receipt.typedRange.begin;
          index < receipt.typedRange.end; ++index) {
-        const DRW_AssociativeObject& dependency =
-            data.dwgAssociativeObjects[index];
+        const Object& dependency = data.dwgAssociativeObjects[index];
         if (!isRecord(dependency, "ACDBASSOCVALUEDEPENDENCY",
                       "ASSOCVALUEDEPENDENCY"))
             continue;
         if (receipt.associativeValueDependencyRecords
             >= kMaxAssociativeDwgActionReferences) {
             receipt.associativeValueDependencyLimitExceeded = true;
-            valueDependencyGraphComplete = false;
+            complete = false;
             break;
         }
         ++receipt.associativeValueDependencyRecords;
-        if (!hasCompletePrefix(
-                dependency,
-                DRW_AssociativePrefixStatus::Kind::AcDbAssocDependency)) {
-            valueDependencyGraphComplete = false;
+        if (!hasCompletePrefix(dependency, Prefix::AcDbAssocDependency)) {
+            complete = false;
             continue;
         }
 
-        std::uint32_t ownerNetworkHandle = 0u;
-        bool groupOwned = false;
-        if (valueDependencyOwnerNetwork(
-                dependency, ownerNetworkHandle, groupOwned)) {
+        const OwnerRoute owner = dependencyOwner(dependency, DependencyKind::Value);
+        if (owner.verified) {
             ++receipt.associativeValueDependencyOwnerRoutesVerified;
-            if (groupOwned)
+            if (owner.group)
                 ++receipt.associativeValueDependencyGroupActionEdgesVerified;
             else
                 ++receipt.associativeValueDependencyVariableOwnerEdgesVerified;
         } else {
-            valueDependencyGraphComplete = false;
+            complete = false;
         }
-
-        ++receipt.associativeValueDependencyReferences;
-        if (dependency.m_dependencyHandle == 0u
-            || dependency.m_dependencyHandle == DRW::NoHandle) {
-            valueDependencyGraphComplete = false;
-        } else {
-            const auto targetIt = byHandle.find(
-                dependency.m_dependencyHandle);
-            if (targetIt == byHandle.end()) {
-                valueDependencyGraphComplete = false;
-            } else {
-                const DRW_AssociativeObject& variable = *targetIt->second;
-                if (!isRecord(variable, "ACDBASSOCVARIABLE",
-                              "ASSOCVARIABLE")
-                    || !hasCompletePrefix(
-                        variable,
-                        DRW_AssociativePrefixStatus::Kind::AcDbAssocAction)
-                    || !hasNetworkActionMembership(
-                        variable, variable.m_owningNetworkHandle)) {
-                    valueDependencyGraphComplete = false;
-                } else {
-                    ++receipt.associativeValueDependencyTargetsVerified;
-                    if (ownerNetworkHandle != 0u
-                        && ownerNetworkHandle != DRW::NoHandle
-                        && variable.m_owningNetworkHandle
-                            == ownerNetworkHandle) {
-                        ++receipt.associativeValueDependencyNetworkEdgesVerified;
-                    } else {
-                        valueDependencyGraphComplete = false;
-                    }
-                    if (std::count(
-                            variable.reactorHandles.begin(),
-                            variable.reactorHandles.end(), dependency.handle)
-                        == 1) {
-                        ++receipt
-                              .associativeValueDependencyReactorBacklinksVerified;
-                    } else {
-                        valueDependencyGraphComplete = false;
-                    }
-                }
-            }
-        }
-
-        const auto auditValueDependencyLink =
-            [&](std::uint32_t targetHandle, bool isReadDependency) {
-                if (targetHandle == 0u)
-                    return;
-                if (receipt.associativeValueDependencyLinkReferences
-                    >= kMaxAssociativeDwgActionReferences
-                    || valueDependencyLinkWork
-                        >= kMaxAssociativeDwgActionReferences) {
-                    receipt.associativeValueDependencyLimitExceeded = true;
-                    valueDependencyGraphComplete = false;
-                    return;
-                }
-                ++valueDependencyLinkWork;
-                ++receipt.associativeValueDependencyLinkReferences;
-                if (targetHandle == DRW::NoHandle) {
-                    valueDependencyGraphComplete = false;
-                    return;
-                }
-                const auto targetIt = byHandle.find(targetHandle);
-                if (targetIt == byHandle.end()) {
-                    valueDependencyGraphComplete = false;
-                    return;
-                }
-                const DRW_AssociativeObject& target = *targetIt->second;
-                if (!isRecord(target, "ACDBASSOCVALUEDEPENDENCY",
-                              "ASSOCVALUEDEPENDENCY")
-                    || !hasCompletePrefix(
-                        target,
-                        DRW_AssociativePrefixStatus::Kind::AcDbAssocDependency)) {
-                    valueDependencyGraphComplete = false;
-                    return;
-                }
-                ++receipt.associativeValueDependencyLinkTargetsVerified;
-                if (target.m_dependencyHandle
-                    == dependency.m_dependencyHandle) {
-                    ++receipt
-                          .associativeValueDependencyLinkSourceEdgesVerified;
-                } else {
-                    valueDependencyGraphComplete = false;
-                }
-                const bool reciprocal = isReadDependency
-                    ? target.m_writeDependencyHandle == dependency.handle
-                    : target.m_readDependencyHandle == dependency.handle;
-                if (reciprocal) {
-                    ++receipt
-                          .associativeValueDependencyLinkReciprocalEdgesVerified;
-                } else {
-                    valueDependencyGraphComplete = false;
-                }
-                std::uint32_t targetOwnerNetworkHandle = 0u;
-                bool targetGroupOwned = false;
-                if (valueDependencyOwnerNetwork(
-                        target, targetOwnerNetworkHandle,
-                        targetGroupOwned)
-                    && ownerNetworkHandle != 0u
-                    && targetOwnerNetworkHandle == ownerNetworkHandle) {
-                    ++receipt
-                          .associativeValueDependencyLinkNetworkEdgesVerified;
-                } else {
-                    valueDependencyGraphComplete = false;
-                }
-            };
-        auditValueDependencyLink(
-            dependency.m_readDependencyHandle, true);
-        auditValueDependencyLink(
-            dependency.m_writeDependencyHandle, false);
+        complete &= auditValueTarget(dependency, owner.network);
+        complete &= auditLink(dependency, DependencyKind::Value,
+            owner.network, dependency.m_readDependencyHandle, true);
+        complete &= auditLink(dependency, DependencyKind::Value,
+            owner.network, dependency.m_writeDependencyHandle, false);
     }
     receipt.associativeValueDependencyClosureComplete =
         receipt.associativeValueDependencyRecords > 0u
-        && valueDependencyGraphComplete
+        && complete
         && !receipt.associativeValueDependencyLimitExceeded
         && receipt.associativeValueDependencyReferences
             == receipt.associativeValueDependencyRecords
@@ -688,14 +665,10 @@ void auditAssociativeDwgValueDependencies(
             == receipt.associativeValueDependencyLinkReferences
         && receipt.associativeValueDependencyLinkNetworkEdgesVerified
             == receipt.associativeValueDependencyLinkReferences;
-
 }
 
-bool associativeDwgEntityOwnerRoute(
-        const dx_data& data, const DwgAssociativeEntityLocation& location,
-        const DwgAssociativeBlockRecordMap& blockRecordsByHandle,
-        bool blockRecordHandlesUnique,
-        bool blockRecordControlMembershipComplete) {
+bool DwgAssociativeAudit::hasEntityOwnerRoute(
+        const DwgAssociativeEntityLocation& location) const {
     if (location.entity == nullptr || location.block == nullptr)
         return false;
     const DRW_Entity& entity = *location.entity;
@@ -735,19 +708,13 @@ bool associativeDwgEntityOwnerRoute(
         != blockRecordsByHandle.end();
 }
 
-template<typename IsRecord, typename HasCompletePrefix>
-void auditAssociativeDwgDimensionEdges(
-        dx_data& data, dx_associativeDwgImportReceipt& receipt,
-        const DwgAssociativeObjectMap& byHandle,
-        const std::unordered_map<std::uint32_t, std::size_t>& dependencyBodyOwners,
-        const IsRecord& isRecord, const HasCompletePrefix& hasCompletePrefix) {
+void DwgAssociativeAudit::auditDimensionEdges() {
     if (receipt.dimensionDependencyBodies == 0u)
         return;
 
     for (std::size_t index = receipt.typedRange.begin;
          index < receipt.typedRange.end; ++index) {
-        const DRW_AssociativeObject& body =
-            data.dwgAssociativeObjects[index];
+        const Object& body = data.dwgAssociativeObjects[index];
         if (!isRecord(body, "ACDBASSOCDIMDEPENDENCYBODY",
                       "ASSOCDIMDEPENDENCYBODY"))
             continue;
@@ -759,7 +726,7 @@ void auditAssociativeDwgDimensionEdges(
         const auto dependencyIt = byHandle.find(body.parentHandle);
         if (dependencyIt == byHandle.end())
             continue;
-        const DRW_AssociativeObject& dependency = *dependencyIt->second;
+        const Object& dependency = *dependencyIt->second;
         const auto bodyReferenceCount =
             dependencyBodyOwners.find(body.handle);
         if (!isRecord(dependency, "ACDBASSOCDEPENDENCY",
@@ -767,20 +734,17 @@ void auditAssociativeDwgDimensionEdges(
             || dependency.m_dependencyBodyHandle != body.handle
             || bodyReferenceCount == dependencyBodyOwners.end()
             || bodyReferenceCount->second != 1u
-            || !hasCompletePrefix(
-                dependency,
-                DRW_AssociativePrefixStatus::Kind::AcDbAssocDependency))
+            || !hasCompletePrefix(dependency, Prefix::AcDbAssocDependency))
             continue;
         ++receipt.bodyDependencyEdges;
 
         const auto groupIt = byHandle.find(dependency.parentHandle);
         if (groupIt == byHandle.end())
             continue;
-        const DRW_AssociativeObject& group = *groupIt->second;
+        const Object& group = *groupIt->second;
         if (!isRecord(group, "ACDBASSOC2DCONSTRAINTGROUP",
                       "ASSOC2DCONSTRAINTGROUP")
-            || !hasCompletePrefix(
-                group, DRW_AssociativePrefixStatus::Kind::AcDbAssocAction))
+            || !hasCompletePrefix(group, Prefix::AcDbAssocAction))
             continue;
         ++receipt.dependencyGroupEdges;
 
@@ -792,12 +756,10 @@ void auditAssociativeDwgDimensionEdges(
             group.m_owningNetworkHandle);
         if (networkIt == byHandle.end())
             continue;
-        const DRW_AssociativeObject& network = *networkIt->second;
+        const Object& network = *networkIt->second;
         if (!isRecord(network, "ACDBASSOCNETWORK", "ASSOCNETWORK")
-            || !hasCompletePrefix(
-                network, DRW_AssociativePrefixStatus::Kind::AcDbAssocAction)
-            || !hasCompletePrefix(
-                network, DRW_AssociativePrefixStatus::Kind::AcDbAssocNetwork))
+            || !hasCompletePrefix(network, Prefix::AcDbAssocAction)
+            || !hasCompletePrefix(network, Prefix::AcDbAssocNetwork))
             continue;
         const std::size_t groupReferences = static_cast<std::size_t>(
             std::count_if(
@@ -826,42 +788,9 @@ void auditAssociativeDwgDimensionEdges(
             == receipt.dimensionDependencyBodies;
 }
 
-template<typename HasCompletePrefix>
-bool associativeDwgHasNetworkActionMembership(
-        const DRW_AssociativeObject& action, std::uint32_t networkHandle,
-        const DwgAssociativeObjectMap& networksByHandle,
-        const std::unordered_map<std::uint32_t,
-            DwgAssociativeActionMembership>& actionMembershipByHandle,
-        const HasCompletePrefix& hasCompletePrefix) {
-    if (networkHandle == 0u || networkHandle == DRW::NoHandle
-        || action.parentHandle != networkHandle
-        || action.m_owningNetworkHandle != networkHandle)
-        return false;
-    const auto networkIt = networksByHandle.find(networkHandle);
-    if (networkIt == networksByHandle.end()
-        || !hasCompletePrefix(
-            *networkIt->second,
-            DRW_AssociativePrefixStatus::Kind::AcDbAssocAction)
-        || !hasCompletePrefix(
-            *networkIt->second,
-            DRW_AssociativePrefixStatus::Kind::AcDbAssocNetwork))
-        return false;
-    const auto membership =
-        actionMembershipByHandle.find(action.handle);
-    return membership != actionMembershipByHandle.end()
-        && membership->second.m_references == 1u
-        && membership->second.m_ownedReferences == 1u
-        && !membership->second.m_multipleNetworks
-        && membership->second.m_networkHandle == networkHandle;
-}
-
-void indexAssociativeDwgDynamicObjects(
-        const dx_data& data, dx_associativeDwgImportReceipt& receipt,
-        const std::unordered_map<std::uint32_t,
-            DwgAssociativeEntityLocation>& associativeEntitiesByHandle,
-        std::unordered_map<std::uint32_t,
-            const DRW_DynamicBlockObject*>& dynamicAssociativeObjectsByHandle,
-        bool& associativeDependencyGraphComplete) {
+bool DwgAssociativeAudit::indexDynamicObjects() {
+    bool complete = true;
+    dynamicObjects.reserve(data.dynamicBlockObjects.size());
     std::size_t dynamicAssociativeObjectWork = 0u;
     for (const DRW_DynamicBlockObject& object : data.dynamicBlockObjects) {
         const bool parameterTarget =
@@ -877,106 +806,35 @@ void indexAssociativeDwgDynamicObjects(
         if (dynamicAssociativeObjectWork
             >= kMaxAssociativeDwgActionReferences) {
             receipt.associativeDependencyLimitExceeded = true;
-            associativeDependencyGraphComplete = false;
+            complete = false;
             break;
         }
         ++dynamicAssociativeObjectWork;
         if (object.handle == 0u || object.handle == DRW::NoHandle
-            || associativeEntitiesByHandle.find(object.handle)
-                != associativeEntitiesByHandle.end()
-            || !dynamicAssociativeObjectsByHandle.emplace(
+            || entities.find(object.handle)
+                != entities.end()
+            || !dynamicObjects.emplace(
                 object.handle, &object).second) {
-            associativeDependencyGraphComplete = false;
+            complete = false;
         }
     }
-
-}
-
-void auditAssociativeDwgDependencyClosure(
-        dx_data& data, dx_associativeDwgImportReceipt& receipt,
-        const DwgAssociativeObjectMap& byHandle,
-        const std::unordered_map<std::uint32_t, std::size_t>&
-            dependencyBodyOwners,
-        const DwgAssociativeObjectMap& networksByHandle,
-        const std::unordered_map<std::uint32_t,
-            DwgAssociativeEntityLocation>& associativeEntitiesByHandle,
-        bool associativeEntityInventoryComplete,
-        const std::unordered_map<std::uint32_t,
-            DwgAssociativeActionMembership>& actionMembershipByHandle,
-        const std::unordered_map<std::uint32_t,
-            DwgConstraintActionMembership>& constraintActionMembershipByHandle,
-        const DwgAssociativeBlockRecordMap& blockRecordsByHandle,
-        bool blockRecordHandlesUnique,
-        bool blockRecordControlMembershipComplete) {
-    const auto isRecord = [](const DRW_AssociativeObject& object,
-                             const char* fullName,
-                             const char* shortName) {
-        return sameAsciiName(object.m_recordName, fullName)
-            || sameAsciiName(object.m_recordName, shortName);
-    };
-    const auto hasCompletePrefix = [](
-            const DRW_AssociativeObject& object,
-            DRW_AssociativePrefixStatus::Kind kind) {
-        return std::any_of(
-            object.m_prefixStatuses.begin(), object.m_prefixStatuses.end(),
-            [kind](const DRW_AssociativePrefixStatus& status) {
-                return status.m_kind == kind
-                    && status.m_status
-                        == DRW_AssociativePrefixStatus::ParseStatus::Complete;
-            });
-    };
-    const auto hasNetworkActionMembership =
-        [&](const DRW_AssociativeObject& action,
-            std::uint32_t networkHandle) {
-            return associativeDwgHasNetworkActionMembership(
-                action, networkHandle, networksByHandle,
-                actionMembershipByHandle, hasCompletePrefix);
-        };
-    const auto hasAssociativeEntityOwnerRoute =
-        [&](const DwgAssociativeEntityLocation& location) {
-            return associativeDwgEntityOwnerRoute(
-                data, location, blockRecordsByHandle, blockRecordHandlesUnique,
-                blockRecordControlMembershipComplete);
-        };
-    bool associativeDependencyGraphComplete =
-        !data.dynamicBlockCaptureFailed
-        && !data.evaluationGraphCaptureFailed
-        && associativeEntityInventoryComplete;
-    const auto isDynamicRecord = [](
-            const DRW_DynamicBlockObject& object,
-            const char* recordName) {
-        return sameAsciiName(object.m_recordName, recordName);
-    };
-    std::unordered_map<std::uint32_t, const DRW_DynamicBlockObject*>
-        dynamicAssociativeObjectsByHandle;
-    dynamicAssociativeObjectsByHandle.reserve(
-        data.dynamicBlockObjects.size());
-    indexAssociativeDwgDynamicObjects(
-        data, receipt, associativeEntitiesByHandle,
-        dynamicAssociativeObjectsByHandle, associativeDependencyGraphComplete);
-
-    std::unordered_map<std::uint32_t, const DRW_EvaluationGraph*>
-        evaluationGraphsByHandle;
-    evaluationGraphsByHandle.reserve(data.evaluationGraphs.size());
-    std::unordered_map<std::uint64_t, std::size_t>
-        evaluationGraphExpressionReferences;
-    evaluationGraphExpressionReferences.reserve(
-        data.evaluationGraphs.size());
+    evaluationGraphs.reserve(data.evaluationGraphs.size());
+    expressionReferences.reserve(data.evaluationGraphs.size());
     std::size_t evaluationGraphNodeWork = 0u;
     for (const DRW_EvaluationGraph& graph : data.evaluationGraphs) {
         if (graph.handle == 0u || graph.handle == DRW::NoHandle
             || byHandle.find(graph.handle) != byHandle.end()
-            || dynamicAssociativeObjectsByHandle.find(graph.handle)
-                != dynamicAssociativeObjectsByHandle.end()
-            || !evaluationGraphsByHandle.emplace(
+            || dynamicObjects.find(graph.handle)
+                != dynamicObjects.end()
+            || !evaluationGraphs.emplace(
                 graph.handle, &graph).second) {
-            associativeDependencyGraphComplete = false;
+            complete = false;
         }
         if (graph.m_nodes.size()
             > kMaxAssociativeDwgActionReferences
                 - evaluationGraphNodeWork) {
             receipt.associativeDependencyLimitExceeded = true;
-            associativeDependencyGraphComplete = false;
+            complete = false;
             break;
         }
         evaluationGraphNodeWork += graph.m_nodes.size();
@@ -987,278 +845,164 @@ void auditAssociativeDwgDependencyClosure(
             const std::uint64_t key =
                 (static_cast<std::uint64_t>(graph.handle) << 32)
                 | node.m_expressionHandle;
-            ++evaluationGraphExpressionReferences[key];
+            ++expressionReferences[key];
         }
     }
+    return complete;
+}
 
-    std::size_t associativeDependencyLinkWork = 0u;
-    std::size_t associativeDependencyReactorWork = 0u;
+bool DwgAssociativeAudit::auditDependencyTarget(
+        const Object& dependency, TargetKind& kind, std::size_t& reactorWork) {
+    ++receipt.associativeDependencyTargetReferences;
+    if (dependency.m_dependencyHandle == 0u
+        || dependency.m_dependencyHandle == DRW::NoHandle)
+        return false;
+    const auto handle = dependency.m_dependencyHandle;
+    const auto entity = entities.find(handle);
+    const auto dynamic = dynamicObjects.find(handle);
+    bool ownerVerified = false;
+    const std::vector<std::uint32_t>* reactors = nullptr;
+    if (entity != entities.end() && dynamic == dynamicObjects.end()) {
+        const DRW_Entity& target = *entity->second.entity;
+        if ((target.eType == DRW::DIMLINEAR && dynamic_cast<const DRW_DimLinear*>(&target))
+            || (target.eType == DRW::DIMDIAMETRIC
+                && dynamic_cast<const DRW_DimDiametric*>(&target))) {
+            kind = TargetKind::Dimension;
+            ++receipt.associativeDependencyDimensionTargetsVerified;
+            ownerVerified = hasEntityOwnerRoute(entity->second);
+            reactors = &target.reactorHandles;
+        }
+    } else if (dynamic != dynamicObjects.end() && entity == entities.end()) {
+        const auto& target = *dynamic->second;
+        using Kind = DRW_DynamicBlockObject::Kind;
+        if ((sameAsciiName(target.m_recordName, "BLOCKHORIZONTALCONSTRAINTPARAMETER")
+             && target.m_kind == Kind::HorizontalConstraintParameter)
+            || (sameAsciiName(target.m_recordName, "BLOCKVERTICALCONSTRAINTPARAMETER")
+                && target.m_kind == Kind::VerticalConstraintParameter)) {
+            kind = TargetKind::BlockParameter;
+            ++receipt.associativeDependencyBlockParameterTargetsVerified;
+            if (target.m_bodyFullyDecoded && target.parentHandle != 0u
+                && target.parentHandle != DRW::NoHandle) {
+                const auto graph = evaluationGraphs.find(target.parentHandle);
+                const std::uint64_t key =
+                    (static_cast<std::uint64_t>(target.parentHandle) << 32)
+                    | target.handle;
+                const auto reference = expressionReferences.find(key);
+                ownerVerified = graph != evaluationGraphs.end()
+                    && data.hasCompleteDwgDictionaryEntry(graph->second->parentHandle,
+                        "ACAD_ENHANCEDBLOCK", graph->second->handle)
+                    && reference != expressionReferences.end()
+                    && reference->second == 1u;
+                reactors = &target.reactorHandles;
+            }
+        }
+    }
+    if (ownerVerified)
+        ++receipt.associativeDependencyTargetOwnerRoutesVerified;
+    if (!reactors || reactors->size() > kMaxAssociativeDwgActionReferences - reactorWork) {
+        receipt.associativeDependencyLimitExceeded = true;
+        return false;
+    }
+    reactorWork += reactors->size();
+    const bool backlink = verified(
+        std::count(reactors->begin(), reactors->end(), dependency.handle) == 1,
+        receipt.associativeDependencyReactorBacklinksVerified);
+    return ownerVerified && backlink;
+}
+
+bool DwgAssociativeAudit::auditDependencyBody(
+        const Object& dependency, TargetKind kind) {
+    ++receipt.associativeDependencyBodyReferences;
+    if (dependency.m_dependencyBodyHandle == 0u
+        || dependency.m_dependencyBodyHandle == DRW::NoHandle)
+        return false;
+    bool complete = true;
+    const auto bodyReferenceCount = dependencyBodyOwners.find(
+        dependency.m_dependencyBodyHandle);
+    const bool uniquelyOwnedBody =
+        bodyReferenceCount != dependencyBodyOwners.end()
+        && bodyReferenceCount->second == 1u;
+    const auto associativeBody = byHandle.find(
+        dependency.m_dependencyBodyHandle);
+    const auto dynamicBody = dynamicObjects.find(dependency.m_dependencyBodyHandle);
+    const bool dimensionBody =
+        associativeBody != byHandle.end()
+        && isRecord(*associativeBody->second,
+                    "ACDBASSOCDIMDEPENDENCYBODY",
+                    "ASSOCDIMDEPENDENCYBODY")
+        && associativeBody->second->m_dimensionDependencyBodyParsed;
+    const bool blockParameterBody =
+        dynamicBody != dynamicObjects.end()
+        && sameAsciiName(dynamicBody->second->m_recordName, "BLOCKPARAMDEPENDENCYBODY")
+        && dynamicBody->second->m_kind
+            == DRW_DynamicBlockObject::Kind::ParameterDependencyBody
+        && dynamicBody->second->m_bodyFullyDecoded;
+    if (dimensionBody && !blockParameterBody && kind == TargetKind::Dimension) {
+        ++receipt.associativeDependencyDimensionBodiesVerified;
+    } else if (blockParameterBody && !dimensionBody
+               && kind == TargetKind::BlockParameter) {
+        ++receipt.associativeDependencyBlockParameterBodiesVerified;
+    } else {
+        complete = false;
+    }
+    const DRW_TableEntry* bodyEntry = dimensionBody
+        ? static_cast<const DRW_TableEntry*>(associativeBody->second)
+        : blockParameterBody
+            ? static_cast<const DRW_TableEntry*>(dynamicBody->second)
+            : nullptr;
+    if (!uniquelyOwnedBody || bodyEntry == nullptr
+        || bodyEntry->parentHandle != dependency.handle) {
+        complete = false;
+    } else {
+        ++receipt.associativeDependencyBodyOwnerEdgesVerified;
+    }
+    return complete;
+}
+
+void DwgAssociativeAudit::auditDependencies(bool inventoryComplete) {
+    bool complete =
+        !data.dynamicBlockCaptureFailed
+        && !data.evaluationGraphCaptureFailed
+        && inventoryComplete;
+    complete &= indexDynamicObjects();
+    std::size_t reactorWork = 0u;
     for (std::size_t index = receipt.typedRange.begin;
          index < receipt.typedRange.end; ++index) {
-        const DRW_AssociativeObject& dependency =
-            data.dwgAssociativeObjects[index];
+        const Object& dependency = data.dwgAssociativeObjects[index];
         if (!isRecord(dependency, "ACDBASSOCDEPENDENCY",
                       "ASSOCDEPENDENCY"))
             continue;
         if (receipt.associativeDependencyRecords
             >= kMaxAssociativeDwgActionReferences) {
             receipt.associativeDependencyLimitExceeded = true;
-            associativeDependencyGraphComplete = false;
+            complete = false;
             break;
         }
         ++receipt.associativeDependencyRecords;
-        if (!hasCompletePrefix(
-                dependency,
-                DRW_AssociativePrefixStatus::Kind::AcDbAssocDependency)) {
-            associativeDependencyGraphComplete = false;
+        if (!hasCompletePrefix(dependency, Prefix::AcDbAssocDependency)) {
+            complete = false;
             continue;
         }
 
-        std::uint32_t ownerNetworkHandle = 0u;
-        const auto dependencyOwnerNetwork =
-            [&](const DRW_AssociativeObject& candidate,
-                std::uint32_t& networkHandle) {
-                if (candidate.parentHandle == 0u
-                    || candidate.parentHandle == DRW::NoHandle)
-                    return false;
-                const auto ownerIt =
-                    byHandle.find(candidate.parentHandle);
-                if (ownerIt == byHandle.end())
-                    return false;
-                const DRW_AssociativeObject& owner = *ownerIt->second;
-                if (!isRecord(owner, "ACDBASSOC2DCONSTRAINTGROUP",
-                              "ASSOC2DCONSTRAINTGROUP")
-                    || !hasCompletePrefix(
-                        owner,
-                        DRW_AssociativePrefixStatus::Kind::AcDbAssocAction)
-                    || !owner.m_constraintActionsParsed
-                    || owner.m_owningNetworkHandle == 0u
-                    || owner.m_owningNetworkHandle == DRW::NoHandle)
-                    return false;
-                const auto groupMembership =
-                    constraintActionMembershipByHandle.find(
-                        candidate.handle);
-                if (groupMembership
-                        == constraintActionMembershipByHandle.end()
-                    || groupMembership->second.m_references != 1u
-                    || groupMembership->second.m_multipleGroups
-                    || groupMembership->second.m_groupHandle != owner.handle
-                    || !hasNetworkActionMembership(
-                        owner, owner.m_owningNetworkHandle))
-                    return false;
-                networkHandle = owner.m_owningNetworkHandle;
-                return true;
-            };
-        if (dependencyOwnerNetwork(dependency, ownerNetworkHandle)) {
+        const OwnerRoute owner = dependencyOwner(dependency, DependencyKind::Regular);
+        if (owner.verified) {
             ++receipt.associativeDependencyOwnerGroupRoutesVerified;
             ++receipt.associativeDependencyNetworkEdgesVerified;
         } else {
-            associativeDependencyGraphComplete = false;
+            complete = false;
         }
 
-        ++receipt.associativeDependencyTargetReferences;
-        bool dimensionTarget = false;
-        bool blockParameterTarget = false;
-        if (dependency.m_dependencyHandle == 0u
-            || dependency.m_dependencyHandle == DRW::NoHandle) {
-            associativeDependencyGraphComplete = false;
-        } else {
-            const auto entityIt = associativeEntitiesByHandle.find(
-                dependency.m_dependencyHandle);
-            const auto dynamicIt = dynamicAssociativeObjectsByHandle.find(
-                dependency.m_dependencyHandle);
-            bool targetOwnerRouteVerified = false;
-            const std::vector<std::uint32_t>* targetReactors = nullptr;
-            if (entityIt != associativeEntitiesByHandle.end()
-                && dynamicIt != dynamicAssociativeObjectsByHandle.end()) {
-                associativeDependencyGraphComplete = false;
-            } else if (entityIt != associativeEntitiesByHandle.end()
-                && entityIt->second.entity != nullptr) {
-                const DRW_Entity& target = *entityIt->second.entity;
-                if (target.eType == DRW::DIMLINEAR
-                    && dynamic_cast<const DRW_DimLinear*>(&target) != nullptr) {
-                    dimensionTarget = true;
-                } else if (target.eType == DRW::DIMDIAMETRIC
-                           && dynamic_cast<const DRW_DimDiametric*>(&target)
-                               != nullptr) {
-                    dimensionTarget = true;
-                }
-                if (dimensionTarget) {
-                    ++receipt.associativeDependencyDimensionTargetsVerified;
-                    targetOwnerRouteVerified =
-                        hasAssociativeEntityOwnerRoute(entityIt->second);
-                    targetReactors = &target.reactorHandles;
-                }
-            } else if (dynamicIt != dynamicAssociativeObjectsByHandle.end()) {
-                const DRW_DynamicBlockObject& target = *dynamicIt->second;
-                blockParameterTarget =
-                    (isDynamicRecord(
-                         target, "BLOCKHORIZONTALCONSTRAINTPARAMETER")
-                     && target.m_kind
-                         == DRW_DynamicBlockObject::Kind::HorizontalConstraintParameter)
-                    || (isDynamicRecord(
-                            target, "BLOCKVERTICALCONSTRAINTPARAMETER")
-                        && target.m_kind
-                            == DRW_DynamicBlockObject::Kind::VerticalConstraintParameter);
-                if (blockParameterTarget) {
-                    ++receipt.associativeDependencyBlockParameterTargetsVerified;
-                    if (target.m_bodyFullyDecoded
-                        && target.parentHandle != 0u
-                        && target.parentHandle != DRW::NoHandle) {
-                        const auto ownerGraph = evaluationGraphsByHandle.find(
-                            target.parentHandle);
-                        const std::uint64_t expressionKey =
-                            (static_cast<std::uint64_t>(target.parentHandle)
-                             << 32)
-                            | target.handle;
-                        const auto expressionReference =
-                            evaluationGraphExpressionReferences.find(
-                                expressionKey);
-                        targetOwnerRouteVerified =
-                            ownerGraph != evaluationGraphsByHandle.end()
-                            && data.hasCompleteDwgDictionaryEntry(
-                                ownerGraph->second->parentHandle,
-                                "ACAD_ENHANCEDBLOCK",
-                                ownerGraph->second->handle)
-                            && expressionReference
-                                != evaluationGraphExpressionReferences.end()
-                            && expressionReference->second == 1u;
-                        targetReactors = &target.reactorHandles;
-                    }
-                }
-            }
-            if (!dimensionTarget && !blockParameterTarget) {
-                associativeDependencyGraphComplete = false;
-            } else if (targetOwnerRouteVerified) {
-                ++receipt.associativeDependencyTargetOwnerRoutesVerified;
-            } else {
-                associativeDependencyGraphComplete = false;
-            }
-            if (targetReactors != nullptr
-                && targetReactors->size()
-                    <= kMaxAssociativeDwgActionReferences
-                        - associativeDependencyReactorWork) {
-                associativeDependencyReactorWork +=
-                    targetReactors->size();
-                if (std::count(targetReactors->begin(),
-                               targetReactors->end(), dependency.handle) == 1)
-                    ++receipt.associativeDependencyReactorBacklinksVerified;
-                else
-                    associativeDependencyGraphComplete = false;
-            } else {
-                receipt.associativeDependencyLimitExceeded = true;
-                associativeDependencyGraphComplete = false;
-            }
-        }
-
-        ++receipt.associativeDependencyBodyReferences;
-        if (dependency.m_dependencyBodyHandle == 0u
-            || dependency.m_dependencyBodyHandle == DRW::NoHandle) {
-            associativeDependencyGraphComplete = false;
-        } else {
-            const auto bodyReferenceCount = dependencyBodyOwners.find(
-                dependency.m_dependencyBodyHandle);
-            const bool uniquelyOwnedBody =
-                bodyReferenceCount != dependencyBodyOwners.end()
-                && bodyReferenceCount->second == 1u;
-            const auto associativeBody = byHandle.find(
-                dependency.m_dependencyBodyHandle);
-            const auto dynamicBody = dynamicAssociativeObjectsByHandle.find(
-                dependency.m_dependencyBodyHandle);
-            const bool dimensionBody =
-                associativeBody != byHandle.end()
-                && isRecord(*associativeBody->second,
-                            "ACDBASSOCDIMDEPENDENCYBODY",
-                            "ASSOCDIMDEPENDENCYBODY")
-                && associativeBody->second->m_dimensionDependencyBodyParsed;
-            const bool blockParameterBody =
-                dynamicBody != dynamicAssociativeObjectsByHandle.end()
-                && isDynamicRecord(*dynamicBody->second,
-                                   "BLOCKPARAMDEPENDENCYBODY")
-                && dynamicBody->second->m_kind
-                    == DRW_DynamicBlockObject::Kind::ParameterDependencyBody
-                && dynamicBody->second->m_bodyFullyDecoded;
-            if (dimensionBody && !blockParameterBody && dimensionTarget) {
-                ++receipt.associativeDependencyDimensionBodiesVerified;
-            } else if (blockParameterBody && !dimensionBody
-                       && blockParameterTarget) {
-                ++receipt.associativeDependencyBlockParameterBodiesVerified;
-            } else {
-                associativeDependencyGraphComplete = false;
-            }
-            const DRW_TableEntry* bodyEntry = dimensionBody
-                ? static_cast<const DRW_TableEntry*>(associativeBody->second)
-                : blockParameterBody
-                    ? static_cast<const DRW_TableEntry*>(dynamicBody->second)
-                    : nullptr;
-            if (!uniquelyOwnedBody || bodyEntry == nullptr
-                || bodyEntry->parentHandle != dependency.handle) {
-                associativeDependencyGraphComplete = false;
-            } else {
-                ++receipt.associativeDependencyBodyOwnerEdgesVerified;
-            }
-        }
-
-        const auto auditDependencyLink =
-            [&](std::uint32_t targetHandle, bool isReadDependency) {
-                if (targetHandle == 0u)
-                    return;
-                if (receipt.associativeDependencyLinkReferences
-                        >= kMaxAssociativeDwgActionReferences
-                    || associativeDependencyLinkWork
-                        >= kMaxAssociativeDwgActionReferences) {
-                    receipt.associativeDependencyLimitExceeded = true;
-                    associativeDependencyGraphComplete = false;
-                    return;
-                }
-                ++associativeDependencyLinkWork;
-                ++receipt.associativeDependencyLinkReferences;
-                if (targetHandle == DRW::NoHandle) {
-                    associativeDependencyGraphComplete = false;
-                    return;
-                }
-                const auto linkedIt = byHandle.find(targetHandle);
-                if (linkedIt == byHandle.end()) {
-                    associativeDependencyGraphComplete = false;
-                    return;
-                }
-                const DRW_AssociativeObject& linked = *linkedIt->second;
-                if (!isRecord(linked, "ACDBASSOCDEPENDENCY",
-                              "ASSOCDEPENDENCY")
-                    || !hasCompletePrefix(
-                        linked,
-                        DRW_AssociativePrefixStatus::Kind::AcDbAssocDependency)) {
-                    associativeDependencyGraphComplete = false;
-                    return;
-                }
-                ++receipt.associativeDependencyLinkTargetsVerified;
-                if (linked.m_dependencyHandle
-                    != dependency.m_dependencyHandle) {
-                    associativeDependencyGraphComplete = false;
-                } else {
-                    ++receipt.associativeDependencyLinkTargetEdgesVerified;
-                }
-                const bool reciprocal = isReadDependency
-                    ? linked.m_writeDependencyHandle == dependency.handle
-                    : linked.m_readDependencyHandle == dependency.handle;
-                if (reciprocal)
-                    ++receipt.associativeDependencyLinkReciprocalEdgesVerified;
-                else
-                    associativeDependencyGraphComplete = false;
-                std::uint32_t linkedNetworkHandle = 0u;
-                if (dependencyOwnerNetwork(linked, linkedNetworkHandle)
-                    && linkedNetworkHandle != 0u
-                    && linkedNetworkHandle != DRW::NoHandle)
-                    ++receipt.associativeDependencyLinkOwnerRoutesVerified;
-                else
-                    associativeDependencyGraphComplete = false;
-            };
-        auditDependencyLink(dependency.m_readDependencyHandle, true);
-        auditDependencyLink(dependency.m_writeDependencyHandle, false);
+        TargetKind kind = TargetKind::Unknown;
+        complete &= auditDependencyTarget(dependency, kind, reactorWork);
+        complete &= auditDependencyBody(dependency, kind);
+        complete &= auditLink(dependency, DependencyKind::Regular,
+                              owner.network, dependency.m_readDependencyHandle, true);
+        complete &= auditLink(dependency, DependencyKind::Regular,
+                              owner.network, dependency.m_writeDependencyHandle, false);
     }
     receipt.associativeDependencyClosureComplete =
         receipt.associativeDependencyRecords > 0u
-        && associativeDependencyGraphComplete
+        && complete
         && !receipt.associativeDependencyLimitExceeded
         && receipt.associativeDependencyTargetReferences
             == receipt.associativeDependencyRecords
@@ -1288,8 +1032,6 @@ void auditAssociativeDwgDependencyClosure(
             == receipt.associativeDependencyLinkReferences
         && receipt.associativeDependencyLinkOwnerRoutesVerified
             == receipt.associativeDependencyLinkReferences;
-    auditAssociativeDwgDimensionEdges(
-        data, receipt, byHandle, dependencyBodyOwners, isRecord,
-        hasCompletePrefix);
+    auditDimensionEdges();
 }
 }
