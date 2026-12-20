@@ -44,6 +44,7 @@ CPP = r'''#if defined(__linux__) && !defined(_GNU_SOURCE)
 #  define _GNU_SOURCE
 #endif
 #include <libdxfrw.h>
+#include <intern/drw_textcodec.h>
 #include <filesystem>
 #include <iostream>
 #include <string>
@@ -71,6 +72,10 @@ static int locate(dl_phdr_info* info, size_t, void* result) {
 int main() {
     dxfRW codec("");
     if (codec.getError() != DRW::BAD_NONE) return 1;
+    DRW_TextCodec text;
+    text.setCodePage("ANSI_1252", false);
+    if (text.getCodePage() != "ANSI_1252" ||
+        text.toUtf8(std::string_view("\xE9", 1)) != "\xC3\xA9") return 4;
 #if PROBE_SHARED
     std::string path;
 #  if defined(_WIN32)

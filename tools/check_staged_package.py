@@ -36,6 +36,7 @@ PUBLIC_HEADERS = (
     "libdwgr.h",
     "libdxfrw.h",
     "libdxfrw_private_part.h",
+    "intern/drw_textcodec.h",
 )
 
 LICENSE_RELATIVE = Path("licenses") / "libdxfrw" / "COPYING"

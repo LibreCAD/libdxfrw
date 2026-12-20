@@ -40,7 +40,7 @@ own temporary Git repositories and require the `git` executable.
 
 ## Integration evidence
 
-- Standalone C++17/2.0.0 build, install, public-header smoke, and package
+- Standalone C++17/3.0.0 build, install, public-header smoke, and package
   relocation checks pass in fresh temporary prefixes.
 - The pinned LibreCAD `rs_filterdxfrw.cpp` source overlay compiles against the
   staged package with `tools/check_librecad_system_package.py`; incomplete IDE
@@ -67,9 +67,10 @@ filter syntax without editing the dirty LibreCAD checkout.
 
 The application integration probe at LibreCAD revision
 `078aac8922874eddd7fa46590b5f306e3aee6423` found additional migration work.
-The bundled application links and the installed filter compiles. A full
-installed application build still needs to replace the private
-`intern/drw_textcodec.h` dependencies in the JWW and SHP filters. The DWG
+The bundled application links and the installed filter compiles. The package
+installs `intern/drw_textcodec.h` for the SHP and JWW filter compatibility
+include. Its codec is exercised by the relocated package probe. Full installed
+application qualification remains separate. The DWG
 fast tests also depend on fork private interfaces. The stock DXF fast suite
 passes 412 cases; after adapting its private writer override, the candidate
 passes 325 and fails 87. These results do not establish consumer parity.

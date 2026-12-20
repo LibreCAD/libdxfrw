@@ -97,6 +97,7 @@ set(libdxfrw_srcs ${LIBDXFRW_SOURCES})
 set(libdxfrw_hdrs ${LIBDXFRW_PRIVATE_HEADERS} ${LIBDXFRW_PUBLIC_HEADERS})
 set(installdxfrw_hdrs ${LIBDXFRW_PUBLIC_HEADERS})
 set(libdxfrw_transitive_hdrs
+    src/intern/drw_textcodec.h
     src/intern/dwg_fixed_handles.h
     src/intern/dwgutil.h
     src/intern/dwgbufferw.h
@@ -3447,9 +3448,10 @@ if(LIBDXFRW_BUILD_LIBRARY)
                 ${installdxfrw_hdrs}
                 DESTINATION ${LIBDXFRW_INSTALL_INCLUDEDIR}
         )
-        # The imported public façades still expose these declarations.  Install
-        # only the narrow transitive closure; HandleAllocator is now internal and the
-        # DataStorage writer enum is declared by the installed foundational header.
+        # Install the public façades' transitive headers and the text codec
+        # compatibility header used by LibreCAD's SHP and JWW filters.
+        # HandleAllocator remains internal. The DataStorage writer enum is
+        # declared by the installed foundational header.
         install(FILES ${libdxfrw_transitive_hdrs}
                 DESTINATION ${LIBDXFRW_INSTALL_INCLUDEDIR}/intern)
         install(FILES

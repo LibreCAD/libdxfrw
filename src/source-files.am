@@ -147,6 +147,7 @@ library_include_HEADERS = \
     libdxfrw.h \
     libdxfrw_private_part.h
 nobase_library_include_HEADERS = \
+    intern/drw_textcodec.h \
     intern/dwg_fixed_handles.h \
     intern/dwgutil.h \
     intern/dwgbufferw.h \
@@ -186,7 +187,6 @@ dist_noinst_HEADERS = \
     intern/drw_dimvar_migration.h \
     intern/drw_reserve.h \
     intern/drw_symbol_casefold_data.h \
-    intern/drw_textcodec.h \
     intern/drw_utf8_scalar.h \
     intern/dwg_dxf_output_transaction.h \
     intern/dwg_tablecontent.h \
