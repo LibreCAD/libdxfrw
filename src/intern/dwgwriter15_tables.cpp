@@ -874,6 +874,29 @@ bool dwgWriter15::emitDeferredBlockControl() {
     finishObject();
     if (objectWriteFailed())
         return fail();
+    if (implicitLinks && m_version == DRW::AC1015) {
+        // ODA §§20.4.1–2. An implicit successor is handle + 1 even at
+        // the end of the list. Keep it free when native software creates
+        // new objects from HANDSEED. Do not alter existing frame receipts.
+        const auto seed = highWaterHandle();
+        bool advanceSeed = false;
+        for (const auto& record : m_emittedDwgBlockRecords) {
+            if (record.entityHandles.empty())
+                continue;
+            const auto last = record.entityHandles.back();
+            if (last >= std::numeric_limits<std::uint32_t>::max() - 1u
+                || hasEmittedDwgObjectHandle(last + 1u))
+                return fail();
+            advanceSeed |= last + 1u == seed;
+        }
+        if (advanceSeed) {
+            try {
+                m_handles.reserveForWrite(seed);
+            } catch (...) {
+                return fail();
+            }
+        }
+    }
     m_blockControlEmitted = true;
     m_dwgBlockStructureComplete = true;
     return true;

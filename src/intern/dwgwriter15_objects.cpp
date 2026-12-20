@@ -40,11 +40,7 @@ bool dwgWriter15::writeAcDbPlaceholder(
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
-    if (object.handle == 0) {
-        object.handle = m_handles.next();
-    } else {
-        m_handles.reserve(object.handle);
-    }
+    object.handle = claimObjectHandle(object.handle);
     const std::uint8_t effectiveXDictFlag = m_version > DRW::AC1015
         ? object.extensionDictionaryFlag() : 0;
     object.setDwgCommonObjectState(
@@ -103,10 +99,7 @@ bool dwgWriter15::writeVbaProject(const DRW_VbaProject& project) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
-    if (object.handle == 0)
-        object.handle = m_handles.next();
-    else
-        m_handles.reserve(object.handle);
+    object.handle = claimObjectHandle(object.handle);
     if (!emitVbaProjectObject(object.handle, object, appIdRefs, layerRefs)) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
@@ -129,10 +122,7 @@ bool dwgWriter15::writeDbColor(const DRW_DbColor& color) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
-    if (object.handle == 0)
-        object.handle = m_handles.next();
-    else
-        m_handles.reserve(object.handle);
+    object.handle = claimObjectHandle(object.handle);
     dwgBufferW& body = beginObject(object.handle);
     dwgBufferW *sb, *hb;
     const std::uint16_t classNum = typedDwgClassNum(
@@ -166,10 +156,7 @@ bool dwgWriter15::writeDimensionAssociation(
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
-    if (object.handle == 0)
-        object.handle = m_handles.next();
-    else
-        m_handles.reserve(object.handle);
+    object.handle = claimObjectHandle(object.handle);
     if (!registerDimensionAssociationObjectClass(object.handle))
         return false;
 
@@ -206,10 +193,7 @@ bool dwgWriter15::writeEvaluationGraph(const DRW_EvaluationGraph& graph) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
-    if (object.handle == 0)
-        object.handle = m_handles.next();
-    else
-        m_handles.reserve(object.handle);
+    object.handle = claimObjectHandle(object.handle);
     if (!registerEvaluationGraphObjectClass(object.handle))
         return false;
 
@@ -268,10 +252,7 @@ bool dwgWriter15::writeBlockRepresentationData(
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
-    if (object.handle == 0)
-        object.handle = m_handles.next();
-    else
-        m_handles.reserve(object.handle);
+    object.handle = claimObjectHandle(object.handle);
 
     if (!emitBlockRepresentationDataObject(object.handle, object, appIdRefs,
                                            layerRefs)) {
@@ -367,10 +348,7 @@ bool dwgWriter15::writeVxControl(const DRW_VxControl& control) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
-    if (object.handle == 0)
-        object.handle = m_handles.next();
-    else
-        m_handles.reserve(object.handle);
+    object.handle = claimObjectHandle(object.handle);
     if (!registerVxControlObjectClass(object.handle))
         return false;
 
@@ -423,10 +401,7 @@ bool dwgWriter15::writeVxTableRecord(const DRW_VxTableRecord& record) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
-    if (object.handle == 0)
-        object.handle = m_handles.next();
-    else
-        m_handles.reserve(object.handle);
+    object.handle = claimObjectHandle(object.handle);
     if (!registerVxTableRecordObjectClass(object.handle))
         return false;
 
@@ -531,10 +506,7 @@ bool dwgWriter15::writeTableStyle(const DRW_TableStyle& style) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
-    if (object.handle == 0)
-        object.handle = m_handles.next();
-    else
-        m_handles.reserve(object.handle);
+    object.handle = claimObjectHandle(object.handle);
     if (!registerTableStyleObjectClass(object.handle))
         return false;
 
@@ -780,11 +752,7 @@ bool dwgWriter15::writeDictionary(const DRW_Dictionary& dictionary) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
-    if (object.handle == 0) {
-        object.handle = m_handles.next();
-    } else {
-        m_handles.reserve(object.handle);
-    }
+    object.handle = claimObjectHandle(object.handle);
 
     const auto layoutDictionaryRegistration = std::find_if(
         m_pendingDwgNamedObjectDictionaryEntries.cbegin(),
@@ -942,11 +910,7 @@ bool dwgWriter15::writeXRecord(const DRW_XRecord& xrecord) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
-    if (object.handle == 0) {
-        object.handle = m_handles.next();
-    } else {
-        m_handles.reserve(object.handle);
-    }
+    object.handle = claimObjectHandle(object.handle);
     if (!emitXRecordObject(object.handle, object, appIdRefs, layerRefs)) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
@@ -1016,10 +980,7 @@ bool dwgWriter15::writePlotSettings(
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
-    if (object.handle == 0)
-        object.handle = m_handles.next();
-    else
-        m_handles.reserve(object.handle);
+    object.handle = claimObjectHandle(object.handle);
 
     DRW_Dictionary::Entry deferredEntry;
     if (appendToDeferredDictionary) {
@@ -1336,11 +1297,7 @@ bool dwgWriter15::writeLayout(const DRW_Layout& layout) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
-    if (object.handle == 0) {
-        object.handle = m_handles.next();
-    } else {
-        m_handles.reserve(object.handle);
-    }
+    object.handle = claimObjectHandle(object.handle);
     EmittedLayoutAssociation association;
     association.layoutHandle = object.handle;
     association.paperSpaceBlockRecordHandle =
@@ -1594,11 +1551,7 @@ bool dwgWriter15::writeGroup(const DRW_Group& group) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
-    if (object.handle == 0) {
-        object.handle = m_handles.next();
-    } else {
-        m_handles.reserve(object.handle);
-    }
+    object.handle = claimObjectHandle(object.handle);
     const auto frameResult = m_emittedDwgGroupFrameHandles.insert(group.handle);
     if (!frameResult.second)
         return false;
@@ -1668,11 +1621,7 @@ bool dwgWriter15::writeMLineStyle(const DRW_MLineStyle& style) {
         }
         return false; // A second identity with the same style name is ambiguous.
     }
-    if (object.handle == 0) {
-        object.handle = m_handles.next();
-    } else {
-        m_handles.reserve(object.handle);
-    }
+    object.handle = claimObjectHandle(object.handle);
     for (DRW_MLineElement& element : object.elements) {
         if (element.linetypeHandle != 0 || element.linetype.empty())
             continue;
@@ -1796,11 +1745,7 @@ bool dwgWriter15::writeImageDef(DRW_ImageDef& imageDef) {
         m_objectEedWriteFailure = !imageDef.extData.empty();
         return false;
     }
-    if (imageDef.handle == 0) {
-        imageDef.handle = m_handles.next();
-    } else {
-        m_handles.reserve(imageDef.handle);
-    }
+    imageDef.handle = claimObjectHandle(imageDef.handle);
     dwgBufferW& body = beginObject(imageDef.handle);
     dwgBufferW *sb, *hb;
     if (!emitRecordPreamble(
@@ -1834,11 +1779,7 @@ bool dwgWriter15::writeImageDefinitionReactor(
         m_objectEedWriteFailure = !reactor.extData.empty();
         return false;
     }
-    if (reactor.handle == 0) {
-        reactor.handle = m_handles.next();
-    } else {
-        m_handles.reserve(reactor.handle);
-    }
+    reactor.handle = claimObjectHandle(reactor.handle);
     if (!registerImageDefReactorObjectClass(reactor.handle))
         return false;
     dwgBufferW& body = beginObject(reactor.handle);
@@ -1874,10 +1815,7 @@ bool dwgWriter15::writePointCloudDef(DRW_PointCloudDef& definition) {
         m_objectEedWriteFailure = !definition.extData.empty();
         return false;
     }
-    if (definition.handle == 0)
-        definition.handle = m_handles.next();
-    else
-        m_handles.reserve(definition.handle);
+    definition.handle = claimObjectHandle(definition.handle);
     if (!registerPointCloudDefObjectClass(definition.m_kind,
                                           definition.handle))
         return false;
@@ -1936,10 +1874,7 @@ bool dwgWriter15::writeNavisworksModelDef(DRW_NavisworksModelDef& definition) {
         m_objectEedWriteFailure = !definition.extData.empty();
         return false;
     }
-    if (definition.handle == 0)
-        definition.handle = m_handles.next();
-    else
-        m_handles.reserve(definition.handle);
+    definition.handle = claimObjectHandle(definition.handle);
     if (!registerNavisworksModelDefObjectClass(definition.handle))
         return false;
 
@@ -1975,10 +1910,7 @@ bool dwgWriter15::writePointCloudColorMap(DRW_PointCloudColorMap& colorMap) {
         m_objectEedWriteFailure = !colorMap.extData.empty();
         return false;
     }
-    if (colorMap.handle == 0)
-        colorMap.handle = m_handles.next();
-    else
-        m_handles.reserve(colorMap.handle);
+    colorMap.handle = claimObjectHandle(colorMap.handle);
     if (!registerPointCloudColorMapObjectClass(colorMap.handle))
         return false;
 

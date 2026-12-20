@@ -2,8 +2,12 @@
 #include "lc3_compat_check.cpp"
 #include "libdwgr.h"
 
+#include <algorithm>
+#include <fstream>
 #include <iostream>
+#include <utility>
 #include <string>
+#include <utility>
 
 namespace {
 struct GeometrySource : LC3CompatCheck {
@@ -113,9 +117,129 @@ struct LegacyGeometrySource final : GeometrySource, DRW_DwgLegacyModelChainProvi
         return plan;
     }
 };
+
+// R2000 implicitly follows handle + 1. Exercise each owner independently,
+// including a rolled-back speculative frame and an out-of-order callback.
+struct BoundarySource final : LC3CompatCheck {
+    dwgRW& writer;
+    const std::string mode;
+    bool ok = true;
+    std::uint32_t highest = 0, seed = 0;
+
+    void addHeader(const DRW_Header* header) override { seed = header->getHandSeed(); }
+
+    explicit BoundarySource(dwgRW& output, std::string profile)
+        : writer(output), mode(std::move(profile)) {}
+
+    void writeHeader(DRW_Header& header) override {
+        header.vars.clear();
+        if (mode == "seed") header.setHandSeed(0x500u);
+    }
+
+    void line(unsigned id, std::uint32_t handle = 0, bool paper = false) {
+        DRW_Line value;
+        value.handle = handle;
+        value.space = paper ? DRW::PaperSpace : DRW::ModelSpace;
+        value.basePoint = {static_cast<double>(id), 2, 3};
+        value.secPoint = {4, 5, 6};
+        DRW::DwgObjectFrameReceipt frame;
+        ok = ok && writer.writeLine(&value) && writer.getLastDwgObjectFrame(frame)
+            && frame.valid && frame.objectHandle == value.handle
+            && frame.version == DRW::AC1015 && frame.generation != 0;
+        if (mode == "retry" && id == 9u) {
+            ok = ok && writer.rollbackLastDwgObjectWrite()
+                && !writer.getLastDwgObjectFrame(frame) && value.handle == handle;
+        } else {
+            ok = ok && (!handle || value.handle == handle);
+            highest = std::max(highest, value.handle);
+        }
+    }
+
+    void writeBlocks() override {
+        if (mode != "mixed" && mode != "auto") return;
+        const auto block = writer.defineBlock("BOUNDARY", DRW_Coord{});
+        ok = ok && block && writer.beginBlockContent(block);
+        line(5, mode == "mixed" ? 0x300u : 0u);
+        ok = writer.endBlockContent() && ok;
+        if (mode == "auto") {
+            const auto other = writer.defineBlock("OTHER", DRW_Coord{});
+            ok = ok && other && writer.beginBlockContent(other);
+            line(6);
+            ok = writer.endBlockContent() && ok;
+        }
+    }
+
+    void writeObjects() override {
+        if (mode != "object") return;
+        DRW_AcDbPlaceholder placeholder;
+        placeholder.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
+        DRW::DwgObjectFrameReceipt frame;
+        ok = ok && writer.writeAcDbPlaceholder(&placeholder)
+            && writer.getLastDwgObjectFrame(frame) && frame.objectHandle > highest + 1u;
+    }
+
+    void writeEntities() override {
+        if (mode == "mixed") {
+            line(2, 0x101u);
+            line(3, 0x200u, true);
+            line(1, 0x100u);
+            line(4, 0x201u, true);
+        } else if (mode == "auto") {
+            line(1);
+            line(2);
+            line(3, 0, true);
+            line(4, 0, true);
+        } else if (mode == "adjacent") {
+            line(1, 0x100u);
+            line(2, 0x101u, true);
+        } else if (mode == "fixed") {
+            line(1, 0x0eu); // 0x0f is a fixed LTYPE
+        } else if (mode == "limit") {
+            line(1, 0xfffffffeu);
+        } else {
+            if (mode == "retry") line(9);
+            line(1);
+        }
+    }
+};
+
+bool boundaries(const std::string& directory) {
+    for (const char* mode : {"adjacent", "fixed", "limit"}) {
+        const auto path = directory + "/refusal.tmp";
+        std::ofstream(path) << "original";
+        dwgRW writer(path.c_str());
+        BoundarySource source(writer, mode);
+        std::string contents;
+        if (writer.write(&source, DRW::AC1015, true) || !source.ok
+            || !std::getline(std::ifstream(path), contents) || contents != "original") {
+            std::cerr << "AC1015 expected atomic refusal for " << mode << '\n';
+            return false;
+        }
+        BoundarySource retry(writer, "single");
+        if (!writer.write(&retry, DRW::AC1015, true) || !retry.ok) {
+            std::cerr << "AC1015 retry failed for " << mode << '\n';
+            return false;
+        }
+    }
+    for (const char* mode : {"single", "mixed", "auto", "retry", "seed", "object"}) {
+        const auto path = directory + "/" + mode + ".dwg";
+        dwgRW writer(path.c_str());
+        BoundarySource source(writer, mode);
+        dwgRW reader(path.c_str());
+        if (!writer.write(&source, DRW::AC1015, true) || !source.ok
+            || !reader.read(&source, false) || source.seed <= source.highest + 1u
+            || (source.mode == "seed" && source.seed != 0x500u)) {
+            std::cerr << "AC1015 boundary write failed for " << mode << '\n';
+            return false;
+        }
+    }
+    return true;
+}
 }
 
 int main(int argc, char** argv) {
+    if (argc == 3 && std::string(argv[2]) == "--legacy-boundaries")
+        return boundaries(argv[1]) ? 0 : 1;
     if (argc == 3 && std::string(argv[2]) == "--legacy-chain") {
         const auto path = std::string(argv[1]) + "/AC1015.dwg";
         dwgRW writer(path.c_str());

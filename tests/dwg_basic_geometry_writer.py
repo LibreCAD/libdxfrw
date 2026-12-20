@@ -32,6 +32,7 @@ def main():
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as directory:
         subprocess.run([args.writer, directory], check=True)
+        subprocess.run([args.writer, directory, "--legacy-boundaries"], check=True)
         for version in VERSIONS:
             path = Path(directory) / (version + ".dwg")
             if path.read_bytes()[:6] != version.encode():

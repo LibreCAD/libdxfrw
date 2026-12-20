@@ -611,6 +611,21 @@ protected:
                                       const std::vector<DRW_Entity::PendingHandleRef>& appIdRefs,
                                       const std::vector<DRW_Entity::PendingHandleRef>& layerRefs);
 
+    // R2000 follows handle + 1 for an implicit entity successor. Leave
+    // that slot vacant before assigning an object or a new block record.
+    std::uint32_t claimObjectHandle(std::uint32_t supplied = 0) {
+        if (supplied != 0) {
+            m_handles.reserve(supplied);
+            return supplied;
+        }
+        const auto handle = m_handles.next();
+        if (m_version == DRW::AC1015 && !m_legacyModelChainActive
+            && m_lastEntityWriteCheckpointValid
+            && m_lastEntityFrameCheckpoint.entityHandle == handle - 1u)
+            return m_handles.next();
+        return handle;
+    }
+
     /// Apply the active BLOCK content scope to one entity and resolve a named
     /// INSERT to its registered BLOCK_RECORD handle when needed.
     void prepareBlockOwnedEntity(DRW_Entity& entity);

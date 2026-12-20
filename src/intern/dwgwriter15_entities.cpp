@@ -458,11 +458,7 @@ bool dwgWriter15::writeDictionaryWithDefault(const DRW_DictionaryWithDefault& di
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
-    if (object.handle == 0) {
-        object.handle = m_handles.next();
-    } else {
-        m_handles.reserve(object.handle);
-    }
+    object.handle = claimObjectHandle(object.handle);
     if (!registerDictionaryWithDefaultObjectClass(object.handle))
         return false;
 
@@ -679,11 +675,7 @@ bool dwgWriter15::writeUnderlayDefinition(
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
-    if (object.handle == 0) {
-        object.handle = m_handles.next();
-    } else {
-        m_handles.reserve(object.handle);
-    }
+    object.handle = claimObjectHandle(object.handle);
     if (!registerUnderlayDefinitionObjectClass(object.kind, object.handle))
         return false;
 
@@ -710,10 +702,7 @@ bool dwgWriter15::writeSection(const DRW_Section& section) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
-    if (object.handle == 0)
-        object.handle = m_handles.next();
-    else
-        m_handles.reserve(object.handle);
+    object.handle = claimObjectHandle(object.handle);
     if (!registerSectionObjectClass(object.m_kind, object.handle))
         return false;
     dwgBufferW& body = beginObject(object.handle);
@@ -760,10 +749,7 @@ bool dwgWriter15::writeBackground(const DRW_Background& background) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
-    if (object.handle == 0)
-        object.handle = m_handles.next();
-    else
-        m_handles.reserve(object.handle);
+    object.handle = claimObjectHandle(object.handle);
     if (!registerBackgroundObjectClass(object.m_kind, object.handle))
         return false;
 
@@ -832,10 +818,7 @@ bool dwgWriter15::writeSunStudy(const DRW_SunStudy& study) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
-    if (object.handle == 0)
-        object.handle = m_handles.next();
-    else
-        m_handles.reserve(object.handle);
+    object.handle = claimObjectHandle(object.handle);
     if (!registerSunStudyObjectClass(object.handle))
         return false;
 
@@ -875,10 +858,7 @@ bool dwgWriter15::writeMotionPath(const DRW_MotionPath& path) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
-    if (object.handle == 0)
-        object.handle = m_handles.next();
-    else
-        m_handles.reserve(object.handle);
+    object.handle = claimObjectHandle(object.handle);
     if (!registerMotionPathObjectClass(object.handle))
         return false;
 
@@ -917,10 +897,7 @@ bool dwgWriter15::writeCurvePath(const DRW_CurvePath& path) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
-    if (object.handle == 0)
-        object.handle = m_handles.next();
-    else
-        m_handles.reserve(object.handle);
+    object.handle = claimObjectHandle(object.handle);
     if (!registerCurvePathObjectClass(object.handle))
         return false;
 
@@ -959,10 +936,7 @@ bool dwgWriter15::writePointPath(const DRW_PointPath& path) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
-    if (object.handle == 0)
-        object.handle = m_handles.next();
-    else
-        m_handles.reserve(object.handle);
+    object.handle = claimObjectHandle(object.handle);
     if (!registerPointPathObjectClass(object.handle))
         return false;
 
@@ -998,10 +972,7 @@ bool dwgWriter15::writeObjectPtr(const DRW_ObjectPtr& objectPtr) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
-    if (object.handle == 0)
-        object.handle = m_handles.next();
-    else
-        m_handles.reserve(object.handle);
+    object.handle = claimObjectHandle(object.handle);
     if (!registerObjectPtrObjectClass(object.handle))
         return false;
 
@@ -1038,10 +1009,7 @@ bool dwgWriter15::writePartialViewingIndex(
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
-    if (object.handle == 0)
-        object.handle = m_handles.next();
-    else
-        m_handles.reserve(object.handle);
+    object.handle = claimObjectHandle(object.handle);
     if (!registerPartialViewingIndexObjectClass(object.handle))
         return false;
 
@@ -1077,10 +1045,7 @@ bool dwgWriter15::writeRenderSettings(const DRW_RenderSettings& settings) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
-    if (object.handle == 0)
-        object.handle = m_handles.next();
-    else
-        m_handles.reserve(object.handle);
+    object.handle = claimObjectHandle(object.handle);
     if (!registerRenderSettingsObjectClass(object.m_kind, object.handle))
         return false;
 
@@ -1153,10 +1118,7 @@ bool dwgWriter15::writeVisualStyle(const DRW_VisualStyle& style) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
-    if (object.handle == 0)
-        object.handle = m_handles.next();
-    else
-        m_handles.reserve(object.handle);
+    object.handle = claimObjectHandle(object.handle);
     if (!registerVisualStyleObjectClass(object.handle))
         return false;
 
@@ -1431,10 +1393,7 @@ bool dwgWriter15::addViewportEntityHeader(
         || header.extensionDictionaryFlag() > 1) {
         return false;
     }
-    if (header.handle == 0)
-        header.handle = m_handles.next();
-    else
-        m_handles.reserve(header.handle);
+    header.handle = claimObjectHandle(header.handle);
 
     if (!ensurePendingViewportEntityHeaderIndex())
         return false;
@@ -2048,6 +2007,19 @@ bool dwgWriter15::encodeEntityWithSurface(DRW_Entity* ent, DRW_Polyline* surface
     std::uint32_t handle = ent->handle;
     if (handle == 0) {
         handle = m_handles.next();
+        // An implicit R2000 link must not lead into another owner's chain.
+        // Leave a gap at owner changes without rewriting committed frames.
+        if (m_version == DRW::AC1015 && !m_legacyModelChainActive
+            && hasEmittedDwgObjectHandle(handle - 1u)) {
+            auto owner = m_activeUserBlockRecordHandle;
+            if (!owner && ent->parentHandle && findUserBlock(ent->parentHandle))
+                owner = ent->parentHandle;
+            if (!owner)
+                owner = ent->space == DRW::PaperSpace ? reservedHandle::BLOCK_PAPER_SPACE
+                                                      : reservedHandle::BLOCK_MODEL_SPACE;
+            if (!m_blockOwnedEntityHandles.count({owner, handle - 1u}))
+                handle = m_handles.next();
+        }
         ent->handle = handle;
     } else {
         m_handles.reserve(handle);

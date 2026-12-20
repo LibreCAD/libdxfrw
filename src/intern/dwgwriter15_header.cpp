@@ -961,7 +961,7 @@ std::uint32_t dwgWriter15::defineBlockImpl(
     // An opt-in block uses identities reserved with the complete graph;
     // ordinary writers retain the existing allocator route.
     std::uint32_t blockRecH = m_legacyModelChainActive
-        ? m_legacyEmptyBlock.blockRecordHandle : m_handles.next();
+        ? m_legacyEmptyBlock.blockRecordHandle : claimObjectHandle();
     std::uint32_t blockH = m_legacyModelChainActive
         ? m_legacyEmptyBlock.blockHandle : m_handles.next();
     std::uint32_t endBlockH = m_legacyModelChainActive
