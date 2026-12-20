@@ -1080,16 +1080,19 @@ bool DRW_Surface::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t
                 && finiteSurfaceMatrix(surface->sweepEntityTransform)
                 && finiteSurfaceMatrix(surface->pathEntityTransform);
         }
-        case DRW::NURBSURFACE:
-            if (version < DRW::AC1027)
-                return true;
-            {
-                const auto *surface = static_cast<const DRW_NurbsSurface *>(this);
-                return finiteSurfaceCoord(surface->uvec1)
-                    && finiteSurfaceCoord(surface->vvec1)
-                    && finiteSurfaceCoord(surface->uvec2)
-                    && finiteSurfaceCoord(surface->vvec2);
+        case DRW::NURBSURFACE: {
+            const auto& s = static_cast<const DRW_NurbsSurface&>(*this);
+            if (version < DRW::AC1027) {
+                // Older typed records carry only the common surface fields.
+                const auto empty = [](const DRW_Coord& v) {
+                    return v.x == 0 && v.y == 0 && v.z == 0;
+                };
+                return !s.short170 && !s.cvHullDisplay && empty(s.uvec1)
+                    && empty(s.vvec1) && empty(s.uvec2) && empty(s.vvec2);
             }
+            return finiteSurfaceCoord(s.uvec1) && finiteSurfaceCoord(s.vvec1)
+                && finiteSurfaceCoord(s.uvec2) && finiteSurfaceCoord(s.vvec2);
+        }
         case DRW::PLANESURFACE:
             return true;
         default:

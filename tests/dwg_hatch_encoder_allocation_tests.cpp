@@ -271,12 +271,14 @@ Shape makeShape(DRW::Version version) {
         shape.setDwgClassNum(DRW_NurbsSurface::kDwgClassNum);
         shape.uIsolines = 12;
         shape.vIsolines = 13;
-        shape.short170 = 14;
-        shape.cvHullDisplay = true;
-        shape.uvec1 = {1.0, 0.0, 0.0};
-        shape.vvec1 = {0.0, 1.0, 0.0};
-        shape.uvec2 = {2.0, 0.0, 0.0};
-        shape.vvec2 = {0.0, 2.0, 0.0};
+        if (version >= DRW::AC1027) {
+            shape.short170 = 14;
+            shape.cvHullDisplay = true;
+            shape.uvec1 = {1.0, 0.0, 0.0};
+            shape.vvec1 = {0.0, 1.0, 0.0};
+            shape.uvec2 = {2.0, 0.0, 0.0};
+            shape.vvec2 = {0.0, 2.0, 0.0};
+        }
     } else if constexpr (std::is_same_v<Shape, GeoPositionMarkerProbe>) {
         shape.m_classVersion = 2u;
         shape.m_position = {1.0, 2.0, 3.0};
@@ -378,6 +380,36 @@ bool encode(DRW::Version version, Shape& shape, AliasLayout layout,
     dwgBufferW* handles = nullptr;
     route(layout, buffers, strings, handles);
     return shape.encodeDwg(version, &buffers.body, 0u, strings, handles);
+}
+
+bool checkLegacyNurbsFields(DRW::Version version, AliasLayout layout) {
+    const auto empty = makeShape<NurbsSurfaceProbe>(version);
+    auto control = empty;
+    Buffers expected;
+    seed(expected);
+    if (!encode(version, control, layout, expected))
+        return false;
+    for (int field = 0; field < 6; ++field) {
+        auto shape = empty;
+        if (field == 0) shape.short170 = 14;
+        if (field == 1) shape.cvHullDisplay = true;
+        if (field == 2) shape.uvec1.x = 1.0;
+        if (field == 3) shape.vvec1.y = 1.0;
+        if (field == 4) shape.uvec2.z = 2.0;
+        if (field == 5) shape.vvec2.x = 2.0;
+        Buffers output;
+        seed(output);
+        const Buffers before = output;
+        if (encode(version, shape, layout, output) || !sameBuffers(output, before)
+            || shape.handle != empty.handle || shape.rawType() != empty.rawType()) {
+            std::cerr << "legacy DWG dropped NURBS field " << field << '\n';
+            return false;
+        }
+        shape = empty;
+        if (!encode(version, shape, layout, output) || !sameBuffers(output, expected))
+            return false;
+    }
+    return true;
 }
 
 template <class Shape>
@@ -703,6 +735,8 @@ int main(int argc, char** argv) {
                                            reachedFailures))
                 return 1;
             totalReachedFailures += reachedFailures;
+            if (version < DRW::AC1027 && !checkLegacyNurbsFields(version, layout))
+                return 1;
             if (!sweep<NurbsSurfaceProbe>(version, layout, 537,
                                           reachedFailures))
                 return 1;

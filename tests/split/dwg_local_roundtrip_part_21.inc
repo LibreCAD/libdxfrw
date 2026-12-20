@@ -575,12 +575,14 @@ void LocalDwgInterface::writeUnderlayAndSurfaceEntityProfiles() {
             nurbs.handle = 0xFB05u;
             nurbs.uIsolines = 12;
             nurbs.vIsolines = 13;
-            nurbs.short170 = 14;
-            nurbs.cvHullDisplay = true;
-            nurbs.uvec1 = DRW_Coord(1.0, 0.0, 0.0);
-            nurbs.vvec1 = DRW_Coord(0.0, 1.0, 0.0);
-            nurbs.uvec2 = DRW_Coord(2.0, 0.0, 0.0);
-            nurbs.vvec2 = DRW_Coord(0.0, 2.0, 0.0);
+            if (expectedVersion_ >= DRW::AC1027) {
+                nurbs.short170 = 14;
+                nurbs.cvHullDisplay = true;
+                nurbs.uvec1 = DRW_Coord(1.0, 0.0, 0.0);
+                nurbs.vvec1 = DRW_Coord(0.0, 1.0, 0.0);
+                nurbs.uvec2 = DRW_Coord(2.0, 0.0, 0.0);
+                nurbs.vvec2 = DRW_Coord(0.0, 2.0, 0.0);
+            }
             wroteNurbsSurface_ = registerSurfaceForWrite(nurbs)
                 && writer_->writeSurface(&nurbs)
                 && nurbs.handle == 0xFB05u;
@@ -1342,7 +1344,9 @@ void LocalDwgInterface::addSurface(const DRW_Surface* data)  {
                 && data->dwgClassNum != 0
                 && data->uIsolines == 12 && data->vIsolines == 13
                 && (expectedVersion_ < DRW::AC1027
-                    ? (nurbs->short170 == 0 && !nurbs->cvHullDisplay)
+                    ? (nurbs->short170 == 0 && !nurbs->cvHullDisplay
+                       && nurbs->uvec1.x == 0.0 && nurbs->vvec1.y == 0.0
+                       && nurbs->uvec2.x == 0.0 && nurbs->vvec2.y == 0.0)
                     : (nurbs->short170 == 14 && nurbs->cvHullDisplay
                        && nurbs->uvec1.x == 1.0 && nurbs->vvec1.y == 1.0
                        && nurbs->uvec2.x == 2.0 && nurbs->vvec2.y == 2.0));
