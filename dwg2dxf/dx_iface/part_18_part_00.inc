@@ -796,15 +796,14 @@ bool dx_iface::finalizeDwgAssociativeVariables() const noexcept {
 }
 
 namespace {
-template <typename IsDimensionDependency, typename CompletePrefix,
-          typename Reject>
+template <typename IsDimensionDependency, typename Reject>
 bool validateDynamicParameterDependencies(
         dx_data* cData,
         const std::unordered_map<std::uint32_t,
             const DRW_AssociativeObject*>& associativeByHandle,
         bool selectedGraph, const std::unordered_set<std::uint32_t>& selected,
         const IsDimensionDependency& isDimensionDependency,
-        const CompletePrefix& completePrefix, const Reject& reject) {
+        const Reject& reject) {
     std::size_t dynamicDependencyCount = 0u;
     std::unordered_set<std::uint32_t> dynamicDependencyBodies;
     for (const DRW_AssociativeObject& dependency :
@@ -907,7 +906,7 @@ bool validateDynamicParameterDependencies(
             || !dependency.extData.empty()
             || !dependency.reactorHandles.empty()
             || dependency.m_prefixStatuses.size() != 1u
-            || !completePrefix(dependency,
+            || !completeAssociativePrefix(dependency,
                 DRW_AssociativePrefixStatus::Kind::AcDbAssocDependency,
                 1u, 4u, 0u, 0)
             || !parameterProfile || !bodyProfile || bodyOwners != 1u
@@ -1044,23 +1043,6 @@ bool dx_iface::prepareDwgAssociativeDimensionDependencies(
                     isFixedSpaceBlock(block) ? "ENTITIES" : "BLOCKS"))
                 return reject("dimension entity handles are ambiguous");
 
-        const auto completePrefix = [](const DRW_AssociativeObject& object,
-                DRW_AssociativePrefixStatus::Kind kind,
-                std::uint16_t classVersion, std::size_t handles,
-                std::size_t values, std::int32_t count) {
-            return std::count_if(object.m_prefixStatuses.begin(),
-                object.m_prefixStatuses.end(),
-                [kind, classVersion, handles, values, count](
-                        const DRW_AssociativePrefixStatus& status) {
-                    return status.m_kind == kind
-                        && status.m_status
-                            == DRW_AssociativePrefixStatus::ParseStatus::Complete
-                        && status.m_classVersion == classVersion
-                        && status.m_decodedHandleCount == handles
-                        && status.m_decodedValueCount == values
-                        && status.m_decodedCountValue == count;
-                }) == 1;
-        };
         const auto isDimensionDependency = [&associativeByHandle,
                 &isDimensionBodyName](
                 const DRW_AssociativeObject& dependency) {
@@ -1071,7 +1053,7 @@ bool dx_iface::prepareDwgAssociativeDimensionDependencies(
         };
         if (!validateDynamicParameterDependencies(
                 cData, associativeByHandle, selectedGraph, selected,
-                isDimensionDependency, completePrefix, reject))
+                isDimensionDependency, reject))
             return false;
         std::size_t retainedBytes = 0u;
         for (const DRW_AssociativeObject& dependency :
@@ -1105,7 +1087,7 @@ bool dx_iface::prepareDwgAssociativeDimensionDependencies(
                 || !dependency.appData.empty()
                 || !dependency.extData.empty()
                 || !dependency.reactorHandles.empty()
-                || !completePrefix(dependency,
+                || !completeAssociativePrefix(dependency,
                     DRW_AssociativePrefixStatus::Kind::AcDbAssocDependency,
                     1u, 4u, 0u, 0))
                 return reject("dependency is outside the consumed AC1024 dimension profile");
@@ -1141,7 +1123,7 @@ bool dx_iface::prepareDwgAssociativeDimensionDependencies(
                 || !body->second->appData.empty()
                 || !body->second->extData.empty()
                 || !body->second->reactorHandles.empty()
-                || !completePrefix(*body->second,
+                || !completeAssociativePrefix(*body->second,
                     DRW_AssociativePrefixStatus::Kind::AcDbAssocDependencyBody,
                     1u, 0u, 4u, 0)
                 || dimension == entitiesByHandle.end())

@@ -798,6 +798,141 @@ bool dx_iface::inspectDxfRenderSettingsOutput(const dxfRW::DxfObjectsWriteView& 
     } catch (...) { return false; }
 }
 
+namespace {
+constexpr std::string_view kGeometryDependencyName = "ACDBASSOCGEOMDEPENDENCY";
+constexpr std::string_view kValueDependencyName = "ACDBASSOCVALUEDEPENDENCY";
+
+bool completeAssociativePrefix(const DRW_AssociativeObject& object,
+        DRW_AssociativePrefixStatus::Kind kind, std::uint16_t classVersion,
+        std::size_t handles, std::size_t values, std::int32_t count) {
+    using Status = DRW_AssociativePrefixStatus;
+    return std::count_if(object.m_prefixStatuses.begin(), object.m_prefixStatuses.end(),
+        [=](const Status& status) {
+            return status.m_kind == kind && status.m_status == Status::ParseStatus::Complete
+                && status.m_classVersion == classVersion
+                && status.m_decodedHandleCount == handles
+                && status.m_decodedValueCount == values
+                && status.m_decodedCountValue == count;
+        }) == 1;
+}
+
+bool findAssociativeDictionary(const dx_data& data, std::uint32_t handle,
+                               const DRW_Dictionary*& result) {
+    result = nullptr;
+    if (data.hasNamedObjectDictionary && data.namedObjectDictionary.handle == handle)
+        result = &data.namedObjectDictionary;
+    for (const DRW_Dictionary& dictionary : data.dictionaries) {
+        if (dictionary.handle == handle) {
+            if (result)
+                return false;
+            result = &dictionary;
+        }
+    }
+    return result != nullptr;
+}
+
+bool validDependencySource(const DRW_AssociativeObject& source) {
+    return source.handle != 0u && source.handle != DRW::NoHandle
+        && source.parentHandle != 0u && source.parentHandle != DRW::NoHandle
+        && source.m_classVersion == 1u && source.m_dependencyFieldsParsed
+        && source.m_dependencyWireComplete && source.m_dependencyHandle != 0u
+        && source.m_dependencyHandle != DRW::NoHandle && source.m_dependencyBodyHandle == 0u
+        && !source.m_dependencyNamePresent && source.m_dependencyName.empty()
+        && !source.hasDataStorageBinaryData() && associativeGeometryUnusedPayloadEmpty(source);
+}
+
+bool validGeometryDependencySource(const DRW_AssociativeObject& source) {
+    if (!validDependencySource(source)
+        || (source.m_dependencyOrder != 0 && source.m_dependencyOrder != -10000)
+        || (source.m_dependencyNodeHandle != 0u && source.m_writeDependencyHandle != 0u
+            && source.m_dependencyNodeHandle != source.m_writeDependencyHandle)
+        || !source.m_geomDependencyFieldsParsed || source.m_geomClassVersion != 0
+        || !source.m_geomEnabled || source.m_geomDependentOnCompoundObject
+        || source.m_geomPersistentSubentityClassVersion != 0)
+        return false;
+    if (source.m_geomPersistentSubentityClassName == "AcDbAssocSingleEdgePersSubentId")
+        return !source.m_geomPersistentSubentityFieldsParsed
+            && source.m_geomPersistentSubentityIndex1 == 0
+            && source.m_geomPersistentSubentityIndex2 == 0;
+    return source.m_geomPersistentSubentityClassName == "AcDbAssocEdgePersSubentId"
+        && source.m_geomPersistentSubentityFieldsParsed
+        && source.m_geomPersistentSubentityIndex1 >= 0
+        && source.m_geomPersistentSubentityIndex2 >= 0;
+}
+
+bool validValueDependencySource(const DRW_AssociativeObject& source) {
+    using Prefix = DRW_AssociativePrefixStatus::Kind;
+    using Kind = DRW_AssociativeObject::EvalVariantKind;
+    if (!validDependencySource(source)
+        || source.parentHandle > (std::numeric_limits<std::uint32_t>::max)()
+        || source.m_dependencyOrder != 0 || !source.m_dependencyIsRead
+        || source.m_dependencyIsWrite || !source.m_dependencyIsAttachedToObject
+        || !source.m_dependencyIsDelegatingToOwningAction
+        || source.m_writeDependencyHandle != source.m_dependencyNodeHandle
+        || !source.m_valueDependencyFieldsParsed || source.m_valueDependencyClassVersion != 0
+        || source.m_geomDependencyFieldsParsed || source.m_geomEnabled
+        || !source.m_geomPersistentSubentityClassName.empty()
+        || source.m_geomDependentOnCompoundObject || source.hasDwgCommonLinkTail()
+        || !source.name.empty() || source.flags != 0u || !source.reactorHandles.empty()
+        || source.xDictHandle != 0u || source.reactorCount() != 0u
+        || !source.pendingAppIdResolutions.empty() || !source.pendingLayerRefResolutions.empty()
+        || !source.appData.empty() || !source.extData.empty() || source.m_prefixStatuses.size() != 2u
+        || !completeAssociativePrefix(source, Prefix::AcDbAssocDependency, 1u, 4u, 0u, 0)
+        || !completeAssociativePrefix(source, Prefix::AcDbAssocValueDependency, 0u, 0u, 3u,
+                                      source.m_valueDependencyValueCode))
+        return false;
+    if (source.m_valueDependencyValueCode == 40)
+        return source.m_valueDependencyValueKind == Kind::Real
+            && std::isfinite(source.m_valueDependencyValueReal);
+    return source.m_valueDependencyValueCode == 90
+        && source.m_valueDependencyValueKind == Kind::Int32;
+}
+
+template<typename Snapshot, typename Capture>
+bool captureSelectedDependencies(const dx_data& data,
+        const std::vector<std::uint32_t>& selected, std::string_view recordName,
+        std::vector<Snapshot>& snapshots, Capture capture, bool debug = false) {
+    constexpr std::size_t maxRecords = 100000u;
+    if (data.dwgAssociativeObjects.size() > maxRecords || selected.size() > maxRecords) {
+        if (debug)
+            std::cerr << "Associative geometry planner: record limit exceeded\n";
+        return false;
+    }
+    DwgAssociativeObjectMap sources;
+    sources.reserve(data.dwgAssociativeObjects.size());
+    for (const auto& source : data.dwgAssociativeObjects) {
+        if (!sources.emplace(source.handle, &source).second) {
+            if (debug)
+                std::cerr << "Associative geometry planner: duplicate source handle "
+                          << std::to_string(source.handle) << '\n';
+            return false;
+        }
+    }
+    snapshots.reserve(selected.size());
+    std::size_t count = 0u;
+    for (const auto handle : selected) {
+        const auto found = sources.find(handle);
+        if (found == sources.end()) {
+            if (debug)
+                std::cerr << "Associative geometry planner: staged handle missing "
+                          << std::to_string(handle) << '\n';
+            return false;
+        }
+        if (!asciiIdentifierEquals(found->second->m_recordName, recordName))
+            continue;
+        ++count;
+        if (!capture(*found->second, sources))
+            return false;
+    }
+    if (count == snapshots.size())
+        return true;
+    if (debug)
+        std::cerr << "Associative geometry planner: selected source census mismatch: selected="
+                  << count << " snapshots=" << snapshots.size() << '\n';
+    return false;
+}
+} // namespace
+
 bool dx_iface::prepareDxfAssociativeGeometrySources() noexcept {
     m_dxfAssociativeGeometrySources.clear();
     m_dxfAssociativeGeometryOutputProofs.clear();
@@ -810,8 +945,6 @@ bool dx_iface::prepareDxfAssociativeGeometrySources() noexcept {
         || m_extensionAssociativeHandles.empty())
         return true;
 
-    constexpr std::size_t maxRecords = 100000u;
-    std::unordered_map<std::uint32_t, const DRW_AssociativeObject*> sources;
     std::vector<DxfAssociativeGeometrySource> snapshots;
     std::size_t retainedBytes = 0u;
     const auto diagnostic = [this](const std::string& detail) {
@@ -819,68 +952,10 @@ bool dx_iface::prepareDxfAssociativeGeometrySources() noexcept {
             std::cerr << "Associative geometry planner: " << detail << '\n';
     };
     try {
-        if (cData->dwgAssociativeObjects.size() > maxRecords
-            || m_extensionAssociativeHandles.size() > maxRecords) {
-            diagnostic("record limit exceeded");
-            return false;
-        }
-        sources.reserve(cData->dwgAssociativeObjects.size());
-        for (const DRW_AssociativeObject& source :
-             cData->dwgAssociativeObjects) {
-            if (!sources.emplace(source.handle, &source).second) {
-                diagnostic("duplicate source handle "
-                    + std::to_string(source.handle));
-                return false;
-            }
-        }
-        snapshots.reserve(m_extensionAssociativeHandles.size());
-        for (const std::uint32_t handle : m_extensionAssociativeHandles) {
-            const auto found = sources.find(handle);
-            if (found == sources.end()) {
-                diagnostic("staged handle missing "
-                    + std::to_string(handle));
-                return false;
-            }
-            const DRW_AssociativeObject& source = *found->second;
-            if (!asciiIdentifierEquals(source.m_recordName,
-                                       "ACDBASSOCGEOMDEPENDENCY"))
-                continue;
-            if (source.handle == 0u || source.handle == DRW::NoHandle
-                || source.parentHandle == 0u
-                || source.parentHandle == DRW::NoHandle
-                || source.m_classVersion != 1u
-                || !source.m_dependencyFieldsParsed
-                || !source.m_dependencyWireComplete
-                || source.m_dependencyHandle == 0u
-                || source.m_dependencyHandle == DRW::NoHandle
-                || (source.m_dependencyOrder != 0
-                    && source.m_dependencyOrder != -10000)
-                || source.m_dependencyNamePresent
-                || !source.m_dependencyName.empty()
-                || (source.m_dependencyNodeHandle != 0u
-                    && source.m_writeDependencyHandle != 0u
-                    && source.m_dependencyNodeHandle
-                        != source.m_writeDependencyHandle)
-                || source.m_dependencyBodyHandle != 0u
-                || !source.m_geomDependencyFieldsParsed
-                || source.m_geomClassVersion != 0
-                || !source.m_geomEnabled
-                || !(
-                    (source.m_geomPersistentSubentityClassName
-                        == "AcDbAssocSingleEdgePersSubentId"
-                        && !source.m_geomPersistentSubentityFieldsParsed
-                        && source.m_geomPersistentSubentityClassVersion == 0
-                        && source.m_geomPersistentSubentityIndex1 == 0
-                        && source.m_geomPersistentSubentityIndex2 == 0)
-                    || (source.m_geomPersistentSubentityClassName
-                        == "AcDbAssocEdgePersSubentId"
-                        && source.m_geomPersistentSubentityFieldsParsed
-                        && source.m_geomPersistentSubentityClassVersion == 0
-                        && source.m_geomPersistentSubentityIndex1 >= 0
-                        && source.m_geomPersistentSubentityIndex2 >= 0))
-                || source.m_geomDependentOnCompoundObject
-                || !associativeGeometryUnusedPayloadEmpty(source)
-                || source.hasDataStorageBinaryData()) {
+        const auto capture = [&](const DRW_AssociativeObject& source,
+                                 const DwgAssociativeObjectMap&) {
+            const auto handle = source.handle;
+            if (!validGeometryDependencySource(source)) {
                 diagnostic("source profile rejected: handle="
                         + std::to_string(handle) + " read="
                         + std::to_string(source.m_readDependencyHandle)
@@ -926,24 +1001,11 @@ bool dx_iface::prepareDxfAssociativeGeometrySources() noexcept {
             snapshot.targetRecordName = std::move(targetRecordName);
             snapshot.targetSection = std::move(targetSection);
             snapshots.push_back(std::move(snapshot));
-        }
-
-        const std::size_t sourceGeometryCount = static_cast<std::size_t>(
-            std::count_if(m_extensionAssociativeHandles.begin(),
-                m_extensionAssociativeHandles.end(),
-                [&sources](std::uint32_t handle) {
-                    const auto source = sources.find(handle);
-                    return source != sources.end()
-                        && asciiIdentifierEquals(
-                            source->second->m_recordName,
-                            "ACDBASSOCGEOMDEPENDENCY");
-                }));
-        if (sourceGeometryCount != snapshots.size()) {
-            diagnostic("selected source census mismatch: selected="
-                    + std::to_string(sourceGeometryCount) + " snapshots="
-                    + std::to_string(snapshots.size()));
+            return true;
+        };
+        if (!captureSelectedDependencies(*cData, m_extensionAssociativeHandles,
+                kGeometryDependencyName, snapshots, capture, m_debugDwgOutputQualification))
             return false;
-        }
         if (snapshots.empty())
             return true;
         m_dxfAssociativeGeometrySources = std::move(snapshots);
@@ -1058,6 +1120,111 @@ struct AssociativeOutputHandleMapper {
         return emitted != 0u && emitted != DRW::NoHandle;
     }
 };
+
+bool dependencyOutputMatches(const DRW_AssociativeObject& source,
+        const DRW_AssociativeObject& actual, bool geometry,
+        const AssociativeOutputHandleMapper& mapHandle) {
+    std::vector<std::uint32_t> references;
+    dx_standard_output::NoLayerReferences noLayerRefs;
+    const bool common = dx_standard_output::commonEqual(source, actual,
+        dx_standard_output::Family::Other, mapHandle, references, noLayerRefs);
+    std::uint32_t target = 0u, read = 0u, node = 0u, write = 0u;
+    std::uint32_t body = source.m_dependencyBodyHandle;
+    const auto nodeHandle = geometry && source.m_dependencyNodeHandle == 0u
+        ? source.m_writeDependencyHandle : source.m_dependencyNodeHandle;
+    if (!mapHandle(source.m_dependencyHandle, target)
+        || !mapHandle(source.m_readDependencyHandle, read)
+        || !mapHandle(nodeHandle, node))
+        return false;
+    if (geometry) {
+        write = node;
+        if (!mapHandle(source.m_dependencyBodyHandle, body))
+            return false;
+    } else if (!mapHandle(source.m_writeDependencyHandle, write)) {
+        return false;
+    }
+    if (!common || actual.m_recordName != source.m_recordName
+        || actual.m_classVersion != source.m_classVersion || actual.m_status != source.m_status
+        || !actual.m_dependencyFieldsParsed || !actual.m_dependencyWireComplete
+        || actual.m_dependencyIsRead != source.m_dependencyIsRead
+        || actual.m_dependencyIsWrite != source.m_dependencyIsWrite
+        || actual.m_dependencyIsAttachedToObject != source.m_dependencyIsAttachedToObject
+        || actual.m_dependencyIsDelegatingToOwningAction
+            != source.m_dependencyIsDelegatingToOwningAction
+        || actual.m_dependencyOrder != source.m_dependencyOrder
+        || actual.m_dependencyNamePresent != source.m_dependencyNamePresent
+        || actual.m_dependencyName != source.m_dependencyName
+        || actual.m_dependencyHandle != target || actual.m_readDependencyHandle != read
+        || actual.m_dependencyNodeHandle != node || actual.m_writeDependencyHandle != write
+        || actual.m_dependencyBodyHandle != body
+        || actual.m_dependencyBodyId != source.m_dependencyBodyId)
+        return false;
+    if (geometry) {
+        return actual.m_geomDependencyFieldsParsed
+            && actual.m_geomClassVersion
+                == source.m_geomClassVersion
+            && actual.m_geomEnabled
+                == source.m_geomEnabled
+            && actual.m_geomPersistentSubentityClassName
+                == source.m_geomPersistentSubentityClassName
+            && actual.m_geomPersistentSubentityFieldsParsed
+                == source.m_geomPersistentSubentityFieldsParsed
+            && actual.m_geomPersistentSubentityClassVersion
+                == source.m_geomPersistentSubentityClassVersion
+            && actual.m_geomPersistentSubentityIndex1
+                == source.m_geomPersistentSubentityIndex1
+            && actual.m_geomPersistentSubentityIndex2
+                == source.m_geomPersistentSubentityIndex2
+            && actual.m_geomDependentOnCompoundObject
+                == source.m_geomDependentOnCompoundObject;
+    }
+    return actual.m_valueDependencyFieldsParsed
+        && actual.m_valueDependencyClassVersion
+            == source.m_valueDependencyClassVersion
+        && actual.m_valueDependencyName
+            == source.m_valueDependencyName
+        && actual.m_valueDependencyValueCode
+            == source.m_valueDependencyValueCode
+        && actual.m_valueDependencyValueKind
+            == source.m_valueDependencyValueKind
+        && actual.m_valueDependencyValueReal
+            == source.m_valueDependencyValueReal
+        && std::signbit(
+            actual.m_valueDependencyValueReal)
+            == std::signbit(
+                source.m_valueDependencyValueReal)
+        && actual.m_valueDependencyValueInt32
+            == source.m_valueDependencyValueInt32;
+}
+
+template<typename Snapshot>
+bool inspectDependencyRecords(const dxfRW::DxfObjectsWriteView& view,
+        const std::map<std::uint32_t, const Snapshot*>& expected,
+        std::string_view recordName, const AssociativeOutputHandleMapper& mapHandle) {
+    std::unordered_set<std::uint32_t> seen;
+    seen.reserve(expected.size());
+    bool namesMatch = true;
+    const bool inspected = dx_standard_output::inspectSelected(view,
+        [&](std::string_view name, std::uint32_t handle) {
+            const bool matches = asciiIdentifierEquals(name, recordName);
+            const bool selected = expected.count(handle) != 0u;
+            if (selected && !matches)
+                namesMatch = false;
+            return matches || selected;
+        },
+        [&](const auto& shape, std::string_view body) {
+            const auto found = expected.find(shape.handle);
+            if (found == expected.end() || !seen.insert(shape.handle).second)
+                return false;
+            dx_standard_output::Decoder decoder(view);
+            return decoder.decodeAssociativeRecord(recordName, body,
+                [&](const DRW_AssociativeObject& actual) {
+                    return dependencyOutputMatches(found->second->source, actual,
+                        recordName == kGeometryDependencyName, mapHandle);
+                });
+        });
+    return inspected && namesMatch && seen.size() == expected.size();
+}
 } // namespace
 
 bool dx_iface::inspectDxfAssociativeGeometryOutput(
@@ -1100,105 +1267,7 @@ bool dx_iface::inspectDxfAssociativeGeometryOutput(
                 source.targetRecordName, source.targetSection});
         }
 
-        std::unordered_set<std::uint32_t> seen;
-        seen.reserve(expected.size());
-        bool namesMatch = true;
-        const bool inspected = dx_standard_output::inspectSelected(
-            view,
-            [&expected, &namesMatch](std::string_view name,
-                                     std::uint32_t handle) {
-                const bool geometryRecord = asciiIdentifierEquals(
-                    name, "ACDBASSOCGEOMDEPENDENCY");
-                const bool expectedIdentity = expected.count(handle) != 0u;
-                if (expectedIdentity && !geometryRecord)
-                    namesMatch = false;
-                return geometryRecord || expectedIdentity;
-            },
-            [&](const auto& shape, std::string_view body) {
-                const auto sourceIt = expected.find(shape.handle);
-                if (sourceIt == expected.end()
-                    || !seen.insert(shape.handle).second)
-                    return false;
-                const DxfAssociativeGeometrySource& source =
-                    *sourceIt->second;
-                dx_standard_output::Decoder decoder(view);
-                return decoder.decodeAssociativeRecord(
-                    "ACDBASSOCGEOMDEPENDENCY", body,
-                    [&](const DRW_AssociativeObject& actual) {
-                        std::vector<std::uint32_t> references;
-                        dx_standard_output::NoLayerReferences noLayerRefs;
-                        const bool commonEqual =
-                            dx_standard_output::commonEqual(
-                                source.source, actual,
-                                dx_standard_output::Family::Other,
-                                mapHandle, references, noLayerRefs);
-                        std::uint32_t expectedTarget = 0u;
-                        std::uint32_t expectedReadDependency = 0u;
-                        const std::uint32_t sourceNodeHandle =
-                            source.source.m_dependencyNodeHandle != 0u
-                                ? source.source.m_dependencyNodeHandle
-                                : source.source.m_writeDependencyHandle;
-                        std::uint32_t expectedNode = 0u;
-                        std::uint32_t expectedBody = 0u;
-                        if (!mapHandle(source.targetHandle, expectedTarget)
-                            || !mapHandle(
-                                source.source.m_readDependencyHandle,
-                                expectedReadDependency)
-                            || !mapHandle(sourceNodeHandle, expectedNode)
-                            || !mapHandle(
-                                source.source.m_dependencyBodyHandle,
-                                expectedBody))
-                            return false;
-                        return commonEqual
-                            && actual.m_recordName
-                                == source.source.m_recordName
-                            && actual.m_classVersion
-                                == source.source.m_classVersion
-                            && actual.m_status == source.source.m_status
-                            && actual.m_dependencyFieldsParsed
-                            && actual.m_dependencyWireComplete
-                            && actual.m_dependencyIsRead
-                                == source.source.m_dependencyIsRead
-                            && actual.m_dependencyIsWrite
-                                == source.source.m_dependencyIsWrite
-                            && actual.m_dependencyIsAttachedToObject
-                                == source.source.m_dependencyIsAttachedToObject
-                            && actual.m_dependencyIsDelegatingToOwningAction
-                                == source.source.m_dependencyIsDelegatingToOwningAction
-                            && actual.m_dependencyOrder
-                                == source.source.m_dependencyOrder
-                            && actual.m_dependencyNamePresent
-                                == source.source.m_dependencyNamePresent
-                            && actual.m_dependencyName
-                                == source.source.m_dependencyName
-                            && actual.m_dependencyHandle == expectedTarget
-                            && actual.m_readDependencyHandle
-                                == expectedReadDependency
-                            && actual.m_dependencyNodeHandle == expectedNode
-                            && actual.m_writeDependencyHandle == expectedNode
-                            && actual.m_dependencyBodyHandle == expectedBody
-                            && actual.m_dependencyBodyId
-                                == source.source.m_dependencyBodyId
-                            && actual.m_geomDependencyFieldsParsed
-                            && actual.m_geomClassVersion
-                                == source.source.m_geomClassVersion
-                            && actual.m_geomEnabled
-                                == source.source.m_geomEnabled
-                            && actual.m_geomPersistentSubentityClassName
-                                == source.source.m_geomPersistentSubentityClassName
-                            && actual.m_geomPersistentSubentityFieldsParsed
-                                == source.source.m_geomPersistentSubentityFieldsParsed
-                            && actual.m_geomPersistentSubentityClassVersion
-                                == source.source.m_geomPersistentSubentityClassVersion
-                            && actual.m_geomPersistentSubentityIndex1
-                                == source.source.m_geomPersistentSubentityIndex1
-                            && actual.m_geomPersistentSubentityIndex2
-                                == source.source.m_geomPersistentSubentityIndex2
-                            && actual.m_geomDependentOnCompoundObject
-                                == source.source.m_geomDependentOnCompoundObject;
-                    });
-            });
-        if (!inspected || !namesMatch || seen.size() != expected.size()
+        if (!inspectDependencyRecords(view, expected, kGeometryDependencyName, mapHandle)
             || m_dxfAssociativeGeometryOutputProofs.size()
                 != expected.size())
             return false;
@@ -1244,110 +1313,16 @@ bool dx_iface::prepareDxfAssociativeValueSources() noexcept {
         || m_extensionAssociativeHandles.empty())
         return true;
 
-    constexpr std::size_t maxRecords = 100000u;
-    const auto isRecord = [](const DRW_AssociativeObject* object,
-                             std::string_view name) {
-        return object != nullptr
-            && asciiIdentifierEquals(object->m_recordName, name);
-    };
-    const auto completePrefix = [](const DRW_AssociativeObject& object,
-            DRW_AssociativePrefixStatus::Kind kind,
-            std::uint16_t classVersion, std::size_t handles,
-            std::size_t values, std::int32_t count) {
-        return std::count_if(object.m_prefixStatuses.begin(),
-            object.m_prefixStatuses.end(),
-            [kind, classVersion, handles, values, count](
-                    const DRW_AssociativePrefixStatus& status) {
-                return status.m_kind == kind
-                    && status.m_status
-                        == DRW_AssociativePrefixStatus::ParseStatus::Complete
-                    && status.m_classVersion == classVersion
-                    && status.m_decodedHandleCount == handles
-                    && status.m_decodedValueCount == values
-                    && status.m_decodedCountValue == count;
-            }) == 1;
-    };
-
-    std::unordered_map<std::uint32_t, const DRW_AssociativeObject*> sources;
     std::vector<DxfAssociativeValueSource> snapshots;
     std::size_t retainedBytes = 0u;
     try {
-        if (cData->dwgAssociativeObjects.size() > maxRecords
-            || m_extensionAssociativeHandles.size() > maxRecords)
-            return false;
-        sources.reserve(cData->dwgAssociativeObjects.size());
-        for (const DRW_AssociativeObject& source :
-             cData->dwgAssociativeObjects) {
-            if (!sources.emplace(source.handle, &source).second)
+        const auto capture = [&](const DRW_AssociativeObject& source,
+                                 const DwgAssociativeObjectMap& sources) {
+            if (!validValueDependencySource(source))
                 return false;
-        }
-        snapshots.reserve(m_extensionAssociativeHandles.size());
-        for (const std::uint32_t handle : m_extensionAssociativeHandles) {
-            const auto found = sources.find(handle);
-            if (found == sources.end())
-                return false;
-            const DRW_AssociativeObject& source = *found->second;
-            if (!asciiIdentifierEquals(source.m_recordName,
-                                       "ACDBASSOCVALUEDEPENDENCY"))
-                continue;
-            if (source.handle == 0u || source.handle == DRW::NoHandle
-                || source.parentHandle == 0u
-                || source.parentHandle == DRW::NoHandle
-                || source.parentHandle
-                    > (std::numeric_limits<std::uint32_t>::max)()
-                || source.m_classVersion != 1u
-                || !source.m_dependencyFieldsParsed
-                || !source.m_dependencyWireComplete
-                || source.m_dependencyOrder != 0
-                || !source.m_dependencyIsRead
-                || source.m_dependencyIsWrite
-                || !source.m_dependencyIsAttachedToObject
-                || !source.m_dependencyIsDelegatingToOwningAction
-                || source.m_dependencyHandle == 0u
-                || source.m_dependencyHandle == DRW::NoHandle
-                || source.m_dependencyBodyHandle != 0u
-                || source.m_dependencyNamePresent
-                || !source.m_dependencyName.empty()
-                || source.m_writeDependencyHandle
-                    != source.m_dependencyNodeHandle
-                || !source.m_valueDependencyFieldsParsed
-                || source.m_valueDependencyClassVersion != 0
-                || !source.m_valueDependencyName.empty()
-                || source.m_geomDependencyFieldsParsed
-                || source.m_geomEnabled
-                || !source.m_geomPersistentSubentityClassName.empty()
-                || source.m_geomDependentOnCompoundObject
-                || source.hasDwgCommonLinkTail()
-                || source.name.size() != 0u || source.flags != 0u
-                || !source.reactorHandles.empty() || source.xDictHandle != 0u
-                || source.reactorCount() != 0u
-                || source.hasDataStorageBinaryData()
-                || !source.pendingAppIdResolutions.empty()
-                || !source.pendingLayerRefResolutions.empty()
-                || !source.appData.empty() || !source.extData.empty()
-                || !associativeGeometryUnusedPayloadEmpty(source)
-                || source.m_prefixStatuses.size() != 2u
-                || !completePrefix(source,
-                    DRW_AssociativePrefixStatus::Kind::AcDbAssocDependency,
-                    1u, 4u, 0u, 0)
-                || !completePrefix(source,
-                    DRW_AssociativePrefixStatus::Kind::AcDbAssocValueDependency,
-                    0u, 0u, 3u,
-                    source.m_valueDependencyValueCode))
-                return false;
-
-            const bool valueProfile =
-                source.m_valueDependencyValueCode == 40
-                    ? source.m_valueDependencyValueKind
-                            == DRW_AssociativeObject::EvalVariantKind::Real
-                        && std::isfinite(
-                            source.m_valueDependencyValueReal)
-                    : source.m_valueDependencyValueCode == 90
-                        && source.m_valueDependencyValueKind
-                            == DRW_AssociativeObject::EvalVariantKind::Int32;
-            if (!valueProfile)
-                return false;
-
+            const auto isRecord = [](const DRW_AssociativeObject* object, std::string_view name) {
+                return object != nullptr && asciiIdentifierEquals(object->m_recordName, name);
+            };
             const auto owner = sources.find(static_cast<std::uint32_t>(
                 source.parentHandle));
             const auto target = sources.find(source.m_dependencyHandle);
@@ -1415,19 +1390,10 @@ bool dx_iface::prepareDxfAssociativeValueSources() noexcept {
             snapshot.targetNetworkHandle =
                 target->second->m_owningNetworkHandle;
             snapshots.push_back(std::move(snapshot));
-        }
-
-        const std::size_t sourceValueCount = static_cast<std::size_t>(
-            std::count_if(m_extensionAssociativeHandles.begin(),
-                m_extensionAssociativeHandles.end(),
-                [&sources](std::uint32_t handle) {
-                    const auto source = sources.find(handle);
-                    return source != sources.end()
-                        && asciiIdentifierEquals(
-                            source->second->m_recordName,
-                            "ACDBASSOCVALUEDEPENDENCY");
-                }));
-        if (sourceValueCount != snapshots.size())
+            return true;
+        };
+        if (!captureSelectedDependencies(*cData, m_extensionAssociativeHandles,
+                kValueDependencyName, snapshots, capture))
             return false;
         if (snapshots.empty())
             return true;
@@ -1553,9 +1519,7 @@ bool dx_iface::inspectDxfAssociativeValueOutput(
             std::uint32_t expectedTarget = 0u;
             std::uint32_t expectedTargetParent = 0u;
             std::uint32_t expectedRead = 0u;
-            std::uint32_t expectedReadOwner = 0u;
             std::uint32_t expectedNode = 0u;
-            std::uint32_t expectedNodeOwner = 0u;
             if (identity == context->sourceHandleToWrittenObjectMap.end()
                 || identity->second == 0u || identity->second == DRW::NoHandle
                 || !mapHandle(static_cast<std::uint32_t>(
@@ -1595,143 +1559,28 @@ bool dx_iface::inspectDxfAssociativeValueOutput(
             proof.nodeDependencyHandle =
                 source.source.m_dependencyNodeHandle;
             proof.emittedNodeDependency = expectedNode;
-            if (proof.readDependencyHandle != 0u) {
-                const auto peer = sourceByHandle.find(
-                    proof.readDependencyHandle);
+            const auto mapPeerOwner = [&](std::uint32_t handle, std::uint32_t& owner,
+                                          std::uint32_t& emittedOwner) {
+                if (handle == 0u)
+                    return true;
+                const auto peer = sourceByHandle.find(handle);
                 if (peer == sourceByHandle.end()
-                    || !asciiIdentifierEquals(peer->second->m_recordName,
-                        "ACDBASSOCVALUEDEPENDENCY")
+                    || !asciiIdentifierEquals(peer->second->m_recordName, kValueDependencyName)
                     || peer->second->parentHandle == 0u
-                    || peer->second->parentHandle
-                        > (std::numeric_limits<std::uint32_t>::max)())
+                    || peer->second->parentHandle > (std::numeric_limits<std::uint32_t>::max)())
                     return false;
-                proof.readDependencyOwner = static_cast<std::uint32_t>(
-                    peer->second->parentHandle);
-                if (!mapHandle(proof.readDependencyOwner,
-                               expectedReadOwner)
-                    || expectedReadOwner == 0u)
-                    return false;
-                proof.emittedReadDependencyOwner = expectedReadOwner;
-            }
-            if (proof.nodeDependencyHandle != 0u) {
-                const auto peer = sourceByHandle.find(
-                    proof.nodeDependencyHandle);
-                if (peer == sourceByHandle.end()
-                    || !asciiIdentifierEquals(peer->second->m_recordName,
-                        "ACDBASSOCVALUEDEPENDENCY")
-                    || peer->second->parentHandle == 0u
-                    || peer->second->parentHandle
-                        > (std::numeric_limits<std::uint32_t>::max)())
-                    return false;
-                proof.nodeDependencyOwner = static_cast<std::uint32_t>(
-                    peer->second->parentHandle);
-                if (!mapHandle(proof.nodeDependencyOwner,
-                               expectedNodeOwner)
-                    || expectedNodeOwner == 0u)
-                    return false;
-                proof.emittedNodeDependencyOwner = expectedNodeOwner;
-            }
+                owner = static_cast<std::uint32_t>(peer->second->parentHandle);
+                return mapHandle(owner, emittedOwner) && emittedOwner != 0u;
+            };
+            if (!mapPeerOwner(proof.readDependencyHandle, proof.readDependencyOwner,
+                              proof.emittedReadDependencyOwner)
+                || !mapPeerOwner(proof.nodeDependencyHandle, proof.nodeDependencyOwner,
+                                 proof.emittedNodeDependencyOwner))
+                return false;
             m_dxfAssociativeValueOutputProofs.push_back(std::move(proof));
         }
 
-        std::unordered_set<std::uint32_t> seen;
-        seen.reserve(expected.size());
-        bool namesMatch = true;
-        const bool inspected = dx_standard_output::inspectSelected(
-            view,
-            [&expected, &namesMatch](std::string_view name,
-                                     std::uint32_t handle) {
-                const bool valueRecord = asciiIdentifierEquals(
-                    name, "ACDBASSOCVALUEDEPENDENCY");
-                const bool expectedIdentity = expected.count(handle) != 0u;
-                if (expectedIdentity && !valueRecord)
-                    namesMatch = false;
-                return valueRecord || expectedIdentity;
-            },
-            [&](const auto& shape, std::string_view body) {
-                const auto sourceIt = expected.find(shape.handle);
-                if (sourceIt == expected.end()
-                    || !seen.insert(shape.handle).second)
-                    return false;
-                const DxfAssociativeValueSource& source =
-                    *sourceIt->second;
-                dx_standard_output::Decoder decoder(view);
-                return decoder.decodeAssociativeRecord(
-                    "ACDBASSOCVALUEDEPENDENCY", body,
-                    [&](const DRW_AssociativeObject& actual) {
-                        std::vector<std::uint32_t> references;
-                        dx_standard_output::NoLayerReferences noLayerRefs;
-                        const bool commonEqual =
-                            dx_standard_output::commonEqual(
-                                source.source, actual,
-                                dx_standard_output::Family::Other,
-                                mapHandle, references, noLayerRefs);
-                        std::uint32_t expectedTarget = 0u;
-                        std::uint32_t expectedRead = 0u;
-                        std::uint32_t expectedNode = 0u;
-                        std::uint32_t expectedWrite = 0u;
-                        if (!mapHandle(source.source.m_dependencyHandle,
-                                       expectedTarget)
-                            || !mapHandle(
-                                source.source.m_readDependencyHandle,
-                                expectedRead)
-                            || !mapHandle(
-                                source.source.m_dependencyNodeHandle,
-                                expectedNode)
-                            || !mapHandle(
-                                source.source.m_writeDependencyHandle,
-                                expectedWrite))
-                            return false;
-                        return commonEqual
-                            && actual.m_recordName
-                                == source.source.m_recordName
-                            && actual.m_classVersion
-                                == source.source.m_classVersion
-                            && actual.m_status == source.source.m_status
-                            && actual.m_dependencyFieldsParsed
-                            && actual.m_dependencyWireComplete
-                            && actual.m_dependencyIsRead
-                                == source.source.m_dependencyIsRead
-                            && actual.m_dependencyIsWrite
-                                == source.source.m_dependencyIsWrite
-                            && actual.m_dependencyIsAttachedToObject
-                                == source.source.m_dependencyIsAttachedToObject
-                            && actual.m_dependencyIsDelegatingToOwningAction
-                                == source.source.m_dependencyIsDelegatingToOwningAction
-                            && actual.m_dependencyOrder
-                                == source.source.m_dependencyOrder
-                            && actual.m_dependencyNamePresent
-                                == source.source.m_dependencyNamePresent
-                            && actual.m_dependencyName
-                                == source.source.m_dependencyName
-                            && actual.m_dependencyHandle == expectedTarget
-                            && actual.m_readDependencyHandle == expectedRead
-                            && actual.m_dependencyNodeHandle == expectedNode
-                            && actual.m_writeDependencyHandle == expectedWrite
-                            && actual.m_dependencyBodyHandle
-                                == source.source.m_dependencyBodyHandle
-                            && actual.m_dependencyBodyId
-                                == source.source.m_dependencyBodyId
-                            && actual.m_valueDependencyFieldsParsed
-                            && actual.m_valueDependencyClassVersion
-                                == source.source.m_valueDependencyClassVersion
-                            && actual.m_valueDependencyName
-                                == source.source.m_valueDependencyName
-                            && actual.m_valueDependencyValueCode
-                                == source.source.m_valueDependencyValueCode
-                            && actual.m_valueDependencyValueKind
-                                == source.source.m_valueDependencyValueKind
-                            && actual.m_valueDependencyValueReal
-                                == source.source.m_valueDependencyValueReal
-                            && std::signbit(
-                                actual.m_valueDependencyValueReal)
-                                == std::signbit(
-                                    source.source.m_valueDependencyValueReal)
-                            && actual.m_valueDependencyValueInt32
-                                == source.source.m_valueDependencyValueInt32;
-                    });
-            });
-        if (!inspected || !namesMatch || seen.size() != expected.size()
+        if (!inspectDependencyRecords(view, expected, kValueDependencyName, mapHandle)
             || m_dxfAssociativeValueOutputProofs.size()
                 != expected.size())
             return false;
@@ -1847,24 +1696,6 @@ bool dx_iface::prepareDwgAssociativeVariables(DRW::Version version,
                 || associativeByHandle.count(handle) != 1u)
                 return reject("selected associative handles are invalid or duplicated");
 
-        const auto findDictionary = [this](std::uint32_t handle,
-                const DRW_Dictionary*& result) {
-            result = nullptr;
-            std::size_t matches = 0u;
-            if (cData->hasNamedObjectDictionary
-                && cData->namedObjectDictionary.handle == handle) {
-                result = &cData->namedObjectDictionary;
-                ++matches;
-            }
-            for (const DRW_Dictionary& dictionary : cData->dictionaries) {
-                if (dictionary.handle != handle)
-                    continue;
-                result = &dictionary;
-                ++matches;
-            }
-            return matches == 1u;
-        };
-
         std::size_t retainedBytes = 0u;
         for (const DRW_AssociativeObject& source :
              cData->dwgAssociativeObjects) {
@@ -1917,28 +1748,11 @@ bool dx_iface::prepareDwgAssociativeVariables(DRW::Version version,
                 || (source.m_variableValueCode == 90
                     && source.m_variableValueKind
                         == DRW_AssociativeObject::EvalVariantKind::Int32);
-            const auto completePrefix = [&source](
-                    DRW_AssociativePrefixStatus::Kind kind,
-                    std::uint16_t classVersion, std::size_t handles,
-                    std::size_t values, std::int32_t count) {
-                return std::count_if(source.m_prefixStatuses.begin(),
-                    source.m_prefixStatuses.end(),
-                    [kind, classVersion, handles, values, count](
-                            const DRW_AssociativePrefixStatus& status) {
-                        return status.m_kind == kind
-                            && status.m_status
-                                == DRW_AssociativePrefixStatus::ParseStatus::Complete
-                            && status.m_classVersion == classVersion
-                            && status.m_decodedHandleCount == handles
-                            && status.m_decodedValueCount == values
-                            && status.m_decodedCountValue == count;
-                    }) == 1;
-            };
             if (!supportedValue
-                || !completePrefix(
+                || !completeAssociativePrefix(source,
                     DRW_AssociativePrefixStatus::Kind::AcDbAssocAction,
                     1u, 2u, 0u, 0)
-                || !completePrefix(
+                || !completeAssociativePrefix(source,
                     DRW_AssociativePrefixStatus::Kind::AcDbAssocVariable,
                     2u, source.m_variableOwnedDependencies.size(), 10u,
                     static_cast<std::int32_t>(
@@ -1988,7 +1802,7 @@ bool dx_iface::prepareDwgAssociativeVariables(DRW::Version version,
                 const DRW_Dictionary* dictionary = nullptr;
                 const std::uint32_t dictionaryHandle =
                     static_cast<std::uint32_t>(currentNetwork.parentHandle);
-                if (!findDictionary(dictionaryHandle, dictionary)
+                if (!findAssociativeDictionary(*cData, dictionaryHandle, dictionary)
                     || dictionary == nullptr
                     || dictionary->handle == 0u
                     || dictionary->handle == DRW::NoHandle
@@ -2256,29 +2070,12 @@ bool dx_iface::hasUnchangedDwgAssociativeVariables() const noexcept {
                 return false;
         }
 
-        const auto findDictionary = [this](std::uint32_t handle,
-                const DRW_Dictionary*& result) {
-            result = nullptr;
-            std::size_t matches = 0u;
-            if (cData->hasNamedObjectDictionary
-                && cData->namedObjectDictionary.handle == handle) {
-                result = &cData->namedObjectDictionary;
-                ++matches;
-            }
-            for (const DRW_Dictionary& dictionary : cData->dictionaries) {
-                if (dictionary.handle != handle)
-                    continue;
-                result = &dictionary;
-                ++matches;
-            }
-            return matches == 1u;
-        };
         for (const auto& item : m_dwgAssociativeVariableDictionaries) {
             const DRW_Dictionary* live = nullptr;
             if (std::find(m_extensionDictionaryHandles.begin(),
                           m_extensionDictionaryHandles.end(), item.first)
                     == m_extensionDictionaryHandles.end()
-                || !findDictionary(item.first, live) || live == nullptr
+                || !findAssociativeDictionary(*cData, item.first, live) || live == nullptr
                 || !standardDwgModelsEqual(
                     item.second, *live, DRW::AC1024,
                     dwgObjType::DICTIONARY))
