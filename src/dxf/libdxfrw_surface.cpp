@@ -848,6 +848,17 @@ bool dxfRW::writeSurface(DRW_Surface *ent){
     const auto names = surfaceNames(*ent);
     if (!names.record)
         return fail();
+    if (kind == DRW::NURBSURFACE && version < DRW::AC1027) {
+        // The older output path writes only the common surface record.
+        // Refuse a lossy downgrade before assigning a handle or writing tags.
+        const auto& s = static_cast<const DRW_NurbsSurface&>(*ent);
+        const auto populated = [](const DRW_Coord& v) {
+            return v.x != 0 || v.y != 0 || v.z != 0;
+        };
+        if (s.short170 || s.cvHullDisplay || populated(s.uvec1) || populated(s.vvec1)
+            || populated(s.uvec2) || populated(s.vvec2))
+            return fail();
+    }
     if (ent->hasRawDwgBody || ent->rawDwgBodyBitSize != 0
         || ent->dwgPayloadDecoded || ent->dwgClassNum != 0
         || ent->hasDataStorageBinaryData() || ent->hasDataStorageRecord

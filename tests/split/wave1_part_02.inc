@@ -489,7 +489,51 @@ void testLoftedSurfacePathReferenceDxfRefusal(TestContext& t) {
     }
 }
 
+void testNurbsSurfaceDxfVersions(TestContext& t) {
+    for (const auto version : {DRW::AC1021, DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
+        for (const bool binary : {false, true}) {
+            for (int field = 0; field <= 6; ++field) {
+                DRW_NurbsSurface s;
+                s.handle = 0xAB10u;
+                s.short170 = field == 1 ? 7 : 0;
+                s.cvHullDisplay = field == 2;
+                if (field == 3) s.uvec1.x = 1;
+                if (field == 4) s.vvec1.y = 1;
+                if (field == 5) s.uvec2.z = 1;
+                if (field == 6) s.vvec2.x = 1;
+
+                std::ostringstream out;
+                dxfRW owner("");
+                owner.version = version;
+                owner.binFile = binary;
+                if (binary) owner.writer = std::make_unique<dxfWriterBinary>(&out);
+                else owner.writer = std::make_unique<dxfWriterAscii>(&out);
+                owner.writer->writeString(1, "PREFIX");
+                const auto prefix = out.str();
+                const bool wrote = owner.writeSurface(&s);
+                t.expect(s.handle == 0xAB10u, "NURBSURFACE retains the source handle");
+                if (version < DRW::AC1027 && field) {
+                    t.expect(!wrote && owner.m_writeError && out.str() == prefix,
+                             "older DXF refuses populated NURBS fields before emission");
+                    continue;
+                }
+                bool ended = false;
+                const bool complete = wrote && owner.writer->writeString(0, "WIRE_END");
+                const auto tags = numericWireProjection(out.str(), binary, ended,
+                                                         DxfClassifierProfile::StandaloneSafe);
+                const char* const expected[] = {"170:0", "170:7", "290:1", "10:0x1p+0",
+                                                "21:0x1p+0", "32:0x1p+0", "13:0x1p+0"};
+                t.expect(complete && ended && (version < DRW::AC1027
+                             ? std::find(tags.begin(), tags.end(), "170:0") == tags.end()
+                             : std::find(tags.begin(), tags.end(), expected[field]) != tags.end()),
+                         "NURBSURFACE field output follows the target DXF version");
+            }
+        }
+    }
+}
+
 void testDirectSurfaceSubtypeRuntimeAdmission(TestContext& t) {
+    testNurbsSurfaceDxfVersions(t);
     struct DerivedPlaneSurface final : DRW_PlaneSurface {};
     struct DerivedExtrudedSurface final : DRW_ExtrudedSurface {};
     struct DerivedRevolvedSurface final : DRW_RevolvedSurface {};
