@@ -965,6 +965,13 @@ protected:
       // Diagnostic allocation must never replace the legacy read result.
     }
   }
+  void recordPageReadFailure(
+      DwgIntegrityCheckKind kind, DwgIntegrityPhase phase,
+      std::int32_t logicalSectionId = -1, std::int32_t sectionDescriptorId = -1,
+      std::uint64_t pageId = 0, bool hasPageId = false,
+      std::uint64_t offset = 0, bool hasOffset = false,
+      std::uint64_t expected = 0, std::uint64_t observed = 0,
+      bool hasValues = false) noexcept;
   void recordIntegrityDiagnostic(
       DwgIntegritySeverity severity, DwgIntegrityAddressSpace offsetSpace,
       DwgIntegrityPhase phase, DwgIntegrityCheckKind kind,

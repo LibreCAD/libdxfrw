@@ -694,6 +694,20 @@ void dwgReader::addIntegrityDiagnostic(
   }
 }
 
+void dwgReader::recordPageReadFailure(
+    DwgIntegrityCheckKind kind, DwgIntegrityPhase phase,
+    std::int32_t logicalSectionId, std::int32_t sectionDescriptorId,
+    std::uint64_t pageId, bool hasPageId, std::uint64_t offset, bool hasOffset,
+    std::uint64_t expected, std::uint64_t observed, bool hasValues) noexcept {
+  recordIntegrityDiagnostic(
+      DwgIntegritySeverity::Error,
+      hasOffset ? DwgIntegrityAddressSpace::PhysicalFile
+                : DwgIntegrityAddressSpace::None,
+      phase, kind, logicalSectionId, sectionDescriptorId, nullptr,
+      pageId, hasPageId, offset, hasOffset, 0, false,
+      expected, observed, hasValues);
+}
+
 void dwgReader::recordIntegrityDiagnostic(
     DwgIntegritySeverity severity, DwgIntegrityAddressSpace offsetSpace,
     DwgIntegrityPhase phase, DwgIntegrityCheckKind kind,
