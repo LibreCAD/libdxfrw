@@ -333,9 +333,135 @@ void testMLeaderStyleHandles(TestContext& t, DRW::Version version) {
                      && writer.getDwgClassInstanceClass(style.handle, type)
                      && writer.prepareDwgClassManifest() && writer.writeFileHeaderStub()
                      && writer.writeDwgHeader() && writer.writeDwgClasses() && writer.writeDwgObjects()
-                     && writer.writeMLeaderStyle(style) && writer.validateDwgClassInstanceCounts()
+                     && (writer.findAppIdHandle("ACAD_MLEADERVER") != 0) == (version == DRW::AC1021)
+                     && writer.writeMLeaderStyle(style) && style.extData.empty()
+                     && writer.validateDwgClassInstanceCounts()
                      && DwgBlockRecordXrefWireTestAccess::handleTail(writer, style.handle, type, tail(0x30, 0x50)),
                  "MLEADERSTYLE extension and four hard pointer roles in file");
+    }
+}
+
+void testMLeaderVersionEed(TestContext& t) {
+    const std::string marker = "ACAD_MLEADERVER";
+    const auto append = [](DRW_MLeaderStyle& style, int code, auto value) {
+        return style.addExtData(std::make_unique<DRW_Variant>(code, value));
+    };
+    for (const bool supplied : {false, true}) {
+        std::stringbuf output(std::ios::out | std::ios::binary);
+        std::ofstream stream;
+        static_cast<std::ostream&>(stream).rdbuf(&output);
+        DRW_Header header;
+        dwgWriter21 writer(&stream, &header);
+        DRW_Dictionary dictionary;
+        dictionary.handle = 0xA601;
+        dictionary.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
+        DRW_MLeaderStyle style;
+        style.handle = 0xA900;
+        style.parentHandle = dictionary.handle;
+        style.textAngleType = 1;
+        style.alwaysAlignTextLeft = true;
+        dictionary.m_entries.push_back({"Standard", style.handle});
+        const bool ready = writer.registerDwgNamedObjectDictionaryEntry("ACAD_MLEADERSTYLE", dictionary.handle)
+            && writer.registerMLeaderStyleObjectClass(style.handle)
+            && writer.prepareDwgClassManifest() && writer.writeFileHeaderStub()
+            && writer.writeDwgHeader() && writer.writeDwgClasses();
+        DRW_AppId app;
+        app.name = marker;
+        app.unknown71 = 7;
+        const auto existing = supplied ? writer.addAppId(app) : 0u;
+        if (supplied) {
+            t.expect(existing && append(style, 1001, marker) && append(style, 1070, 2),
+                     "existing MLEADERSTYLE APPID and marker");
+        } else {
+            DRW_Textstyle invalid;
+            invalid.name = "STANDARD";
+            invalid.width = std::numeric_limits<double>::quiet_NaN();
+            const auto before = writer.buffer();
+            t.expect(writer.addTextstyle(invalid) && !writer.writeDwgObjects()
+                         && writer.buffer() == before && !writer.findAppIdHandle(marker),
+                     "R2007 failed table emission rolls back synthesized APPID");
+            invalid.width = 1.0;
+            t.expect(writer.addTextstyle(invalid) != 0, "corrected STANDARD retries");
+        }
+        t.expect(append(style, 1001, std::string("ACAD")) && append(style, 1000, std::string("kept")),
+                 "unrelated MLEADERSTYLE EED");
+        const bool written = ready && writer.writeDwgObjects() && writer.writeDictionary(dictionary)
+            && writer.writeMLeaderStyle(style) && writer.validateDwgClassInstanceCounts()
+            && writer.validateDwgClassInstanceFrames() && writer.emitDeferredBlockControl()
+            && writer.finalizeHeaderHandseed() && writer.writeDwgHandles()
+            && writer.writeSecondHeader() && writer.finalize();
+        const auto appHandle = writer.findAppIdHandle(marker);
+        t.expect(written && appHandle && (!supplied || appHandle == existing)
+                     && style.extData.size() == (supplied ? 4u : 2u),
+                 "R2007 MLEADERSTYLE publishes one marker without changing source EED");
+        if (!written) continue;
+        struct Sink final : dx_iface {
+            Sink() { cData = &data; currentBlock = data.mBlock; }
+            dx_data data;
+        } sink;
+        const auto file = output.str();
+        std::vector<std::uint8_t> bytes(file.begin(), file.end());
+        dwgRW reader("");
+        const bool read = reader.readBuffer(bytes.data(), bytes.size(), &sink, false);
+        t.expect(read && sink.data.mLeaderStyles.size() == 1u && sink.data.appIds.size() == 2u
+                     && std::any_of(sink.data.appIds.begin(), sink.data.appIds.end(), [&](const auto& id) {
+                         return id.name == marker && id.handle == appHandle && (!supplied || id.unknown71 == 7);
+                     }), "R2007 marker resolves to the one registered APPID and preserves metadata");
+        if (sink.data.mLeaderStyles.empty()) continue;
+        const auto& decoded = sink.data.mLeaderStyles.front();
+        const auto& data = decoded.extData;
+        const auto m = supplied ? 0u : 2u;
+        t.expect(decoded.parentHandle == dictionary.handle && decoded.textAngleType == 1
+                     && decoded.alwaysAlignTextLeft && decoded.pendingAppIdResolutions.empty()
+                     && data.size() == 4u && std::none_of(data.begin(), data.end(), [](auto* v) { return !v; })
+                     && data[m]->code() == 1001 && data[m]->stringEquals(marker)
+                     && data[m + 1]->code() == 1070 && data[m + 1]->type() == DRW_Variant::INTEGER
+                     && data[m + 1]->i_val() == 2 && data[2 - m]->stringEquals("ACAD")
+                     && data[3 - m]->stringEquals("kept"), "R2007 marker order, value and text fields");
+    }
+    for (int mode = 0; mode < 8; ++mode) {
+        DRW_Header header;
+        dwgWriter21 writer(nullptr, &header);
+        DRW_MLeaderStyle style;
+        style.handle = 0xA900;
+        if (mode == 0) {
+            const auto before = writer.checkpointCompoundWrite();
+            t.expect(writer.registerMLeaderStyleObjectClass(style.handle), "stage marker for rollback");
+            writer.rollbackCompoundWrite(before);
+            DRW_UnsupportedObject raw;
+            raw.m_handle = style.handle;
+            raw.m_className = "AcDbMLeaderStyle";
+            raw.m_recordName = "MLEADERSTYLE";
+            raw.m_isCustomClass = true;
+            raw.m_objectType = DRW_MLeaderStyle::kDwgClassNum;
+            t.expect(writer.registerRawObjectClass(raw), "R2007 raw MLEADERSTYLE class");
+        } else if (mode == 7) {
+            style.styleVersion = 1;
+            t.expect(writer.registerMLeaderStyleObjectClass(style.handle, style.styleVersion),
+                     "unmarked R2007 legacy MLEADERSTYLE class");
+        } else {
+            t.expect(writer.registerMLeaderStyleObjectClass(style.handle), "R2007 typed MLEADERSTYLE class");
+            bool ok = append(style, 1001, marker);
+            if (mode != 1) ok = ok && append(style, 1070, mode == 2 ? 1 : 2);
+            if (mode == 3) ok = ok && append(style, 1001, std::string("acad_mleaderver")) && append(style, 1070, 2);
+            if (mode == 4) ok = ok && append(style, 1070, 2);
+            if (mode == 5) style.styleVersion = 1;
+            if (mode == 6) style.styleVersion = 3;
+            t.expect(ok, "malformed marker prepared");
+        }
+        t.expect(writer.prepareDwgClassManifest() && writer.writeFileHeaderStub()
+                     && writer.writeDwgHeader() && writer.writeDwgClasses() && writer.writeDwgObjects()
+                     && (writer.findAppIdHandle(marker) != 0u) == (mode > 0 && mode < 7),
+                 "only typed R2007 version 2 requests the marker APPID");
+        if (mode == 7) {
+            t.expect(writer.writeMLeaderStyle(style) && writer.validateDwgClassInstanceCounts(),
+                     "unmarked R2007 version 1 stays unmarked");
+            continue;
+        }
+        const auto before = writer.buffer();
+        t.expect(!writer.writeMLeaderStyle(style) && writer.hasObjectEedWriteFailure()
+                     && writer.buffer() == before && !writer.validateDwgClassInstanceCounts(),
+                 "unresolved, duplicate or conflicting R2007 marker refuses before frame publication");
     }
 }
 
@@ -631,6 +757,7 @@ void testHeaderWriters(TestContext& t) {
     testStandardDimstyleDefaults<dwgWriter24>(t, DRW::AC1024, "AC1024");
     testStandardDimstyleDefaults<dwgWriter27>(t, DRW::AC1027, "AC1027");
     testStandardDimstyleDefaults<dwgWriter32>(t, DRW::AC1032, "AC1032");
+    testMLeaderVersionEed(t);
     testMLeaderStyleHandles<dwgWriter15>(t, DRW::AC1015);
     testMLeaderStyleHandles<dwgWriter18>(t, DRW::AC1018);
     testMLeaderStyleHandles<dwgWriter21>(t, DRW::AC1021);

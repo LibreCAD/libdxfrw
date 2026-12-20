@@ -23,10 +23,14 @@
 #include <limits>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
 namespace drw_detail {
+
+inline constexpr char mLeaderVersionAppId[] = "ACAD_MLEADERVER";
+bool prepareMLeaderVersionEed(DRW_MLeaderStyle& style);
 
 inline constexpr std::uint32_t kMaxDwgBlockRecordPreviewBytes = 0xA00000u;
 
@@ -251,6 +255,12 @@ bool dwgWriter15::writeTypedObject(
         return false;
     std::vector<DRW_Entity::PendingHandleRef> appIdRefs;
     std::vector<DRW_Entity::PendingHandleRef> layerRefs;
+    if constexpr (std::is_same_v<T, DRW_MLeaderStyle>) {
+        if (m_version == DRW::AC1021 && !drw_detail::prepareMLeaderVersionEed(object)) {
+            m_objectEedWriteFailure = true;
+            return false;
+        }
+    }
     if (!prepareTableEntryEed(object, appIdRefs, layerRefs)) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
@@ -260,7 +270,7 @@ bool dwgWriter15::writeTypedObject(
         return false;
 
     if (!(this->*emitObject)(object.handle, object, appIdRefs, layerRefs)) {
-        m_objectEedWriteFailure = !object.extData.empty();
+        m_objectEedWriteFailure = !source.extData.empty();
         return false;
     }
     return true;

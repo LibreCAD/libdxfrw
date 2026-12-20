@@ -502,6 +502,7 @@ public:
         bool frameWriteError {false};
         bool entityEedWriteFailure {false};
         bool objectEedWriteFailure {false};
+        bool needMLeaderVersionAppId {false};
 
         // dwgWriter15 owns these state machines, but all concrete DWG writer
         // versions use this checkpoint type for compound writes.
@@ -610,6 +611,7 @@ public:
         checkpoint.hasDwgClassConflict = m_hasDwgClassConflict;
         checkpoint.dwgClassManifestPrepared = m_dwgClassManifestPrepared;
         checkpoint.dwgClassesFrozen = m_dwgClassesFrozen;
+        checkpoint.needMLeaderVersionAppId = m_needMLeaderVersionAppId;
         checkpoint.pendingDwgObjectFrameProvenance =
             m_pendingDwgObjectFrameProvenance;
         checkpoint.currentDwgObjectFrameProvenance =
@@ -641,6 +643,7 @@ public:
         m_hasDwgClassConflict = checkpoint.hasDwgClassConflict;
         m_dwgClassManifestPrepared = checkpoint.dwgClassManifestPrepared;
         m_dwgClassesFrozen = checkpoint.dwgClassesFrozen;
+        m_needMLeaderVersionAppId = checkpoint.needMLeaderVersionAppId;
         m_pendingDwgObjectFrameProvenance =
             checkpoint.pendingDwgObjectFrameProvenance;
         m_currentDwgObjectFrameProvenance =
@@ -1098,7 +1101,17 @@ public:
     }
 
     bool registerMLeaderStyleObjectClass(std::uint32_t handle = 0) {
-        return registerTypedObjectClassRow<dwgTypedClassRowIndex("MLeaderStyle")>(handle);
+        return registerMLeaderStyleObjectClass(handle, 2);
+    }
+
+    bool registerMLeaderStyleObjectClass(std::uint32_t handle, std::uint16_t styleVersion) {
+        if (!registerTypedObjectClassRow<dwgTypedClassRowIndex("MLeaderStyle")>(handle))
+            return false;
+        // The class ledger also tracks raw replay. Only a typed R2007 instance
+        // requests the version APPID before table publication.
+        if (m_version == DRW::AC1021 && handle && styleVersion == 2 && !m_dwgClassManifestPrepared)
+            m_needMLeaderVersionAppId = true;
+        return true;
     }
 
     bool registerTableStyleObjectClass(std::uint32_t handle = 0) {
@@ -2323,6 +2336,7 @@ protected:
     bool m_hasDwgClassConflict {false};
     bool m_dwgClassManifestPrepared {false};
     bool m_dwgClassesFrozen {false};
+    bool m_needMLeaderVersionAppId {false};
     DRW::DwgObjectFrameProvenance m_pendingDwgObjectFrameProvenance;
     DRW::DwgObjectFrameProvenance m_currentDwgObjectFrameProvenance;
 };

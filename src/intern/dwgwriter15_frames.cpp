@@ -422,6 +422,8 @@ bool dwgWriter15::writeDwgObjects() {
     if (m_dwgTableRecordsComplete)
         return true;
 
+    const bool addMLeaderAppId = m_needMLeaderVersionAppId
+        && !findAppIdHandle(drw_detail::mLeaderVersionAppId);
     struct DwgObjectsPhaseGuard final {
         dwgWriter15* writer;
         CompoundWriteCheckpoint checkpoint;
@@ -431,7 +433,13 @@ bool dwgWriter15::writeDwgObjects() {
             if (!committed)
                 writer->rollbackCompoundWrite(checkpoint);
         }
-    } phaseGuard{this, checkpointCompoundWrite()};
+    } phaseGuard{this, addMLeaderAppId ? checkpointPublicTransaction() : checkpointCompoundWrite()};
+
+    if (addMLeaderAppId) {
+        DRW_AppId app;
+        app.name = drw_detail::mLeaderVersionAppId;
+        if (!addAppId(app)) return false;
+    }
 
     m_emittedDwgTableRecordHandles.clear();
     m_emittedDwgTableControlHandles.clear();

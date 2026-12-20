@@ -812,7 +812,8 @@ bool dwgRW::registerMLeaderStyleObjectClass(DRW_MLeaderStyle *object) {
     if (object->handle != 0)
         writer->reserveHandle(object->handle);
     return recordWriteResult(WriteSkipKind::ClassRegistration,
-                             writer->registerMLeaderStyleObjectClass(object->handle));
+                             writer->registerMLeaderStyleObjectClass(
+                                 object->handle, object->styleVersion));
 }
 
 bool dwgRW::writeMLeaderStyle(DRW_MLeaderStyle *object) {

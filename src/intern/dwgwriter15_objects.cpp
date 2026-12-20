@@ -438,6 +438,29 @@ bool dwgWriter15::writeVxTableRecord(const DRW_VxTableRecord& record) {
     return true;
 }
 
+// ODA §20.4.87. R2007 has no leading version field. Its extra text
+// fields require a single ACAD_MLEADERVER group, 1070 = 2.
+bool drw_detail::prepareMLeaderVersionEed(DRW_MLeaderStyle& style) {
+    const auto& data = style.extData;
+    bool found = false;
+    for (std::size_t i = 0; i < data.size(); ++i) {
+        const auto* app = data[i];
+        if (!app || app->code() != 1001 || app->type() != DRW_Variant::STRING
+            || !app->content.s || toUpperCase(*app->content.s) != mLeaderVersionAppId)
+            continue;
+        if (found || style.styleVersion != 2 || i + 1 == data.size()
+            || !data[i + 1] || data[i + 1]->code() != 1070
+            || data[i + 1]->type() != DRW_Variant::INTEGER || data[i + 1]->i_val() != 2
+            || (i + 2 < data.size() && (!data[i + 2] || data[i + 2]->code() != 1001)))
+            return false;
+        found = true;
+    }
+    return found || style.styleVersion == 1
+        || (style.styleVersion == 2
+            && style.addExtData(std::make_unique<DRW_Variant>(1001, std::string(mLeaderVersionAppId)))
+            && style.addExtData(std::make_unique<DRW_Variant>(1070, std::int32_t{2})));
+}
+
 bool dwgWriter15::emitMLeaderStyleObject(std::uint32_t handle,
                                          const DRW_MLeaderStyle& style,
                                          const std::vector<DRW_Entity::PendingHandleRef>& appIdRefs,
