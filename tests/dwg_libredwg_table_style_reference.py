@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Compare pinned TABLESTYLE source fields with LibreDWG."""
 import argparse
+import copy
 import hashlib
 import json
 import math
@@ -25,6 +26,74 @@ def equal(a, b):
         return math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-9)
     return a == b
 
+def color_details(color):
+    # Compare the serialized method and the payload for methods whose
+    # interpretation is represented by the reader.
+    packed = int(color["rgb"], 16)
+    method = packed >> 24
+    payload = packed & 0xffffff if method in (0xc2, 0xc3, 0xc8) else -1
+    return [method, payload]
+
+
+def style_details(source, prefix):
+    def field(name):
+        return source.get(prefix + name)
+
+    fmt = "cellstyle.content_format."
+    borders = [
+        [border["index_mask"], border["border_overrides"], border["border_type"],
+         border["linewt"], border["ltype"][-1], border["visible"],
+         border["double_line_spacing"], color_details(border["color"])]
+        for border in (field("cellstyle.borders") or [])
+    ]
+    return [
+        field("id"), field("cellstyle.type"), field("type"), field("name"),
+        bool(field("cellstyle.data_flags")), field("cellstyle.property_override_flags"),
+        field("cellstyle.merge_flags"), field("cellstyle.content_layout"),
+        field(fmt + "property_override_flags"), field(fmt + "property_flags"),
+        field(fmt + "value_data_type"), field(fmt + "value_unit_type"),
+        field(fmt + "value_format_string"), field(fmt + "rotation"),
+        field(fmt + "block_scale"), field(fmt + "cell_alignment"),
+        (field(fmt + "text_style") or [0])[-1], field(fmt + "text_height"),
+        field("cellstyle.margin_override_flags"), field("cellstyle.vert_margin"),
+        field("cellstyle.horiz_margin"), field("cellstyle.bottom_margin"),
+        field("cellstyle.right_margin"), field("cellstyle.margin_horiz_spacing"),
+        field("cellstyle.margin_vert_spacing"), borders,
+        color_details(field("cellstyle.bg_color")),
+        color_details(field(fmt + "content_color")),
+    ]
+
+
+def row_details(source, kind):
+    def field(name, default=None):
+        return source.get(kind + "_rowstyle." + name, default)
+
+    borders = [
+        [1 << index, field(border + "_border.linewt"),
+         field(border + "_border.visible"), color_details(field(border + "_border.color"))]
+        for index, border in enumerate(("top", "hor", "bot", "left", "vert", "right"))
+    ]
+    return [
+        field("text_style")[-1], field("text_height"), field("text_alignment"),
+        field("has_bgcolor"), field("data_type", 0), field("unit_type", 0),
+        field("format_string", ""), color_details(field("text_color")),
+        color_details(field("fill_color")), borders,
+    ]
+
+
+def difference(actual, expected, path=""):
+    if equal(actual, expected):
+        return None
+    if isinstance(actual, list) and isinstance(expected, list):
+        if len(actual) != len(expected):
+            return f"{path} length {len(actual)} vs {len(expected)}"
+        for index, (left, right) in enumerate(zip(actual, expected)):
+            result = difference(left, right, f"{path}[{index}]")
+            if result:
+                return result
+    return f"{path}: {actual!r} vs {expected!r}"
+
+
 def check(actual, source, year):
     expected = {"handle": source["handle"][-1], "owner": source["ownerhandle"][-1],
                 "name": source["name"], "r24": int(int(year) >= 2010)}
@@ -32,30 +101,19 @@ def check(actual, source, year):
         expected.update(flow=source["flow_direction"], flags=source["flags"],
                         horizontal=source["horiz_cell_margin"], vertical=source["vert_cell_margin"],
                         title=source["is_title_suppressed"], header=source["is_header_suppressed"],
-                        cells=[])
-        expected["rows"] = [
-            [source[f"{kind}_rowstyle.text_style"][-1],
-             source[f"{kind}_rowstyle.text_height"], source[f"{kind}_rowstyle.text_alignment"],
-             source[f"{kind}_rowstyle.has_bgcolor"],
-             sum(f"{kind}_rowstyle.{border}_border.linewt" in source
-                 for border in ("top", "hor", "bot", "left", "vert", "right"))]
-            for kind in ("data", "title", "header")]
+                        row_count=3, cell_count=0)
+        expected["details"] = [
+            None, [], [row_details(source, kind) for kind in ("data", "title", "header")]]
     else:
         expected.update(class_version=source["unknown_rc"], unknown1=source["unknown_bl1"],
-                        unknown2=source["unknown_bl2"], rows=[],
-                        table_type=source["sty.cellstyle.type"],
-                        table_vertical=source["sty.cellstyle.vert_margin"],
-                        table_horizontal=source["sty.cellstyle.horiz_margin"])
-        expected["cells"] = [
-            [c["id"], c["cellstyle.type"], c["type"], c["name"], c["cellstyle.vert_margin"],
-             c["cellstyle.horiz_margin"], c["cellstyle.num_borders"], c["cellstyle.content_layout"],
-             c["cellstyle.merge_flags"], c["cellstyle.property_override_flags"],
-             c["cellstyle.content_format.value_data_type"], c["cellstyle.content_format.cell_alignment"],
-             c["cellstyle.content_format.text_height"]]
-            for c in source["cellstyles"]]
+                        unknown2=source["unknown_bl2"], row_count=0,
+                        cell_count=len(source["cellstyles"]))
+        expected["details"] = [
+            style_details(source, "sty."),
+            [style_details(cell, "") for cell in source["cellstyles"]], []]
     for key, value in expected.items():
         if key not in actual or not equal(actual[key], value):
-            raise ValueError(f"{year}: {key} differs: {actual.get(key)!r} vs {value!r}")
+            raise ValueError(f"{year}: {key}{difference(actual.get(key), value) or ' missing'}")
 
 def main():
     parser = argparse.ArgumentParser()
@@ -78,6 +136,18 @@ def main():
             if len(sources) != 1 or len(actual) != 1:
                 raise ValueError(f"{year}: expected one TABLESTYLE")
             check(actual[0], sources[0], year)
+            altered = copy.deepcopy(sources[0])
+            if int(year) < 2010:
+                altered["data_rowstyle.top_border.linewt"] += 1
+            else:
+                altered["cellstyles"][0]["cellstyle.borders"][0]["linewt"] += 1
+            try:
+                check(actual[0], altered, year)
+            except ValueError as error:
+                if "details" not in str(error):
+                    raise
+            else:
+                raise ValueError(f"{year}: nested border mutation was not detected")
     print("Six pinned TABLESTYLE source records match LibreDWG")
 
 if __name__ == "__main__":
