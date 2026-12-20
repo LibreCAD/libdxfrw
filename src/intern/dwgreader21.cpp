@@ -1716,94 +1716,11 @@ bool dwgReader21::readDwgClasses(){
 
     /*******************************/
 
-    std::uint32_t endDataPos = maxClassNum-499;
     DRW_DBG("\nbuff.getPosition: "); DRW_DBG(buff.getPosition());
     std::vector<DwgStagedClass> stagedClasses;
-    std::unordered_map<std::uint32_t, DRW_Class*> stagedMap;
-    if (endDataPos > static_cast<std::uint32_t>(std::numeric_limits<int>::max())
-        || !DRW::reserve(stagedClasses, static_cast<int>(endDataPos))
-        || !DRW::reserve(stagedMap, static_cast<int>(endDataPos))) {
-        recordFailure(DwgIntegrityCheckKind::PageGeometry, si.Id);
+    if (!stageDwgClassRecords(buff, strBuff, classDataEndBit,
+                              stringDataEndBit, maxClassNum, si.Id, stagedClasses))
         return false;
-    }
-    for (std::uint32_t i= 0; i<endDataPos;i++) {
-        std::uint64_t dataRangeStart = 0;
-        std::uint64_t stringRangeStart = 0;
-        if (!cursorWithinClassData(buff)
-            || !dwgClassBitPosition(buff, dataRangeStart)
-            || !dwgClassBitPosition(strBuff, stringRangeStart)) {
-            DRW_DwgClassCoverageEntry failed;
-            failed.m_sectionDescriptorId = si.Id;
-            recordDwgClassCoverageFailure(
-                std::move(failed), DRW_DwgClassCoverageReason::Bounds);
-            recordFailure(DwgIntegrityCheckKind::PageGeometry, si.Id);
-            return false;
-        }
-        auto cl = std::make_unique<DRW_Class>();
-        const bool parsed = cl->parseDwg(version, &buff, &strBuff);
-        const bool classNumberValid = cl->classNum >= 500;
-        const bool classIsNew = classesmap.find(cl->classNum) == classesmap.end()
-            && stagedMap.find(cl->classNum) == stagedMap.end();
-        const bool dataCursorValid = cursorWithinClassData(buff);
-        const bool stringCursorValid = cursorWithinStringData(
-            strBuff, stringDataEndBit);
-        std::uint64_t dataRangeEnd = 0;
-        std::uint64_t stringRangeEnd = 0;
-        if (!parsed || !dataCursorValid || !stringCursorValid
-            || !dwgClassBitPosition(buff, dataRangeEnd)
-            || !dwgClassBitPosition(strBuff, stringRangeEnd)) {
-            DRW_DwgClassCoverageEntry failed;
-            failed.m_sectionDescriptorId = si.Id;
-            recordDwgClassCoverageFailure(
-                std::move(failed), DRW_DwgClassCoverageReason::Parse);
-            recordFailure(DwgIntegrityCheckKind::PageGeometry, si.Id);
-            return false;
-        }
-        DRW_DwgClassCoverageEntry coverage;
-        try {
-            coverage = makeDwgClassCoverageEntry(*cl, si.Id);
-        } catch (...) {
-            m_dwgClassCoverageCaptureFailed = true;
-            recordFailure(DwgIntegrityCheckKind::PageGeometry, si.Id);
-            return false;
-        }
-        if (!setDwgClassBitRange(
-                coverage.m_dataRange, dataRangeStart, dataRangeEnd,
-                DRW_DwgFrameOffsetSpace::DecodedBuffer, true)
-            || !setDwgClassBitRange(
-                coverage.m_stringRange, stringRangeStart, stringRangeEnd,
-                DRW_DwgFrameOffsetSpace::DecodedBuffer, true)) {
-            recordDwgClassCoverageFailure(
-                std::move(coverage), DRW_DwgClassCoverageReason::Bounds);
-            recordFailure(DwgIntegrityCheckKind::PageGeometry, si.Id);
-            return false;
-        }
-        if (!classNumberValid) {
-            recordDwgClassCoverageFailure(
-                std::move(coverage), DRW_DwgClassCoverageReason::Parse);
-            recordFailure(DwgIntegrityCheckKind::PageGeometry, si.Id);
-            return false;
-        }
-        if (!classIsNew) {
-            recordDwgClassCoverageFailure(
-                std::move(coverage), DRW_DwgClassCoverageReason::Duplicate);
-            recordFailure(DwgIntegrityCheckKind::PageGeometry, si.Id);
-            return false;
-        }
-        try {
-            stagedMap.emplace(cl->classNum, cl.get());
-        } catch (...) {
-            recordDwgClassCoverageFailure(
-                std::move(coverage), DRW_DwgClassCoverageReason::Publish);
-            recordFailure(DwgIntegrityCheckKind::PageGeometry, si.Id);
-            return false;
-        }
-        if (!stageDwgClass(stagedClasses, std::move(cl), std::move(coverage))) {
-            recordFailure(DwgIntegrityCheckKind::PageGeometry, si.Id);
-            return false;
-        }
-        DRW_DBG("\nbuff.getPosition: "); DRW_DBG(buff.getPosition());
-    }
     DRW_DBG("\nend classes data buff.getPosition: "); DRW_DBG(buff.getPosition());
     DRW_DBG("\nend classes data buff.getBitPos: "); DRW_DBG(buff.getBitPos());
 

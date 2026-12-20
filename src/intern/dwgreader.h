@@ -833,6 +833,10 @@ protected:
   [[nodiscard]] DRW_DwgClassCoverageEntry
   makeDwgClassCoverageEntry(const DRW_Class &value,
                             std::int32_t sectionDescriptorId) const;
+  [[nodiscard]] bool stageDwgClassRecords(
+      dwgBuffer &data, dwgBuffer &strings, std::uint64_t dataEndBit,
+      std::uint64_t stringEndBit, std::uint32_t maxClassNum,
+      std::int32_t sectionId, std::vector<DwgStagedClass> &stagedClasses);
   [[nodiscard]] static bool
   dwgClassBitPosition(const dwgBuffer &buffer,
                       std::uint64_t &position) noexcept;

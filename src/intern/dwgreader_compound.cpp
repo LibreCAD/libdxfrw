@@ -811,6 +811,113 @@ bool dwgReader::dwgClassBitPosition(const dwgBuffer &buffer,
          dwgSafety::add(bytePosition, buffer.getBitPos(), position);
 }
 
+// Older class sections share the data cursor with strings. Later versions
+// provide a separately bounded string stream. Stage every record before publication.
+bool dwgReader::stageDwgClassRecords(
+    dwgBuffer &data, dwgBuffer &strings, std::uint64_t dataEndBit,
+    std::uint64_t stringEndBit, std::uint32_t maxClassNum,
+    std::int32_t sectionId, std::vector<DwgStagedClass> &stagedClasses) {
+    const auto recordFailure = [this](DwgIntegrityCheckKind kind,
+                                      std::int32_t id) {
+        recordIntegrityDiagnostic(
+            DwgIntegritySeverity::Error, DwgIntegrityAddressSpace::DecodedBuffer,
+            DwgIntegrityPhase::SectionParser, kind, secEnum::CLASSES,
+            id, "AcDb:Classes");
+    };
+    const auto within = [](const dwgBuffer &buffer, std::uint64_t end) {
+        std::uint64_t position = 0;
+        return dwgReader::dwgClassBitPosition(buffer, position) && position <= end;
+    };
+    if (maxClassNum < 499)
+        return false;
+    const std::uint32_t endDataPos = maxClassNum - 499;
+    std::unordered_map<std::uint32_t, DRW_Class*> stagedMap;
+    if (endDataPos > static_cast<std::uint32_t>(std::numeric_limits<int>::max())
+        || !DRW::reserve(stagedClasses, static_cast<int>(endDataPos))
+        || !DRW::reserve(stagedMap, static_cast<int>(endDataPos))) {
+        recordFailure(DwgIntegrityCheckKind::PageGeometry, sectionId);
+        return false;
+    }
+    for (std::uint32_t i = 0; i < endDataPos; ++i) {
+        std::uint64_t dataRangeStart = 0;
+        std::uint64_t stringRangeStart = 0;
+        if (!within(data, dataEndBit)
+            || !dwgClassBitPosition(data, dataRangeStart)
+            || !dwgClassBitPosition(strings, stringRangeStart)) {
+            DRW_DwgClassCoverageEntry failed;
+            failed.m_sectionDescriptorId = sectionId;
+            recordDwgClassCoverageFailure(
+                std::move(failed), DRW_DwgClassCoverageReason::Bounds);
+            recordFailure(DwgIntegrityCheckKind::PageGeometry, sectionId);
+            return false;
+        }
+        auto cl = std::make_unique<DRW_Class>();
+        const bool parsed = cl->parseDwg(version, &data, &strings);
+        const bool classNumberValid = cl->classNum >= 500;
+        const bool classIsNew = classesmap.find(cl->classNum) == classesmap.end()
+            && stagedMap.find(cl->classNum) == stagedMap.end();
+        const bool dataCursorValid = within(data, dataEndBit);
+        const bool stringCursorValid = within(strings, stringEndBit);
+        std::uint64_t dataRangeEnd = 0;
+        std::uint64_t stringRangeEnd = 0;
+        if (!parsed || !dataCursorValid || !stringCursorValid
+            || !dwgClassBitPosition(data, dataRangeEnd)
+            || !dwgClassBitPosition(strings, stringRangeEnd)) {
+            DRW_DwgClassCoverageEntry failed;
+            failed.m_sectionDescriptorId = sectionId;
+            recordDwgClassCoverageFailure(
+                std::move(failed), DRW_DwgClassCoverageReason::Parse);
+            recordFailure(DwgIntegrityCheckKind::PageGeometry, sectionId);
+            return false;
+        }
+        DRW_DwgClassCoverageEntry coverage;
+        try {
+            coverage = makeDwgClassCoverageEntry(*cl, sectionId);
+        } catch (...) {
+            m_dwgClassCoverageCaptureFailed = true;
+            recordFailure(DwgIntegrityCheckKind::PageGeometry, sectionId);
+            return false;
+        }
+        if (!setDwgClassBitRange(
+                coverage.m_dataRange, dataRangeStart, dataRangeEnd,
+                DRW_DwgFrameOffsetSpace::DecodedBuffer, true)
+            || !setDwgClassBitRange(
+                coverage.m_stringRange, stringRangeStart, stringRangeEnd,
+                DRW_DwgFrameOffsetSpace::DecodedBuffer, true)) {
+            recordDwgClassCoverageFailure(
+                std::move(coverage), DRW_DwgClassCoverageReason::Bounds);
+            recordFailure(DwgIntegrityCheckKind::PageGeometry, sectionId);
+            return false;
+        }
+        if (!classNumberValid) {
+            recordDwgClassCoverageFailure(
+                std::move(coverage), DRW_DwgClassCoverageReason::Parse);
+            recordFailure(DwgIntegrityCheckKind::PageGeometry, sectionId);
+            return false;
+        }
+        if (!classIsNew) {
+            recordDwgClassCoverageFailure(
+                std::move(coverage), DRW_DwgClassCoverageReason::Duplicate);
+            recordFailure(DwgIntegrityCheckKind::PageGeometry, sectionId);
+            return false;
+        }
+        try {
+            stagedMap.emplace(cl->classNum, cl.get());
+        } catch (...) {
+            recordDwgClassCoverageFailure(
+                std::move(coverage), DRW_DwgClassCoverageReason::Publish);
+            recordFailure(DwgIntegrityCheckKind::PageGeometry, sectionId);
+            return false;
+        }
+        if (!stageDwgClass(stagedClasses, std::move(cl), std::move(coverage))) {
+            recordFailure(DwgIntegrityCheckKind::PageGeometry, sectionId);
+            return false;
+        }
+        DRW_DBG("\nbuff.getPosition: "); DRW_DBG(data.getPosition());
+    }
+    return true;
+}
+
 bool dwgReader::setDwgClassBitRange(DRW_DwgClassBitRange &range,
                                     std::uint64_t start, std::uint64_t end,
                                     DRW_DwgFrameOffsetSpace offsetSpace,
