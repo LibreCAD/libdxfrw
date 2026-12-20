@@ -718,91 +718,48 @@ bool dwgWriter15::emitDeferredBlockControl() {
             return true;
         };
 
-    if (m_version <= DRW::AC1015 && !m_legacyModelChainActive) {
-        // Optional custom entities are valid in the legacy object map but may
-        // carry preserved high handles; do not let those frames make the
-        // mandatory built-in entity chain appear non-contiguous. Keep this
-        // allowlist narrow: only typed entities whose class definitions are
-        // already present in the writer manifest may use it.
-        const auto isLegacyOptionalCustomEntity = [this](std::uint32_t handle) {
-            const auto owner = m_dwgClassInstanceHandleOwners.find(handle);
-            if (owner == m_dwgClassInstanceHandleOwners.end())
-                return false;
-            const DwgClassDefinition* definition =
-                findDwgClassDefinition(owner->second);
-            return definition != nullptr
-                && (definition->m_className == "AcDbRText"
-                    || definition->m_className == "AcDbArcAlignedText"
-                    || definition->m_className == "AcDbHelix"
-                    || definition->m_className == "AcDbCamera");
-        };
-        const auto isContiguousChain = [](const std::vector<std::uint32_t>& handles) {
-            for (std::size_t index = 1; index < handles.size(); ++index) {
-                if (handles[index - 1] == std::numeric_limits<std::uint32_t>::max()
-                    || handles[index] != handles[index - 1] + 1u)
-                    return false;
-            }
-            return true;
-        };
-        if (!copyEntityHandlesToScratch(m_modelSpaceEntityHandles))
-            return fail();
-        entityHandleScratch.erase(
-            std::remove_if(entityHandleScratch.begin(),
-                           entityHandleScratch.end(),
-                           isLegacyOptionalCustomEntity),
-            entityHandleScratch.end());
-        std::sort(entityHandleScratch.begin(), entityHandleScratch.end());
-        if (!isContiguousChain(entityHandleScratch))
-            return fail();
+    const bool implicitLinks = m_version <= DRW::AC1015 && !m_legacyModelChainActive;
+    // Optional custom entities are valid in the legacy object map but may
+    // carry preserved high handles; do not let those frames make the
+    // mandatory built-in entity chain appear non-contiguous. Keep this
+    // allowlist narrow: only typed entities whose class definitions are
+    // already present in the writer manifest may use it.
+    const auto isLegacyOptionalCustomEntity = [this](std::uint32_t handle) {
+        const auto owner = m_dwgClassInstanceHandleOwners.find(handle);
+        if (owner == m_dwgClassInstanceHandleOwners.end())
+            return false;
+        const DwgClassDefinition* definition =
+            findDwgClassDefinition(owner->second);
+        return definition != nullptr
+            && (definition->m_className == "AcDbRText"
+                || definition->m_className == "AcDbArcAlignedText"
+                || definition->m_className == "AcDbHelix"
+                || definition->m_className == "AcDbCamera");
+    };
 
-        if (!copyEntityHandlesToScratch(m_paperSpaceEntityHandles))
-            return fail();
-        entityHandleScratch.erase(
-            std::remove_if(entityHandleScratch.begin(),
-                           entityHandleScratch.end(),
-                           isLegacyOptionalCustomEntity),
-            entityHandleScratch.end());
-        std::sort(entityHandleScratch.begin(), entityHandleScratch.end());
-        if (!isContiguousChain(entityHandleScratch))
-            return fail();
-        for (const PendingUserBlock& block : m_userBlocks) {
-            if (!copyEntityHandlesToScratch(block.entityHandles))
-                return fail();
-            entityHandleScratch.erase(
-                std::remove_if(entityHandleScratch.begin(),
-                               entityHandleScratch.end(),
-                               isLegacyOptionalCustomEntity),
-                entityHandleScratch.end());
-            std::sort(entityHandleScratch.begin(), entityHandleScratch.end());
-            if (!isContiguousChain(entityHandleScratch))
-                return fail();
-        }
-    }
-
-    // Every child listed by a BLOCK_RECORD must already have a committed
-    // object frame. Reuse a single per-list scratch buffer to detect duplicate
-    // entries in O(n log n), then resolve frame membership through the
-    // publication index. The final object-map sort belongs to HANDLES, after
-    // all structural frames have been appended.
-    const auto validateEntityList = [this, &entityHandleScratch,
-                                     &copyEntityHandlesToScratch](
-            const std::vector<std::uint32_t>& handles) {
+    // Sort once per list for uniqueness, frame membership and legacy links.
+    // INSERT references are reverse lookups, not an owned entity chain.
+    const auto validateEntityList = [&](const std::vector<std::uint32_t>& handles,
+                                        bool owned) {
         if (!copyEntityHandlesToScratch(handles))
             return false;
         std::sort(entityHandleScratch.begin(), entityHandleScratch.end());
-        if (std::adjacent_find(entityHandleScratch.cbegin(),
-                               entityHandleScratch.cend())
-            != entityHandleScratch.cend())
-            return false;
-        for (const std::uint32_t handle : entityHandleScratch) {
-            if (handle == 0 || !hasEmittedDwgObjectHandle(handle))
+        std::uint32_t previous = 0, previousBuiltin = 0;
+        for (const auto handle : entityHandleScratch) {
+            if (handle == previous || !hasEmittedDwgObjectHandle(handle))
                 return false;
+            previous = handle;
+            if (implicitLinks && owned && !isLegacyOptionalCustomEntity(handle)) {
+                if (previousBuiltin != 0 && handle != previousBuiltin + 1u)
+                    return false;
+                previousBuiltin = handle;
+            }
         }
         return true;
     };
     for (const PendingUserBlock& block : m_userBlocks) {
-        if (!validateEntityList(block.entityHandles)
-            || !validateEntityList(block.insertHandles))
+        if (!validateEntityList(block.entityHandles, true)
+            || !validateEntityList(block.insertHandles, false))
             return fail();
         if (block.hasExpectedInsertHandles
             && block.insertHandles != block.expectedInsertHandles)
@@ -813,22 +770,25 @@ bool dwgWriter15::emitDeferredBlockControl() {
                 return fail();
         }
     }
-    if (!validateEntityList(m_modelSpaceEntityHandles)
-        || !validateEntityList(m_paperSpaceEntityHandles)
-        || !validateEntityList(m_modelSpaceInsertHandles)
-        || !validateEntityList(m_paperSpaceInsertHandles))
+    if (!validateEntityList(m_modelSpaceEntityHandles, true)
+        || !validateEntityList(m_paperSpaceEntityHandles, true)
+        || !validateEntityList(m_modelSpaceInsertHandles, false)
+        || !validateEntityList(m_paperSpaceInsertHandles, false))
         return fail();
 
+    const auto orderedEntities = [&](const std::vector<std::uint32_t>& handles)
+        -> const std::vector<std::uint32_t>* {
+        if (!implicitLinks)
+            return &handles;
+        if (!copyEntityHandlesToScratch(handles))
+            return nullptr;
+        std::sort(entityHandleScratch.begin(), entityHandleScratch.end());
+        return &entityHandleScratch;
+    };
     for (const PendingUserBlock& block : m_userBlocks) {
-        const std::vector<std::uint32_t>* entityHandles =
-            &block.entityHandles;
-        if (m_version <= DRW::AC1015 && !m_legacyModelChainActive) {
-            if (!copyEntityHandlesToScratch(block.entityHandles))
-                return fail();
-            std::sort(entityHandleScratch.begin(),
-                      entityHandleScratch.end());
-            entityHandles = &entityHandleScratch;
-        }
+        const auto* entityHandles = orderedEntities(block.entityHandles);
+        if (!entityHandles)
+            return fail();
         struct PlannedBlockRecordScope {
             bool& flag; bool old;
             PlannedBlockRecordScope(bool& value, bool active) : flag(value), old(value) { if (active) flag = true; }
@@ -854,39 +814,18 @@ bool dwgWriter15::emitDeferredBlockControl() {
     // entities use ownerless entmode 2/1; the BLOCK_RECORD list is the
     // authoritative reachability graph.
     const DRW_Coord origin{0.0, 0.0, 0.0};
-    if (m_version <= DRW::AC1015 && !m_legacyModelChainActive) {
-        if (!copyEntityHandlesToScratch(m_modelSpaceEntityHandles))
-            return fail();
-        std::sort(entityHandleScratch.begin(), entityHandleScratch.end());
-        if (!emitBlockRecord(reservedHandle::BLOCK_MODEL_SPACE, "*Model_Space",
-                             origin, reservedHandle::BLOCK_MODEL_ENTITY,
-                             reservedHandle::BLOCK_MODEL_END,
-                             entityHandleScratch, m_modelSpaceInsertHandles,
-                             0, nullptr, modelLayoutHandle))
-            return fail();
-        if (!copyEntityHandlesToScratch(m_paperSpaceEntityHandles))
-            return fail();
-        std::sort(entityHandleScratch.begin(), entityHandleScratch.end());
-        if (!emitBlockRecord(reservedHandle::BLOCK_PAPER_SPACE, "*Paper_Space",
-                             origin, reservedHandle::BLOCK_PAPER_ENTITY,
-                             reservedHandle::BLOCK_PAPER_END,
-                             entityHandleScratch, m_paperSpaceInsertHandles,
-                             0, nullptr, paperLayoutHandle))
-            return fail();
-    } else if (!emitBlockRecord(
-                   reservedHandle::BLOCK_MODEL_SPACE, "*Model_Space", origin,
-                   reservedHandle::BLOCK_MODEL_ENTITY,
-                   reservedHandle::BLOCK_MODEL_END, m_modelSpaceEntityHandles,
-                   m_modelSpaceInsertHandles, 0, nullptr,
-                   modelLayoutHandle)
-               || !emitBlockRecord(
-                   reservedHandle::BLOCK_PAPER_SPACE, "*Paper_Space", origin,
-                   reservedHandle::BLOCK_PAPER_ENTITY,
-                   reservedHandle::BLOCK_PAPER_END, m_paperSpaceEntityHandles,
-                   m_paperSpaceInsertHandles, 0, nullptr,
-                   paperLayoutHandle)) {
+    const auto* model = orderedEntities(m_modelSpaceEntityHandles);
+    if (!model || !emitBlockRecord(
+            reservedHandle::BLOCK_MODEL_SPACE, "*Model_Space", origin,
+            reservedHandle::BLOCK_MODEL_ENTITY, reservedHandle::BLOCK_MODEL_END,
+            *model, m_modelSpaceInsertHandles, 0, nullptr, modelLayoutHandle))
         return fail();
-    }
+    const auto* paper = orderedEntities(m_paperSpaceEntityHandles);
+    if (!paper || !emitBlockRecord(
+            reservedHandle::BLOCK_PAPER_SPACE, "*Paper_Space", origin,
+            reservedHandle::BLOCK_PAPER_ENTITY, reservedHandle::BLOCK_PAPER_END,
+            *paper, m_paperSpaceInsertHandles, 0, nullptr, paperLayoutHandle))
+        return fail();
 
     // BLOCK_CONTROL: numEntries = user blocks count; +2 phantoms for
     // MODEL_SPACE + PAPER_SPACE are appended to the child handle list.
