@@ -1099,7 +1099,8 @@ bool dwgWriter15::writeRenderSettings(const DRW_RenderSettings& settings) {
             object.reactorCount(), object.extensionDictionaryFlag(),
             object.hasDataStorageBinaryData(), &object.extData, &appIdRefs,
             &layerRefs, fileCodePageId())
-        || !object.encodeDwg(m_version, &body, sb, hb)) {
+        || !drw_detail::encodeRenderSettings(object, m_version, &body, sb, hb,
+                                            m_version == DRW::AC1015)) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }
@@ -1135,7 +1136,8 @@ bool dwgWriter15::writeVisualStyle(const DRW_VisualStyle& style) {
             object.reactorCount(), object.extensionDictionaryFlag(),
             object.hasDataStorageBinaryData(), &object.extData, &appIdRefs,
             &layerRefs, fileCodePageId())
-        || !object.encodeDwg(m_version, &body, sb, hb)) {
+        || !drw_detail::encodeVisualStyle(object, m_version, &body, sb, hb,
+                                         m_version == DRW::AC1015)) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }

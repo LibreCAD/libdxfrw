@@ -351,6 +351,12 @@ bool encodeField(const DRW_Field& field, DRW::Version version, dwgBufferW* body,
                  dwgBufferW* strings, dwgBufferW* handles, bool typedNullXdict);
 bool encodeFieldList(const DRW_FieldList& list, DRW::Version version,
                      dwgBufferW* body, dwgBufferW* handles, bool typedNullXdict);
+bool encodeVisualStyle(const DRW_VisualStyle& style, DRW::Version version,
+                       dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
+                       bool typedNullXdict);
+bool encodeRenderSettings(const DRW_RenderSettings& settings, DRW::Version version,
+                          dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
+                          bool typedNullXdict);
 bool encodeGroup(const DRW_Group& group, DRW::Version version, dwgBufferW* body,
                  dwgBufferW* strings, dwgBufferW* handles, bool typedNulls);
 bool encodeMLeaderStyle(const DRW_MLeaderStyle& style, DRW::Version version,

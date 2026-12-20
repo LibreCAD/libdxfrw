@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "drw_objects_detail.h"
+#include "drw_dwg_output_streams.h"
 #include "drw_object_parse_failure.h"
 
 using drw_detail::Kind;
@@ -1633,65 +1634,41 @@ bool DRW_RenderSettings::parseDwg(DRW::Version version, dwgBuffer *buf,
 bool DRW_RenderSettings::encodeDwg(DRW::Version version, dwgBufferW *buf,
                                    dwgBufferW *strBuf,
                                    dwgBufferW *handleBuf) const {
-    auto kind = rawEnumValue(m_kind);
+    return drw_detail::encodeRenderSettings(*this, version, buf, strBuf, handleBuf, false);
+}
+
+bool drw_detail::encodeRenderSettings(const DRW_RenderSettings& settings, DRW::Version version,
+                                      dwgBufferW* buf, dwgBufferW* strBuf,
+                                      dwgBufferW* handleBuf, bool typedNullXdict) {
+    auto kind = rawEnumValue(settings.m_kind);
     if (buf == nullptr || version < DRW::AC1015
-        || kind < static_cast<decltype(kind)>(Settings)
-        || kind > static_cast<decltype(kind)>(MentalRay)
-        || reactorHandles.size() > dwgSafety::MaxReactorCount
-        || xDictFlag > 1)
+        || kind < static_cast<decltype(kind)>(DRW_RenderSettings::Settings)
+        || kind > static_cast<decltype(kind)>(DRW_RenderSettings::MentalRay)
+        || settings.reactorHandles.size() > dwgSafety::MaxReactorCount
+        || settings.extensionDictionaryFlag() > 1)
         return false;
-    if (m_rawDataValid && m_rawDataVersion != DRW::UNKNOWNV
-        && version != m_rawDataVersion)
+    if (settings.hasDwgRawData() && settings.dwgRawDataVersion() != DRW::UNKNOWNV
+        && version != settings.dwgRawDataVersion())
         return false;
 
-    dwgBufferW *const callerBody = buf;
-    dwgBufferW *const callerStringDest =
-        version > DRW::AC1018 && strBuf != nullptr ? strBuf : callerBody;
-    dwgBufferW *const callerHandleDest =
-        version > DRW::AC1014 && handleBuf != nullptr
-            ? handleBuf : callerBody;
-    const bool separateStrings = callerStringDest != callerBody;
-    const bool separateHandles = callerHandleDest != callerBody
-        && callerHandleDest != callerStringDest;
-    dwgBufferW stagedBody;
-    dwgBufferW stagedStrings;
-    dwgBufferW stagedHandles;
-    try {
-        stagedBody = *callerBody;
-        if (separateStrings)
-            stagedStrings = *callerStringDest;
-        if (separateHandles)
-            stagedHandles = *callerHandleDest;
-    } catch (...) {
-        return false;
-    }
-    buf = &stagedBody;
-    strBuf = separateStrings ? &stagedStrings : buf;
-    handleBuf = separateHandles ? &stagedHandles
-        : callerHandleDest == callerStringDest && separateStrings
-            ? &stagedStrings : buf;
-    dwgBufferW *stringBuf = version > DRW::AC1018 && strBuf != nullptr
-        ? strBuf : buf;
-    dwgBufferW *handles = version > DRW::AC1014 && handleBuf != nullptr
-        ? handleBuf : buf;
-    const auto longAt = [this](std::size_t index, std::int32_t fallback) {
-        return index < m_longs.size() ? m_longs[index] : fallback;
+    const auto longAt = [&settings](std::size_t index, std::int32_t fallback) {
+        return index < settings.m_longs.size() ? settings.m_longs[index] : fallback;
     };
-    const auto stringAt = [this](std::size_t index,
+    const auto stringAt = [&settings](std::size_t index,
                                  const UTF8STRING& fallback) {
-        return index < m_strings.size() ? m_strings[index] : fallback;
+        return index < settings.m_strings.size() ? settings.m_strings[index] : fallback;
     };
-    const auto boolAt = [this](std::size_t index, bool fallback) {
-        return index < m_bools.size() ? m_bools[index] : fallback;
+    const auto boolAt = [&settings](std::size_t index, bool fallback) {
+        return index < settings.m_bools.size() ? settings.m_bools[index] : fallback;
     };
-    const auto shortAt = [this](std::size_t index) {
-        return index < m_shorts.size() ? m_shorts[index] : 0;
+    const auto shortAt = [&settings](std::size_t index) {
+        return index < settings.m_shorts.size() ? settings.m_shorts[index] : 0;
     };
-    const auto byteAt = [this](std::size_t index) {
-        return index < m_bytes.size() ? m_bytes[index] : 0;
+    const auto byteAt = [&settings](std::size_t index) {
+        return index < settings.m_bytes.size() ? settings.m_bytes[index] : 0;
     };
-    const auto doubleAt = [this](std::size_t index) {
-        return index < m_doubles.size() ? m_doubles[index] : 0.0;
+    const auto doubleAt = [&settings](std::size_t index) {
+        return index < settings.m_doubles.size() ? settings.m_doubles[index] : 0.0;
     };
     const auto validShort = [](std::int32_t value) {
         return value >= 0
@@ -1704,31 +1681,31 @@ bool DRW_RenderSettings::encodeDwg(DRW::Version version, dwgBufferW *buf,
         return std::isfinite(doubleAt(index));
     };
     const auto validRawData = [&]() {
-        if (!m_rawDataValid)
+        if (!settings.hasDwgRawData())
             return true;
         constexpr std::size_t maxBitSize =
             std::numeric_limits<std::uint32_t>::max();
         constexpr std::size_t maxBytes = maxBitSize / 8u;
-        const std::size_t bitCapacity = m_rawData.size() > maxBytes
-            ? maxBitSize : m_rawData.size() * 8u;
-        return m_rawDataBitSize <= bitCapacity;
+        const std::size_t bitCapacity = settings.dwgRawData().size() > maxBytes
+            ? maxBitSize : settings.dwgRawData().size() * 8u;
+        return settings.dwgRawDataBitSize() <= bitCapacity;
     };
     if (!validRawData())
         return false;
-    if ((m_kind == Settings || m_kind == RapidRT || m_kind == MentalRay)
+    if ((settings.m_kind == DRW_RenderSettings::Settings || settings.m_kind == DRW_RenderSettings::RapidRT || settings.m_kind == DRW_RenderSettings::MentalRay)
         && version >= DRW::AC1027) {
-        const std::int32_t value = longAt(0, m_classVersion);
+        const std::int32_t value = longAt(0, settings.m_classVersion);
         if (value < 0 || value == std::numeric_limits<std::int32_t>::max())
             return false;
     }
-    if (m_kind == Entry) {
+    if (settings.m_kind == DRW_RenderSettings::Entry) {
         for (std::size_t i = 0; i < 6; ++i) {
             if (!validShort(shortAt(i)))
                 return false;
         }
         if (!validFiniteDouble(0))
             return false;
-    } else if (m_kind == Environment) {
+    } else if (settings.m_kind == DRW_RenderSettings::Environment) {
         for (std::size_t i = 0; i < 3; ++i) {
             if (!validByte(byteAt(i)))
                 return false;
@@ -1737,12 +1714,12 @@ bool DRW_RenderSettings::encodeDwg(DRW::Version version, dwgBufferW *buf,
             if (!validFiniteDouble(i))
                 return false;
         }
-    } else if (m_kind == RapidRT) {
+    } else if (settings.m_kind == DRW_RenderSettings::RapidRT) {
         for (std::size_t i = 0; i < 2; ++i) {
             if (!validFiniteDouble(i))
                 return false;
         }
-    } else if (m_kind == MentalRay) {
+    } else if (settings.m_kind == DRW_RenderSettings::MentalRay) {
         for (std::size_t i = 0; i < 7; ++i) {
             if (!validShort(shortAt(i)))
                 return false;
@@ -1753,8 +1730,12 @@ bool DRW_RenderSettings::encodeDwg(DRW::Version version, dwgBufferW *buf,
         }
     }
     try {
+    DwgOutputStreams streams(version, buf, strBuf, handleBuf);
+    buf = streams.body();
+    dwgBufferW* const stringBuf = streams.strings();
+    dwgBufferW* const handles = streams.handles();
     const auto putClassVersion = [&]() {
-        const std::int32_t value = longAt(0, m_classVersion);
+        const std::int32_t value = longAt(0, settings.m_classVersion);
         if (version >= DRW::AC1027
             && value == std::numeric_limits<std::int32_t>::max())
             return false;
@@ -1764,28 +1745,28 @@ bool DRW_RenderSettings::encodeDwg(DRW::Version version, dwgBufferW *buf,
     const auto putBase = [&]() {
         if (!putClassVersion())
             return false;
-        stringBuf->putVariableText(version, stringAt(0, m_name));
-        buf->putBit(boolAt(0, m_fogEnabled) ? 1 : 0);
-        buf->putBit(boolAt(1, m_fogBackgroundEnabled) ? 1 : 0);
-        buf->putBit(boolAt(2, m_backfacesEnabled) ? 1 : 0);
-        buf->putBit(boolAt(3, m_environmentImageEnabled) ? 1 : 0);
+        stringBuf->putVariableText(version, stringAt(0, settings.m_name));
+        buf->putBit(boolAt(0, settings.m_fogEnabled) ? 1 : 0);
+        buf->putBit(boolAt(1, settings.m_fogBackgroundEnabled) ? 1 : 0);
+        buf->putBit(boolAt(2, settings.m_backfacesEnabled) ? 1 : 0);
+        buf->putBit(boolAt(3, settings.m_environmentImageEnabled) ? 1 : 0);
         stringBuf->putVariableText(version,
-                                    stringAt(1, m_environmentImageFilename));
-        stringBuf->putVariableText(version, stringAt(2, m_description));
-        buf->putBitLong(longAt(1, m_displayIndex));
-        if (m_kind != RapidRT && version >= DRW::AC1027
-            && (m_kind != MentalRay || m_hasPredefinedPresent
-                || m_hasPredefined))
-            buf->putBit(m_hasPredefined ? 1 : 0);
+                                    stringAt(1, settings.m_environmentImageFilename));
+        stringBuf->putVariableText(version, stringAt(2, settings.m_description));
+        buf->putBitLong(longAt(1, settings.m_displayIndex));
+        if (settings.m_kind != DRW_RenderSettings::RapidRT && version >= DRW::AC1027
+            && (settings.m_kind != DRW_RenderSettings::MentalRay || settings.m_hasPredefinedPresent
+                || settings.m_hasPredefined))
+            buf->putBit(settings.m_hasPredefined ? 1 : 0);
         return true;
     };
 
-    if (m_kind == Settings || m_kind == RapidRT || m_kind == MentalRay) {
+    if (settings.m_kind == DRW_RenderSettings::Settings || settings.m_kind == DRW_RenderSettings::RapidRT || settings.m_kind == DRW_RenderSettings::MentalRay) {
         if (!putBase())
             return false;
-    } else if (m_kind == Entry) {
-        buf->putBitLong(longAt(0, m_classVersion));
-        stringBuf->putVariableText(version, stringAt(0, m_name));
+    } else if (settings.m_kind == DRW_RenderSettings::Entry) {
+        buf->putBitLong(longAt(0, settings.m_classVersion));
+        stringBuf->putVariableText(version, stringAt(0, settings.m_name));
         stringBuf->putVariableText(version, stringAt(1, UTF8STRING()));
         stringBuf->putVariableText(version, stringAt(2, UTF8STRING()));
         buf->putBitLong(longAt(1, 0));
@@ -1796,10 +1777,10 @@ bool DRW_RenderSettings::encodeDwg(DRW::Version version, dwgBufferW *buf,
         buf->putBitDouble(doubleAt(0));
         for (std::size_t i = 3; i < 8; ++i)
             buf->putBitLong(longAt(i, 0));
-    } else if (m_kind == Environment) {
-        buf->putBitLong(longAt(0, m_classVersion));
-        buf->putBit(boolAt(0, m_fogEnabled) ? 1 : 0);
-        buf->putBit(boolAt(1, m_fogBackgroundEnabled) ? 1 : 0);
+    } else if (settings.m_kind == DRW_RenderSettings::Environment) {
+        buf->putBitLong(longAt(0, settings.m_classVersion));
+        buf->putBit(boolAt(0, settings.m_fogEnabled) ? 1 : 0);
+        buf->putBit(boolAt(1, settings.m_fogBackgroundEnabled) ? 1 : 0);
         for (std::size_t i = 0; i < 3; ++i) {
             if (!validByte(byteAt(i)))
                 return false;
@@ -1807,20 +1788,20 @@ bool DRW_RenderSettings::encodeDwg(DRW::Version version, dwgBufferW *buf,
         }
         for (std::size_t i = 0; i < 4; ++i)
             buf->putBitDouble(doubleAt(i));
-        buf->putBit(boolAt(2, m_environmentImageEnabled) ? 1 : 0);
-        stringBuf->putVariableText(version, stringAt(0, m_name));
-    } else if (m_kind == Global) {
-        buf->putBitLong(longAt(0, m_classVersion));
-        buf->putBitLong(longAt(1, m_procedure));
-        buf->putBitLong(longAt(2, m_destination));
+        buf->putBit(boolAt(2, settings.m_environmentImageEnabled) ? 1 : 0);
+        stringBuf->putVariableText(version, stringAt(0, settings.m_name));
+    } else if (settings.m_kind == DRW_RenderSettings::Global) {
+        buf->putBitLong(longAt(0, settings.m_classVersion));
+        buf->putBitLong(longAt(1, settings.m_procedure));
+        buf->putBitLong(longAt(2, settings.m_destination));
         buf->putBit(boolAt(0, false) ? 1 : 0);
-        stringBuf->putVariableText(version, stringAt(0, m_name));
+        stringBuf->putVariableText(version, stringAt(0, settings.m_name));
         buf->putBitLong(longAt(3, 0));
         buf->putBitLong(longAt(4, 0));
         buf->putBit(boolAt(1, false) ? 1 : 0);
         buf->putBit(boolAt(2, false) ? 1 : 0);
     }
-    if (m_kind == RapidRT) {
+    if (settings.m_kind == DRW_RenderSettings::RapidRT) {
         buf->putBitLong(longAt(2, 0)); // rapidrt_version
         buf->putBitLong(longAt(3, 0)); // render_target
         buf->putBitLong(longAt(4, 0)); // render_level
@@ -1830,8 +1811,8 @@ bool DRW_RenderSettings::encodeDwg(DRW::Version version, dwgBufferW *buf,
         buf->putBitDouble(doubleAt(0));
         buf->putBitDouble(doubleAt(1));
         if (version < DRW::AC1027)
-            buf->putBit(m_hasPredefined ? 1 : 0);
-    } else if (m_kind == MentalRay) {
+            buf->putBit(settings.m_hasPredefined ? 1 : 0);
+    } else if (settings.m_kind == DRW_RenderSettings::MentalRay) {
         buf->putBitLong(longAt(2, 0));
         buf->putBitLong(longAt(3, 0));
         buf->putBitLong(longAt(4, 0));
@@ -1840,8 +1821,8 @@ bool DRW_RenderSettings::encodeDwg(DRW::Version version, dwgBufferW *buf,
             buf->putBitDouble(doubleAt(i));
         buf->putBitShort(static_cast<std::uint16_t>(shortAt(1)));
         const bool predefinedEncoded = version >= DRW::AC1027
-            && (m_kind != MentalRay || m_hasPredefinedPresent
-                || m_hasPredefined);
+            && (settings.m_kind != DRW_RenderSettings::MentalRay || settings.m_hasPredefinedPresent
+                || settings.m_hasPredefined);
         const std::size_t baseBool = predefinedEncoded ? 5 : 4;
         const auto derivedBool = [&](std::size_t index, bool fallback = false) {
             return boolAt(baseBool + index, fallback);
@@ -1876,21 +1857,16 @@ bool DRW_RenderSettings::encodeDwg(DRW::Version version, dwgBufferW *buf,
         buf->putBit(derivedBool(9) ? 1 : 0);
         buf->putBitDouble(doubleAt(11));
     }
-    if (m_rawDataValid
-        && !appendRawBits(m_rawData, m_rawDataBitSize, buf))
+    if (settings.hasDwgRawData()
+        && !appendRawBits(settings.dwgRawData(), settings.dwgRawDataBitSize(), buf))
         return false;
     putCommonObjectHandlePrefix(
-        handles, static_cast<std::uint32_t>(parentHandle),
-        static_cast<std::int32_t>(reactorHandles.size()), xDictFlag,
-        &reactorHandles, xDictHandle);
+        handles, settings.parentHandle, static_cast<std::int32_t>(settings.reactorHandles.size()),
+        settings.extensionDictionaryFlag(), &settings.reactorHandles, settings.xDictHandle,
+        DRW::DwgSoftPointer, false, typedNullXdict);
     if (!buf->isGood() || !stringBuf->isGood() || !handles->isGood())
         return false;
-
-    callerBody->swap(stagedBody);
-    if (separateStrings)
-        callerStringDest->swap(stagedStrings);
-    if (separateHandles)
-        callerHandleDest->swap(stagedHandles);
+    streams.commit();
     return true;
     } catch (...) {
         return false;

@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "drw_objects_detail.h"
+#include "drw_dwg_output_streams.h"
 #include "drw_object_parse_failure.h"
 
 using drw_detail::countFitsObjectBody;
@@ -1222,9 +1223,16 @@ bool DRW_VisualStyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32
 bool DRW_VisualStyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
                                 dwgBufferW *strBuf,
                                 dwgBufferW *handleBuf) const {
+    return drw_detail::encodeVisualStyle(*this, version, buf, strBuf, handleBuf, false);
+}
+
+bool drw_detail::encodeVisualStyle(const DRW_VisualStyle& style, DRW::Version version,
+                                   dwgBufferW* buf, dwgBufferW* strBuf,
+                                   dwgBufferW* handleBuf, bool typedNullXdict) {
+    const auto& m_body = style.m_body;
     if (buf == nullptr || version < DRW::AC1015
-        || reactorHandles.size() > dwgSafety::MaxReactorCount
-        || extensionDictionaryFlag() > 1)
+        || style.reactorHandles.size() > dwgSafety::MaxReactorCount
+        || style.extensionDictionaryFlag() > 1)
         return false;
     const auto validColor = [](int color) {
         return validUnsignedBitShort(color);
@@ -1300,28 +1308,11 @@ bool DRW_VisualStyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
         && m_body.edgeIsolines == DRW_VisualStyleBody::kMaxEdgeIsolines)
         return false; // Do not silently emit the unchanged clamped view.
 
-    dwgBufferW *const callerBody = buf;
-    dwgBufferW *const stringDest =
-        strBuf != nullptr && version > DRW::AC1018 ? strBuf : callerBody;
-    dwgBufferW *const handleDest =
-        handleBuf != nullptr && version > DRW::AC1014
-            ? handleBuf : callerBody;
-    const bool separateStrings = stringDest != callerBody;
-    const bool separateHandles =
-        handleDest != callerBody && handleDest != stringDest;
-    dwgBufferW stagedBody;
-    dwgBufferW stagedStrings;
-    dwgBufferW stagedHandles;
     try {
-    stagedBody = *callerBody;
-    if (separateStrings)
-        stagedStrings = *stringDest;
-    if (separateHandles)
-        stagedHandles = *handleDest;
-    buf = &stagedBody;
-    dwgBufferW *sb = separateStrings ? &stagedStrings : buf;
-    dwgBufferW *hb = handleDest == callerBody ? buf
-        : handleDest == stringDest ? sb : &stagedHandles;
+    DwgOutputStreams streams(version, buf, strBuf, handleBuf);
+    buf = streams.body();
+    dwgBufferW* const sb = streams.strings();
+    dwgBufferW* const hb = streams.handles();
     std::size_t nextColor = 0;
     const auto putColor = [&](dwgBufferW *target, int color) {
         const auto& source = encoding.colors[nextColor++];
@@ -1357,8 +1348,8 @@ bool DRW_VisualStyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
         target->putBitLong(value);
     };
 
-    sb->putVariableText(version, desc);
-    buf->putBitLong(type);
+    sb->putVariableText(version, style.desc);
+    buf->putBitLong(style.type);
 
     if (version < DRW::AC1024) {
         buf->putBitLong(m_body.faceLightingModel);
@@ -1466,15 +1457,11 @@ bool DRW_VisualStyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
     }
 
     putCommonObjectHandlePrefix(
-        hb, static_cast<std::uint32_t>(parentHandle), reactorCount(),
-        extensionDictionaryFlag(), &reactorHandles, xDictHandle);
+        hb, style.parentHandle, style.reactorCount(), style.extensionDictionaryFlag(),
+        &style.reactorHandles, style.xDictHandle, DRW::DwgSoftPointer, false, typedNullXdict);
     if (!buf->isGood() || !sb->isGood() || !hb->isGood())
         return false;
-    callerBody->swap(stagedBody);
-    if (separateStrings)
-        stringDest->swap(stagedStrings);
-    if (separateHandles)
-        handleDest->swap(stagedHandles);
+    streams.commit();
     return true;
     } catch (...) {
         return false;

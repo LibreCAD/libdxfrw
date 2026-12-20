@@ -146,6 +146,28 @@ struct GraphSource final : Source {
         wipeout.handle = 0x214u;
         wipeout.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
         wipeout.m_displayFrame = 1;
+        visual.handle = 0x215u;
+        visual.parentHandle = dictionaryHandle;
+        visual.desc = "Bridge profile";
+        visual.type = 1;
+        visual.m_body.faceLightingModel = 2;
+        visual.m_body.faceOpacity = 0.75;
+        visual.m_body.faceSpecular = 0.25;
+        visual.m_body.edgeModel = 1;
+        visual.m_body.edgeStyle = 2;
+        visual.m_body.edgeOpacity = 0.5;
+        visual.m_body.edgeIsolines = 3;
+        visual.m_body.displaySettings = 4;
+        visual.m_body.displayBrightness = 1;
+        render.handle = 0x216u;
+        render.parentHandle = dictionaryHandle;
+        render.m_classVersion = 1;
+        render.m_name = "Elevation";
+        render.m_description = "Bridge deck";
+        render.m_bools = {true, false, true, false};
+        render.m_displayIndex = 2;
+        dictionary.m_entries.push_back({"View", visual.handle});
+        dictionary.m_entries.push_back({"Render", render.handle});
     }
     void writeDwgClasses() override {
         Source::writeDwgClasses();
@@ -164,7 +186,9 @@ struct GraphSource final : Source {
             && writer.registerDwgNamedObjectDictionaryEntry("ACAD_IMAGE_VARS", raster.handle)
             && writer.registerRasterVariablesObjectClass(&raster)
             && writer.registerDwgNamedObjectDictionaryEntry("ACAD_WIPEOUT_VARS", wipeout.handle)
-            && writer.registerWipeoutVariablesObjectClass(&wipeout);
+            && writer.registerWipeoutVariablesObjectClass(&wipeout)
+            && writer.registerVisualStyleObjectClass(&visual)
+            && writer.registerRenderSettingsObjectClass(&render);
     }
     void writeEntities() override {
         DRW_Line line;
@@ -184,7 +208,8 @@ struct GraphSource final : Source {
             && writer.writeDictionaryWithDefault(&defaults) && writer.writeDictionaryVar(&unit)
             && writer.writeSortEntsTable(&order)
             && writer.writeFieldList(&list) && writer.writeField(&field)
-            && writer.writeRasterVariables(&raster) && writer.writeWipeoutVariables(&wipeout);
+            && writer.writeRasterVariables(&raster) && writer.writeWipeoutVariables(&wipeout)
+            && writer.writeVisualStyle(&visual) && writer.writeRenderSettings(&render);
     }
     DRW_Dictionary layouts;
     DRW_Layout layout;
@@ -196,6 +221,8 @@ struct GraphSource final : Source {
     struct Field : DRW_Field { using DRW_Field::encodeDwg; } field;
     DRW_RasterVariables raster;
     DRW_WipeoutVariables wipeout;
+    DRW_VisualStyle visual;
+    DRW_RenderSettings render;
     DRW_Dictionary styles;
     DRW_MLineStyle style;
     DRW_MLeaderStyle leader;
@@ -245,7 +272,8 @@ bool checkRoles() {
         || !writer.links(0x104u, {{4, DRW::DwgNamedObjectsDictionaryHandle},
                                   {3, 0}, {2, 0}, {2, recordHandle}, {2, 0},
                                   {2, graph.leader.handle}, {2, graph.variable.handle},
-                                  {2, graph.order.handle}, {2, graph.field.handle}})
+                                  {2, graph.order.handle}, {2, graph.field.handle},
+                                  {2, graph.visual.handle}, {2, graph.render.handle}})
         || !writer.writeLayout(graph.layout)
         || !writer.links(graph.layout.handle, {{4, graph.layouts.handle}, {3, 0},
                  {4, DRW::DwgPaperSpaceBlockRecordHandle}, {4, 0}, {5, 0}, {5, 0}}))
@@ -332,6 +360,11 @@ bool checkRoles() {
         || !writer.writeWipeoutVariables(graph.wipeout)
         || !writer.links(graph.wipeout.handle, {{4, DRW::DwgNamedObjectsDictionaryHandle}, {3, 0}}))
         return false;
+    if (!writer.writeVisualStyle(graph.visual)
+        || !writer.links(graph.visual.handle, {{4, dictionaryHandle}, {3, 0}})
+        || !writer.writeRenderSettings(graph.render)
+        || !writer.links(graph.render.handle, {{4, dictionaryHandle}, {3, 0}}))
+        return false;
     // A present XDic must keep its actual reference, even after reactors.
     source.record.handle++;
     source.record.reactorHandles.push_back(0x200u);
@@ -343,7 +376,9 @@ bool checkRoles() {
         && standaloneNull<DRW_MLineStyle>(graph.styles.handle)
         && standaloneNull<DRW_DictionaryVar>(dictionaryHandle)
         && standaloneNull<DRW_RasterVariables>(graph.raster.parentHandle)
-        && standaloneNull<DRW_WipeoutVariables>(graph.wipeout.parentHandle);
+        && standaloneNull<DRW_WipeoutVariables>(graph.wipeout.parentHandle)
+        && standaloneNull<DRW_VisualStyle>(dictionaryHandle)
+        && standaloneNull<DRW_RenderSettings>(dictionaryHandle);
 }
 }
 
@@ -352,7 +387,7 @@ int main(int argc, char** argv) {
     if (argc == 3 && std::string(argv[2]) == "--graph") {
         dwgRW writer(argv[1]);
         GraphSource graph(writer);
-        return writer.reserveHandle(graph.wipeout.handle)
+        return writer.reserveHandle(graph.render.handle)
             && writer.write(&graph, DRW::AC1015, true) && graph.ok ? 0 : 1;
     }
     if (argc != 2) return 2;

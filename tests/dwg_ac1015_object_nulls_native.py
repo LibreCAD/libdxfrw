@@ -139,6 +139,23 @@ def check_graph(objects, root, dictionary, version):
             or wipeout["display_frame"] != 1):
         raise ValueError("incorrect raster or wipeout variables")
 
+    visual, preset = get("VISUALSTYLE", 533), get("RENDERSETTINGS", 534)
+    brightness = "display_brightness_bl" if version == b"AC1015" else "display_brightness"
+    if (dictionary["items"]["View"][-1] != 533 or visual["ownerhandle"][-1] != 256
+            or visual["description"] != "Bridge profile" or visual["style_type"] != 1
+            or visual["face_lighting_model"] != 2 or visual["face_opacity"] != 0.75
+            or visual["face_specular"] != 0.25 or visual["edge_model"] != 1
+            or visual["edge_style"] != 2 or visual["edge_opacity"] != 0.5
+            or visual["edge_isolines"] != 3 or visual["display_settings"] != 4
+            or visual[brightness] != 1):
+        raise ValueError("incorrect VISUALSTYLE owner, face, edge or display fields")
+    flags = ("fog_enabled", "fog_background_enabled", "backfaces_enabled", "environ_image_enabled")
+    if (dictionary["items"]["Render"][-1] != 534 or preset["ownerhandle"][-1] != 256
+            or preset["name"] != "Elevation" or preset["description"] != "Bridge deck"
+            or preset["class_version"] != 1 or preset["display_index"] != 2
+            or [preset[key] for key in flags] != [1, 0, 1, 0]):
+        raise ValueError("incorrect RENDERSETTINGS preset")
+
 
 def main():
     parser = argparse.ArgumentParser()
