@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "drw_objects_detail.h"
+#include "drw_dwg_output_streams.h"
 #include "drw_object_parse_failure.h"
 
 using drw_detail::consumeObjectHandleAlignmentPaddingWithinBounds;
@@ -1494,18 +1495,10 @@ bool drw_detail::encodeXRecord(const DRW_XRecord& record, DRW::Version version,
         || record.extensionDictionaryFlag() > 1
         || (version > DRW::AC1014 && !validUnsignedBitShort(record.m_cloning)))
         return false;
-    dwgBufferW *const handleDest =
-        (handleBuf != nullptr && version > DRW::AC1014) ? handleBuf : buf;
-    const bool separateHandles = handleDest != buf;
-    dwgBufferW stagedBody;
-    dwgBufferW stagedHandles;
     try {
-        stagedBody = *buf;
-        if (separateHandles)
-            stagedHandles = *handleDest;
-        dwgBufferW *const bodyOut = &stagedBody;
-        dwgBufferW *const handleOut = separateHandles
-            ? &stagedHandles : bodyOut;
+        DwgOutputStreams streams(version, buf, nullptr, handleBuf);
+        auto* bodyOut = streams.body();
+        auto* handleOut = streams.handles();
 
         // Build the data block into a scratch buffer first so we can prefix
         // it with its size in bytes (a BL count).  The scratch buffer starts
@@ -1651,9 +1644,7 @@ bool drw_detail::encodeXRecord(const DRW_XRecord& record, DRW::Version version,
         if (!bodyOut->isGood() || !handleOut->isGood())
             return false;
 
-        buf->swap(stagedBody);
-        if (separateHandles)
-            handleDest->swap(stagedHandles);
+        streams.commit();
         return true;
     } catch (...) {
         return false;

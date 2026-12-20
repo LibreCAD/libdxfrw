@@ -194,10 +194,9 @@ bool drw_detail::encodeLayout(const DRW_Layout& layout, DRW::Version version,
         putCommonObjectHandlePrefix(handleOut, layout.parentHandle, layout.reactorCount(),
             layout.extensionDictionaryFlag(), &layout.reactorHandles, layout.xDictHandle,
             DRW::DwgSoftPointer, typedNulls, typedNulls);
+        const ObjectReferences reference{typedNulls};
         const auto put = [&](std::uint32_t ref, std::uint8_t role) {
-            auto h = makeRefW(ref, role);
-            if (typedNulls) h.code = role;
-            handleOut->putHandle(h);
+            handleOut->putHandle(reference(ref, role));
         };
         if (version >= DRW::AC1018)
             put(layout.plotViewHandle.ref, DRW::DwgHardPointer);

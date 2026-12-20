@@ -322,6 +322,17 @@ bool objectBodyIsEmpty(const dwgBuffer *buf, DRW::Version version,
 
 dwgHandle makeRefW(std::uint32_t ref, std::uint8_t code);
 
+// Object writers can preserve the role of a null handle for ODA readers.
+struct ObjectReferences {
+    bool typedNulls;
+    dwgHandle operator()(std::uint32_t ref, std::uint8_t role = DRW::DwgHardPointer) const {
+        dwgHandle value = makeRefW(ref, role);
+        if (typedNulls && ref == 0u)
+            value.code = role;
+        return value;
+    }
+};
+
 // Whole-file R2000 writers retain the role of absent references. Standalone
 // codec probes keep the original null spelling.
 bool encodeLayout(const DRW_Layout& layout, DRW::Version version, dwgBufferW* body,
