@@ -18,6 +18,8 @@
 
 #include "libdxfrw_detail.h"
 
+#include <array>
+
 namespace {
 enum class DimensionDstyleProjectionResult {
     Absent,
@@ -53,223 +55,164 @@ struct DimensionDstyleValues {
     bool hasAltTolZero {false};
     int altTolZero {0};
 };
+
+bool dstyleString(const DRW_Variant* item, std::string_view expected) {
+    return item && item->type() == DRW_Variant::STRING && item->content.s
+        && dxfAsciiNameEquals(*item->content.s, expected);
 }
 
-namespace {
-DimensionDstyleProjectionResult parseDimensionDstyleOverrides(
-    const DRW_Dimension& dimension, DimensionDstyleValues& values);
+std::size_t dimensionAppEnd(const DRW_Dimension& dimension, std::size_t app) {
+    const auto& data = dimension.extData;
+    std::size_t end = app + 1u;
+    while (end < data.size() && data[end] && data[end]->code() != 1001)
+        ++end;
+    return end;
 }
 
-namespace {
-DimensionDstyleProjectionResult parseDimensionDstyleOverrides(
-    const DRW_Dimension& dimension, DimensionDstyleValues& values){
-    const auto asciiEquals = [](const std::string& value,
-                                const char* expected) {
-        if (expected == nullptr || value.size() != std::strlen(expected))
+std::size_t findDstyleMarker(const DRW_Dimension& dimension,
+                             std::size_t start, std::size_t appEnd) {
+    for (std::size_t i = start; i < appEnd; ++i) {
+        const auto& item = dimension.extData[i];
+        if (item && item->code() == 1000 && dstyleString(item.get(), "DSTYLE"))
+            return i;
+    }
+    return appEnd;
+}
+
+std::size_t findDstyleClose(const DRW_Dimension& dimension,
+                            std::size_t open, std::size_t appEnd) {
+    if (open >= appEnd || !dstyleString(dimension.extData[open].get(), "{"))
+        return appEnd;
+    for (std::size_t i = open + 1u; i < appEnd; ++i) {
+        const auto& item = dimension.extData[i];
+        if (item && item->code() == 1002)
+            return dstyleString(item.get(), "}") ? i : appEnd;
+    }
+    return appEnd;
+}
+
+bool readDstyleValue(int variable, const DRW_Variant& item,
+                     DimensionDstyleValues& values) {
+    const auto real = [&item](bool& present, double& result) {
+        if (present || item.code() != 1040 || item.type() != DRW_Variant::DOUBLE
+            || !std::isfinite(item.d_val()) || item.d_val() < 0.0)
             return false;
-        for (std::size_t i = 0; i < value.size(); ++i) {
-            if (dxfAsciiUpper(static_cast<unsigned char>(value[i]))
-                != dxfAsciiUpper(
-                    static_cast<unsigned char>(expected[i])))
-                return false;
-        }
+        result = item.d_val();
+        present = true;
         return true;
     };
-    const auto isString = [](const DRW_Variant* value,
-                             const char* expected) {
-        return value != nullptr && value->type() == DRW_Variant::STRING
-            && value->content.s != nullptr
-            && *value->content.s == expected;
+    const auto integer = [&item](bool& present, int& result, int maximum) {
+        if (present || item.code() != 1070 || item.type() != DRW_Variant::INTEGER
+            || item.i_val() < 0 || item.i_val() > maximum)
+            return false;
+        result = item.i_val();
+        present = true;
+        return true;
     };
-    const auto isAsciiString = [&asciiEquals](const DRW_Variant* value,
-                                              const char* expected) {
-        return value != nullptr && value->type() == DRW_Variant::STRING
-            && value->content.s != nullptr
-            && asciiEquals(*value->content.s, expected);
-    };
+    switch (variable) {
+    case 47: return real(values.hasTolPlus, values.tolPlus);
+    case 48: return real(values.hasTolMinus, values.tolMinus);
+    case 71: return integer(values.hasGenTol, values.genTol, 1);
+    case 72: return integer(values.hasLimGen, values.limGen, 1);
+    case 146: return real(values.hasTolScale, values.tolScale);
+    case 272: return integer(values.hasTolDecimals, values.tolDecimals, 8);
+    case 274: return integer(values.hasAltTolDecimals, values.altTolDecimals, 8);
+    case 279: return integer(values.hasTextMove, values.textMove, 2);
+    case 283: return integer(values.hasTolAlign, values.tolAlign, 2);
+    case 284: return integer(values.hasTolZero, values.tolZero, 15);
+    case 285: return integer(values.hasAltZero, values.altZero, 15);
+    case 286: return integer(values.hasAltTolZero, values.altTolZero, 15);
+    default: return true; // Unknown variables retain their original XDATA pairs.
+    }
+}
 
-    std::size_t dstyleCount = 0;
-    bool malformed = false;
-    for (std::size_t app = 0; app < dimension.extData.size();) {
-        const DRW_Variant* appId = dimension.extData[app].get();
-        if (appId == nullptr || appId->code() != 1001) {
+DimensionDstyleProjectionResult parseDimensionDstyleOverrides(
+    const DRW_Dimension& dimension, DimensionDstyleValues& values) {
+    const auto invalid = [] {
+        DRW_DBG("WARNING: malformed DIMENSION ACAD/DSTYLE XDATA retained without typed projection\n");
+        return DimensionDstyleProjectionResult::Invalid;
+    };
+    const auto& data = dimension.extData;
+    bool found = false;
+    for (std::size_t app = 0; app < data.size();) {
+        const auto& appId = data[app];
+        if (!appId || appId->code() != 1001) {
             ++app;
             continue;
         }
-        std::size_t appEnd = app + 1u;
-        while (appEnd < dimension.extData.size()
-               && dimension.extData[appEnd] != nullptr
-               && dimension.extData[appEnd]->code() != 1001)
-            ++appEnd;
-
-        if (isAsciiString(appId, "ACAD")) {
-            for (std::size_t marker = app + 1u; marker < appEnd; ++marker) {
-                const DRW_Variant* markerValue =
-                    dimension.extData[marker].get();
-                if (markerValue == nullptr || markerValue->code() != 1000
-                    || !isAsciiString(markerValue, "DSTYLE"))
-                    continue;
-                if (++dstyleCount != 1u) {
-                    malformed = true;
-                    break;
+        const std::size_t appEnd = dimensionAppEnd(dimension, app);
+        if (dstyleString(appId.get(), "ACAD")) {
+            const auto marker = findDstyleMarker(dimension, app + 1u, appEnd);
+            if (marker != appEnd) {
+                const auto close = findDstyleClose(dimension, marker + 1u, appEnd);
+                if (found || close == appEnd
+                    || findDstyleMarker(dimension, close + 1u, appEnd) != appEnd)
+                    return invalid();
+                found = true;
+                for (std::size_t pair = marker + 2u; pair < close; pair += 2u) {
+                    const auto& key = data[pair];
+                    if (pair + 1u >= close || !key || key->code() != 1070
+                        || key->type() != DRW_Variant::INTEGER)
+                        return invalid();
+                    const auto& item = data[pair + 1u];
+                    if (!item || item->code() == 1001 || item->code() == 1002
+                        || !readDstyleValue(key->i_val(), *item, values))
+                        return invalid();
                 }
-                if (marker + 1u >= appEnd
-                    || !isString(dimension.extData[marker + 1u].get(), "{")) {
-                    malformed = true;
-                    break;
-                }
-
-                const std::size_t open = marker + 1u;
-                std::size_t close = appEnd;
-                for (std::size_t control = open + 1u;
-                     control < appEnd; ++control) {
-                    const DRW_Variant* item =
-                        dimension.extData[control].get();
-                    if (item != nullptr && item->code() == 1002) {
-                        if (!isString(item, "}"))
-                            malformed = true;
-                        else
-                            close = control;
-                        break;
-                    }
-                }
-                if (close == appEnd || malformed) {
-                    malformed = true;
-                    break;
-                }
-
-                const auto readReal = [](const DRW_Variant* item,
-                                         bool& present, double& result) {
-                    if (present || item == nullptr || item->code() != 1040
-                        || item->type() != DRW_Variant::DOUBLE
-                        || !std::isfinite(item->d_val())
-                        || item->d_val() < 0.0)
-                        return false;
-                    result = item->d_val();
-                    present = true;
-                    return true;
-                };
-                const auto readInteger = [](const DRW_Variant* item,
-                                            bool& present, int& result,
-                                            int minimum, int maximum) {
-                    if (present || item == nullptr || item->code() != 1070
-                        || item->type() != DRW_Variant::INTEGER)
-                        return false;
-                    const int value = item->i_val();
-                    if (value < minimum || value > maximum)
-                        return false;
-                    result = value;
-                    present = true;
-                    return true;
-                };
-
-                for (std::size_t pair = open + 1u;
-                     pair < close && !malformed;) {
-                    const DRW_Variant* key = dimension.extData[pair].get();
-                    if (pair + 1u >= close || key == nullptr
-                        || key->code() != 1070
-                        || key->type() != DRW_Variant::INTEGER) {
-                        malformed = true;
-                        break;
-                    }
-                    const int variable = key->i_val();
-                    const DRW_Variant* item =
-                        dimension.extData[pair + 1u].get();
-                    if (item == nullptr || item->code() == 1001
-                        || item->code() == 1002) {
-                        malformed = true;
-                        break;
-                    }
-
-                    bool valid = true;
-                    switch (variable) {
-                    case 47:
-                        valid = readReal(item, values.hasTolPlus,
-                                         values.tolPlus);
-                        break;
-                    case 48:
-                        valid = readReal(item, values.hasTolMinus,
-                                         values.tolMinus);
-                        break;
-                    case 71:
-                        valid = readInteger(item, values.hasGenTol,
-                                            values.genTol, 0, 1);
-                        break;
-                    case 72:
-                        valid = readInteger(item, values.hasLimGen,
-                                            values.limGen, 0, 1);
-                        break;
-                    case 146:
-                        valid = readReal(item, values.hasTolScale,
-                                         values.tolScale);
-                        break;
-                    case 272:
-                        valid = readInteger(item, values.hasTolDecimals,
-                                            values.tolDecimals, 0, 8);
-                        break;
-                    case 274:
-                        valid = readInteger(item, values.hasAltTolDecimals,
-                                            values.altTolDecimals, 0, 8);
-                        break;
-                    case 279:
-                        valid = readInteger(item, values.hasTextMove,
-                                            values.textMove, 0, 2);
-                        break;
-                    case 283:
-                        valid = readInteger(item, values.hasTolAlign,
-                                            values.tolAlign, 0, 2);
-                        break;
-                    case 284:
-                        valid = readInteger(item, values.hasTolZero,
-                                            values.tolZero, 0, 15);
-                        break;
-                    case 285:
-                        valid = readInteger(item, values.hasAltZero,
-                                            values.altZero, 0, 15);
-                        break;
-                    case 286:
-                        valid = readInteger(item, values.hasAltTolZero,
-                                            values.altTolZero, 0, 15);
-                        break;
-                    default:
-                        // The XDATA pair is retained verbatim. Unknown
-                        // DIMSTYLE variables have no typed DRW_Dimension field.
-                        break;
-                    }
-                    if (!valid) {
-                        malformed = true;
-                        break;
-                    }
-                    pair += 2u;
-                }
-                marker = close;
             }
         }
         app = appEnd;
     }
+    return found ? DimensionDstyleProjectionResult::Applied
+                 : DimensionDstyleProjectionResult::Absent;
+}
 
-    if (dstyleCount == 0u)
-        return DimensionDstyleProjectionResult::Absent;
-    if (malformed) {
-        DRW_DBG("WARNING: malformed DIMENSION ACAD/DSTYLE XDATA retained without typed projection\n");
-        return DimensionDstyleProjectionResult::Invalid;
+struct DstyleValue {
+    int variable;
+    bool real;
+    double realValue;
+    int integerValue;
+    bool active;
+    bool unchanged;
+};
+
+using DstyleOverrides = std::array<DstyleValue, 12>;
+
+DstyleValue dstyleReal(int id, double value, bool present, double existing) {
+    return {id, true, value, 0, value != 0.0, present && value == existing};
+}
+
+DstyleValue dstyleInteger(int id, int value, bool present, int existing) {
+    return {id, false, 0.0, value, value != 0, present && value == existing};
+}
+
+void appendDstylePair(std::vector<std::shared_ptr<DRW_Variant>>& output,
+                      const DstyleValue& value) {
+    output.push_back(std::make_shared<DRW_Variant>(
+        1070, static_cast<std::int32_t>(value.variable)));
+    if (value.real)
+        output.push_back(std::make_shared<DRW_Variant>(1040, value.realValue));
+    else
+        output.push_back(std::make_shared<DRW_Variant>(
+            1070, static_cast<std::int32_t>(value.integerValue)));
+}
+
+void appendDstyle(std::vector<std::shared_ptr<DRW_Variant>>& output,
+                  const DstyleOverrides& values) {
+    output.push_back(std::make_shared<DRW_Variant>(1000, std::string("DSTYLE")));
+    output.push_back(std::make_shared<DRW_Variant>(1002, std::string("{")));
+    for (const auto& value : values) {
+        if (value.active)
+            appendDstylePair(output, value);
     }
+    output.push_back(std::make_shared<DRW_Variant>(1002, std::string("}")));
+}
 
-    return DimensionDstyleProjectionResult::Applied;
-}
-}
+} // namespace
 
 bool dxfRW::buildDimensionDstyleXdata(
     const DRW_Dimension& dimension,
     std::vector<std::shared_ptr<DRW_Variant>>& output) {
-    struct Value {
-        int variable;
-        bool real;
-        double realValue;
-        int integerValue;
-        bool active;
-    };
-
     const auto reject = [this](const char* code, const char* message) {
         m_writeError = true;
         recordOperationDiagnostic(DRW::OperationPhase::Validation,
@@ -293,26 +236,6 @@ bool dxfRW::buildDimensionDstyleXdata(
                       "DIMENSION DSTYLE values are outside their documented ranges");
     }
 
-    const std::vector<Value> values = {
-        {47, true, dimension.tolPlus, 0, dimension.tolPlus != 0.0},
-        {48, true, dimension.tolMinus, 0, dimension.tolMinus != 0.0},
-        {71, false, 0.0, dimension.genTol ? 1 : 0, dimension.genTol},
-        {72, false, 0.0, dimension.limGen ? 1 : 0, dimension.limGen},
-        {146, true, dimension.tolScale, 0, dimension.tolScale != 0.0},
-        {272, false, 0.0, dimension.tolDecimals,
-         dimension.tolDecimals != 0},
-        {274, false, 0.0, dimension.altTolDecimals,
-         dimension.altTolDecimals != 0},
-        {279, false, 0.0, dimension.textMove, dimension.textMove != 0},
-        {283, false, 0.0, dimension.tolAlign, dimension.tolAlign != 0},
-        {284, false, 0.0, dimension.tolZero, dimension.tolZero != 0},
-        {285, false, 0.0, dimension.altZero, dimension.altZero != 0},
-        {286, false, 0.0, dimension.altTolZero,
-         dimension.altTolZero != 0}
-    };
-    const bool hasActiveValue = std::any_of(values.cbegin(), values.cend(),
-        [](const Value& value) { return value.active; });
-
     DimensionDstyleValues existing;
     const DimensionDstyleProjectionResult parseResult =
         parseDimensionDstyleOverrides(dimension, existing);
@@ -321,99 +244,30 @@ bool dxfRW::buildDimensionDstyleXdata(
                       "malformed DIMENSION ACAD/DSTYLE XDATA cannot be rewritten safely");
     }
 
-    const auto matchesExistingValue = [&dimension, &existing](int variable) {
-        switch (variable) {
-        case 47: return existing.hasTolPlus
-                && dimension.tolPlus == existing.tolPlus;
-        case 48: return existing.hasTolMinus
-                && dimension.tolMinus == existing.tolMinus;
-        case 71: return existing.hasGenTol
-                && static_cast<int>(dimension.genTol) == existing.genTol;
-        case 72: return existing.hasLimGen
-                && static_cast<int>(dimension.limGen) == existing.limGen;
-        case 146: return existing.hasTolScale
-                && dimension.tolScale == existing.tolScale;
-        case 272: return existing.hasTolDecimals
-                && dimension.tolDecimals == existing.tolDecimals;
-        case 274: return existing.hasAltTolDecimals
-                && dimension.altTolDecimals == existing.altTolDecimals;
-        case 279: return existing.hasTextMove
-                && dimension.textMove == existing.textMove;
-        case 283: return existing.hasTolAlign
-                && dimension.tolAlign == existing.tolAlign;
-        case 284: return existing.hasTolZero
-                && dimension.tolZero == existing.tolZero;
-        case 285: return existing.hasAltZero
-                && dimension.altZero == existing.altZero;
-        case 286: return existing.hasAltTolZero
-                && dimension.altTolZero == existing.altTolZero;
-        default: return false;
-        }
-    };
-    const auto currentValue = [&values](int variable) -> const Value* {
-        const auto found = std::find_if(values.cbegin(), values.cend(),
-            [variable](const Value& value) {
-                return value.variable == variable;
-            });
-        return found == values.cend() ? nullptr : &*found;
-    };
-    const auto appendPair = [](std::vector<std::shared_ptr<DRW_Variant>>& to,
-                               const Value& value) {
-        to.push_back(std::make_shared<DRW_Variant>(
-            1070, static_cast<std::int32_t>(value.variable)));
-        if (value.real) {
-            to.push_back(std::make_shared<DRW_Variant>(
-                1040, value.realValue));
-        } else {
-            to.push_back(std::make_shared<DRW_Variant>(
-                1070, static_cast<std::int32_t>(value.integerValue)));
-        }
-    };
-    const auto appendDstyle = [&values, &appendPair](
-        std::vector<std::shared_ptr<DRW_Variant>>& to) {
-        to.push_back(std::make_shared<DRW_Variant>(1000, std::string("DSTYLE")));
-        to.push_back(std::make_shared<DRW_Variant>(1002, std::string("{")));
-        for (const Value& value : values) {
-            if (value.active)
-                appendPair(to, value);
-        }
-        to.push_back(std::make_shared<DRW_Variant>(1002, std::string("}")));
-    };
-
+    // An explicitly stored zero is retained when unchanged. Only nonzero
+    // values get a fresh pair when absent from the original DSTYLE.
+    const DstyleOverrides values{{
+        dstyleReal(47, dimension.tolPlus, existing.hasTolPlus, existing.tolPlus),
+        dstyleReal(48, dimension.tolMinus, existing.hasTolMinus, existing.tolMinus),
+        dstyleInteger(71, dimension.genTol, existing.hasGenTol, existing.genTol),
+        dstyleInteger(72, dimension.limGen, existing.hasLimGen, existing.limGen),
+        dstyleReal(146, dimension.tolScale, existing.hasTolScale, existing.tolScale),
+        dstyleInteger(272, dimension.tolDecimals, existing.hasTolDecimals, existing.tolDecimals),
+        dstyleInteger(274, dimension.altTolDecimals, existing.hasAltTolDecimals, existing.altTolDecimals),
+        dstyleInteger(279, dimension.textMove, existing.hasTextMove, existing.textMove),
+        dstyleInteger(283, dimension.tolAlign, existing.hasTolAlign, existing.tolAlign),
+        dstyleInteger(284, dimension.tolZero, existing.hasTolZero, existing.tolZero),
+        dstyleInteger(285, dimension.altZero, existing.hasAltZero, existing.altZero),
+        dstyleInteger(286, dimension.altTolZero, existing.hasAltTolZero, existing.altTolZero)
+    }};
+    const bool hasActiveValue = std::any_of(values.begin(), values.end(),
+        [](const DstyleValue& value) { return value.active; });
     output.clear();
     if (parseResult == DimensionDstyleProjectionResult::Absent
         && !hasActiveValue) {
         output = dimension.extData;
         return true;
     }
-
-    const auto asciiEquals = [](const std::string& value,
-                                const char* expected) {
-        if (expected == nullptr || value.size() != std::strlen(expected))
-            return false;
-        for (std::size_t i = 0; i < value.size(); ++i) {
-            if (dxfAsciiUpper(static_cast<unsigned char>(value[i]))
-                != dxfAsciiUpper(
-                    static_cast<unsigned char>(expected[i])))
-                return false;
-        }
-        return true;
-    };
-    const auto isString = [](const DRW_Variant* value,
-                             const char* expected) {
-        return value != nullptr && value->type() == DRW_Variant::STRING
-            && value->content.s != nullptr
-            && *value->content.s == expected;
-    };
-    const auto isAsciiString = [&asciiEquals](const DRW_Variant* value,
-                                              const char* expected) {
-        return value != nullptr && value->type() == DRW_Variant::STRING
-            && value->content.s != nullptr
-            && asciiEquals(*value->content.s, expected);
-    };
-    const auto isKnownVariable = [&currentValue](int variable) {
-        return currentValue(variable) != nullptr;
-    };
 
     bool foundAcad = false;
     for (std::size_t app = 0; app < dimension.extData.size();) {
@@ -423,12 +277,8 @@ bool dxfRW::buildDimensionDstyleXdata(
             ++app;
             continue;
         }
-        std::size_t appEnd = app + 1u;
-        while (appEnd < dimension.extData.size()
-               && dimension.extData[appEnd] != nullptr
-               && dimension.extData[appEnd]->code() != 1001)
-            ++appEnd;
-        if (!isAsciiString(appId.get(), "ACAD")) {
+        const auto appEnd = dimensionAppEnd(dimension, app);
+        if (!dstyleString(appId.get(), "ACAD")) {
             output.insert(output.end(), dimension.extData.begin() + app,
                           dimension.extData.begin() + appEnd);
             app = appEnd;
@@ -436,33 +286,19 @@ bool dxfRW::buildDimensionDstyleXdata(
         }
 
         foundAcad = true;
-        std::size_t marker = appEnd;
-        for (std::size_t i = app + 1u; i < appEnd; ++i) {
-            if (dimension.extData[i] != nullptr
-                && dimension.extData[i]->code() == 1000
-                && isAsciiString(dimension.extData[i].get(), "DSTYLE")) {
-                marker = i;
-                break;
-            }
-        }
+        const auto marker = findDstyleMarker(dimension, app + 1u, appEnd);
         if (marker == appEnd) {
             output.insert(output.end(), dimension.extData.begin() + app,
                           dimension.extData.begin() + appEnd);
             if (hasActiveValue)
-                appendDstyle(output);
+                appendDstyle(output, values);
             app = appEnd;
             continue;
         }
 
         const std::size_t open = marker + 1u;
-        std::size_t close = open + 1u;
-        while (close < appEnd
-               && !(dimension.extData[close] != nullptr
-                    && dimension.extData[close]->code() == 1002))
-            ++close;
-        if (close >= appEnd
-            || !isString(dimension.extData[open].get(), "{")
-            || !isString(dimension.extData[close].get(), "}")) {
+        const auto close = findDstyleClose(dimension, open, appEnd);
+        if (close == appEnd) {
             return reject("dimension-dstyle-invalid-xdata",
                           "malformed DIMENSION ACAD/DSTYLE controls cannot be rewritten safely");
         }
@@ -479,27 +315,21 @@ bool dxfRW::buildDimensionDstyleXdata(
                               "malformed DIMENSION ACAD/DSTYLE pairs cannot be rewritten safely");
             }
             const int variable = key->i_val();
-            if (!isKnownVariable(variable)) {
+            const auto value = std::find_if(values.begin(), values.end(),
+                [variable](const DstyleValue& entry) { return entry.variable == variable; });
+            if (value != values.end())
+                seenVariables.insert(variable);
+            if (value == values.end() || value->unchanged) {
                 output.push_back(dimension.extData[pair]);
                 output.push_back(dimension.extData[pair + 1u]);
-                pair += 2u;
-                continue;
-            }
-
-            seenVariables.insert(variable);
-            const bool currentMatchesRaw = matchesExistingValue(variable);
-            if (currentMatchesRaw) {
-                output.push_back(dimension.extData[pair]);
-                output.push_back(dimension.extData[pair + 1u]);
-            } else if (const Value* value = currentValue(variable)) {
-                if (value->active)
-                    appendPair(output, *value);
+            } else if (value->active) {
+                appendDstylePair(output, *value);
             }
             pair += 2u;
         }
-        for (const Value& value : values) {
+        for (const auto& value : values) {
             if (value.active && !seenVariables.count(value.variable))
-                appendPair(output, value);
+                appendDstylePair(output, value);
         }
         output.push_back(dimension.extData[close]);
         output.insert(output.end(), dimension.extData.begin() + close + 1u,
@@ -509,7 +339,7 @@ bool dxfRW::buildDimensionDstyleXdata(
 
     if (!foundAcad && hasActiveValue) {
         output.push_back(std::make_shared<DRW_Variant>(1001, std::string("ACAD")));
-        appendDstyle(output);
+        appendDstyle(output, values);
     }
     const auto getPointer = [](const std::shared_ptr<DRW_Variant>& value) {
         return value.get();
