@@ -777,147 +777,64 @@ bool dxfRW::writeVerified(DRW_Interface *interface_, DRW::Version ver,
     return writeImpl(interface_, ver, bin, verifier, context);
 }
 
-bool dxfRW::writeImpl(DRW_Interface *interface_, DRW::Version ver, bool bin,
-                      DRW_StagedFileVerifier verifier, void* context) {
-    WholeOperationScope operation(*this);
-    if (!operation.admitted())
-        return false;
-    const char* outputStage = "DXF write setup";
-    try {
-    WriteAttemptScope attempt(*this);
-    beginOperationDiagnostic(DRW::OperationKind::Write);
-    if (!isSupportedDxfWriteVersion(ver)) {
-        return setError(DRW::BAD_VERSION);
-    }
-    if (interface_ == nullptr) {
-        return setError(DRW::BAD_UNKNOWN);
-    }
-    if (m_reservationFailureGeneration
-        != m_consumedReservationFailureGeneration) {
-        m_consumedReservationFailureGeneration =
-            m_reservationFailureGeneration;
-        recordOperationDiagnostic(
-            DRW::OperationPhase::Allocation,
-            DRW::OperationCause::ResourceLimit,
-            "handle-reservation", "a reserved DXF handle could not be allocated");
-        return setError(DRW::BAD_OPEN);
-    }
-    resetDxfWriteSession();
-    version = ver;
-    binFile = bin;
-    iface = interface_;
-    if (m_dxfGroupsInputRejected) {
-        recordOperationDiagnostic(
-            DRW::OperationPhase::Validation,
-            DRW::OperationCause::ResourceLimit,
-            "dxf-group-input-budget",
-            "GROUP records exceeded the bounded setter limits");
-        return setError(DRW::BAD_OPEN);
-    }
-    if (m_dxfClassesInputRejected) {
-        recordOperationDiagnostic(
-            DRW::OperationPhase::Validation,
-            DRW::OperationCause::ResourceLimit,
-            "dxf-class-metadata-budget",
-            "DXF CLASS metadata exceeded the bounded setter limits");
-        return setError(DRW::BAD_OPEN);
-    }
-    if (version <= DRW::AC1009 && !m_dxfClasses.empty()) {
-        recordOperationDiagnostic(
-            DRW::OperationPhase::Validation,
-            DRW::OperationCause::ValidationFailure,
-            "dxf-class-target-version",
-            "the selected DXF revision has no CLASSES section");
-        return setError(DRW::BAD_VERSION);
-    }
-    if (m_dxfRootDictEntriesInputRejected) {
-        recordOperationDiagnostic(
-            DRW::OperationPhase::Validation,
-            DRW::OperationCause::ResourceLimit,
-            "dxf-root-dictionary-entry-budget",
-            "root dictionary entries exceeded the bounded setter limits");
-        return setError(DRW::BAD_OPEN);
-    }
-    if (m_dxfNamedDictObjectsInputRejected) {
-        recordOperationDiagnostic(
-            DRW::OperationPhase::Validation,
-            DRW::OperationCause::ResourceLimit,
-            "dxf-named-dictionary-object-budget",
-            "named dictionary objects exceeded the bounded setter limits");
-        return setError(DRW::BAD_OPEN);
-    }
-    if (m_dxfRawDxfSectionsInputRejected) {
-        recordOperationDiagnostic(
-            DRW::OperationPhase::Validation,
-            DRW::OperationCause::ResourceLimit,
-            "dxf-raw-section-budget",
-            "raw DXF sections exceeded the bounded setter limits");
-        return setError(DRW::BAD_OPEN);
-    }
-    if (m_dxfSourceBlockRecordsInputRejected) {
-        recordOperationDiagnostic(
-            DRW::OperationPhase::Validation,
-            DRW::OperationCause::ResourceLimit,
-            "dxf-source-block-record-budget",
-            "source BLOCK_RECORD metadata exceeded the bounded setter limits");
-        return setError(DRW::BAD_OPEN);
-    }
-    if (m_dxfCanonicalLineTypeMetadataInputRejected) {
-        recordOperationDiagnostic(
-            DRW::OperationPhase::Validation,
-            DRW::OperationCause::ResourceLimit,
-            "dxf-canonical-linetype-budget",
-            "canonical LTYPE metadata exceeded the bounded setter limits");
-        return setError(DRW::BAD_OPEN);
-    }
-    if (m_dxfResolvedWriteInputRejectedMask != 0u) {
-        recordOperationDiagnostic(
-            DRW::OperationPhase::Validation,
-            DRW::OperationCause::ResourceLimit,
-            "dxf-resolved-reference-budget",
-            "resolved DXF write references exceeded the bounded setter limit");
-        return setError(DRW::BAD_OPEN);
-    }
-    if (m_dxfHandleRemapInputRejected) {
-        recordOperationDiagnostic(
-            DRW::OperationPhase::Validation,
-            DRW::OperationCause::ResourceLimit,
-            "dxf-handle-remap-budget",
-            "DXF handle remap exceeded the bounded setter limit");
-        return setError(DRW::BAD_OPEN);
-    }
-    if (version < DRW::AC1014 && m_generatedNodSource) {
-        recordOperationDiagnostic(DRW::OperationPhase::Validation,
-            DRW::OperationCause::ValidationFailure,
-            "generated-dictionary-target-profile",
-            "source dictionary metadata requires an OBJECTS-capable DXF target");
-        return setError(DRW::BAD_VERSION);
-    }
-    // Keep every output byte-addressable. In particular, Windows text-mode
-    // newline translation makes stream positions unsuitable for staged-section
-    // verification and the later $HANDSEED backpatch. The ASCII writer emits
-    // the platform's customary line ending explicitly while the file remains
-    // in binary mode.
-    DwgDxfOutputTransaction output(fileName, std::ios::binary);
-    if (!output.open()) {
-        m_writeError = true;
-        return setError(DRW::BAD_OPEN);
-    }
-    struct StagedRangeVerifierScope {
-        DxfStagedRangeVerifier& verifier;
-        ~StagedRangeVerifierScope() { verifier = {}; }
-    } stagedRangeVerifierScope{m_dxfStagedRangeVerifier};
-    if (m_dxfStagedOutputAuthentication) {
-        m_dxfStagedRangeVerifier = [&output](std::streamoff offset,
-                                             std::string_view bytes) {
-            return output.verifyRange(offset, bytes);
+// The admitted write owns the transaction and the stage string. Keep record
+// scopes inside their emitters so they unwind before failWrite resets the writer.
+struct dxfRW::WriteAttemptScope::File {
+    dxfRW& out;
+    DwgDxfOutputTransaction& output;
+    const char*& stage;
+    std::ofstream& stream = output.stream();
+    std::unique_ptr<dxfWriter>& writer = out.writer;
+    bool hasCallerPlotStyle = false;
+    std::uint32_t headerMaterial = 0;
+    bool needsHeaderMaterialInventory = false;
+
+    static bool validateInputs(dxfRW& out) {
+        const auto reject = [&](const char* code, const char* message, DRW::error error = DRW::BAD_OPEN) {
+            const auto cause = error == DRW::BAD_VERSION ? DRW::OperationCause::ValidationFailure
+                                                         : DRW::OperationCause::ResourceLimit;
+            out.recordOperationDiagnostic(DRW::OperationPhase::Validation, cause, code, message);
+            return out.setError(error);
         };
-        if (!m_rawDxfSections.empty())
-            return setError(DRW::BAD_OPEN);
+        if (out.m_dxfGroupsInputRejected)
+            return reject("dxf-group-input-budget",
+                          "GROUP records exceeded the bounded setter limits");
+        if (out.m_dxfClassesInputRejected)
+            return reject("dxf-class-metadata-budget",
+                          "DXF CLASS metadata exceeded the bounded setter limits");
+        if (out.version <= DRW::AC1009 && !out.m_dxfClasses.empty())
+            return reject("dxf-class-target-version",
+                          "the selected DXF revision has no CLASSES section", DRW::BAD_VERSION);
+        if (out.m_dxfRootDictEntriesInputRejected)
+            return reject("dxf-root-dictionary-entry-budget",
+                          "root dictionary entries exceeded the bounded setter limits");
+        if (out.m_dxfNamedDictObjectsInputRejected)
+            return reject("dxf-named-dictionary-object-budget",
+                          "named dictionary objects exceeded the bounded setter limits");
+        if (out.m_dxfRawDxfSectionsInputRejected)
+            return reject("dxf-raw-section-budget",
+                          "raw DXF sections exceeded the bounded setter limits");
+        if (out.m_dxfSourceBlockRecordsInputRejected)
+            return reject("dxf-source-block-record-budget",
+                          "source BLOCK_RECORD metadata exceeded the bounded setter limits");
+        if (out.m_dxfCanonicalLineTypeMetadataInputRejected)
+            return reject("dxf-canonical-linetype-budget",
+                          "canonical LTYPE metadata exceeded the bounded setter limits");
+        if (out.m_dxfResolvedWriteInputRejectedMask != 0u)
+            return reject("dxf-resolved-reference-budget",
+                          "resolved DXF write references exceeded the bounded setter limit");
+        if (out.m_dxfHandleRemapInputRejected)
+            return reject("dxf-handle-remap-budget",
+                          "DXF handle remap exceeded the bounded setter limit");
+        if (out.version < DRW::AC1014 && out.m_generatedNodSource)
+            return reject("generated-dictionary-target-profile",
+                          "source dictionary metadata requires an OBJECTS-capable DXF target", DRW::BAD_VERSION);
+        return true;
     }
-    std::ofstream& filestr = output.stream();
-    outputStage = "DXF writer initialization";
-    const auto failWrite = [&]() {
+
+    bool failed() const { return out.m_writeError || writer->hasWriteError(); }
+
+    bool failWrite() {
         if (writer != nullptr && writer->textFailure() != dxfWriter::TextFailure::NoFailure) {
             const auto failure = writer->textFailure();
             const char* code = failure == dxfWriter::TextFailure::InvalidUtf8 ? "dxf-text-invalid-utf8"
@@ -925,534 +842,534 @@ bool dxfRW::writeImpl(DRW_Interface *interface_, DRW::Version ver, bool bin,
                 : failure == dxfWriter::TextFailure::UnsupportedProfile ? "dxf-text-target-profile"
                 : failure == dxfWriter::TextFailure::OpaqueText ? "dxf-text-opaque-source"
                 : "dxf-text-target-loss";
-            recordOperationDiagnostic(DRW::OperationPhase::Validation,
+            out.recordOperationDiagnostic(DRW::OperationPhase::Validation,
                 DRW::OperationCause::ValidationFailure, code,
                 "required text has no qualified lossless representation in this DXF target");
         }
         writer.reset();
         output.abort();
-        m_writeError = true;
+        out.m_writeError = true;
         char failureMessage[128];
         snprintf(failureMessage, sizeof(failureMessage),
-                 "DXF output generation failed during %.80s", outputStage);
-        recordOperationDiagnostic(
+                 "DXF output generation failed during %.80s", stage);
+        out.recordOperationDiagnostic(
             DRW::OperationPhase::Emit, DRW::OperationCause::WriteFailure,
             "emit-failure", failureMessage);
-        return setError(DRW::BAD_OPEN);
-    };
-    if (binFile) {
-        //write sentinel
-        filestr << "AutoCAD Binary DXF\r\n" << (char)26 << '\0';
-        if (!filestr.good())
-            return failWrite();
-        if (version <= DRW::AC1009)
-            writer = std::make_unique<dxfWriterBinaryR12>(&filestr);
-        else
-        writer = std::make_unique<dxfWriterBinary>(&filestr);
-        DRW_DBG("dxfRW::read binary file\n");
-    } else {
-        writer = std::make_unique<dxfWriterAscii>(&filestr);
-        std::string comm = std::string("dxfrw ") + std::string(DRW_VERSION);
-        if (!writer->writeString(999, comm))
-            return failWrite();
+        return out.setError(DRW::BAD_OPEN);
     }
-    writer->setClassifierProfile(m_useTargetLegacyClassifier
-        ? DxfClassifierProfile::LibreCadMasterLegacy
-        : DxfClassifierProfile::StandaloneSafe);
-    writer->setTextWritePolicy(m_dxfTextWritePolicy);
-    writer->setRecordInventoryEnabled(m_dxfWriteRecordInventoryEnabled,
-                                      m_dxfWriteRecordInventoryLimit);
-    //Reserve the codec's fixed structural code-5 literals (table heads, mandatory
-    //records, BLOCK_RECORDs, *Model/*Paper BLOCK+ENDBLK, root dict C / ACAD_GROUP
-    //D) so the minted-handle stream (m_handleAllocator.next()) skips them. Any raw
-    //code-5 handle preserved by the filter was already reserve()d before write(),
-    //so a re-emitted raw OBJECT/ENTITY can collide with neither a minted handle
-    //nor a fixed-low structural handle. The first next() yields FIRSTHANDLE (0x30)
-    //exactly as the legacy ++entCount did, keeping a fresh write byte-identical.
-    seedReservedDxf();
-    // Registered remap destinations may name objects serialized only after
-    // generated entities/GROUPs. Keep those allocations disjoint even after
-    // an earlier attempt failed before the target object's own reservation.
-    // This is per-attempt planning, not a source-object emission binding.
-    outputStage = "DXF remap destination reservation";
-    try {
-        for (const auto& remap : m_handleRemap) {
-            if (remap.second != DRW::NoHandle)
-                m_handleAllocator->reserveForWrite(remap.second);
+
+    void enablePlotInventory() {
+        if (!out.m_dxfWriteRecordInventoryEnabled)
+            writer->setRecordInventoryEnabled(true,
+                std::max(out.m_dxfWriteRecordInventoryLimit, std::size_t{4u * 1024u * 1024u}));
+    }
+
+    bool startWriter() {
+        stage = "DXF writer initialization";
+        if (out.binFile) {
+            stream << "AutoCAD Binary DXF\r\n" << (char)26 << '\0';
+            if (!stream.good())
+                return false;
+            if (out.version <= DRW::AC1009)
+                writer = std::make_unique<dxfWriterBinaryR12>(&stream);
+            else
+                writer = std::make_unique<dxfWriterBinary>(&stream);
+            DRW_DBG("dxfRW::read binary file\n");
+        } else {
+            writer = std::make_unique<dxfWriterAscii>(&stream);
+            std::string comm = std::string("dxfrw ") + std::string(DRW_VERSION);
+            if (!writer->writeString(999, comm))
+                return false;
         }
-    } catch (...) {
-        return failWrite();
-    }
-    const auto callerPlotStyle = std::find_if(
-        m_rootDictEntries.begin(), m_rootDictEntries.end(), [](const auto& entry) {
-            return dxfSymbolNameKey(entry.first) == "ACAD_PLOTSTYLENAME";
-        });
-    if (m_dxfCallerPlotDictionarySource != 0u) {
-        std::uint64_t rootTarget = 0u;
-        const auto dictionary = remapObjectHandle(m_dxfCallerPlotDictionarySource);
-        const auto placeholder = remapObjectHandle(m_dxfCallerPlotPlaceholderSource);
-        if (version <= DRW::AC1014 || callerPlotStyle == m_rootDictEntries.end()
-            || !parseRawDxfHandleLexeme(callerPlotStyle->second, rootTarget)
-            || rootTarget != dictionary || dictionary == 0u || placeholder == 0u
-            || dictionary == DRW::NoHandle || placeholder == DRW::NoHandle
-            || dictionary == placeholder || isDxfFixedOutputHandle(dictionary)
-            || isDxfFixedOutputHandle(placeholder))
-            return failWrite();
+        writer->setClassifierProfile(out.m_useTargetLegacyClassifier
+            ? DxfClassifierProfile::LibreCadMasterLegacy
+            : DxfClassifierProfile::StandaloneSafe);
+        writer->setTextWritePolicy(out.m_dxfTextWritePolicy);
+        writer->setRecordInventoryEnabled(out.m_dxfWriteRecordInventoryEnabled,
+                                          out.m_dxfWriteRecordInventoryLimit);
+
+        // Reserve fixed and caller-remapped handles before generating any identities.
+        out.seedReservedDxf();
+        stage = "DXF remap destination reservation";
         try {
-            m_handleAllocator->reserveForWrite(dictionary);
-            m_handleAllocator->reserveForWrite(placeholder);
-            m_dxfCallerPlotDictionaryTarget = dictionary;
-            m_dxfCallerPlotPlaceholderTarget = placeholder;
-            if (!m_dxfWriteRecordInventoryEnabled)
-                writer->setRecordInventoryEnabled(true,
-                    std::max(m_dxfWriteRecordInventoryLimit, std::size_t{4u * 1024u * 1024u}));
+            for (const auto& remap : out.m_handleRemap) {
+                if (remap.second != DRW::NoHandle)
+                    out.m_handleAllocator->reserveForWrite(remap.second);
+            }
         } catch (...) {
-            return failWrite();
+            return false;
         }
+        const auto callerPlotStyle = std::find_if(
+            out.m_rootDictEntries.begin(), out.m_rootDictEntries.end(), [](const auto& entry) {
+                return dxfSymbolNameKey(entry.first) == "ACAD_PLOTSTYLENAME";
+            });
+        hasCallerPlotStyle = callerPlotStyle != out.m_rootDictEntries.end();
+        if (out.m_dxfCallerPlotDictionarySource != 0u) {
+            std::uint64_t rootTarget = 0u;
+            const auto dictionary = out.remapObjectHandle(out.m_dxfCallerPlotDictionarySource);
+            const auto placeholder = out.remapObjectHandle(out.m_dxfCallerPlotPlaceholderSource);
+            if (out.version <= DRW::AC1014 || !hasCallerPlotStyle
+                || !parseRawDxfHandleLexeme(callerPlotStyle->second, rootTarget)
+                || rootTarget != dictionary || dictionary == 0u || placeholder == 0u
+                || dictionary == placeholder || isDxfFixedOutputHandle(dictionary)
+                || isDxfFixedOutputHandle(placeholder))
+                return false;
+            try {
+                out.m_handleAllocator->reserveForWrite(dictionary);
+                out.m_handleAllocator->reserveForWrite(placeholder);
+                out.m_dxfCallerPlotDictionaryTarget = dictionary;
+                out.m_dxfCallerPlotPlaceholderTarget = placeholder;
+                enablePlotInventory();
+            } catch (...) {
+                return false;
+            }
+        }
+
+        stage = "image-definition preflight";
+        if (!out.materializeImageDefinitionPlan())
+            return false;
+        stage = "DXF class preflight";
+        if (!out.preflightDxfClasses())
+            return false;
+        if (out.m_dxfCallerPlotDictionaryTarget != 0u) {
+            bool hasDictionaryClass = false, hasPlaceholderClass = false;
+            for (const auto& cls : out.m_dxfClasses) {
+                if (dxfAsciiNameEquals(cls.recName, "ACDBDICTIONARYWDFLT")
+                    && dxfAsciiNameEquals(cls.className, "AcDbDictionaryWithDefault")
+                    && cls.entityFlag == 0)
+                    hasDictionaryClass = true;
+                if (dxfAsciiNameEquals(cls.recName, "ACDBPLACEHOLDER")
+                    && dxfAsciiNameEquals(cls.className, "AcDbPlaceHolder")
+                    && cls.entityFlag == 0)
+                    hasPlaceholderClass = true;
+            }
+            if (!hasDictionaryClass || !hasPlaceholderClass) return false;
+        }
+        return true;
     }
 
-    outputStage = "image-definition preflight";
-    if (!materializeImageDefinitionPlan())
-        return failWrite();
-    outputStage = "DXF class preflight";
-    if (!preflightDxfClasses())
-        return failWrite();
-    if (m_dxfCallerPlotDictionaryTarget != 0u) {
-        bool hasDictionaryClass = false, hasPlaceholderClass = false;
-        for (const auto& cls : m_dxfClasses) {
-            if (dxfAsciiNameEquals(cls.recName, "ACDBDICTIONARYWDFLT")
-                && dxfAsciiNameEquals(cls.className, "AcDbDictionaryWithDefault")
-                && cls.entityFlag == 0)
-                hasDictionaryClass = true;
-            if (dxfAsciiNameEquals(cls.recName, "ACDBPLACEHOLDER")
-                && dxfAsciiNameEquals(cls.className, "AcDbPlaceHolder")
-                && cls.entityFlag == 0)
-                hasPlaceholderClass = true;
+    bool addPlotClass(std::vector<DRW_Class>& outputClasses, const char* requested, std::string* recordName) {
+        DRW_Class candidate;
+        if (!out.dxfClassForRecordName(requested, candidate)) return false;
+        const auto wanted = dxfSymbolNameKey(candidate.className);
+        for (auto& existing : outputClasses) {
+            const auto name = dxfSymbolNameKey(existing.recName);
+            if (dxfSymbolNameKey(existing.className) != wanted) {
+                if (name == dxfSymbolNameKey(candidate.recName)) return false;
+                continue;
+            }
+            if ((wanted == "ACDBDICTIONARYWITHDEFAULT"
+                 && name != "ACDBDICTIONARYWDFLT" && name != "DICTIONARYWDFLT")
+                || (wanted == "ACDBPLACEHOLDER" && name != "ACDBPLACEHOLDER")
+                || existing.entityFlag != 0
+                || existing.instanceCount == std::numeric_limits<int>::max())
+                return false;
+            ++existing.instanceCount;
+            if (recordName) *recordName = existing.recName;
+            return true;
         }
-        if (!hasDictionaryClass || !hasPlaceholderClass) return failWrite();
+        candidate.instanceCount = 1;
+        if (recordName) *recordName = candidate.recName;
+        outputClasses.push_back(std::move(candidate));
+        return true;
     }
 
-    // Plan the ordinary DEFAULT plot-style graph before CLASSES and TABLES.
-    // Caller-supplied plot-style dictionaries remain authoritative. Explicit
-    // reservations and registered dictionary targets take priority over the
-    // conventional E/F identities; a collision is planned at fresh handles.
-    std::vector<DRW_Class> outputClasses;
-    if (version > DRW::AC1014 && callerPlotStyle == m_rootDictEntries.end()) {
-        // A source-bound root may carry a plot-style entry that the caller
-        // has not projected. Never replace that source edge by coincidence.
-        if (m_generatedNodSource) {
-            for (const auto& entry : m_generatedNodSource->m_entries)
+    bool planDefaultPlotStyle(std::vector<DRW_Class>& outputClasses) {
+        if (out.version <= DRW::AC1014 || hasCallerPlotStyle)
+            return true;
+        // Never replace an unprojected source plot style with the generated default.
+        if (out.m_generatedNodSource) {
+            for (const auto& entry : out.m_generatedNodSource->m_entries)
                 if (dxfSymbolNameKey(entry.m_name) == "ACAD_PLOTSTYLENAME")
-                    return failWrite();
+                    return false;
         }
         try {
-            for (const auto& entry : m_rootDictEntries) {
+            for (const auto& entry : out.m_rootDictEntries) {
                 std::uint64_t handle = 0;
                 if (!parseRawDxfHandleLexeme(entry.second, handle)
                     || handle == 0u || handle > std::numeric_limits<std::uint32_t>::max())
-                    return failWrite();
-                m_handleAllocator->reserveForWrite(static_cast<std::uint32_t>(handle));
+                    return false;
+                out.m_handleAllocator->reserveForWrite(static_cast<std::uint32_t>(handle));
             }
-            for (const auto& dictionary : m_namedDictObjects) {
-                const auto handle = remapObjectHandle(dictionary.handle);
+            for (const auto& dictionary : out.m_namedDictObjects) {
+                const auto handle = out.remapObjectHandle(dictionary.handle);
                 if (handle != 0u)
-                    m_handleAllocator->reserveForWrite(handle);
+                    out.m_handleAllocator->reserveForWrite(handle);
             }
-            if (!m_handleAllocator->isUnavailable(0xEu)
-                && !m_handleAllocator->isUnavailable(0xFu)) {
-                m_dxfDefaultPlotDictionary = 0xEu;
-                m_dxfDefaultPlotPlaceholder = 0xFu;
-                m_handleAllocator->reserveForWrite(0xEu);
-                m_handleAllocator->reserveForWrite(0xFu);
-            } else if (!allocateDxfHandle(m_dxfDefaultPlotDictionary)
-                       || !allocateDxfHandle(m_dxfDefaultPlotPlaceholder)) {
-                return failWrite();
+            if (!out.m_handleAllocator->isUnavailable(0xEu)
+                && !out.m_handleAllocator->isUnavailable(0xFu)) {
+                out.m_dxfDefaultPlotDictionary = 0xEu;
+                out.m_dxfDefaultPlotPlaceholder = 0xFu;
+                out.m_handleAllocator->reserveForWrite(0xEu);
+                out.m_handleAllocator->reserveForWrite(0xFu);
+            } else if (!out.allocateDxfHandle(out.m_dxfDefaultPlotDictionary)
+                       || !out.allocateDxfHandle(out.m_dxfDefaultPlotPlaceholder)) {
+                return false;
             }
-            outputClasses = m_dxfClasses;
-            const auto addClass = [&](const char* requested,
-                                      std::string* recordName) {
-                DRW_Class candidate;
-                if (!dxfClassForRecordName(requested, candidate)) return false;
-                const auto wanted = dxfSymbolNameKey(candidate.className);
-                for (auto& existing : outputClasses) {
-                    const auto name = dxfSymbolNameKey(existing.recName);
-                    if (dxfSymbolNameKey(existing.className) != wanted) {
-                        if (name == dxfSymbolNameKey(candidate.recName)) return false;
-                        continue;
-                    }
-                    if ((wanted == "ACDBDICTIONARYWITHDEFAULT"
-                         && name != "ACDBDICTIONARYWDFLT" && name != "DICTIONARYWDFLT")
-                        || (wanted == "ACDBPLACEHOLDER" && name != "ACDBPLACEHOLDER")
-                        || existing.entityFlag != 0
-                        || existing.instanceCount == std::numeric_limits<int>::max())
-                        return false;
-                    ++existing.instanceCount;
-                    if (recordName) *recordName = existing.recName;
-                    return true;
-                }
-                candidate.instanceCount = 1;
-                if (recordName) *recordName = candidate.recName;
-                outputClasses.push_back(std::move(candidate));
-                return true;
-            };
-            if (!addClass("ACDBDICTIONARYWDFLT", &m_dxfDefaultPlotDictionaryRecord)
-                || !addClass("ACDBPLACEHOLDER", nullptr))
-                return failWrite();
+            outputClasses = out.m_dxfClasses;
+            if (!addPlotClass(outputClasses, "ACDBDICTIONARYWDFLT", &out.m_dxfDefaultPlotDictionaryRecord)
+                || !addPlotClass(outputClasses, "ACDBPLACEHOLDER", nullptr))
+                return false;
             std::size_t classBytes = 0u;
-            if (!estimateDxfClassMetadataRetainedBytes(
-                    outputClasses, DRW::kMaxDxfBinaryPayloadBytes, classBytes))
-                return failWrite();
-            // Catch late caller-owned handle collisions before publication.
-            if (!m_dxfWriteRecordInventoryEnabled)
-                writer->setRecordInventoryEnabled(true,
-                    std::max(m_dxfWriteRecordInventoryLimit, std::size_t{4u * 1024u * 1024u}));
+            if (!out.estimateDxfClassMetadataRetainedBytes(outputClasses, DRW::kMaxDxfBinaryPayloadBytes, classBytes))
+                return false;
+            enablePlotInventory();
         } catch (...) {
-            return failWrite();
+            return false;
         }
+        return true;
     }
 
-    if (version > DRW::AC1009) {
-        // BLOCK_RECORD handles can be referenced by HEADER and DIMSTYLE
-        // records, both of which precede the physical BLOCK_RECORD table.
-        // Collect all records before streaming either dependent section.
-        RecordStateScope blockRecordState(*this);
-        outputStage = "BLOCK_RECORD planning callbacks";
-        m_collectingBlockRecords = true;
-        iface->writeBlockRecords();
-        m_collectingBlockRecords = false;
-        if (m_writeError || writer->hasWriteError()) {
-            return failWrite();
+    bool prepareHeader(DRW_Header& header) {
+        stage = "HEADER callback/validation";
+        out.iface->writeHeader(header);
+        bool hasHeaderMaterial = false;
+        if (!header.getDxfMaterialReferenceHandle(headerMaterial, hasHeaderMaterial)
+            || !header.canWriteDxfHeaderInitialPreflight(out.version)
+            || !header.canWriteDxfMaterialReference(out.version)
+            || !header.canWriteDxfHeaderStructure()
+            || !header.canWriteDxfUnknownHeaderVariables()
+            || !header.canWriteDxfLinetypeScale()
+            || !header.canWriteDxfCeltscale()
+            || !header.canWriteDxfPsltscale()
+            || !header.canWriteDxfMsltscale(out.version)
+            || !header.canWriteDxfMeasurement()
+            || !header.canWriteDxfUcsBaseVariables()
+            || !header.canWriteDxfDimensionVariables(out.version)
+            || !header.canWriteDxfVisualStyleReferences(out.version)
+            || !header.canWriteDxfCustomProperties(out.version)
+            || !header.canWriteDxfRequiredVersions(out.version)
+            || !header.canWriteDxfPlotStyleId(out.version))
+            return false;
+        if (out.version <= DRW::AC1009) {
+            int pellipse = 0;
+            bool present = false;
+            if (!header.getDxfHeaderIntegerValue("$PELLIPSE", 70, pellipse, present)
+                || (present && !out.leaveOutUnsupportedDxfWrite("PELLIPSE")))
+                return false;
         }
-        if (!planSourceBlockRecordHandles())
-            return failWrite();
-        blockRecordState.commit();
+        needsHeaderMaterialInventory = hasHeaderMaterial && headerMaterial != 0u;
+        if (needsHeaderMaterialInventory) {
+            headerMaterial = out.remapObjectHandle(headerMaterial);
+            if (!headerMaterial)
+                return false;
+            const char* key = header.vars.find("$CMATERIAL") != header.vars.end()
+                ? "$CMATERIAL" : "CMATERIAL";
+            header.addStr(key, out.toHexStr(headerMaterial), 347);
+            // Inventory the physical target for this attempt only.
+            if (!out.m_dxfWriteRecordInventoryEnabled && out.m_dxfDefaultPlotDictionary == 0u)
+                writer->setRecordInventoryEnabled(true, out.m_dxfWriteRecordInventoryLimit);
+        }
+        stage = "GROUP source-identity planning";
+        return out.version <= DRW::AC1009 || out.planDxfGroupHandles();
     }
 
-    DRW_Header header;
-    outputStage = "HEADER callback/validation";
-    iface->writeHeader(header);
-    std::uint32_t headerMaterial = 0u;
-    bool hasHeaderMaterial = false;
-    if (!header.getDxfMaterialReferenceHandle(headerMaterial, hasHeaderMaterial)
-        || !header.canWriteDxfHeaderInitialPreflight(version)
-        || !header.canWriteDxfMaterialReference(version)
-        || !header.canWriteDxfHeaderStructure()
-        || !header.canWriteDxfUnknownHeaderVariables()
-        || !header.canWriteDxfLinetypeScale()
-        || !header.canWriteDxfCeltscale()
-        || !header.canWriteDxfPsltscale()
-        || !header.canWriteDxfMsltscale(version)
-        || !header.canWriteDxfMeasurement()
-        || !header.canWriteDxfUcsBaseVariables()
-        || !header.canWriteDxfDimensionVariables(version)
-        || !header.canWriteDxfVisualStyleReferences(version)
-        || !header.canWriteDxfCustomProperties(version)
-        || !header.canWriteDxfRequiredVersions(version)
-        || !header.canWriteDxfPlotStyleId(version))
-        return failWrite();
-    if (version <= DRW::AC1009) {
-        int pellipse = 0;
-        bool present = false;
-        if (!header.getDxfHeaderIntegerValue("$PELLIPSE", 70, pellipse, present)
-            || (present && !leaveOutUnsupportedDxfWrite("PELLIPSE")))
-            return failWrite();
-    }
-    const bool needsHeaderMaterialInventory = hasHeaderMaterial && headerMaterial != 0u;
-    if (needsHeaderMaterialInventory) {
-        headerMaterial = remapObjectHandle(headerMaterial);
-        if (!headerMaterial || headerMaterial == DRW::NoHandle)
-            return failWrite();
-        const char* key = header.vars.find("$CMATERIAL") != header.vars.end()
-            ? "$CMATERIAL" : "CMATERIAL";
-        header.addStr(key, toHexStr(headerMaterial), 347);
-        // No physical record has been emitted yet. Enable only this attempt's
-        // actual target proof without changing future-operation policy.
-        if (!m_dxfWriteRecordInventoryEnabled && m_dxfDefaultPlotDictionary == 0u)
-            writer->setRecordInventoryEnabled(true, m_dxfWriteRecordInventoryLimit);
-    }
-    outputStage = "GROUP source-identity planning";
-    if (version > DRW::AC1009 && !planDxfGroupHandles())
-        return failWrite();
-    outputStage = "HEADER emission";
-    if (!writeRequiredString(0, "SECTION"))
-        return failWrite();
-    if (m_dxfHeaderWriteInspector || m_dxfStagedOutputAuthentication) {
-        const bool staged = [&]() {
-            const auto parent = filestr.tellp();
-            if (parent == std::streampos(-1)) return false;
-            RecordStateScope state(*this);
-            DxfWriterRecordScope record(*writer);
-            header.write(writer, version);
-            if (m_writeError || writer->hasWriteError()) return false;
-            auto absoluteSeed = header.m_handseedValueOffset;
-            if (absoluteSeed != std::streampos(-1)) {
-                const auto base = static_cast<std::streamoff>(parent);
-                const auto relative = static_cast<std::streamoff>(absoluteSeed);
-                if (base < 0 || relative < 0
-                    || base > (std::numeric_limits<std::streamoff>::max)() - relative)
-                    return false;
-                absoluteSeed = std::streampos(base + relative);
-            }
-            if (!commitDxfWriteSection(record, [this](std::string_view bytes) {
-                    return inspectDxfWriteSection(m_dxfHeaderWriteInspector, bytes);
-                })) return false;
-            header.m_handseedValueOffset = absoluteSeed;
-            state.commit();
-            return true;
-        }(); // Release byte/state scopes before failWrite resets the writer.
-        if (!staged) return failWrite();
-    } else {
-        header.write(writer, version);
-        if (m_writeError || writer->hasWriteError()) return failWrite();
-    }
-    if (!writeRequiredString(0, "ENDSEC"))
-        return failWrite();
-    if (ver > DRW::AC1009) {
-        outputStage = "CLASSES emission";
-        if (!writeRequiredString(0, "SECTION")
-            || !writeRequiredString(2, "CLASSES"))
-            return failWrite();
-        const bool classesWritten = [&]() {
-            DxfWriterRecordScope classes(*writer);
-            // Emit each custom class whose object is present in the output.
-            const auto& classesToWrite = m_dxfDefaultPlotDictionary != 0u
-                ? outputClasses : m_dxfClasses;
-            for (const DRW_Class &cls : classesToWrite) {
-                if (!cls.write(writer.get(), version) || writer->hasWriteError())
-                    return false;
-            }
-            return commitDxfWriteSection(classes,
-                [](std::string_view) { return true; });
-        }(); // Unwind the writer-bound scope before failWrite destroys writer.
-        if (!classesWritten)
-            return failWrite();
-        if (!writeRequiredString(0, "ENDSEC"))
-            return failWrite();
-    }
-    if (!writeRequiredString(0, "SECTION")
-        || !writeRequiredString(2, "TABLES"))
-        return failWrite();
-    outputStage = "TABLES preflight";
-    if (!writeTables(&outputStage) || m_writeError || writer->hasWriteError())
-        return failWrite();
-    if (!writeRequiredString(0, "ENDSEC")
-        || !writeRequiredString(0, "SECTION")
-        || !writeRequiredString(2, "BLOCKS"))
-        return failWrite();
-    outputStage = "BLOCKS emission";
-    if (!writeBlocks() || m_writeError || writer->hasWriteError())
-        return failWrite();
-    if (!writeRequiredString(0, "ENDSEC"))
-        return failWrite();
-
-    if (!writeRequiredString(0, "SECTION")
-        || !writeRequiredString(2, "ENTITIES"))
-        return failWrite();
-    outputStage = "ENTITIES callbacks";
-    if (m_dxfEntitySectionsWriteInspector || m_dxfStagedOutputAuthentication) {
-      // Unwind byte/state scopes before failWrite resets their writer owner.
-      const bool staged = [&]() {
-        RecordStateScope state(*this);
+    bool headerSection(DRW_Header& header) {
+        if (!out.m_dxfHeaderWriteInspector && !out.m_dxfStagedOutputAuthentication) {
+            header.write(writer, out.version);
+            return !failed();
+        }
+        const auto parent = stream.tellp();
+        if (parent == std::streampos(-1))
+            return false;
+        RecordStateScope state(out);
         DxfWriterRecordScope record(*writer);
-        iface->writeEntities();
-        const auto inspect = [this](std::string_view bytes) {
-            if (!m_dxfEntitySectionsWriteInspector) return true;
-            return inspectDxfWriteSection([this](const auto& view) {
-                return m_dxfEntitySectionsWriteInspector(view, "ENTITIES");
-            }, bytes);
-        };
-        if (m_writeError || writer->hasWriteError()
-            || !commitDxfWriteSection(record, inspect)) return false;
+        header.write(writer, out.version);
+        if (failed())
+            return false;
+        auto seed = header.m_handseedValueOffset;
+        if (seed != std::streampos(-1)) {
+            const auto base = static_cast<std::streamoff>(parent);
+            const auto relative = static_cast<std::streamoff>(seed);
+            if (base < 0 || relative < 0 || base > (std::numeric_limits<std::streamoff>::max)() - relative)
+                return false;
+            seed = std::streampos(base + relative);
+        }
+        if (!out.commitDxfWriteSection(record, [this](std::string_view bytes) {
+                return out.inspectDxfWriteSection(out.m_dxfHeaderWriteInspector, bytes);
+            }))
+            return false;
+        header.m_handseedValueOffset = seed;
         state.commit();
         return true;
-      }();
-      if (!staged) return failWrite();
-    } else iface->writeEntities();
-    if (m_writeError || writer->hasWriteError())
-        return failWrite();
-    if (!writeRequiredString(0, "ENDSEC"))
-        return failWrite();
+    }
 
-    if (version > DRW::AC1009) {
-        if (!writeRequiredString(0, "SECTION")
-            || !writeRequiredString(2, "OBJECTS"))
-            return failWrite();
-        outputStage = "OBJECTS emission";
-        if (!writeObjects() || writer->hasWriteError())
-            return failWrite();
-        if (!writeRequiredString(0, "ENDSEC"))
-            return failWrite();
+    bool classSection(const std::vector<DRW_Class>& outputClasses) {
+        DxfWriterRecordScope record(*writer);
+        const auto& classes = out.m_dxfDefaultPlotDictionary ? outputClasses : out.m_dxfClasses;
+        for (const auto& cls : classes)
+            if (!cls.write(writer.get(), out.version) || writer->hasWriteError())
+                return false;
+        return out.commitDxfWriteSection(record, [](std::string_view) { return true; });
     }
-    outputStage = "raw DXF section replay";
-    if (m_dxfNoRawSectionsSelected && !m_rawDxfSections.empty())
-        return failWrite();
-    if (!preflightRawDxfSections())
-        return failWrite();
-    if (m_dxfNoRawSectionsSelected) m_dxfNoRawSectionsObserved = true;
-    for (const DRW_RawDxfSection &section : m_rawDxfSections) {
-        if (!writeRawDxfSection(section) || writer->hasWriteError())
-            return failWrite();
+
+    bool entitySection() {
+        if (!out.m_dxfEntitySectionsWriteInspector && !out.m_dxfStagedOutputAuthentication) {
+            out.iface->writeEntities();
+            return true;
+        }
+        RecordStateScope state(out);
+        DxfWriterRecordScope record(*writer);
+        out.iface->writeEntities();
+        const auto inspect = [this](std::string_view bytes) {
+            if (!out.m_dxfEntitySectionsWriteInspector)
+                return true;
+            return out.inspectDxfWriteSection([this](const auto& view) {
+                return out.m_dxfEntitySectionsWriteInspector(view, "ENTITIES");
+            }, bytes);
+        };
+        if (failed() || !out.commitDxfWriteSection(record, inspect))
+            return false;
+        state.commit();
+        return true;
     }
-    outputStage = "XDATA APPID validation";
-    if (!validateDxfXdataAppIdRegistrations())
-        return failWrite();
-    outputStage = "EOF emission";
-    if (!writeRequiredString(0, "EOF"))
-        return failWrite();
-    // Back-patch $HANDSEED with the final handle high-water mark. The header was
-    // streamed first (before any table/block/entity/object handle was minted),
-    // so it wrote a fixed-width placeholder and recorded the value-field offset.
-    // The allocator covers generated and reserved 32-bit handles; the emitted
-    // record census also includes raw 64-bit identities. The next seed must be
-    // above both ranges before the staged output can be published.
-    if (header.m_handseedValueOffset != std::streampos(-1)) {
-        outputStage = "$HANDSEED backpatch";
-        // Raw identities may exceed the 32-bit allocation namespace. Include
-        // them in the next seed without narrowing; a wide owner still needs
-        // relationship remapping and remains outside this transport profile.
+
+    bool beginSection(const char* name) {
+        return out.writeRequiredString(0, "SECTION") && out.writeRequiredString(2, name);
+    }
+
+    bool endSection() { return out.writeRequiredString(0, "ENDSEC"); }
+
+    bool emitSections(DRW_Header& header, DRW::Version requested, const std::vector<DRW_Class>& outputClasses) {
+        stage = "HEADER emission";
+        if (!out.writeRequiredString(0, "SECTION") || !headerSection(header) || !endSection())
+            return false;
+        if (requested > DRW::AC1009) {
+            stage = "CLASSES emission";
+            if (!beginSection("CLASSES") || !classSection(outputClasses) || !endSection())
+                return false;
+        }
+        if (!beginSection("TABLES"))
+            return false;
+        stage = "TABLES preflight";
+        if (!out.writeTables(&stage) || failed() || !endSection() || !beginSection("BLOCKS"))
+            return false;
+        stage = "BLOCKS emission";
+        if (!out.writeBlocks() || failed() || !endSection() || !beginSection("ENTITIES"))
+            return false;
+        stage = "ENTITIES callbacks";
+        if (!entitySection() || failed() || !endSection())
+            return false;
+        if (out.version > DRW::AC1009) {
+            if (!beginSection("OBJECTS"))
+                return false;
+            stage = "OBJECTS emission";
+            if (!out.writeObjects() || writer->hasWriteError() || !endSection())
+                return false;
+        }
+        stage = "raw DXF section replay";
+        if ((out.m_dxfNoRawSectionsSelected && !out.m_rawDxfSections.empty()) || !out.preflightRawDxfSections())
+            return false;
+        if (out.m_dxfNoRawSectionsSelected)
+            out.m_dxfNoRawSectionsObserved = true;
+        for (const auto& section : out.m_rawDxfSections)
+            if (!out.writeRawDxfSection(section) || writer->hasWriteError())
+                return false;
+        stage = "XDATA APPID validation";
+        if (!out.validateDxfXdataAppIdRegistrations())
+            return false;
+        stage = "EOF emission";
+        return out.writeRequiredString(0, "EOF");
+    }
+
+    bool patchHandseed(const DRW_Header& header) {
+        // Use the larger of the 32-bit allocator and the raw 64-bit record census.
+        if (header.m_handseedValueOffset == std::streampos(-1))
+            return !out.m_dxfStagedOutputAuthentication && !writer->hasWideRecordOwner()
+                && writer->largestEmittedRecordHandle() <= std::numeric_limits<std::uint32_t>::max();
+        stage = "$HANDSEED backpatch";
         const std::uint64_t largest = writer->largestEmittedRecordHandle();
         if (writer->hasWideRecordOwner() || largest == UINT64_MAX)
-            return failWrite();
-        const std::uint64_t seed = std::max<std::uint64_t>(highWaterHandle(),
-                                                           largest + 1u);
+            return false;
+        const auto seed = std::max<std::uint64_t>(out.highWaterHandle(), largest + 1u);
         char buf[DRW_Header::kHandseedFieldWidth + 1];
         snprintf(buf, sizeof(buf), "%0*llX",
                  DRW_Header::kHandseedFieldWidth,
                  static_cast<unsigned long long>(seed));
-        std::streampos resume = filestr.tellp();
+        std::streampos resume = stream.tellp();
         if (resume == std::streampos(-1))
-            return failWrite();
-        filestr.seekp(header.m_handseedValueOffset);
-        if (!filestr.good())
-            return failWrite();
-        filestr.write(buf, DRW_Header::kHandseedFieldWidth);
-        if (!filestr.good())
-            return failWrite();
-        filestr.seekp(resume);
-        if (!filestr.good())
-            return failWrite();
-        if (m_dxfStagedOutputAuthentication) {
-            const auto offset = static_cast<std::streamoff>(
-                header.m_handseedValueOffset);
-            if (offset < 0
-                || !output.verifyRange(offset,
-                    std::string_view(buf, DRW_Header::kHandseedFieldWidth)))
-                return failWrite();
+            return false;
+        stream.seekp(header.m_handseedValueOffset);
+        if (!stream.good())
+            return false;
+        stream.write(buf, DRW_Header::kHandseedFieldWidth);
+        if (!stream.good())
+            return false;
+        stream.seekp(resume);
+        if (!stream.good())
+            return false;
+        if (!out.m_dxfStagedOutputAuthentication)
+            return true;
+        const auto offset = static_cast<std::streamoff>(header.m_handseedValueOffset);
+        return offset >= 0 && output.verifyRange(offset, std::string_view(buf, DRW_Header::kHandseedFieldWidth));
+    }
+
+    bool checkInventory() {
+        stage = "file flush";
+        stream.flush();
+        if (!stream.good() || failed())
+            return false;
+        stage = "write inventory finalization";
+        const auto dictionary = out.m_dxfCallerPlotDictionaryTarget;
+        const auto placeholder = out.m_dxfCallerPlotPlaceholderTarget;
+        if ((out.m_dxfWriteRecordInventoryEnabled || needsHeaderMaterialInventory
+             || out.m_dxfDefaultPlotDictionary || dictionary) && !writer->finalizeRecordInventory())
+            return false;
+        if (dictionary && (!out.m_dxfCallerPlotDictionaryWritten || !out.m_dxfCallerPlotPlaceholderWritten
+            || out.remapObjectHandle(out.m_dxfCallerPlotDictionarySource) != dictionary
+            || out.remapObjectHandle(out.m_dxfCallerPlotPlaceholderSource) != placeholder
+            || (!out.dxfWriteRecordHasIdentity(dictionary, "DICTIONARYWDFLT", "OBJECTS")
+                && !out.dxfWriteRecordHasIdentity(dictionary, "ACDBDICTIONARYWDFLT", "OBJECTS"))
+            || !out.dxfWriteRecordHasOwner(dictionary, 0xCu)
+            || !out.dxfWriteRecordHasIdentity(placeholder, "ACDBPLACEHOLDER", "OBJECTS")
+            || !out.dxfWriteRecordHasOwner(placeholder, dictionary)))
+            return false;
+        for (const auto reactor : out.m_dxfCallerPlotReactorTargets)
+            if (!reactor || writer->recordHandleCount(reactor) != 1u)
+                return false;
+        return !needsHeaderMaterialInventory || out.dxfWriteRecordHasIdentity(headerMaterial, "MATERIAL", "OBJECTS");
+    }
+
+    bool abortPublication() {
+        output.abort();
+        writer.reset();
+        out.m_writeError = true;
+        return out.setError(DRW::BAD_OPEN);
+    }
+
+    bool publish(DRW_StagedFileVerifier verifier, void* context) {
+        // Keep the finalizing guard active through publication and exception handling.
+        out.m_dxfWriteFinalizing = true;
+        stage = "consumer finalization callback";
+        const bool accepted = out.iface->finalizeDxfWrite();
+        if (!accepted || out.m_writeError
+            || (out.m_dxfNoRawSectionsSelected
+                && (!out.m_dxfNoRawSectionsObserved || !out.m_rawDxfSections.empty()))) {
+            out.recordOperationDiagnostic(
+                DRW::OperationPhase::Callback, DRW::OperationCause::WriteFailure,
+                "dxf-finalize-rejected", "the consumer did not accept the completed DXF write");
+            return abortPublication();
         }
-    } else if (m_dxfStagedOutputAuthentication || writer->hasWideRecordOwner() ||
-               writer->largestEmittedRecordHandle() >
-                   std::numeric_limits<std::uint32_t>::max()) {
-        return failWrite();
+        stage = "atomic output commit";
+        const bool committed = verifier
+            ? output.commitVerified(verifier, context)
+            : output.commit();
+        if (!committed) {
+            out.recordOperationDiagnostic(
+                verifier ? DRW::OperationPhase::Validation
+                         : DRW::OperationPhase::Commit,
+                verifier ? DRW::OperationCause::ValidationFailure
+                         : DRW::OperationCause::CommitFailure,
+                verifier ? "staged-output-verification-failed" : "commit-failure",
+                verifier
+                    ? "staged DXF verification or atomic publication failed"
+                    : "DXF output could not be published");
+            return abortPublication();
+        }
+        writer.reset();
+        return true;
     }
-    outputStage = "file flush";
-    filestr.flush();
-    const bool isOk = filestr.good() && !m_writeError && !writer->hasWriteError();
-    if (!isOk)
-        return failWrite();
-    outputStage = "write inventory finalization";
-    if ((m_dxfWriteRecordInventoryEnabled || needsHeaderMaterialInventory
-         || m_dxfDefaultPlotDictionary != 0u || m_dxfCallerPlotDictionaryTarget != 0u)
-        && !writer->finalizeRecordInventory())
-        return failWrite();
-    if (m_dxfCallerPlotDictionaryTarget != 0u
-        && (!m_dxfCallerPlotDictionaryWritten || !m_dxfCallerPlotPlaceholderWritten
-            || remapObjectHandle(m_dxfCallerPlotDictionarySource) != m_dxfCallerPlotDictionaryTarget
-            || remapObjectHandle(m_dxfCallerPlotPlaceholderSource) != m_dxfCallerPlotPlaceholderTarget
-            || (!dxfWriteRecordHasIdentity(m_dxfCallerPlotDictionaryTarget,
-                                           "DICTIONARYWDFLT", "OBJECTS")
-                && !dxfWriteRecordHasIdentity(m_dxfCallerPlotDictionaryTarget,
-                                              "ACDBDICTIONARYWDFLT", "OBJECTS"))
-            || !dxfWriteRecordHasOwner(m_dxfCallerPlotDictionaryTarget, 0xCu)
-            || !dxfWriteRecordHasIdentity(m_dxfCallerPlotPlaceholderTarget,
-                                          "ACDBPLACEHOLDER", "OBJECTS")
-            || !dxfWriteRecordHasOwner(m_dxfCallerPlotPlaceholderTarget,
-                                       m_dxfCallerPlotDictionaryTarget)))
-        return failWrite();
-    for (const std::uint32_t reactor : m_dxfCallerPlotReactorTargets) {
-        if (reactor == 0u || reactor == DRW::NoHandle
-            || writer->recordHandleCount(reactor) != 1u)
-            return failWrite();
-    }
-    if (needsHeaderMaterialInventory
-        && !dxfWriteRecordHasIdentity(headerMaterial, "MATERIAL", "OBJECTS"))
-        return failWrite();
-    // Borrowed callback records have expired and the HANDSEED patch is final.
-    // Keep the closed phase through publication/catches; the admitted whole-
-    // operation scope releases it without retaining any caller records.
-    m_dxfWriteFinalizing = true;
-    outputStage = "consumer finalization callback";
-    const bool accepted = iface->finalizeDxfWrite();
-    if (!accepted || m_writeError
-        || (m_dxfNoRawSectionsSelected
-            && (!m_dxfNoRawSectionsObserved || !m_rawDxfSections.empty()))) {
-        recordOperationDiagnostic(
-            DRW::OperationPhase::Callback, DRW::OperationCause::WriteFailure,
-            "dxf-finalize-rejected", "the consumer did not accept the completed DXF write");
-        output.abort();
+};
+
+bool dxfRW::writeImpl(DRW_Interface *interface_, DRW::Version ver, bool bin,
+                      DRW_StagedFileVerifier verifier, void* context) {
+    WholeOperationScope operation(*this);
+    if (!operation.admitted())
+        return false;
+    const char* outputStage = "DXF write setup";
+    const auto callbackException = [&](const std::exception* exception) {
         writer.reset();
         m_writeError = true;
-        return setError(DRW::BAD_OPEN);
-    }
-    outputStage = "atomic output commit";
-    const bool committed = verifier
-        ? output.commitVerified(verifier, context)
-        : output.commit();
-    if (!committed) {
-        recordOperationDiagnostic(
-            verifier ? DRW::OperationPhase::Validation
-                     : DRW::OperationPhase::Commit,
-            verifier ? DRW::OperationCause::ValidationFailure
-                     : DRW::OperationCause::CommitFailure,
-            verifier ? "staged-output-verification-failed" : "commit-failure",
-            verifier
-                ? "staged DXF verification or atomic publication failed"
-                : "DXF output could not be published");
-        output.abort();
+        char message[128];
+        if (exception)
+            snprintf(message, sizeof(message), "exception during %.48s: %.56s", outputStage, exception->what());
+        else
+            snprintf(message, sizeof(message), "an exception escaped during %.96s", outputStage);
+        recordOperationDiagnostic(DRW::OperationPhase::Callback, DRW::OperationCause::CallbackException,
+                                  "callback-exception", message);
+        setError(DRW::BAD_OPEN);
+        return false;
+    };
+    try {
+        WriteAttemptScope attempt(*this);
+        beginOperationDiagnostic(DRW::OperationKind::Write);
+        if (!isSupportedDxfWriteVersion(ver))
+            return setError(DRW::BAD_VERSION);
+        if (!interface_)
+            return setError(DRW::BAD_UNKNOWN);
+        if (m_reservationFailureGeneration != m_consumedReservationFailureGeneration) {
+            m_consumedReservationFailureGeneration = m_reservationFailureGeneration;
+            recordOperationDiagnostic(
+                DRW::OperationPhase::Allocation,
+                DRW::OperationCause::ResourceLimit,
+                "handle-reservation", "a reserved DXF handle could not be allocated");
+            return setError(DRW::BAD_OPEN);
+        }
+        resetDxfWriteSession();
+        version = ver;
+        binFile = bin;
+        iface = interface_;
+        if (!WriteAttemptScope::File::validateInputs(*this))
+            return false;
+
+        // Avoid Windows text translation of offsets used for staging and the
+        // HANDSEED patch. The ASCII writer emits platform line endings.
+        DwgDxfOutputTransaction output(fileName, std::ios::binary);
+        if (!output.open()) {
+            m_writeError = true;
+            return setError(DRW::BAD_OPEN);
+        }
+        struct StagedRangeVerifierScope {
+            DxfStagedRangeVerifier& verifier;
+            ~StagedRangeVerifierScope() { verifier = {}; }
+        } stagedRangeVerifierScope{m_dxfStagedRangeVerifier};
+        if (m_dxfStagedOutputAuthentication) {
+            m_dxfStagedRangeVerifier = [&output](std::streamoff offset,
+                                                 std::string_view bytes) {
+                return output.verifyRange(offset, bytes);
+            };
+            if (!m_rawDxfSections.empty())
+                return setError(DRW::BAD_OPEN);
+        }
+        WriteAttemptScope::File file{*this, output, outputStage};
+        if (!file.startWriter())
+            return file.failWrite();
+        std::vector<DRW_Class> outputClasses;
+        if (!file.planDefaultPlotStyle(outputClasses))
+            return file.failWrite();
+        if (version > DRW::AC1009) {
+            // HEADER and DIMSTYLE can reference the later BLOCK_RECORD table.
+            RecordStateScope blockRecordState(*this);
+            outputStage = "BLOCK_RECORD planning callbacks";
+            m_collectingBlockRecords = true;
+            iface->writeBlockRecords();
+            m_collectingBlockRecords = false;
+            if (file.failed() || !planSourceBlockRecordHandles())
+                return file.failWrite();
+            blockRecordState.commit();
+        }
+        DRW_Header header;
+        if (!file.prepareHeader(header) || !file.emitSections(header, ver, outputClasses)
+            || !file.patchHandseed(header) || !file.checkInventory())
+            return file.failWrite();
+        if (!file.publish(verifier, context))
+            return false;
+        attempt.commit();
+        return true;
+    } catch (const std::bad_alloc&) {
         writer.reset();
         m_writeError = true;
-        return setError(DRW::BAD_OPEN);
+        recordOperationDiagnostic(DRW::OperationPhase::Allocation,
+                                  DRW::OperationCause::ResourceLimit,
+                                  "allocation-failure",
+                                  "memory allocation failed during DXF write");
+        setError(DRW::BAD_OPEN);
+        return false;
+    } catch (const std::exception& exception) {
+        return callbackException(&exception);
+    } catch (...) {
+        return callbackException(nullptr);
     }
-    writer.reset();
-    attempt.commit();
-    return true;
-}
-catch (const std::bad_alloc&) {
-    writer.reset();
-    m_writeError = true;
-    recordOperationDiagnostic(DRW::OperationPhase::Allocation,
-                              DRW::OperationCause::ResourceLimit,
-                              "allocation-failure",
-                              "memory allocation failed during DXF write");
-    setError(DRW::BAD_OPEN);
-    return false;
-}
-catch (const std::exception& exception) {
-    writer.reset();
-    m_writeError = true;
-    char failureMessage[128];
-    snprintf(failureMessage, sizeof(failureMessage),
-             "exception during %.48s: %.56s", outputStage,
-             exception.what());
-    recordOperationDiagnostic(DRW::OperationPhase::Callback,
-                              DRW::OperationCause::CallbackException,
-                              "callback-exception",
-                              failureMessage);
-    setError(DRW::BAD_OPEN);
-    return false;
-}
-catch (...) {
-    writer.reset();
-    m_writeError = true;
-    char failureMessage[128];
-    snprintf(failureMessage, sizeof(failureMessage),
-             "an exception escaped during %.96s", outputStage);
-    recordOperationDiagnostic(DRW::OperationPhase::Callback,
-                              DRW::OperationCause::CallbackException,
-                              "callback-exception",
-                              failureMessage);
-    setError(DRW::BAD_OPEN);
-    return false;
-}
 }
 
 void dxfRW::seedReservedDxf() {

@@ -841,6 +841,7 @@ private:
 
 class dxfRW::WriteAttemptScope final {
 public:
+    struct File;
     explicit WriteAttemptScope(dxfRW& owner) noexcept : m_owner(owner) {
         // A rejected nested operation is never admitted to this scope, so it
         // cannot erase the last report. Every admitted attempt, including an
