@@ -49,42 +49,14 @@ bool decodeEval(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& raw, dxfRe
     // The AC1024 proxy-node witness has only the EvalExpr DXF
     // subclass.  Keep the typed projection closed to this exact
     // four-group body; future class revisions remain raw-only.
-    std::array<const DRW_Variant*, 4> body{};
-    std::size_t bodyCount = 0u;
-    bool inBody = false;
-    bool completeBody = true;
-    for (const DRW_Variant& group : raw.groups) {
-        if (!inBody) {
-            if (group.code() != 100
-                || group.type() != DRW_Variant::STRING)
-                continue;
-            const char* marker = group.c_str();
-            if (marker != nullptr
-                && std::string_view(marker) == "AcDbEvalExpr") {
-                inBody = true;
-                body[bodyCount++] = &group;
-            }
-            continue;
-        }
-        if (bodyCount >= body.size()) {
-            completeBody = false;
-            break;
-        }
-        body[bodyCount++] = &group;
-    }
-    std::int32_t nodeId = 0;
-    std::int32_t major = 0;
-    std::int32_t minor = 0;
-    completeBody = completeBody && inBody
-        && bodyCount == body.size()
-        && body[0] != nullptr && body[0]->code() == 100
-        && body[0]->type() == DRW_Variant::STRING
-        && body[0]->c_str() != nullptr
-        && std::string_view(body[0]->c_str())
-            == "AcDbEvalExpr"
-        && integerGroup(body[1], 90, nodeId)
-        && integerGroup(body[2], 98, major)
-        && integerGroup(body[3], 99, minor)
+    std::size_t cursor = evalExprStart(raw);
+    DynamicBlockGroups groups{raw, cursor};
+    std::int32_t nodeId = 0, major = 0, minor = 0;
+    const bool completeBody = raw.groups.size() - cursor == 4u
+        && groups.marker("AcDbEvalExpr")
+        && groups.integer(90, nodeId)
+        && groups.integer(98, major)
+        && groups.integer(99, minor)
         && nodeId >= 0 && major == 33 && minor == 29;
     if (completeBody) {
         publishDynamicEval(data, nodeId, major, minor);
@@ -380,25 +352,37 @@ bool readTwoPointPrefix(DynamicBlockGroups& groups, TwoPointPrefix& p,
     return true;
 }
 
-} // namespace
+bool validTwoPointPrefix(const TwoPointPrefix& p) {
+    return p.nodeId >= 0 && p.evalMajor == 33 && p.evalMinor == 29
+        && p.elementMajor == 33 && p.elementMinor == 29
+        && (p.showProperties == 0 || p.showProperties == 1)
+        && (p.chainActions == 0 || p.chainActions == 1);
+}
 
-bool decodeTwoPoint(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& raw, dxfReader* reader, std::shared_ptr<DxfReadRetainedLease>& lease) {
-    // These four AC1024 classes share the exact two-point
-    // parameter prefix. Their distinct subclass tails are kept
-    // separate so an unknown suffix cannot publish a partial
-    // typed body.
-    const bool flipParameter = data.m_kind
-        == DRW_DynamicBlockObject::Kind::FlipParameter;
-    const bool linearParameter = data.m_kind
-        == DRW_DynamicBlockObject::Kind::LinearParameter;
-    const bool horizontalConstraint = data.m_kind
-        == DRW_DynamicBlockObject::Kind::HorizontalConstraintParameter;
-    const bool verticalConstraint = data.m_kind
-        == DRW_DynamicBlockObject::Kind::VerticalConstraintParameter;
-    const bool constraintParameter = horizontalConstraint
-        || verticalConstraint;
-    std::size_t cursor = 0u;
-    DynamicBlockGroups groups{raw, cursor};
+// Both callers hold a retained-byte checkpoint and guard allocations here.
+void publishTwoPointPrefix(DRW_DynamicBlockObject& data, const TwoPointPrefix& p) {
+    publishDynamicEval(data, p.nodeId, p.evalMajor, p.evalMinor);
+    data.m_elementParsed = true;
+    data.m_elementName.assign(p.elementName.data(), p.elementName.size());
+    publishDynamicElementFields(data, p.elementMajor, p.elementMinor, p.eed1071);
+    data.m_showProperties = p.showProperties != 0;
+    data.m_chainActions = p.chainActions != 0;
+    data.m_firstPoint = DRW_Coord(p.points[0], p.points[1], p.points[2]);
+    data.m_secondPoint = DRW_Coord(p.points[3], p.points[4], p.points[5]);
+}
+
+void publishTwoPointProperties(DRW_DynamicBlockObject& data, const TwoPointPrefix& p) {
+    for (std::size_t i = 0; i < p.propertyNames.size(); ++i) {
+        auto& names = data.m_twoPointPropertyNames[i];
+        names.reserve(p.propertyNames[i].size());
+        for (const auto value : p.propertyNames[i])
+            names.emplace_back(value.data(), value.size());
+    }
+    data.m_propertyStates = p.propertyStates;
+    data.m_parameterBaseLocation = static_cast<std::int16_t>(p.baseLocation);
+}
+
+bool readTwoPointHeader(const DRW_RawDxfObject& raw, std::size_t& cursor) {
     bool headerValid = !raw.groups.empty()
         && raw.groups.front().code() == 5
         && raw.groups.front().type() == DRW_Variant::STRING;
@@ -406,9 +390,7 @@ bool decodeTwoPoint(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& raw, d
     int headerApplicationDepth = 0;
     while (cursor < raw.groups.size() && headerValid) {
         const DRW_Variant& group = raw.groups[cursor];
-        if (group.code() == 100 && group.type() == DRW_Variant::STRING
-            && group.c_str() != nullptr
-            && std::string_view(group.c_str()) == "AcDbEvalExpr")
+        if (markerGroup(&group, "AcDbEvalExpr"))
             break;
         if (group.code() == 102) {
             headerValid = updateRawDxfApplicationDepth(
@@ -425,139 +407,55 @@ bool decodeTwoPoint(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& raw, d
         }
         ++cursor;
     }
-    TwoPointPrefix prefix;
-    bool completeBody = headerValid && sawOwner && headerApplicationDepth == 0;
-    if (!readTwoPointPrefix(groups, prefix, 1u, completeBody))
+    return headerValid && sawOwner && headerApplicationDepth == 0;
+}
+
+struct TwoPointValueSet {
+    std::string_view name, description, valueDescription;
+    std::int32_t flags = 0;
+    double value = 0.0;
+    std::array<double, 3> limits{};
+    std::vector<double> values;
+};
+
+// The linear and constraint value sets use different group numbers. Only
+// constraints must leave room for an axis-specific subclass after the list.
+bool readTwoPointValues(DynamicBlockGroups& groups, TwoPointValueSet& set,
+                        bool constraint, bool& complete) {
+    const int first = constraint ? 128 : 141;
+    std::int32_t count = 0;
+    complete = complete && groups.text(305, set.name)
+        && groups.text(306, set.description)
+        && groups.number(140, set.value)
+        && groups.text(307, set.valueDescription)
+        && groups.integer(96, set.flags)
+        && groups.number(first, set.limits[0])
+        && groups.number(first + 1, set.limits[1])
+        && groups.number(first + 2, set.limits[2])
+        && groups.integer(175, count)
+        && count >= 0 && count <= std::numeric_limits<std::int16_t>::max()
+        && groups.hasRoom(static_cast<std::size_t>(count), constraint ? 1u : 0u);
+    if (!complete)
+        return true;
+    try {
+        set.values.reserve(static_cast<std::size_t>(count));
+    } catch (...) {
         return false;
-    std::string_view flipCaption;
-    std::string_view flipDescription;
-    std::string_view flipBaseState;
-    std::string_view flipFlippedState;
-    std::string_view flipTooltip;
-    std::string_view linearName;
-    std::string_view linearDescription;
-    std::string_view valueDescription;
-    std::string_view constraintName;
-    std::string_view constraintDescription;
-    std::string_view constraintValueDescription;
-    std::array<double, 3> flipCaptionLocation{};
-    std::array<double, 3> linearSetValues{};
-    std::array<double, 3> constraintSetValues{};
-    std::vector<double> linearValues;
-    std::vector<double> constraintValues;
-    std::int32_t flipValue96 = 0;
-    std::int32_t linearFlags = 0;
-    std::int32_t linearCount = 0;
-    std::int32_t constraintFlags = 0;
-    std::int32_t constraintCount = 0;
-    double linearDistance = 0.0;
-    double constraintValue = 0.0;
-    std::uint32_t constraintDependency = 0u;
-    if (completeBody && flipParameter) {
-        completeBody = groups.marker("AcDbBlockFlipParameter")
-            && groups.text(305, flipCaption)
-            && groups.text(306, flipDescription)
-            && groups.text(307, flipBaseState)
-            && groups.text(308, flipFlippedState)
-            && groups.number(1012, flipCaptionLocation[0])
-            && groups.number(1022, flipCaptionLocation[1])
-            && groups.number(1032, flipCaptionLocation[2])
-            && groups.integer(96, flipValue96)
-            && groups.text(309, flipTooltip);
-    } else if (completeBody && linearParameter) {
-        completeBody = groups.marker("AcDbBlockLinearParameter")
-            && groups.text(305, linearName)
-            && groups.text(306, linearDescription)
-            && groups.number(140, linearDistance)
-            && groups.text(307, valueDescription)
-            && groups.integer(96, linearFlags)
-            && groups.number(141, linearSetValues[0])
-            && groups.number(142, linearSetValues[1])
-            && groups.number(143, linearSetValues[2])
-            && groups.integer(175, linearCount)
-            && linearCount >= 0
-            && linearCount
-                <= std::numeric_limits<std::int16_t>::max();
-        if (completeBody) {
-            const std::size_t remaining = raw.groups.size() - cursor;
-            if (static_cast<std::size_t>(linearCount) > remaining)
-                completeBody = false;
-        }
-        if (completeBody) {
-            try {
-                linearValues.reserve(
-                    static_cast<std::size_t>(linearCount));
-            } catch (...) {
-                return false;
-            }
-            for (std::int32_t index = 0;
-                 index < linearCount && completeBody; ++index) {
-                double value = 0.0;
-                completeBody = groups.number(144, value);
-                if (completeBody)
-                    linearValues.push_back(value);
-            }
-        }
-    } else if (completeBody && constraintParameter) {
-        completeBody = groups.marker("AcDbBlockConstraintParameter");
-        const DRW_Variant* dependency = completeBody
-            ? groups.take(330) : nullptr;
-        std::uint64_t parsedDependency = 0u;
-        completeBody = completeBody
-            && stringGroup(dependency, 330)
-            && parseRawDxfHandleLexeme(
-                dependency->c_str(), parsedDependency)
-            && parsedDependency != 0u
-            && parsedDependency <= std::numeric_limits<std::uint32_t>::max()
-            && parsedDependency != DRW::NoHandle;
-        if (completeBody)
-            constraintDependency = static_cast<std::uint32_t>(
-                parsedDependency);
-        completeBody = completeBody
-            && groups.marker("AcDbBlockLinearConstraintParameter")
-            && groups.text(305, constraintName)
-            && groups.text(306, constraintDescription)
-            && groups.number(140, constraintValue)
-            && groups.text(307, constraintValueDescription)
-            && groups.integer(96, constraintFlags)
-            && groups.number(128, constraintSetValues[0])
-            && groups.number(129, constraintSetValues[1])
-            && groups.number(130, constraintSetValues[2])
-            && groups.integer(175, constraintCount)
-            && constraintCount >= 0
-            && constraintCount
-                <= std::numeric_limits<std::int16_t>::max();
-        if (completeBody) {
-            const std::size_t remaining = raw.groups.size() - cursor;
-            completeBody = remaining
-                    >= static_cast<std::size_t>(constraintCount) + 1u;
-        }
-        if (completeBody) {
-            try {
-                constraintValues.reserve(
-                    static_cast<std::size_t>(constraintCount));
-            } catch (...) {
-                return false;
-            }
-            for (std::int32_t index = 0;
-                 index < constraintCount && completeBody; ++index) {
-                double value = 0.0;
-                completeBody = groups.number(131, value);
-                if (completeBody)
-                    constraintValues.push_back(value);
-            }
-        }
-        completeBody = completeBody
-            && groups.marker(horizontalConstraint
-                ? "AcDbBlockHorizontalConstraintParameter"
-                : "AcDbBlockVerticalConstraintParameter");
     }
-    // Any remaining groups must be a supported XDATA suffix.
-    // Unlike most object readers, this shell only captures raw
-    // groups in its loop, so build the typed EED payload here.
-    // DXF point components are three physical groups but one
-    // DRW coordinate variant.
-    std::vector<std::unique_ptr<DRW_Variant>> parsedExtData;
+    for (std::int32_t i = 0; i < count && complete; ++i) {
+        double value = 0;
+        complete = groups.number(first + 3, value);
+        if (complete)
+            set.values.push_back(value);
+    }
+    return true;
+}
+
+// Only the raw groups were captured by the object reader. A DXF point has
+// three physical groups but consumes one typed XDATA variant.
+bool readTwoPointXdata(const DRW_RawDxfObject& raw, std::size_t rawIndex,
+                       dxfReader* reader, std::shared_ptr<DxfReadRetainedLease>& lease,
+                       std::vector<std::unique_ptr<DRW_Variant>>& parsedExtData) {
     const auto appendXdataValue = [&](const DRW_Variant& value) {
         if (!reader->chargeTypedVariantNode())
             return false;
@@ -588,209 +486,193 @@ bool decodeTwoPoint(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& raw, d
         return parsedExtData.size()
             <= DRW_TableEntry::kMaxExtendedDataItems;
     };
-    const auto parseXdataSuffix = [&]() {
-        std::size_t rawIndex = cursor;
-        while (rawIndex < raw.groups.size()) {
-            const DRW_Variant& value = raw.groups[rawIndex];
-            const int code = value.code();
-            if (code < 1000 || code > 1071)
+    while (rawIndex < raw.groups.size()) {
+        const DRW_Variant& value = raw.groups[rawIndex];
+        const int code = value.code();
+        if (code < 1000 || code > 1071)
+            return false;
+        if (code >= 1010 && code <= 1013) {
+            if (raw.groups.size() - rawIndex < 3u)
                 return false;
-            if (code >= 1010 && code <= 1013) {
-                if (raw.groups.size() - rawIndex < 3u)
-                    return false;
-                const DRW_Variant& y =
-                    raw.groups[rawIndex + 1u];
-                const DRW_Variant& z =
-                    raw.groups[rawIndex + 2u];
-                if (value.type() != DRW_Variant::DOUBLE
-                    || y.code() != code + 10
-                    || y.type() != DRW_Variant::DOUBLE
-                    || z.code() != code + 20
-                    || z.type() != DRW_Variant::DOUBLE
-                    || !std::isfinite(value.d_val())
-                    || !std::isfinite(y.d_val())
-                    || !std::isfinite(z.d_val()))
-                    return false;
-                if (!reader->chargeTypedVariantNode())
-                    return false;
-                try {
-                    parsedExtData.emplace_back(
-                        std::make_unique<DRW_Variant>(code,
-                            DRW_Coord(value.d_val(), y.d_val(),
-                                      z.d_val())));
-                } catch (...) {
-                    return false;
-                }
-                rawIndex += 3u;
-                continue;
-            }
-            bool valid = false;
-            switch (code) {
-            case 1000:
-            case 1001:
-            case 1002:
-            case 1003:
-            case 1005:
-                valid = value.type() == DRW_Variant::STRING;
-                break;
-            case 1004:
-                valid = value.type() == DRW_Variant::BINARY
-                    || value.type() == DRW_Variant::STRING;
-                break;
-            case 1040:
-            case 1041:
-            case 1042:
-                valid = value.type() == DRW_Variant::DOUBLE
-                    && std::isfinite(value.d_val());
-                break;
-            case 1070:
-                valid = value.type() == DRW_Variant::INTEGER;
-                break;
-            case 1071:
-                valid = value.type() == DRW_Variant::INTEGER
-                    || value.type() == DRW_Variant::INTEGER64;
-                break;
-            default:
-                break;
-            }
-            if (!valid || !appendXdataValue(value))
+            const DRW_Variant& y =
+                raw.groups[rawIndex + 1u];
+            const DRW_Variant& z =
+                raw.groups[rawIndex + 2u];
+            if (value.type() != DRW_Variant::DOUBLE
+                || y.code() != code + 10
+                || y.type() != DRW_Variant::DOUBLE
+                || z.code() != code + 20
+                || z.type() != DRW_Variant::DOUBLE
+                || !std::isfinite(value.d_val())
+                || !std::isfinite(y.d_val())
+                || !std::isfinite(z.d_val()))
                 return false;
-            ++rawIndex;
+            if (!reader->chargeTypedVariantNode())
+                return false;
+            try {
+                parsedExtData.emplace_back(
+                    std::make_unique<DRW_Variant>(code,
+                        DRW_Coord(value.d_val(), y.d_val(),
+                                  z.d_val())));
+            } catch (...) {
+                return false;
+            }
+            rawIndex += 3u;
+            continue;
         }
-        return true;
-    };
-    std::size_t eedGroupCount = 0u;
-    if (completeBody && cursor < raw.groups.size()) {
-        eedGroupCount = raw.groups.size() - cursor;
-        completeBody = parseXdataSuffix();
-    } else if (completeBody && !data.extData.empty()) {
-        completeBody = false;
+        bool valid = false;
+        switch (code) {
+        case 1000:
+        case 1001:
+        case 1002:
+        case 1003:
+        case 1005:
+            valid = value.type() == DRW_Variant::STRING;
+            break;
+        case 1004:
+            valid = value.type() == DRW_Variant::BINARY
+                || value.type() == DRW_Variant::STRING;
+            break;
+        case 1040:
+        case 1041:
+        case 1042:
+            valid = value.type() == DRW_Variant::DOUBLE
+                && std::isfinite(value.d_val());
+            break;
+        case 1070:
+            valid = value.type() == DRW_Variant::INTEGER;
+            break;
+        case 1071:
+            valid = value.type() == DRW_Variant::INTEGER
+                || value.type() == DRW_Variant::INTEGER64;
+            break;
+        default:
+            break;
+        }
+        if (!valid || !appendXdataValue(value))
+            return false;
+        ++rawIndex;
     }
-    completeBody = completeBody && cursor + eedGroupCount
-        == raw.groups.size()
-        && prefix.nodeId >= 0 && prefix.evalMajor == 33 && prefix.evalMinor == 29
-        && prefix.elementMajor == 33 && prefix.elementMinor == 29
-        && (prefix.showProperties == 0 || prefix.showProperties == 1)
-        && (prefix.chainActions == 0 || prefix.chainActions == 1);
-    if (completeBody) {
-        std::size_t stringBytes = prefix.elementName.size();
-        const auto addStringBytes = [&stringBytes](
-                std::string_view value) {
-            if (value.size()
-                > DRW::kMaxDxfBinaryPayloadBytes - stringBytes)
-                return false;
-            stringBytes += value.size();
-            return true;
-        };
-        bool stringsValid = stringBytes
-            <= DRW::kMaxDxfBinaryPayloadBytes;
-        if (stringsValid) {
-            stringsValid = addStringBytes(flipCaption)
-                && addStringBytes(flipDescription)
-                && addStringBytes(flipBaseState)
-                && addStringBytes(flipFlippedState)
-                && addStringBytes(flipTooltip)
-                && addStringBytes(linearName)
-                && addStringBytes(linearDescription)
-                && addStringBytes(valueDescription)
-                && addStringBytes(constraintName)
-                && addStringBytes(constraintDescription)
-                && addStringBytes(constraintValueDescription);
+    return true;
+}
+
+} // namespace
+
+bool decodeTwoPoint(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& raw,
+                    dxfReader* reader, std::shared_ptr<DxfReadRetainedLease>& lease) {
+    using Kind = DRW_DynamicBlockObject::Kind;
+    const bool flip = data.m_kind == Kind::FlipParameter;
+    const bool linear = data.m_kind == Kind::LinearParameter;
+    const bool horizontal = data.m_kind == Kind::HorizontalConstraintParameter;
+    const bool constraint = horizontal || data.m_kind == Kind::VerticalConstraintParameter;
+    std::size_t cursor = 0;
+    DynamicBlockGroups groups{raw, cursor};
+    TwoPointPrefix prefix;
+    bool complete = readTwoPointHeader(raw, cursor);
+    if (!readTwoPointPrefix(groups, prefix, 1u, complete))
+        return false;
+
+    std::string_view caption, description, baseState, flippedState, tooltip;
+    DRW_Coord location;
+    std::int32_t flipValue96 = 0;
+    TwoPointValueSet set;
+    std::uint32_t dependency = 0;
+    if (complete && flip) {
+        complete = groups.marker("AcDbBlockFlipParameter")
+            && groups.text(305, caption)
+            && groups.text(306, description)
+            && groups.text(307, baseState)
+            && groups.text(308, flippedState)
+            && groups.number(1012, location.x)
+            && groups.number(1022, location.y)
+            && groups.number(1032, location.z)
+            && groups.integer(96, flipValue96)
+            && groups.text(309, tooltip);
+    } else if (complete && (linear || constraint)) {
+        if (constraint) {
+            std::string_view text;
+            std::uint64_t parsed = 0;
+            complete = groups.marker("AcDbBlockConstraintParameter")
+                && groups.text(330, text) && parseRawDxfHandleLexeme(text, parsed)
+                && parsed != 0 && parsed <= std::numeric_limits<std::uint32_t>::max()
+                && parsed != DRW::NoHandle
+                && groups.marker("AcDbBlockLinearConstraintParameter");
+            if (complete)
+                dependency = static_cast<std::uint32_t>(parsed);
+        } else {
+            complete = groups.marker("AcDbBlockLinearParameter");
         }
-        DxfReadRetainedLeaseCheckpoint fieldCheckpoint(
-            lease);
-        if (stringBytes > DRW::kMaxDxfBinaryPayloadBytes
-            || !stringsValid
-            || !retainDxfReadBytes(lease,
-                reader->retainedByteBudget(), stringBytes))
+        if (!readTwoPointValues(groups, set, constraint, complete))
+            return false;
+        if (complete && constraint)
+            complete = groups.marker(horizontal
+                ? "AcDbBlockHorizontalConstraintParameter"
+                : "AcDbBlockVerticalConstraintParameter");
+    }
+
+    std::vector<std::unique_ptr<DRW_Variant>> parsedExtData;
+    if (complete && cursor < raw.groups.size())
+        complete = readTwoPointXdata(raw, cursor, reader, lease, parsedExtData);
+    else if (complete)
+        complete = data.extData.empty();
+    complete = complete && validTwoPointPrefix(prefix);
+    if (complete) {
+        std::size_t bytes = 0;
+        for (const auto text : {prefix.elementName, caption, description, baseState, flippedState,
+                                tooltip, set.name, set.description, set.valueDescription}) {
+            if (text.size() > DRW::kMaxDxfBinaryPayloadBytes - bytes)
+                return false;
+            bytes += text.size();
+        }
+        DxfReadRetainedLeaseCheckpoint checkpoint(lease);
+        if (!retainDxfReadBytes(lease, reader->retainedByteBudget(), bytes))
             return false;
         try {
             for (auto& value : parsedExtData) {
                 if (!data.addExtData(std::move(value)))
                     return false;
             }
-            publishDynamicEval(data, prefix.nodeId, prefix.evalMajor, prefix.evalMinor);
-            data.m_elementParsed = true;
-            data.m_elementName.assign(
-                prefix.elementName.data(), prefix.elementName.size());
-            publishDynamicElementFields(data, prefix.elementMajor, prefix.elementMinor, prefix.eed1071);
-            data.m_showProperties = prefix.showProperties != 0;
-            data.m_chainActions = prefix.chainActions != 0;
-            data.m_firstPoint = DRW_Coord(
-                prefix.points[0], prefix.points[1], prefix.points[2]);
-            data.m_secondPoint = DRW_Coord(
-                prefix.points[3], prefix.points[4], prefix.points[5]);
+            publishTwoPointPrefix(data, prefix);
             data.m_twoPointPropertyCodes = std::move(prefix.propertyCodes);
-            for (std::size_t property = 0u;
-                 property < prefix.propertyNames.size(); ++property) {
-                auto& names = data.m_twoPointPropertyNames[property];
-                names.reserve(prefix.propertyNames[property].size());
-                for (const std::string_view value :
-                     prefix.propertyNames[property])
-                    names.emplace_back(value.data(), value.size());
-            }
-            data.m_propertyStates = prefix.propertyStates;
-            data.m_parameterBaseLocation =
-                static_cast<std::int16_t>(prefix.baseLocation);
-            if (flipParameter) {
-                data.m_flipCaption.assign(
-                    flipCaption.data(), flipCaption.size());
-                data.m_flipDescription.assign(
-                    flipDescription.data(), flipDescription.size());
-                data.m_flipBaseStateName.assign(
-                    flipBaseState.data(), flipBaseState.size());
-                data.m_flipFlippedStateName.assign(
-                    flipFlippedState.data(), flipFlippedState.size());
-                data.m_flipCaptionLocation = DRW_Coord(
-                    flipCaptionLocation[0], flipCaptionLocation[1],
-                    flipCaptionLocation[2]);
-                data.m_flipTooltip.assign(
-                    flipTooltip.data(), flipTooltip.size());
+            publishTwoPointProperties(data, prefix);
+            if (flip) {
+                data.m_flipCaption = caption;
+                data.m_flipDescription = description;
+                data.m_flipBaseStateName = baseState;
+                data.m_flipFlippedStateName = flippedState;
+                data.m_flipCaptionLocation = location;
+                data.m_flipTooltip = tooltip;
                 data.m_flipValue96 = flipValue96;
-            } else if (linearParameter) {
-                data.m_linearDistanceName.assign(
-                    linearName.data(), linearName.size());
-                data.m_linearDistanceDescription.assign(
-                    linearDescription.data(),
-                    linearDescription.size());
-                data.m_parameterValueDescription.assign(
-                    valueDescription.data(),
-                    valueDescription.size());
-                data.m_linearDistance = linearDistance;
-                data.m_linearValue96 = linearFlags;
-                data.m_linearValue141 = linearSetValues[0];
-                data.m_linearValue142 = linearSetValues[1];
-                data.m_linearValue143 = linearSetValues[2];
-                data.m_linearDeclaredValueCount =
-                    static_cast<std::uint16_t>(linearCount);
-                data.m_linearValues = std::move(linearValues);
+            } else if (linear) {
+                data.m_linearDistanceName = set.name;
+                data.m_linearDistanceDescription = set.description;
+                data.m_parameterValueDescription = set.valueDescription;
+                data.m_linearDistance = set.value;
+                data.m_linearValue96 = set.flags;
+                data.m_linearValue141 = set.limits[0];
+                data.m_linearValue142 = set.limits[1];
+                data.m_linearValue143 = set.limits[2];
+                data.m_linearDeclaredValueCount = static_cast<std::uint16_t>(set.values.size());
+                data.m_linearValues = std::move(set.values);
             } else {
-                data.m_constraintDependencyHandle =
-                    constraintDependency;
-                data.m_constraintExpressionName.assign(
-                    constraintName.data(), constraintName.size());
-                data.m_constraintExpressionDescription.assign(
-                    constraintDescription.data(),
-                    constraintDescription.size());
-                data.m_parameterValueDescription.assign(
-                    constraintValueDescription.data(),
-                    constraintValueDescription.size());
-                data.m_constraintValue = constraintValue;
-                data.m_constraintValueSetFlags = constraintFlags;
-                data.m_constraintMinimum = constraintSetValues[0];
-                data.m_constraintMaximum = constraintSetValues[1];
-                data.m_constraintIncrement = constraintSetValues[2];
-                data.m_constraintDeclaredValueCount =
-                    static_cast<std::uint16_t>(constraintCount);
-                data.m_constraintValues =
-                    std::move(constraintValues);
+                data.m_constraintDependencyHandle = dependency;
+                data.m_constraintExpressionName = set.name;
+                data.m_constraintExpressionDescription = set.description;
+                data.m_parameterValueDescription = set.valueDescription;
+                data.m_constraintValue = set.value;
+                data.m_constraintValueSetFlags = set.flags;
+                data.m_constraintMinimum = set.limits[0];
+                data.m_constraintMaximum = set.limits[1];
+                data.m_constraintIncrement = set.limits[2];
+                data.m_constraintDeclaredValueCount = static_cast<std::uint16_t>(set.values.size());
+                data.m_constraintValues = std::move(set.values);
             }
         } catch (...) {
             return false;
         }
-        fieldCheckpoint.commit();
+        checkpoint.commit();
     }
-    data.m_bodyFullyDecoded = completeBody;
+    data.m_bodyFullyDecoded = complete;
     return true;
 }
 
@@ -815,12 +697,7 @@ bool decodeAlignment(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& raw, 
         && groups.integer(280, alignPerpendicular)
         && (alignPerpendicular == 0 || alignPerpendicular == 1)
         && cursor == raw.groups.size()
-        && prefix.nodeId >= 0
-        && prefix.nodeId <= std::numeric_limits<std::int32_t>::max()
-        && prefix.evalMajor == 33 && prefix.evalMinor == 29
-        && prefix.elementMajor == 33 && prefix.elementMinor == 29
-        && (prefix.showProperties == 0 || prefix.showProperties == 1)
-        && (prefix.chainActions == 0 || prefix.chainActions == 1);
+        && validTwoPointPrefix(prefix);
     if (completeBody) {
         const char* name = prefix.elementName.data();
         DxfReadRetainedLeaseCheckpoint fieldCheckpoint(
@@ -838,29 +715,9 @@ bool decodeAlignment(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& raw, 
             }
         }
         try {
-            publishDynamicEval(data, prefix.nodeId, prefix.evalMajor, prefix.evalMinor);
-            data.m_elementParsed = true;
-            data.m_elementName = name;
-            publishDynamicElementFields(data, prefix.elementMajor, prefix.elementMinor, prefix.eed1071);
-            data.m_showProperties = prefix.showProperties != 0;
-            data.m_chainActions = prefix.chainActions != 0;
-            data.m_firstPoint = DRW_Coord(
-                prefix.points[0], prefix.points[1], prefix.points[2]);
-            data.m_secondPoint = DRW_Coord(
-                prefix.points[3], prefix.points[4], prefix.points[5]);
-            data.m_twoPointPropertyCodes =
-                std::move(prefix.propertyCodes);
-            for (std::size_t property = 0u;
-                 property < prefix.propertyNames.size(); ++property) {
-                auto& names = data.m_twoPointPropertyNames[property];
-                names.reserve(prefix.propertyNames[property].size());
-                for (const std::string_view value :
-                     prefix.propertyNames[property])
-                    names.emplace_back(value.data(), value.size());
-            }
-            data.m_propertyStates = prefix.propertyStates;
-            data.m_parameterBaseLocation =
-                static_cast<std::int16_t>(prefix.baseLocation);
+            publishTwoPointPrefix(data, prefix);
+            data.m_twoPointPropertyCodes = std::move(prefix.propertyCodes);
+            publishTwoPointProperties(data, prefix);
             data.m_alignPerpendicular = alignPerpendicular != 0;
         } catch (...) {
             return false;

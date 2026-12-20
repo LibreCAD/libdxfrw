@@ -45,6 +45,16 @@ inline bool markerGroup(const DRW_Variant* group, std::string_view marker) {
     return stringGroup(group, 100) && std::string_view(group->c_str()) == marker;
 }
 
+// These bodies accept an opaque object header before the first EvalExpr.
+// Decoders that validate the header themselves start at their own cursor.
+static inline std::size_t evalExprStart(const DRW_RawDxfObject& raw) {
+    std::size_t cursor = 0;
+    while (cursor < raw.groups.size()
+           && !markerGroup(&raw.groups[cursor], "AcDbEvalExpr"))
+        ++cursor;
+    return cursor;
+}
+
 // Publish the common DXF evaluation expression and element fields only after
 // the caller has validated the body and acquired any retained-byte lease.
 inline void publishDynamicEval(DRW_DynamicBlockObject& data, std::int32_t node,
