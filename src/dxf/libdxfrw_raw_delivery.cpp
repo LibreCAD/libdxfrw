@@ -1660,6 +1660,132 @@ bool dxfRW::writeRawDxfGroupsInternal(
         allowVisualStyleUnsignedColorValues);
 }
 
+namespace {
+// Overrides are ordered by position, not by DXF group code. Validate both
+// streams before writing anything, then consume each entry at most once.
+template<class T>
+struct RawOverrides {
+    const std::vector<std::pair<std::size_t, T>>* entries;
+    std::size_t next = 0;
+
+    template<class Check>
+    bool valid(const std::vector<DRW_Variant>& groups, Check check) const {
+        if (!entries)
+            return true;
+        for (std::size_t i = 0; i < entries->size(); ++i) {
+            const auto& entry = (*entries)[i];
+            if (entry.first >= groups.size() || (i && entry.first <= (*entries)[i - 1].first)
+                || !check(groups[entry.first], entry.second))
+                return false;
+        }
+        return true;
+    }
+
+    bool complete() const { return !entries || next == entries->size(); }
+
+    const T* take(std::size_t index) {
+        if (!entries || next >= entries->size() || (*entries)[next].first != index)
+            return nullptr;
+        return &(*entries)[next++].second;
+    }
+};
+
+bool isTextOverrideCode(int code) {
+    return code == 1 || code == 2 || code == 3 || code == 6 || code == 300;
+}
+
+bool validStringOverride(const DRW_Variant& group, const std::string& text) {
+    if (group.type() != DRW_Variant::STRING)
+        return false;
+    const int code = group.code();
+    std::uint64_t handle = 0;
+    return code == 320 ? parseRawDxfHandleLexeme(text, handle)
+        : isTextOverrideCode(code);
+}
+
+struct RawGroupScope {
+    RawSortEntsScope sort;
+    int rawDepth = 0;
+    int entityDepth = 0;
+    bool xrecord = false;
+    bool xdata = false;
+
+    bool accept(const DRW_Variant& group, bool remapXdata) {
+        if (!sort.accept(group))
+            return false;
+        const int code = group.code();
+        if ((code == 0 || code == 100) && rawDepth == 0)
+            xrecord = code == 100 && group.type() == DRW_Variant::STRING
+                && std::string_view(group.c_str()) == "AcDbXrecord";
+        if (code == 102 && !xrecord && !updateRawDxfApplicationDepth(group, rawDepth))
+            return false;
+        if (remapXdata) {
+            if (code == 102) {
+                xdata = false;
+                return updateRawDxfApplicationDepth(group, entityDepth);
+            }
+            if (!entityDepth && (code == 1001 || code < 1000 || code > 1071))
+                xdata = code == 1001;
+        }
+        return true;
+    }
+
+    bool opaqueSelf(int code) const { return code == 5 && (rawDepth || sort.isSortKey()); }
+
+    bool translates(int code) const {
+        const bool opaqueReference = (code == 330 || code == 331)
+            && sort.isOpaqueHandleReference() && !sort.isBlockOwner() && !sort.isEntityReference();
+        return !sort.isSortKey() && !opaqueReference && !opaqueSelf(code);
+    }
+};
+
+struct RawGroupOutput {
+    const std::unique_ptr<dxfWriter>& writer;
+    DxfClassifierProfile profile;
+    DRW::Version source;
+    const DRW::Version& destination;
+    const bool& binary;
+    bool materialColors;
+    bool visualStyleColors;
+
+    bool text(int code, std::string_view value) const {
+        const auto kind = dxfValueKindForCode(code, profile);
+        const bool opaque = kind == DxfValueKind::Str || kind == DxfValueKind::Unknown;
+        const bool utf8 = source >= DRW::AC1021 && destination >= DRW::AC1021;
+        return (!opaque || isDxfHandleCode(code) || writer->preflightOpaqueText(value, utf8))
+            && writer->writeRawString(code, value);
+    }
+
+    bool scalar(const DRW_Variant& value) const {
+        const int code = value.code();
+        switch (value.type()) {
+        case DRW_Variant::STRING:
+            return text(code, value.c_str());
+        case DRW_Variant::INTEGER:
+            switch (classifyDxfCode(code, profile)) {
+            case RawValType::Int16: return writer->writeInt16(code, value.i_val());
+            case RawValType::Int32: return writer->writeInt32(code, value.i_val());
+            case RawValType::Bool: return writer->writeBool(code, value.i_val() != 0);
+            default: return false;
+            }
+        case DRW_Variant::INTEGER64:
+            if (((materialColors && code >= 90 && code <= 92)
+                 || (visualStyleColors && code >= 421 && code <= 425))
+                && value.i64_val() >= 0 && value.i64_val() <= std::numeric_limits<std::uint32_t>::max()) {
+                const auto color = static_cast<std::uint32_t>(value.i64_val());
+                return binary ? writer->writeInt32(code, dxfSignedInt32BitPattern(color))
+                              : text(code, std::to_string(color));
+            }
+            return classifyDxfCode(code, profile) == RawValType::Int64 && writer->writeInt64(code, value.i64_val());
+        case DRW_Variant::DOUBLE:
+            return classifyDxfCode(code, profile) == RawValType::Dbl && writer->writeDouble(code, value.d_val());
+        default:
+            return false;
+        }
+    }
+};
+}
+
 bool dxfRW::writeRawDxfEntityGroups(
     const std::vector<DRW_Variant> &groups,
     const std::vector<UTF8STRING> &rawValues,
@@ -1676,412 +1802,150 @@ bool dxfRW::writeRawDxfEntityGroups(
     const std::vector<std::pair<std::size_t, std::int32_t>>*
         int32Overrides,
     bool allowVisualStyleUnsignedColorValues) {
-    if (!preflightDxfWrite()
-        || (sourceVersion != DRW::UNKNOWNV && sourceVersion != version)) {
-        m_writeError = true;
-        return false;
-    }
-    const DxfClassifierProfile profile = useLegacyClassifier
-        ? DxfClassifierProfile::LibreCadMasterLegacy
-        : DxfClassifierProfile::StandaloneSafe;
-    if (!validateRawDxfGroups(groups, rawValues, hasRawValues, binFile,
-                              /*allowRecordBoundaries=*/true, profile,
-                              allowMaterialUnsignedColorValues,
-                              allowVisualStyleUnsignedColorValues)) {
-        m_writeError = true;
-        return false;
-    }
-    if (!binFile && hasRawValues
-        && !hasRawSortEntsAgreement(groups, rawValues, sortEntsTableRecord))
+    if (!preflightDxfWrite() || (sourceVersion != DRW::UNKNOWNV && sourceVersion != version))
         return failDxfWrite();
-    if (stringOverrides != nullptr) {
-        std::size_t previousIndex = 0u;
-        bool hasPreviousIndex = false;
-        for (const auto& override : *stringOverrides) {
-            std::uint64_t parsedHandle = 0u;
-            if (override.first >= groups.size()
-                || (hasPreviousIndex && override.first <= previousIndex)
-                || groups[override.first].type() != DRW_Variant::STRING
-                || (groups[override.first].code() == 320
-                    ? !parseRawDxfHandleLexeme(override.second, parsedHandle)
-                    : groups[override.first].code() != 1
-                        && groups[override.first].code() != 2
-                        && groups[override.first].code() != 3
-                        && groups[override.first].code() != 6
-                        && groups[override.first].code() != 300))
-                return failDxfWrite();
-            previousIndex = override.first;
-            hasPreviousIndex = true;
-        }
-    }
-    if (int32Overrides != nullptr) {
-        std::size_t previousIndex = 0u;
-        bool hasPreviousIndex = false;
-        for (const auto& override : *int32Overrides) {
-            if (override.first >= groups.size()
-                || (hasPreviousIndex && override.first <= previousIndex)
-                || groups[override.first].type() != DRW_Variant::INTEGER
-                || classifyDxfCode(groups[override.first].code(), profile)
-                    != RawValType::Int32)
-                return failDxfWrite();
-            previousIndex = override.first;
-            hasPreviousIndex = true;
-        }
-    }
-    const auto resolveSortReference = [this, remapSourceHandles](
-        const RawSortEntsScope& scope, const DRW_Variant& group,
-        std::uint64_t& resolved) {
+    const auto profile = useLegacyClassifier ? DxfClassifierProfile::LibreCadMasterLegacy
+                                              : DxfClassifierProfile::StandaloneSafe;
+    if (!validateRawDxfGroups(groups, rawValues, hasRawValues, binFile, true, profile,
+                              allowMaterialUnsignedColorValues, allowVisualStyleUnsignedColorValues)
+        || (!binFile && hasRawValues && !hasRawSortEntsAgreement(groups, rawValues, sortEntsTableRecord)))
+        return failDxfWrite();
+    RawOverrides<std::string> strings{stringOverrides};
+    RawOverrides<std::int32_t> integers{int32Overrides};
+    const auto validInt = [profile](const DRW_Variant& value, std::int32_t) {
+        return value.type() == DRW_Variant::INTEGER && classifyDxfCode(value.code(), profile) == RawValType::Int32;
+    };
+    if (!strings.valid(groups, validStringOverride) || !integers.valid(groups, validInt))
+        return failDxfWrite();
+
+    const auto resolveSort = [&](const RawSortEntsScope& scope, const DRW_Variant& group,
+                                 std::uint64_t& source, std::uint64_t& target) {
         if (!scope.isBlockOwner() && !scope.isEntityReference())
             return true;
-        std::uint64_t source = 0;
         if (!parseRawDxfHandleLexeme(group.c_str(), source))
             return false;
-        resolved = source;
+        target = source;
         if (!remapSourceHandles)
-            return true; // Preserve the existing raw-section namespace policy.
-        // With no active entity namespace, raw 331 values (including wide or
-        // unresolved values) remain transport, not evidence of graph closure.
-        if (scope.isEntityReference()
-            && !m_writingContext.sourceHandleToMintedMap.empty()) {
-            // Active entity identity planning is 32-bit. Raw wide keys remain
-            // opaque; wide references are transport-only without this map.
-            if (source > std::numeric_limits<std::uint32_t>::max())
-                return false;
+            return true;
+        // Raw 331 references remain transport-only without an active entity namespace.
+        if (scope.isEntityReference() && !m_writingContext.sourceHandleToMintedMap.empty()) {
             std::uint32_t entity = 0;
-            if (!resolveSortEntsEntityHandle(static_cast<std::uint32_t>(source), entity))
+            if (source > std::numeric_limits<std::uint32_t>::max()
+                || !resolveSortEntsEntityHandle(static_cast<std::uint32_t>(source), entity))
                 return false;
-            resolved = entity;
-        } else if (scope.isBlockOwner()
-                   && source <= std::numeric_limits<std::uint32_t>::max()) {
-            const auto block = m_sourceBlockRecordHandles.find(
-                static_cast<std::uint32_t>(source));
-            resolved = block != m_sourceBlockRecordHandles.end()
-                ? block->second : remapObjectHandle(static_cast<std::uint32_t>(source));
-            if (resolved == 0)
+            target = entity;
+        } else if (scope.isBlockOwner() && source <= std::numeric_limits<std::uint32_t>::max()) {
+            const auto handle = static_cast<std::uint32_t>(source);
+            const auto block = m_sourceBlockRecordHandles.find(handle);
+            target = block != m_sourceBlockRecordHandles.end() ? block->second : remapObjectHandle(handle);
+            if (!target)
                 return false;
         }
         return true;
     };
-    RawSortEntsScope preflightScope(sortEntsTableRecord);
-    for (const DRW_Variant& group : groups) {
-        std::uint64_t resolved = 0;
-        if (!preflightScope.accept(group)
-            || !resolveSortReference(preflightScope, group, resolved))
+    RawSortEntsScope preflight(sortEntsTableRecord);
+    for (const auto& group : groups) {
+        std::uint64_t source = 0, target = 0;
+        if (!preflight.accept(group) || !resolveSort(preflight, group, source, target))
             return failDxfWrite();
     }
-    if (!preflightScope.complete())
+    if (!preflight.complete())
         return failDxfWrite();
 
-    auto writeString = [this, sourceVersion, profile](int code,
-                                                      std::string_view value) {
-        const bool textKind = dxfValueKindForCode(code, profile) == DxfValueKind::Str
-            || dxfValueKindForCode(code, profile) == DxfValueKind::Unknown;
-        const bool knownUtf8 = sourceVersion >= DRW::AC1021 && version >= DRW::AC1021;
-        if ((textKind && !isDxfHandleCode(code) && !writer->preflightOpaqueText(value, knownUtf8))
-            || !writer->writeRawString(code, value)) {
-            m_writeError = true;
-            return false;
+    const auto remap = [&](std::uint32_t source) {
+        if (remapSourceHandles)
+            return remapObjectHandle(source);
+        // Raw sections use only the structural prefix of remapObjectHandle.
+        for (const auto* mapping : {&m_handleRemap, &m_sourceBlockRecordHandles, &m_dxfWriteHandleRemap}) {
+            const auto it = mapping->find(source);
+            if (it != mapping->end())
+                return it->second;
         }
-        return true;
+        return source;
     };
-    auto writeInt16 = [this](int code, int value) {
-        if (!writer->writeInt16(code, value)) {
-            m_writeError = true;
-            return false;
-        }
-        return true;
-    };
-    auto writeInt32 = [this](int code, int value) {
-        if (!writer->writeInt32(code, value)) {
-            m_writeError = true;
-            return false;
-        }
-        return true;
-    };
-    auto writeBool = [this](int code, bool value) {
-        if (!writer->writeBool(code, value)) {
-            m_writeError = true;
-            return false;
-        }
-        return true;
-    };
-    auto writeInt64 = [this](int code, std::int64_t value) {
-        if (!writer->writeInt64(code, value)) {
-            m_writeError = true;
-            return false;
-        }
-        return true;
-    };
-    auto writeDouble = [this](int code, double value) {
-        if (!writer->writeDouble(code, value)) {
-            m_writeError = true;
-            return false;
-        }
-        return true;
-    };
-
-    RawSortEntsScope groupScope(sortEntsTableRecord);
-    int rawApplicationDepth = 0;
-    bool rawXrecordData = false;
-    int entityApplicationDepth = 0;
-    bool entityXdata = false;
-    std::size_t stringOverrideIndex = 0u;
-    std::size_t int32OverrideIndex = 0u;
-    for (std::size_t groupIndex = 0; groupIndex < groups.size();
-         ++groupIndex) {
-        const DRW_Variant &v = groups[groupIndex];
-        if (!groupScope.accept(v))
+    const RawGroupOutput output{writer, profile, sourceVersion, version, binFile,
+                                allowMaterialUnsignedColorValues, allowVisualStyleUnsignedColorValues};
+    RawGroupScope scope{RawSortEntsScope(sortEntsTableRecord)};
+    for (std::size_t i = 0; i < groups.size(); ++i) {
+        const auto& value = groups[i];
+        const int code = value.code();
+        if (!scope.accept(value, remapEntityXdataHandleReferences))
             return failDxfWrite();
-        if ((v.code() == 0 || v.code() == 100) && rawApplicationDepth == 0)
-            rawXrecordData = v.code() == 100 && v.type() == DRW_Variant::STRING
-                && std::string_view(v.c_str()) == "AcDbXrecord";
-        if (v.code() == 102 && !rawXrecordData
-            && !updateRawDxfApplicationDepth(v, rawApplicationDepth))
-            return failDxfWrite();
-        if (remapEntityXdataHandleReferences) {
-            if (v.code() == 102) {
-                entityXdata = false;
-                if (!updateRawDxfApplicationDepth(v,
-                                                  entityApplicationDepth))
-                    return failDxfWrite();
-            } else if (entityApplicationDepth == 0) {
-                if (v.code() == 1001) {
-                    entityXdata = true;
-                } else if (entityXdata
-                           && (v.code() < 1000 || v.code() > 1071)) {
-                    entityXdata = false;
-                }
-            }
-        }
-        if (ownerOverrideGroupIndex >= 0
-            && groupIndex
-                == static_cast<std::size_t>(ownerOverrideGroupIndex)) {
-            if (v.code() != 330 || emittedOwnerOverride == 0
-                || emittedOwnerOverride == DRW::NoHandle
-                || !writeString(
-                    330, std::string_view(toHexStr(emittedOwnerOverride))))
+        if (ownerOverrideGroupIndex >= 0 && i == static_cast<std::size_t>(ownerOverrideGroupIndex)) {
+            if (code != 330 || !emittedOwnerOverride || !output.text(330, toHexStr(emittedOwnerOverride)))
                 return failDxfWrite();
             continue;
         }
-        if (stringOverrides != nullptr
-            && stringOverrideIndex < stringOverrides->size()
-            && groupIndex
-                == (*stringOverrides)[stringOverrideIndex].first) {
-            const std::string& replacement =
-                (*stringOverrides)[stringOverrideIndex].second;
-            const bool written = v.code() == 1 || v.code() == 2
-                || v.code() == 3 || v.code() == 6 || v.code() == 300
-                ? writer->writeUtf8String(
-                    v.code(), std::string_view(replacement.data(),
-                                               replacement.size()))
-                : writeString(v.code(),
-                    std::string_view(replacement.data(), replacement.size()));
-            if (!written) {
-                m_writeError = true;
+        if (const auto* replacement = strings.take(i)) {
+            const bool ok = isTextOverrideCode(code) ? writer->writeUtf8String(code, *replacement)
+                                                     : output.text(code, *replacement);
+            if (!ok)
                 return failDxfWrite();
-            }
-            ++stringOverrideIndex;
             continue;
         }
-        if (int32Overrides != nullptr
-            && int32OverrideIndex < int32Overrides->size()
-            && groupIndex
-                == (*int32Overrides)[int32OverrideIndex].first) {
-            if (!writeInt32(v.code(),
-                    (*int32Overrides)[int32OverrideIndex].second))
+        if (const auto* replacement = integers.take(i)) {
+            if (!writer->writeInt32(code, *replacement))
                 return failDxfWrite();
-            ++int32OverrideIndex;
             continue;
         }
-        if (remapEntityXdataHandleReferences && entityApplicationDepth == 0
-            && entityXdata && v.code() == 1005) {
+        const auto raw = [&] { return hasRawValues && i < rawValues.size(); };
+        if (scope.xdata && !scope.entityDepth && code == 1005) {
             std::uint64_t source = 0;
-            if (v.type() != DRW_Variant::STRING || v.c_str() == nullptr
-                || !parseRawDxfHandleLexeme(v.c_str(), source)
+            if (value.type() != DRW_Variant::STRING || !value.c_str()
+                || !parseRawDxfHandleLexeme(value.c_str(), source)
                 || source > std::numeric_limits<std::uint32_t>::max())
                 return failDxfWrite();
-            std::uint32_t emitted = static_cast<std::uint32_t>(source);
-            if (source != 0) {
-                emitted = m_referenceResolver
-                    ? resolveReference(static_cast<std::uint32_t>(source))
-                    : remapObjectHandle(static_cast<std::uint32_t>(source));
-                if (emitted == 0 || emitted == DRW::NoHandle
-                    || writer->recordHandleCount(emitted) != 1u)
+            auto emitted = static_cast<std::uint32_t>(source);
+            if (source) {
+                emitted = m_referenceResolver ? resolveReference(emitted) : remapObjectHandle(emitted);
+                if (!emitted || writer->recordHandleCount(emitted) != 1u)
                     return failDxfWrite();
             }
-            if (source == 0 || emitted == source) {
-                const std::string_view value =
-                    hasRawValues && groupIndex < rawValues.size()
-                        ? std::string_view(rawValues[groupIndex].data(),
-                                           rawValues[groupIndex].size())
-                        : std::string_view(v.c_str());
-                if (!writeString(1005, value))
+            if (emitted != source) {
+                if (!output.text(1005, toHexStr(emitted)))
                     return failDxfWrite();
-            } else {
-                const std::string replacement = toHexStr(emitted);
-                if (!writeString(1005, replacement))
-                    return failDxfWrite();
-            }
+            } else if (!output.text(1005, raw() ? std::string_view(rawValues[i]) : std::string_view(value.c_str())))
+                return failDxfWrite();
             continue;
         }
-        if (groupScope.isBlockOwner() || groupScope.isEntityReference()) {
-            std::uint64_t source = 0;
-            std::uint64_t resolved = 0;
-            if (!parseRawDxfHandleLexeme(v.c_str(), source)
-                || !resolveSortReference(groupScope, v, resolved))
+        std::uint64_t source = 0, resolved = 0;
+        if (!resolveSort(scope.sort, value, source, resolved))
+            return failDxfWrite();
+        if (resolved != source) {
+            if (!output.text(code, DxfNumeric::formatHex(resolved)))
                 return failDxfWrite();
-            if (resolved != source) {
-                if (!writeString(
-                        v.code(), std::string_view(
-                            DxfNumeric::formatHex(resolved))))
-                    return false;
+            continue;
+        }
+        if (value.type() == DRW_Variant::STRING && isDxfTranslatedHandleCode(code)) {
+            // Only inventoried self handles, opaque keys and unbound SORTENTS
+            // references can carry wide handles during a file write.
+            const bool tracked = writer->recordInventoryEnabled() && (code == 5 || code == 105);
+            const bool transport = scope.sort.isEntityReference() && m_writingContext.sourceHandleToMintedMap.empty();
+            if (m_dxfWriteAttemptActive && !tracked && !scope.opaqueSelf(code) && !transport && value.c_str()
+                && (!parseRawDxfHandleLexeme(value.c_str(), source) || source > std::numeric_limits<std::uint32_t>::max()))
+                return failDxfWrite();
+            if (scope.translates(code)) {
+                const std::string_view text(value.c_str());
+                std::uint32_t parsed = 0;
+                if (DxfHex::parse(text.data(), text.data() + text.size(), parsed)) {
+                    const auto target = remap(parsed);
+                    if (target != parsed) {
+                        if (!output.text(code, toHexStr(target)))
+                            return failDxfWrite();
+                        continue;
+                    }
+                }
+            }
+        }
+        if (!binFile && raw()) {
+            if (output.text(code, rawValues[i]))
                 continue;
-            }
+            m_writeError = true; // Preserve the failed raw write even if the typed fallback succeeds.
         }
-        // Apply the structural-collision handle remap to handle-reference codes.
-        // The value is a hex handle string; if it names a remapped handle, emit
-        // the replacement so this object (and every reference to a remapped
-        // object) stays internally consistent.
-        // A wide self handle needs a census for the seed. The semantic
-        // source-reference resolver remains 32-bit, so wide relationships
-        // cannot be claimed as remapped, even when a census is active.
-        const bool opaqueFive = v.code() == 5 &&
-                                (rawApplicationDepth != 0 || groupScope.isSortKey());
-        const bool trackedSelf = writer->recordInventoryEnabled() &&
-                                 (v.code() == 5 || v.code() == 105);
-        const bool transportOnlyWideSortReference =
-            groupScope.isEntityReference()
-            && m_writingContext.sourceHandleToMintedMap.empty();
-        if (m_dxfWriteAttemptActive && !trackedSelf && !opaqueFive &&
-            !transportOnlyWideSortReference &&
-            v.type() == DRW_Variant::STRING && v.c_str() != nullptr &&
-            isDxfTranslatedHandleCode(v.code())) {
-            std::uint64_t source = 0;
-            if (!parseRawDxfHandleLexeme(v.c_str(), source) ||
-                source > std::numeric_limits<std::uint32_t>::max())
-                return failDxfWrite();
-        }
-        const bool opaqueSortReference =
-            (v.code() == 330 || v.code() == 331)
-            && groupScope.isOpaqueHandleReference()
-            && !groupScope.isBlockOwner()
-            && !groupScope.isEntityReference();
-        if (v.type() == DRW_Variant::STRING
-            && isDxfTranslatedHandleCode(v.code()) && !groupScope.isSortKey()
-            && !opaqueSortReference && !(v.code() == 5 && rawApplicationDepth != 0)) {
-            const std::string_view s(v.c_str());
-            std::uint32_t parsed = 0;
-            if (DxfHex::parse(s.data(), s.data() + s.size(), parsed)) {
-                std::uint32_t remapped = parsed;
-                bool hasStructuralRemap = false;
-                const auto structural = m_handleRemap.find(parsed);
-                if (structural != m_handleRemap.end()) {
-                    remapped = structural->second;
-                    hasStructuralRemap = true;
-                } else {
-                    const auto sourceBlockRecord =
-                        m_sourceBlockRecordHandles.find(parsed);
-                    if (sourceBlockRecord != m_sourceBlockRecordHandles.end()) {
-                        remapped = sourceBlockRecord->second;
-                        hasStructuralRemap = true;
-                    }
-                }
-                if (!hasStructuralRemap) {
-                    const auto blockRecord =
-                        m_dxfWriteHandleRemap.find(parsed);
-                    if (blockRecord != m_dxfWriteHandleRemap.end()) {
-                        remapped = blockRecord->second;
-                        hasStructuralRemap = true;
-                    }
-                }
-                if (!hasStructuralRemap && remapSourceHandles) {
-                    // Use the same final namespace as typed references,
-                    // including planned GROUPs and already-emitted objects.
-                    // Raw sections with remapSourceHandles=false keep their
-                    // existing structural-only transport policy.
-                    remapped = remapObjectHandle(parsed);
-                }
-                if (remapped != parsed) {
-                    if (!writeString(
-                            v.code(),
-                            std::string_view(toHexStr(remapped))))
-                        return false;
-                    continue;
-                }
-            }
-        }
-        bool written = false;
-        if (!binFile && hasRawValues && groupIndex < rawValues.size()) {
-            const std::string& rawValue = rawValues[groupIndex];
-            written = writeString(
-                v.code(), std::string_view(rawValue.data(), rawValue.size()));
-        }
-        if (written)
-            continue;
-        switch (v.type()) {
-        case DRW_Variant::STRING:
-            written = writeString(v.code(), std::string_view(v.c_str()));
-            break;
-        case DRW_Variant::INTEGER: {
-            switch (classifyDxfCode(v.code(), profile)) {
-            case RawValType::Int16:
-                written = writeInt16(v.code(), v.i_val());
-                break;
-            case RawValType::Int32:
-                written = writeInt32(v.code(), v.i_val());
-                break;
-            case RawValType::Bool:
-                written = writeBool(v.code(), v.i_val() != 0);
-                break;
-            default:
-                m_writeError = true;
-                break;
-            }
-            break;
-        }
-        case DRW_Variant::INTEGER64:
-            if (((allowMaterialUnsignedColorValues
-                  && (v.code() == 90 || v.code() == 91 || v.code() == 92))
-                 || (allowVisualStyleUnsignedColorValues
-                     && v.code() >= 421 && v.code() <= 425))
-                && v.i64_val() >= 0
-                && static_cast<std::uint64_t>(v.i64_val())
-                    <= std::numeric_limits<std::uint32_t>::max()) {
-                const std::uint32_t color =
-                    static_cast<std::uint32_t>(v.i64_val());
-                if (binFile) {
-                    written = writeInt32(
-                        v.code(), dxfSignedInt32BitPattern(color));
-                } else {
-                    const std::string decimal = std::to_string(color);
-                    written = writeString(
-                        v.code(), std::string_view(decimal.data(),
-                                                   decimal.size()));
-                }
-            } else if (classifyDxfCode(v.code(), profile)
-                       == RawValType::Int64) {
-                written = writeInt64(v.code(), v.i64_val());
-            } else {
-                m_writeError = true;
-            }
-            break;
-        case DRW_Variant::DOUBLE:
-            if (classifyDxfCode(v.code(), profile) == RawValType::Dbl)
-                written = writeDouble(v.code(), v.d_val());
-            else
-                m_writeError = true;
-            break;
-        default:
-            m_writeError = true;
-            break;
-        }
-        if (!written)
-            return false;
+        if (!output.scalar(value))
+            return failDxfWrite();
     }
-    return (stringOverrides == nullptr
-            || stringOverrideIndex == stringOverrides->size())
-        && (int32Overrides == nullptr
-            || int32OverrideIndex == int32Overrides->size());
+    return strings.complete() && integers.complete();
 }
 
 bool dxfRW::writeRawDxfObject(DRW_RawDxfObject *obj) {
@@ -2107,238 +1971,166 @@ bool dxfRW::writeRawDxfObjectWithStringAndInt32Overrides(
                                      &int32Overrides);
 }
 
+namespace {
+struct RawPlotEndpoint {
+    std::uint32_t source;
+    std::uint32_t target;
+    bool written;
+
+    bool matches(std::uint32_t original, std::uint32_t emitted) const {
+        return target && (source == original || target == emitted);
+    }
+};
+
+template<class Remap>
+bool validateRawPlot(const DRW_RawDxfObject& object, std::uint32_t emitted, bool dictionary,
+                     RawPlotEndpoint selected, RawPlotEndpoint other, Remap remap,
+                     RawCallerPlotStyleRecord& record, std::vector<std::uint32_t>& reactors) {
+    const bool validName = dictionary ? (dxfKeywordEquals(object.name, "DICTIONARYWDFLT")
+                                          || dxfKeywordEquals(object.name, "ACDBDICTIONARYWDFLT"))
+                                      : dxfKeywordEquals(object.name, "ACDBPLACEHOLDER");
+    if (!validName || selected.written || selected.source != object.handle || selected.target != emitted
+        || !inspectRawCallerPlotStyleRecord(object, dictionary, record)
+        || record.self != object.handle || record.owner != object.parentHandle)
+        return false;
+    if (dictionary) {
+        if (remap(record.owner) != 0xCu || record.normal != other.source || record.defaultEntry != other.source
+            || remap(record.normal) != other.target || remap(record.defaultEntry) != other.target)
+            return false;
+    } else if (remap(record.owner) != other.target) {
+        return false;
+    }
+    try {
+        reactors.reserve(record.reactors.size());
+        for (const auto source : record.reactors) {
+            const auto target = remap(source);
+            if (!target)
+                return false;
+            reactors.push_back(target);
+        }
+    } catch (...) {
+        return false;
+    }
+    return true;
+}
+
+int rawSunOwnerIndex(const DRW_RawDxfObject& object, std::uint32_t owner) {
+    if (object.parentHandle != owner)
+        return -1;
+    int index = -1;
+    for (std::size_t i = 0; i < object.groups.size(); ++i) {
+        const auto& group = object.groups[i];
+        if (group.code() != 330)
+            continue;
+        std::uint64_t source = 0;
+        if (index >= 0 || group.type() != DRW_Variant::STRING || !group.c_str()
+            || !parseRawDxfHandleLexeme(group.c_str(), source) || source != owner)
+            return -1;
+        index = static_cast<int>(i);
+    }
+    return index;
+}
+}
+
 bool dxfRW::writeRawDxfObjectInternal(
         DRW_RawDxfObject *obj, std::uint32_t ownerOverride,
         const std::vector<std::pair<std::size_t, std::string>>*
             stringOverrides,
         const std::vector<std::pair<std::size_t, std::int32_t>>*
             int32Overrides) {
-    if (!preflightDxfWrite() || obj == nullptr
-        || (obj->m_version != DRW::UNKNOWNV && obj->m_version != version)) {
-        m_writeError = true;
-        return false;
-    }
-    const DxfClassifierProfile profile = writer->classifierProfile();
-    const bool allowMaterialUnsignedColorValues =
-        dxfKeywordEquals(obj->name, "MATERIAL");
-    const bool allowVisualStyleUnsignedColorValues =
-        dxfKeywordEquals(obj->name, "VISUALSTYLE");
-    if (obj->name.empty()) {
-        m_writeError = true;
-        return false;
-    }
-    const std::uint32_t emittedRawHandle = remapObjectHandle(obj->handle);
-    const bool rawDictionaryName = dxfKeywordEquals(obj->name, "DICTIONARYWDFLT")
-        || dxfKeywordEquals(obj->name, "ACDBDICTIONARYWDFLT");
-    const bool rawPlaceholderName = dxfKeywordEquals(obj->name, "ACDBPLACEHOLDER");
-    const bool selectedCallerPlotDictionary =
-        m_dxfCallerPlotDictionaryTarget != 0u
-        && (emittedRawHandle == m_dxfCallerPlotDictionaryTarget
-            || obj->handle == m_dxfCallerPlotDictionarySource);
-    const bool selectedCallerPlotPlaceholder =
-        m_dxfCallerPlotPlaceholderTarget != 0u
-        && (emittedRawHandle == m_dxfCallerPlotPlaceholderTarget
-            || obj->handle == m_dxfCallerPlotPlaceholderSource);
-    RawCallerPlotStyleRecord callerPlotRecord;
-    std::vector<std::uint32_t> callerPlotReactorTargets;
-    if (selectedCallerPlotDictionary || selectedCallerPlotPlaceholder) {
-        const bool dictionary = selectedCallerPlotDictionary;
-        const std::uint32_t expectedSource = dictionary
-            ? m_dxfCallerPlotDictionarySource
-            : m_dxfCallerPlotPlaceholderSource;
-        const std::uint32_t expectedTarget = dictionary
-            ? m_dxfCallerPlotDictionaryTarget
-            : m_dxfCallerPlotPlaceholderTarget;
-        if (selectedCallerPlotDictionary && selectedCallerPlotPlaceholder)
-            return failDxfWrite();
-        if (version <= DRW::AC1014 || obj->handle != expectedSource
-            || emittedRawHandle != expectedTarget
-            || !(dictionary ? rawDictionaryName : rawPlaceholderName)
-            || (dictionary ? m_dxfCallerPlotDictionaryWritten
-                           : m_dxfCallerPlotPlaceholderWritten)) {
-            return failDxfWrite();
+    if (!preflightDxfWrite() || !obj || (obj->m_version != DRW::UNKNOWNV && obj->m_version != version)
+        || obj->name.empty())
+        return failDxfWrite();
+    const auto profile = writer->classifierProfile();
+    const bool material = dxfKeywordEquals(obj->name, "MATERIAL");
+    const bool visualStyle = dxfKeywordEquals(obj->name, "VISUALSTYLE");
+    const auto emitted = remapObjectHandle(obj->handle);
+    const RawPlotEndpoint dictionary{m_dxfCallerPlotDictionarySource, m_dxfCallerPlotDictionaryTarget,
+                                     m_dxfCallerPlotDictionaryWritten};
+    const RawPlotEndpoint placeholder{m_dxfCallerPlotPlaceholderSource, m_dxfCallerPlotPlaceholderTarget,
+                                      m_dxfCallerPlotPlaceholderWritten};
+    const bool isDictionary = dictionary.matches(obj->handle, emitted);
+    const bool isPlaceholder = placeholder.matches(obj->handle, emitted);
+    const bool plot = isDictionary || isPlaceholder;
+    RawCallerPlotStyleRecord plotRecord;
+    std::vector<std::uint32_t> reactors;
+    if (plot && ((isDictionary && isPlaceholder) || version <= DRW::AC1014
+        || !validateRawPlot(*obj, emitted, isDictionary, isDictionary ? dictionary : placeholder,
+                            isDictionary ? placeholder : dictionary,
+                            [this](std::uint32_t handle) { return remapObjectHandle(handle); },
+                            plotRecord, reactors)))
+        return failDxfWrite();
+
+    const auto diagnose = [&](DRW::OperationPhase phase, DRW::OperationCause cause,
+                              const char* code, const char* message) {
+        recordOperationDiagnostic(phase, cause, code, message, 0, false, obj->handle, obj->handle != 0u);
+    };
+    std::size_t failedIndex = obj->groups.size();
+    if (!validateRawDxfGroups(obj->groups, obj->rawValues, obj->hasRawValues, binFile,
+                              false, profile, material, visualStyle, &failedIndex)) {
+        std::string message = "captured raw object groups failed the active DXF value profile";
+        if (failedIndex < obj->groups.size()) {
+            message += " at index " + std::to_string(failedIndex)
+                + " (group code " + std::to_string(obj->groups[failedIndex].code()) + ")";
         }
-        if (!inspectRawCallerPlotStyleRecord(*obj, dictionary, callerPlotRecord)) {
-            return failDxfWrite();
-        }
-        if (callerPlotRecord.self != obj->handle
-            || callerPlotRecord.owner != obj->parentHandle)
-            return failDxfWrite();
-        if (dictionary) {
-            if (remapObjectHandle(callerPlotRecord.owner) != 0xCu
-                || callerPlotRecord.normal
-                    != m_dxfCallerPlotPlaceholderSource
-                || callerPlotRecord.defaultEntry
-                    != m_dxfCallerPlotPlaceholderSource
-                || remapObjectHandle(callerPlotRecord.normal)
-                    != m_dxfCallerPlotPlaceholderTarget
-                || remapObjectHandle(callerPlotRecord.defaultEntry)
-                    != m_dxfCallerPlotPlaceholderTarget)
-                return failDxfWrite();
-        } else if (remapObjectHandle(callerPlotRecord.owner)
-                       != m_dxfCallerPlotDictionaryTarget) {
-            return failDxfWrite();
-        }
-        try {
-            callerPlotReactorTargets.reserve(callerPlotRecord.reactors.size());
-            for (const std::uint32_t source : callerPlotRecord.reactors) {
-                const std::uint32_t target = remapObjectHandle(source);
-                if (target == 0u || target == DRW::NoHandle)
-                    return failDxfWrite();
-                callerPlotReactorTargets.push_back(target);
-            }
-        } catch (...) {
-            return failDxfWrite();
-        }
-    }
-    std::size_t failedGroupIndex = obj->groups.size();
-    if (!validateRawDxfGroups(obj->groups, obj->rawValues,
-                              obj->hasRawValues, binFile,
-                              /*allowRecordBoundaries=*/false, profile,
-                              allowMaterialUnsignedColorValues,
-                              allowVisualStyleUnsignedColorValues,
-                              &failedGroupIndex)) {
-        std::string message =
-            "captured raw object groups failed the active DXF value profile";
-        if (failedGroupIndex < obj->groups.size()) {
-            message += " at index " + std::to_string(failedGroupIndex)
-                + " (group code "
-                + std::to_string(obj->groups[failedGroupIndex].code())
-                + ")";
-        }
-        recordOperationDiagnostic(
-            DRW::OperationPhase::Validation,
-            DRW::OperationCause::ValidationFailure,
-            "raw-object-group-validation",
-            message.c_str(),
-            0, false, obj->handle, obj->handle != 0u);
-        m_writeError = true;
-        return false;
+        diagnose(DRW::OperationPhase::Validation, DRW::OperationCause::ValidationFailure,
+                 "raw-object-group-validation", message.c_str());
+        return failDxfWrite();
     }
     if (requiresDxfSelfHandle(version) && !hasRawDxfSelfHandle(*obj)) {
-        recordOperationDiagnostic(
-            DRW::OperationPhase::Validation,
-            DRW::OperationCause::ValidationFailure,
-            "raw-object-self-handle",
-            "captured raw object lacks a unique valid self-handle group",
-            0, false, obj->handle, obj->handle != 0u);
-        m_writeError = true;
-        return false;
+        diagnose(DRW::OperationPhase::Validation, DRW::OperationCause::ValidationFailure,
+                 "raw-object-self-handle", "captured raw object lacks a unique valid self-handle group");
+        return failDxfWrite();
     }
-    std::size_t ownerGroupIndex = obj->groups.size();
-    std::size_t ownerGroupCount = 0;
-    std::uint64_t sourceOwner = 0;
-    const bool isSunCarrier = dxfKeywordEquals(obj->name, "SUN")
-        || dxfKeywordEquals(obj->name, "ACDBSUN");
-    if (isSunCarrier && ownerOverride == DRW::NoHandle) {
-        m_writeError = true;
-        return false;
-    }
-    if (ownerOverride != DRW::NoHandle) {
-        const bool sunWasResolved = std::find(
-            m_resolvedSunHandles.begin(), m_resolvedSunHandles.end(),
-            obj->handle) != m_resolvedSunHandles.end();
-        const bool ownerWasEmitted =
-            m_writingContext.sourceHandleToWrittenTableMap.count(
-                ownerOverride) != 0
-            || m_writingContext.sourceHandleToMintedMap.count(
-                ownerOverride) != 0;
-        if (!isSunCarrier || !sunWasResolved || !ownerWasEmitted) {
-            m_writeError = true;
-            return false;
-        }
-        for (std::size_t index = 0; index < obj->groups.size(); ++index) {
-            const DRW_Variant& group = obj->groups[index];
-            if (group.code() != 330)
-                continue;
-            ++ownerGroupCount;
-            ownerGroupIndex = index;
-            if (group.type() != DRW_Variant::STRING
-                || group.c_str() == nullptr
-                || !parseRawDxfHandleLexeme(group.c_str(), sourceOwner)) {
-                m_writeError = true;
-                return false;
-            }
-        }
-        if (ownerOverride == 0 || ownerOverride == DRW::NoHandle
-            || ownerOverride != obj->parentHandle || ownerGroupCount != 1u
-            || sourceOwner != ownerOverride) {
-            m_writeError = true;
-            return false;
-        }
-    }
-    auto writeString = [this](int code, std::string_view value) {
-        if (!writer->writeString(code, value)) {
-            m_writeError = true;
-            return false;
-        }
-        return true;
-    };
-    RecordStateScope state(*this);
-    DxfWriterRecordScope record(*writer);
-    const std::string_view outputRecordName = selectedCallerPlotDictionary
-        ? std::string_view("ACDBDICTIONARYWDFLT")
-        : std::string_view(obj->name.data(), obj->name.size());
-    if (!writer->preflightOpaqueText(outputRecordName,
-            obj->m_version >= DRW::AC1021 && version >= DRW::AC1021)
-        || !writeString(0, outputRecordName))
-        return false;
-    const std::uint32_t emittedOwner = ownerOverride == DRW::NoHandle
-        ? static_cast<std::uint32_t>(DRW::NoHandle)
-        : remapObjectHandle(ownerOverride);
-    if (ownerOverride != DRW::NoHandle
-        && (emittedOwner == 0 || emittedOwner == DRW::NoHandle)) {
-        m_writeError = true;
-        return false;
-    }
-    const bool wroteGroups = ownerOverride == DRW::NoHandle
-        ? writeRawDxfGroupsInternal(
-              obj->groups, obj->rawValues, obj->hasRawValues,
-              obj->m_version, /*remapSourceHandles=*/true,
-              profile == DxfClassifierProfile::LibreCadMasterLegacy,
-              dxfKeywordEquals(obj->name, "SORTENTSTABLE"), stringOverrides,
-              allowMaterialUnsignedColorValues,
-              allowVisualStyleUnsignedColorValues, int32Overrides)
-        : writeRawDxfEntityGroups(
-              obj->groups, obj->rawValues, obj->hasRawValues,
-              obj->m_version, /*remapSourceHandles=*/true,
-              profile == DxfClassifierProfile::LibreCadMasterLegacy,
-              dxfKeywordEquals(obj->name, "SORTENTSTABLE"),
-              static_cast<int>(ownerGroupIndex), emittedOwner,
-              /*remapEntityXdataHandleReferences=*/false,
-              stringOverrides,
-              /*allowMaterialUnsignedColorValues=*/false, int32Overrides);
-    if (!wroteGroups) {
-        recordOperationDiagnostic(
-            DRW::OperationPhase::Objects,
-            DRW::OperationCause::WriteFailure,
-            "raw-object-group-serialization",
-            "captured raw object group sequence could not be serialized",
-            0, false, obj->handle, obj->handle != 0u);
-        return false;
-    }
-    if (!preflightDxfWrite()) {
-        m_writeError = true;
-        return false;
-    }
-    if (selectedCallerPlotDictionary || selectedCallerPlotPlaceholder) {
-        if (!promoteMintedDxfWriteObjectIdentity(obj->handle, emittedRawHandle)
-            || !bindDxfWriteSourceObjectHandle(obj->handle, emittedRawHandle))
+
+    // A resolved SUN must carry exactly one owner. Other raw objects cannot
+    // receive a SUN override, even when the target is already emitted.
+    const bool sun = dxfKeywordEquals(obj->name, "SUN") || dxfKeywordEquals(obj->name, "ACDBSUN");
+    if (sun != (ownerOverride != DRW::NoHandle))
+        return failDxfWrite();
+    int ownerIndex = -1;
+    if (sun) {
+        if (std::find(m_resolvedSunHandles.begin(), m_resolvedSunHandles.end(), obj->handle)
+                == m_resolvedSunHandles.end()
+            || (!m_writingContext.sourceHandleToWrittenTableMap.count(ownerOverride)
+                && !m_writingContext.sourceHandleToMintedMap.count(ownerOverride)))
+            return failDxfWrite();
+        ownerIndex = rawSunOwnerIndex(*obj, ownerOverride);
+        if (ownerIndex < 0)
             return failDxfWrite();
     }
-    if (!record.commit()) {
-        m_writeError = true;
+
+    RecordStateScope state(*this);
+    DxfWriterRecordScope record(*writer);
+    const std::string_view name = isDictionary ? std::string_view("ACDBDICTIONARYWDFLT") : std::string_view(obj->name);
+    if (!writer->preflightOpaqueText(name, obj->m_version >= DRW::AC1021 && version >= DRW::AC1021))
+        return false;
+    if (!writer->writeString(0, name))
+        return failDxfWrite();
+    const auto owner = sun ? remapObjectHandle(ownerOverride) : 0u;
+    if (sun && !owner)
+        return failDxfWrite();
+    if (!writeRawDxfEntityGroups(obj->groups, obj->rawValues, obj->hasRawValues, obj->m_version,
+            true, profile == DxfClassifierProfile::LibreCadMasterLegacy,
+            dxfKeywordEquals(obj->name, "SORTENTSTABLE"), ownerIndex, owner, false,
+            stringOverrides, material, int32Overrides, visualStyle)) {
+        diagnose(DRW::OperationPhase::Objects, DRW::OperationCause::WriteFailure,
+                 "raw-object-group-serialization", "captured raw object group sequence could not be serialized");
         return false;
     }
-    if (selectedCallerPlotDictionary || selectedCallerPlotPlaceholder) {
+    if (!preflightDxfWrite()
+        || (plot && (!promoteMintedDxfWriteObjectIdentity(obj->handle, emitted)
+                     || !bindDxfWriteSourceObjectHandle(obj->handle, emitted)))
+        || !record.commit())
+        return failDxfWrite();
+    if (plot) {
         try {
-            m_dxfCallerPlotReactorTargets.insert(
-                m_dxfCallerPlotReactorTargets.end(),
-                callerPlotReactorTargets.begin(), callerPlotReactorTargets.end());
+            m_dxfCallerPlotReactorTargets.insert(m_dxfCallerPlotReactorTargets.end(),
+                                                reactors.begin(), reactors.end());
         } catch (...) {
             return failDxfWrite();
         }
-        if (selectedCallerPlotDictionary)
+        if (isDictionary)
             m_dxfCallerPlotDictionaryWritten = true;
         else
             m_dxfCallerPlotPlaceholderWritten = true;
