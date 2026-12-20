@@ -895,7 +895,7 @@ bool dynamicBlockVisibilityGripRecordOutputProfile() {
             while (std::getline(input, line))
                 lines.push_back(line);
             bool inGripObject = false;
-            bool changedCycling = false;
+            std::size_t name = lines.size(), cycling = lines.size();
             for (std::size_t index = 0; index + 1u < lines.size();
                  index += 2u) {
                 int code = -1;
@@ -907,29 +907,35 @@ bool dynamicBlockVisibilityGripRecordOutputProfile() {
                 if (code == 0) {
                     inGripObject = lines[index + 1u]
                         == "BLOCKVISIBILITYGRIP";
+                } else if (inGripObject && code == 300) {
+                    name = index;
                 } else if (inGripObject && code == 280) {
-                    lines[index + 1u] = "2";
-                    changedCycling = true;
+                    cycling = index;
                     break;
                 }
             }
-            bool wroteAltered = false;
-            if (changedCycling) {
+            const auto remainsRaw = [&]() {
                 std::ofstream altered(alteredPath, std::ios::binary);
-                if (altered) {
-                    for (const std::string& value : lines)
-                        altered << value << '\n';
-                    wroteAltered = static_cast<bool>(altered);
-                }
+                for (const std::string& value : lines)
+                    altered << value << '\n';
+                altered.close();
+                dx_data alteredReadback;
+                dx_iface alteredReader;
+                return altered && alteredReader.fileImport(
+                        alteredPath.string(), &alteredReadback, false)
+                    && alteredReadback.dynamicBlockObjects.size() == 1u
+                    && !alteredReadback.dynamicBlockObjects.front().m_bodyFullyDecoded;
+            };
+            malformedBodyRefused = name < cycling && cycling < lines.size();
+            if (malformedBodyRefused) {
+                const std::string original = lines[cycling + 1u];
+                lines[cycling + 1u] = "2";
+                malformedBodyRefused = remainsRaw();
+                lines[cycling + 1u] = original;
+                // Without group 300 the next integer occupies the name slot.
+                lines.erase(lines.begin() + name, lines.begin() + name + 2u);
+                malformedBodyRefused = malformedBodyRefused && remainsRaw();
             }
-            dx_data alteredReadback;
-            dx_iface alteredReader;
-            malformedBodyRefused = wroteAltered
-                && alteredReader.fileImport(alteredPath.string(),
-                                             &alteredReadback, false)
-                && alteredReadback.dynamicBlockObjects.size() == 1u
-                && !alteredReadback.dynamicBlockObjects.front()
-                        .m_bodyFullyDecoded;
             std::error_code alteredIgnored;
             std::filesystem::remove(alteredPath, alteredIgnored);
         }

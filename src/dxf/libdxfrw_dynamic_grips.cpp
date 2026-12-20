@@ -170,7 +170,7 @@ bool decodeVisibilityGrip(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& 
     const DRW_Variant* x = body[12];
     const DRW_Variant* y = body[13];
     const DRW_Variant* z = body[14];
-    const char* elementNameText = elementName != nullptr
+    const char* elementNameText = stringGroup(elementName, 300)
         ? elementName->c_str() : nullptr;
     const std::string_view elementNameValue =
         elementNameText != nullptr
@@ -183,8 +183,6 @@ bool decodeVisibilityGrip(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& 
         && integerGroup(body[2], 98, evalMajor)
         && integerGroup(body[3], 99, evalMinor)
         && markerGroup(body[4], "AcDbBlockElement")
-        && elementName != nullptr && elementName->code() == 300
-        && elementName->type() == DRW_Variant::STRING
         && elementNameText != nullptr
         && !elementNameValue.empty()
         && elementNameValue.size()
