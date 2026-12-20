@@ -44,10 +44,12 @@ class BoundedProcessTests(unittest.TestCase):
             self.assertEqual(actual[1], "value €")
 
     def test_timeout_has_bounded_capture(self):
+        # Keep site startup hooks out of the 100 ms child runtime budget.
+        source = ("import os,time; os.write(1,b'ready\\n'); "
+                  "os.write(2,'€'.encode()); time.sleep(10)")
         started = time.monotonic()
         with self.assertRaises(subprocess.TimeoutExpired) as context:
-            self.python("import os,time; os.write(1,b'ready\\n'); "
-                        "os.write(2,'€'.encode()); time.sleep(10)", timeout=.1)
+            run_bounded([sys.executable, "-I", "-S", "-c", source], timeout=.1)
         self.assertLess(time.monotonic() - started, 1)
         self.assertEqual(context.exception.stdout, b"ready\n")
         self.assertEqual(context.exception.stderr, "€".encode())
