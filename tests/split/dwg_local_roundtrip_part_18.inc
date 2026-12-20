@@ -1822,20 +1822,7 @@ int dispatchLocalRoundTripCommandGroupB1(int argc, char** argv, std::filesystem:
 int dispatchLocalRoundTripCommandGroupB2(int argc, char** argv, std::filesystem::path& directory) {
     if (argc == 2
         && std::string(argv[1]) == "--dwg-read-outcome") {
-        const auto scratch = std::filesystem::temp_directory_path()
-            / ("libdxfrw-read-outcome-" + std::to_string(
-                std::chrono::steady_clock::now().time_since_epoch().count()));
-        std::error_code error;
-        if (!std::filesystem::create_directory(scratch, error))
-            return 1;
-        struct Cleanup {
-            std::filesystem::path path;
-            ~Cleanup() {
-                std::error_code ignored;
-                std::filesystem::remove_all(path, ignored);
-            }
-        } cleanup{scratch};
-        const bool passed = runDwgReadOutcomeControls(scratch);
+        const bool passed = runDwgReadOutcomeControls(directory);
         std::cout << "DWG read-outcome strict/partial policy gate: "
                   << (passed ? "PASS" : "FAIL") << '\n';
         return passed ? 0 : 1;

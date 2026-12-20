@@ -1590,7 +1590,11 @@ int main(int argc, char** argv) {
     const std::vector<DRW::Version> versions {
         DRW::AC1015, DRW::AC1018, DRW::AC1021,
         DRW::AC1024, DRW::AC1027, DRW::AC1032};
-    std::filesystem::path directory = std::filesystem::temp_directory_path();
+    const bool keepDirectory = argc == 3 && std::string(argv[1]) == "--keep-dir";
+    const RoundTripScratch scratch(keepDirectory ? nullptr : "libdxfrw-local");
+    if (!keepDirectory && scratch.path.empty())
+        return 1;
+    std::filesystem::path directory = scratch.path;
     bool keepOutputs = false;
     bool localDwgRoundTripOnly = false;
     result = dispatchLocalRoundTripCommandGroupB1(argc, argv, directory);

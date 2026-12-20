@@ -548,6 +548,19 @@ public:
 };
 
 namespace {
+// Standalone selectors can run concurrently with the same checks in the full driver.
+class RoundTripScratch {
+    std::error_code error;
+public:
+    explicit RoundTripScratch(const char* stem)
+        : path(stem ? libdxfrw_test::reserveTestScratch(std::filesystem::temp_directory_path(), stem, error)
+                    : std::filesystem::path{}) {}
+    RoundTripScratch(const RoundTripScratch&) = delete;
+    RoundTripScratch& operator=(const RoundTripScratch&) = delete;
+    ~RoundTripScratch() { if (!path.empty()) std::filesystem::remove_all(path, error); }
+    const std::filesystem::path path;
+};
+
 
 class LocalDwgHeaderProbe final : public dwgWriter15 {
 public:

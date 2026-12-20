@@ -207,14 +207,9 @@ bool matchesTail(const std::vector<std::uint8_t>& raw,
 }
 
 bool run() {
-    std::error_code error;
-    const auto directory = libdxfrw_test::reserveTestScratch(
-        std::filesystem::temp_directory_path(), "libdxfrw-mline-style-wire", error);
-    if (error || directory.empty()) return false;
-    struct Cleanup {
-        std::filesystem::path directory;
-        ~Cleanup() { std::error_code ec; std::filesystem::remove_all(directory,ec); }
-    } cleanup{directory};
+    const RoundTripScratch folder("libdxfrw-mline-style-wire");
+    const auto& directory = folder.path;
+    if (directory.empty()) return false;
 
     unsigned checked = 0, partialReadbacks = 0, strictRefusals = 0, strictReadbacks = 0;
     unsigned rawFrames = 0, truncatedFrames = 0, absentFields = 0;
@@ -854,11 +849,10 @@ public:
 };
 
 bool previewTest() {
+    const RoundTripScratch folder("libdxfrw-mline-preview");
     std::error_code error;
-    const auto directory=libdxfrw_test::reserveTestScratch(
-        std::filesystem::temp_directory_path(), "libdxfrw-mline-preview", error);
-    if (error || directory.empty()) return false;
-    struct Cleanup { std::filesystem::path p; ~Cleanup(){std::error_code e;std::filesystem::remove_all(p,e);} } cleanup{directory};
+    const auto& directory = folder.path;
+    if (directory.empty()) return false;
     const auto model = [](const dx_data& data) -> const DRW_MLine* {
         if (!data.mBlock) return nullptr;
         for (const auto* entity : data.mBlock->ent)

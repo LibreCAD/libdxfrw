@@ -414,14 +414,9 @@ bool DwgBlockRecordXrefWireTestAccess::insertGridWholeFileRetry() {
             dx_data data_;
         };
 
-        std::error_code error;
-        const auto scratch = libdxfrw_test::reserveTestScratch(
-            std::filesystem::temp_directory_path(), "libdxfrw-insert-grid", error);
-        if (error || scratch.empty()) return false;
-        struct Cleanup {
-            std::filesystem::path path;
-            ~Cleanup() { std::error_code ec; std::filesystem::remove_all(path, ec); }
-        } cleanup{scratch};
+        const RoundTripScratch folder("libdxfrw-insert-grid");
+        const auto& scratch = folder.path;
+        if (scratch.empty()) return false;
         const auto path = scratch / "drawing.dwg";
         { std::ofstream out(path, std::ios::binary); out << "sentinel"; }
         dwgRW writer(path.string().c_str());
