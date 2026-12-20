@@ -60,6 +60,36 @@ struct Source : LC3CompatCheck {
     bool ok = false;
 };
 
+struct RecordSource final : Source {
+    RecordSource(dwgRW& out, bool missing) : Source(out) {
+        dictionary.setDwgCommonObjectState(0, missing, false);
+        record.setDwgCommonObjectState(0, missing, false);
+        dictionary.m_entries.push_back({"EMPTY", 0});
+        record.m_values.emplace_back(310, std::vector<std::uint8_t>{1, 2, 3});
+        record.m_handleValues = {{330, 0x300u}, {0, 0x300u}};
+    }
+    void writeLayers() override {}
+    void writeEntities() override {
+        DRW_Line line;
+        line.handle = 0x300u;
+        line.secPoint = {1, 2, 3};
+        ok = ok && writer.writeLine(&line);
+    }
+};
+
+struct RecordReader final : LC3CompatCheck {
+    void addXRecord(const DRW_XRecord& record) override {
+        if (record.handle != recordHandle) return;
+        ++count;
+        const auto& refs = record.m_handleValues;
+        using Ref = std::pair<int, std::uint32_t>;
+        ok = !refs.empty() && refs[0] == Ref(330, 0x300u)
+            && ((resaved && refs.size() == 1) || (refs.size() == 2 && refs[1] == Ref(0, 0x300u)));
+    }
+    unsigned count = 0;
+    bool resaved = false, ok = false;
+};
+
 DRW_RenderSettings renderEntry() {
     DRW_RenderSettings entry;
     entry.handle = 0x217u;
@@ -688,7 +718,14 @@ int main(int argc, char** argv) {
         return reader.read(&data, false) && data.ok && data.buffers == 1 && data.indexes == 1
             && data.version != DRW::UNKNOWNV && std::to_string(data.spatial) == argv[4] ? 0 : 1;
     }
+    if (argc == 4 && std::string(argv[2]) == "--read-record") {
+        RecordReader data;
+        data.resaved = std::string(argv[3]) == "resaved";
+        dwgRW reader(argv[1]);
+        return reader.read(&data, false) && data.count == 1 && data.ok ? 0 : 1;
+    }
     if (argc == 5 && (std::string(argv[2]) == "--write-entry"
+                      || std::string(argv[2]) == "--write-record"
                       || std::string(argv[2]) == "--write-index"
                       || std::string(argv[2]) == "--write-lights"
                       || std::string(argv[2]) == "--write-material")) {
@@ -701,6 +738,10 @@ int main(int argc, char** argv) {
                 return writer.reserveHandle(object.handle)
                     && writer.write(&source, version.second, true) && source.ok ? 0 : 1;
             };
+            if (std::string(argv[2]) == "--write-record") {
+                RecordSource source(writer, missing);
+                return write(source, source.record);
+            }
             if (std::string(argv[2]) == "--write-index") {
                 IndexSource source(writer, missing);
                 return write(source, source.spatial);

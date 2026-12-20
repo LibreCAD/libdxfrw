@@ -527,7 +527,7 @@ protected:
         std::uint32_t handle, const DRW_Dictionary& dictionary,
         const std::vector<DRW_Entity::PendingHandleRef>& appIdRefs,
         const std::vector<DRW_Entity::PendingHandleRef>& layerRefs,
-        bool typedLegacyNulls = false);
+        bool typedNulls = false);
     bool emitXRecordObject(
         std::uint32_t handle, const DRW_XRecord& xrecord,
         const std::vector<DRW_Entity::PendingHandleRef>& appIdRefs,

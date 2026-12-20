@@ -235,7 +235,7 @@ def main():
         cases = {}
         for version in ("AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"):
             for slot in (("present",) if version == "AC1015" else ("present", "missing")):
-                kinds = ("entry", "lights", "index")
+                kinds = ("entry", "lights", "index", "record")
                 if version in ("AC1015", "AC1018"):
                     kinds += ("material",)
                 for kind in kinds:
@@ -295,6 +295,22 @@ def main():
                             raise ValueError(f"incorrect spatial index bounds or tree in {name}")
                     subprocess.run([args.writer, str(path), "--read-index", magic.decode(),
                                     str(len(indexes))], check=True, timeout=30)
+                elif kind == "record":
+                    parent, = [o for o in objects if o.get("object") == "DICTIONARY" and o["handle"][-1] == 256]
+                    record, = [o for o in objects if o.get("object") == "XRECORD" and o["handle"][-1] == 257]
+                    line, = [o for o in objects if o.get("entity") == "LINE"]
+                    if (root["items"]["EXTRA"][-1] != 256 or parent["ownerhandle"][-1] != 12
+                            or parent["items"]["RECORD"] != [2, 2, 257, 257]
+                            or record["ownerhandle"][-1] != 256
+                            or record["xdata"] != [[1, "Payload"], [310, "010203"], [330, 768]]
+                            or line["handle"][-1] != 768 or line["end"] != [1, 2, 3]):
+                        raise ValueError(f"incorrect XRECORD data or reference in {name}")
+                    if folder == source and (parent["items"]["EMPTY"] != [2, 0, 0, 0]
+                                             or parent.get("is_xdic_missing") != record.get("is_xdic_missing")):
+                        raise ValueError(f"incorrect dictionary slots in {name}")
+                    # ODA preserves group 330 but drops the untagged trailing handle.
+                    state = "source" if folder == source else "resaved"
+                    subprocess.run([args.writer, str(path), "--read-record", state], check=True, timeout=30)
                 elif kind == "lights":
                     record, = [o for o in objects if o.get("object") == "LIGHTLIST"]
                     if (record["handle"][-1] != 784 or root["items"]["Lights"][-1] != 784

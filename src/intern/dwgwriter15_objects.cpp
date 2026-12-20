@@ -671,7 +671,7 @@ bool dwgWriter15::emitDictionaryObject(
     std::uint32_t handle, const DRW_Dictionary& dictionary,
     const std::vector<DRW_Entity::PendingHandleRef>& appIdRefs,
     const std::vector<DRW_Entity::PendingHandleRef>& layerRefs,
-    bool typedLegacyNulls) {
+    bool typedNulls) {
     dwgBufferW& body = beginObject(handle);
     dwgBufferW *sb, *hb;
     if (!emitRecordPreamble(
@@ -684,7 +684,7 @@ bool dwgWriter15::emitDictionaryObject(
         return false;
     }
     if (!dictionary.encodeDwgImpl(m_version, &body, sb, hb, false,
-                                  typedLegacyNulls))
+                                  typedNulls))
         return false;
 
     finishObject();
@@ -893,7 +893,7 @@ bool dwgWriter15::emitXRecordObject(std::uint32_t handle,
         return false;
     }
     DRW_UNUSED(sb);
-    if (!drw_detail::encodeXRecord(xrecord, m_version, &body, hb, m_version == DRW::AC1015))
+    if (!drw_detail::encodeXRecord(xrecord, m_version, &body, hb, true))
         return false;
 
     finishObject();

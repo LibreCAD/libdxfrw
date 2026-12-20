@@ -262,7 +262,7 @@ bool DRW_Dictionary::encodeDwgImpl(DRW::Version version, dwgBufferW *buf,
                                    dwgBufferW *strBuf,
                                    dwgBufferW *handleBuf,
                                    bool withDefaultHandle,
-                                   bool typedLegacyNulls) const {
+                                   bool typedNulls) const {
     if (buf == nullptr || !isDwgPayloadValidImpl(version, withDefaultHandle))
         return false;
     const auto layout = dictionaryWireLayout(version, withDefaultHandle);
@@ -288,12 +288,10 @@ bool DRW_Dictionary::encodeDwgImpl(DRW::Version version, dwgBufferW *buf,
         putCommonObjectHandlePrefix(
             handleOut, static_cast<std::uint32_t>(parentHandle), numReactors,
             xDictFlag, &reactorHandles, xDictHandle, DRW::DwgSoftPointer,
-            version >= DRW::AC1018
-                || (version == DRW::AC1015 && typedLegacyNulls),
-            version == DRW::AC1015 && typedLegacyNulls);
+            version >= DRW::AC1018 || typedNulls, typedNulls);
         for (const auto& e : m_entries) {
             auto item = makeRefW(e.m_handle, dwgItemHandleCode());
-            if (version == DRW::AC1015 && typedLegacyNulls)
+            if (typedNulls)
                 item.code = dwgItemHandleCode();
             handleOut->putHandle(item);
         }
