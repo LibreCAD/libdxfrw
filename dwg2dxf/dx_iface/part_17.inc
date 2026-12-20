@@ -834,30 +834,14 @@ bool findAssociativeDictionary(const dx_data& data, std::uint32_t handle,
 bool validDependencySource(const DRW_AssociativeObject& source) {
     return source.handle != 0u && source.handle != DRW::NoHandle
         && source.parentHandle != 0u && source.parentHandle != DRW::NoHandle
-        && source.m_classVersion == 1u && source.m_dependencyFieldsParsed
+        && simpleDependencyBody(source) && source.m_dependencyFieldsParsed
         && source.m_dependencyWireComplete && source.m_dependencyHandle != 0u
-        && source.m_dependencyHandle != DRW::NoHandle && source.m_dependencyBodyHandle == 0u
-        && !source.m_dependencyNamePresent && source.m_dependencyName.empty()
+        && source.m_dependencyHandle != DRW::NoHandle
         && !source.hasDataStorageBinaryData() && associativeGeometryUnusedPayloadEmpty(source);
 }
 
 bool validGeometryDependencySource(const DRW_AssociativeObject& source) {
-    if (!validDependencySource(source)
-        || (source.m_dependencyOrder != 0 && source.m_dependencyOrder != -10000)
-        || (source.m_dependencyNodeHandle != 0u && source.m_writeDependencyHandle != 0u
-            && source.m_dependencyNodeHandle != source.m_writeDependencyHandle)
-        || !source.m_geomDependencyFieldsParsed || source.m_geomClassVersion != 0
-        || !source.m_geomEnabled || source.m_geomDependentOnCompoundObject
-        || source.m_geomPersistentSubentityClassVersion != 0)
-        return false;
-    if (source.m_geomPersistentSubentityClassName == "AcDbAssocSingleEdgePersSubentId")
-        return !source.m_geomPersistentSubentityFieldsParsed
-            && source.m_geomPersistentSubentityIndex1 == 0
-            && source.m_geomPersistentSubentityIndex2 == 0;
-    return source.m_geomPersistentSubentityClassName == "AcDbAssocEdgePersSubentId"
-        && source.m_geomPersistentSubentityFieldsParsed
-        && source.m_geomPersistentSubentityIndex1 >= 0
-        && source.m_geomPersistentSubentityIndex2 >= 0;
+    return validDependencySource(source) && geometryLinksAgree(source) && validGeometryFields(source);
 }
 
 bool validValueDependencySource(const DRW_AssociativeObject& source) {

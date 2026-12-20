@@ -868,7 +868,7 @@ bool associativeHandleRefsEqual(
     return true;
 }
 
-bool associativeVariableSourceModelEqual(
+bool associativeActionSourceModelEqual(
         const DRW_AssociativeObject& left,
         const DRW_AssociativeObject& right) noexcept {
     return standardDwgCommonEqual(left, right, DRW::AC1024)
@@ -884,7 +884,13 @@ bool associativeVariableSourceModelEqual(
                                       right.m_dependencies)
         && associativeHandleRefsEqual(left.m_actions, right.m_actions)
         && left.m_ownedParams == right.m_ownedParams
-        && left.m_ownedActions == right.m_ownedActions
+        && left.m_ownedActions == right.m_ownedActions;
+}
+
+bool associativeVariableSourceModelEqual(
+        const DRW_AssociativeObject& left,
+        const DRW_AssociativeObject& right) noexcept {
+    return associativeActionSourceModelEqual(left, right)
         && left.m_variableOwnedDependenciesParsed
             == right.m_variableOwnedDependenciesParsed
         && associativeHandleRefsEqual(left.m_variableOwnedDependencies,
@@ -917,20 +923,7 @@ bool associativeVariableSourceModelEqual(
 bool associativeNetworkSourceModelEqual(
         const DRW_AssociativeObject& left,
         const DRW_AssociativeObject& right) noexcept {
-    return standardDwgCommonEqual(left, right, DRW::AC1024)
-        && left.m_recordName == right.m_recordName
-        && left.m_classVersion == right.m_classVersion
-        && left.m_status == right.m_status
-        && left.m_geometryStatus == right.m_geometryStatus
-        && left.m_owningNetworkHandle == right.m_owningNetworkHandle
-        && left.m_actionBodyHandle == right.m_actionBodyHandle
-        && left.m_actionIndex == right.m_actionIndex
-        && left.m_maxDependencyIndex == right.m_maxDependencyIndex
-        && associativeHandleRefsEqual(left.m_dependencies,
-                                      right.m_dependencies)
-        && associativeHandleRefsEqual(left.m_actions, right.m_actions)
-        && left.m_ownedParams == right.m_ownedParams
-        && left.m_ownedActions == right.m_ownedActions
+    return associativeActionSourceModelEqual(left, right)
         && left.m_networkVersion == right.m_networkVersion
         && left.m_networkActionIndex == right.m_networkActionIndex
         && left.m_networkFieldsParsed == right.m_networkFieldsParsed

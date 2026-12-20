@@ -564,6 +564,71 @@ bool dx_iface::validateAssociativeNetworkProfile(
     return true;
 }
 
+namespace {
+template<class Records>
+const DRW_AssociativeObject* associativeRecord(const Records& records, std::uint32_t handle) {
+    const auto found = records.find(handle);
+    return found == records.end() ? nullptr : found->second;
+}
+
+bool hasAssociativeType(const DRW_AssociativeObject* object, const char* type) {
+    return object != nullptr && layoutSymbolKey(object->m_recordName) == type;
+}
+
+std::size_t countOwnedAction(const DRW_AssociativeObject& network, std::uint32_t handle) {
+    return static_cast<std::size_t>(std::count_if(network.m_actions.begin(), network.m_actions.end(),
+        [handle](const DRW_AssociativeHandleRef& ref) { return ref.m_isOwned && ref.m_handle == handle; }));
+}
+
+template<class Records>
+bool ownedActionProfile(const DRW_AssociativeObject& object, const Records& records,
+                        std::size_t maxEdges) {
+    const auto* network = associativeRecord(records, object.m_owningNetworkHandle);
+    return object.m_classVersion == 1u && object.m_owningNetworkHandle != 0u
+        && object.parentHandle == object.m_owningNetworkHandle
+        && hasAssociativeType(network, "ACDBASSOCNETWORK")
+        && countOwnedAction(*network, object.handle) == 1u
+        && object.m_actionBodyHandle == 0u && object.m_maxDependencyIndex >= 0
+        && static_cast<std::size_t>(object.m_maxDependencyIndex) <= maxEdges
+        && object.m_dependencies.empty() && object.m_ownedParams.empty()
+        && object.m_ownedActions.empty() && object.m_valueParamCount == 0u
+        && !object.m_valueParamsParsed && !object.m_actionParamPrefixParsed
+        && !object.m_singleDependencyActionParamParsed && !object.m_compoundActionParamParsed
+        && object.m_actions.empty();
+}
+
+std::size_t constraintActionCount(const DRW_AssociativeObject* group, std::uint32_t handle) {
+    return group == nullptr ? 0u : static_cast<std::size_t>(std::count(
+        group->m_constraintActions.begin(), group->m_constraintActions.end(), handle));
+}
+
+bool simpleDependencyBody(const DRW_AssociativeObject& source) {
+    return source.m_classVersion == 1u && source.m_dependencyBodyHandle == 0u
+        && !source.m_dependencyNamePresent && source.m_dependencyName.empty();
+}
+
+bool validGeometryFields(const DRW_AssociativeObject& source) {
+    if ((source.m_dependencyOrder != 0 && source.m_dependencyOrder != -10000)
+        || !source.m_geomDependencyFieldsParsed || source.m_geomClassVersion != 0
+        || !source.m_geomEnabled || source.m_geomDependentOnCompoundObject
+        || source.m_geomPersistentSubentityClassVersion != 0)
+        return false;
+    if (source.m_geomPersistentSubentityClassName == "AcDbAssocSingleEdgePersSubentId")
+        return !source.m_geomPersistentSubentityFieldsParsed
+            && source.m_geomPersistentSubentityIndex1 == 0
+            && source.m_geomPersistentSubentityIndex2 == 0;
+    return source.m_geomPersistentSubentityClassName == "AcDbAssocEdgePersSubentId"
+        && source.m_geomPersistentSubentityFieldsParsed
+        && source.m_geomPersistentSubentityIndex1 >= 0
+        && source.m_geomPersistentSubentityIndex2 >= 0;
+}
+
+bool geometryLinksAgree(const DRW_AssociativeObject& object) {
+    return object.m_writeDependencyHandle == 0u || object.m_dependencyNodeHandle == 0u
+        || object.m_writeDependencyHandle == object.m_dependencyNodeHandle;
+}
+} // namespace
+
 template<typename GraphState, typename Reject, typename ExamineEdge, typename CompletePrefix>
 bool dx_iface::validateAssociativeConstraintGroupProfile(
         dx_data* data,
@@ -573,17 +638,6 @@ bool dx_iface::validateAssociativeConstraintGroupProfile(
         ExamineEdge&& examineEdge,
         CompletePrefix&& completePrefix) {
     auto& associativeRecords = std::get<9>(graphState);
-    const auto network = associativeRecords.find(
-        object.m_owningNetworkHandle);
-    const std::size_t ownedMemberships =
-        network == associativeRecords.end() ? 0u
-        : static_cast<std::size_t>(std::count_if(
-            network->second->m_actions.begin(),
-            network->second->m_actions.end(),
-            [&object](const DRW_AssociativeHandleRef& ref) {
-                return ref.m_handle == object.handle
-                    && ref.m_isOwned;
-            }));
     std::unordered_set<std::uint32_t> actionHandles;
     actionHandles.reserve(
         object.m_constraintActions.size());
@@ -698,29 +752,7 @@ bool dx_iface::validateAssociativeConstraintGroupProfile(
             object.m_constraintNodeCount)
             != object.m_constraintNodes.size()
         || object.m_constraintGroupReference != 0u
-        || object.m_classVersion != 1u
-        || object.m_owningNetworkHandle == 0u
-        || object.parentHandle
-            != object.m_owningNetworkHandle
-        || network == associativeRecords.end()
-        || layoutSymbolKey(
-            network->second->m_recordName)
-            != "ACDBASSOCNETWORK"
-        || ownedMemberships != 1u
-        || object.m_actionBodyHandle != 0u
-        || object.m_maxDependencyIndex < 0
-        || static_cast<std::size_t>(
-            object.m_maxDependencyIndex)
-            > m_extensionGraphLimits.maxEdges
-        || !object.m_dependencies.empty()
-        || !object.m_ownedParams.empty()
-        || !object.m_ownedActions.empty()
-        || object.m_valueParamCount != 0u
-        || object.m_valueParamsParsed
-        || object.m_actionParamPrefixParsed
-        || object.m_singleDependencyActionParamParsed
-        || object.m_compoundActionParamParsed
-        || !object.m_actions.empty()
+        || !ownedActionProfile(object, associativeRecords, m_extensionGraphLimits.maxEdges)
         || !completeConstraintGroupPrefixes)
         return reject(
             ExtensionGraphFailure::InvalidGraph,
@@ -1227,17 +1259,9 @@ bool dx_iface::validateAssociativeGeometryDependencyProfile(
         CompletePrefix&& completePrefix) {
     auto& associativeRecords = std::get<9>(graphState);
     auto& associativeEntityTargets = std::get<12>(graphState);
-    const auto owner = associativeRecords.find(
+    const auto* ownerGroup = associativeRecord(associativeRecords,
         static_cast<std::uint32_t>(object.parentHandle));
-    const DRW_AssociativeObject* ownerGroup =
-        owner == associativeRecords.end()
-            ? nullptr : owner->second;
-    const auto groupActionCount =
-        ownerGroup == nullptr ? 0u
-        : static_cast<std::size_t>(std::count(
-            ownerGroup->m_constraintActions.begin(),
-            ownerGroup->m_constraintActions.end(),
-            object.handle));
+    const auto groupActionCount = constraintActionCount(ownerGroup, object.handle);
     const auto groupNodeReferenceCount =
         ownerGroup == nullptr ? 0u
         : static_cast<std::size_t>(std::count_if(
@@ -1270,179 +1294,71 @@ bool dx_iface::validateAssociativeGeometryDependencyProfile(
             && completePrefix(
                 DRW_AssociativePrefixStatus::Kind::AcDbAssocGeomDependency,
                 0u, 0u, 4u, 0);
-    const auto validGeometrySubentity = [](
-            const DRW_AssociativeObject& candidate) {
-        return candidate.m_geomPersistentSubentityClassName
-                == "AcDbAssocSingleEdgePersSubentId"
-            ? !candidate.m_geomPersistentSubentityFieldsParsed
-                && candidate.m_geomPersistentSubentityClassVersion
-                    == 0
-                && candidate.m_geomPersistentSubentityIndex1
-                    == 0
-                && candidate.m_geomPersistentSubentityIndex2
-                    == 0
-            : candidate.m_geomPersistentSubentityClassName
-                    == "AcDbAssocEdgePersSubentId"
-                && candidate.m_geomPersistentSubentityFieldsParsed
-                && candidate.m_geomPersistentSubentityClassVersion
-                    == 0
-                && candidate.m_geomPersistentSubentityIndex1
-                    >= 0
-                && candidate.m_geomPersistentSubentityIndex2
-                    >= 0;
-    };
-    const auto validGeometryPeer =
-        [&](std::uint32_t peerHandle,
-            bool readPeer) {
+    const auto validGeometryPeer = [&](std::uint32_t peerHandle, bool readPeer) {
         if (peerHandle == 0u)
             return true;
-        const auto peerAt = associativeRecords.find(
-            peerHandle);
-        if (peerAt == associativeRecords.end()
-            || peerHandle == object.handle)
+        const auto* peer = associativeRecord(associativeRecords, peerHandle);
+        if (peerHandle == object.handle || !hasAssociativeType(peer, "ACDBASSOCGEOMDEPENDENCY")
+            || !peer->m_dependencyFieldsParsed || !peer->m_dependencyWireComplete
+            || !simpleDependencyBody(*peer) || !validGeometryFields(*peer)
+            || peer->m_dependencyHandle != object.m_dependencyHandle
+            || peer->parentHandle != object.parentHandle
+            || !hasAssociativeType(ownerGroup, "ACDBASSOC2DCONSTRAINTGROUP")
+            || !ownerGroup->m_constraintActionsParsed
+            || constraintActionCount(ownerGroup, peer->handle) != 1u)
             return false;
-        const DRW_AssociativeObject& peer =
-            *peerAt->second;
-        const auto peerGroupAt =
-            associativeRecords.find(
-                static_cast<std::uint32_t>(
-                    peer.parentHandle));
-        const DRW_AssociativeObject* peerGroup =
-            peerGroupAt == associativeRecords.end()
-                ? nullptr : peerGroupAt->second;
-        const std::size_t peerActionCount =
-            peerGroup == nullptr ? 0u
-            : static_cast<std::size_t>(std::count(
-                peerGroup->m_constraintActions.begin(),
-                peerGroup->m_constraintActions.end(),
-                peer.handle));
-        const bool reciprocal = readPeer
-            ? peer.m_writeDependencyHandle
-                    == object.handle
-                && (peer.m_dependencyNodeHandle == 0u
-                    || peer.m_dependencyNodeHandle
-                        == peer.m_writeDependencyHandle)
-            : peer.m_readDependencyHandle
-                == object.handle;
-        return layoutSymbolKey(peer.m_recordName)
-                == "ACDBASSOCGEOMDEPENDENCY"
-            && peer.m_dependencyFieldsParsed
-            && peer.m_dependencyWireComplete
-            && peer.m_classVersion == 1u
-            && (peer.m_dependencyOrder == 0
-                || peer.m_dependencyOrder == -10000)
-            && peer.m_dependencyHandle
-                == object.m_dependencyHandle
-            && peer.m_dependencyBodyHandle == 0u
-            && !peer.m_dependencyNamePresent
-            && peer.m_dependencyName.empty()
-            && peer.m_geomDependencyFieldsParsed
-            && peer.m_geomClassVersion == 0
-            && peer.m_geomEnabled
-            && !peer.m_geomDependentOnCompoundObject
-            && validGeometrySubentity(peer)
-            && peer.parentHandle == object.parentHandle
-            && peerGroup != nullptr
-            && layoutSymbolKey(peerGroup->m_recordName)
-                == "ACDBASSOC2DCONSTRAINTGROUP"
-            && peerGroup->m_constraintActionsParsed
-            && peerActionCount == 1u
-            && reciprocal;
+        return readPeer
+            ? peer->m_writeDependencyHandle == object.handle
+                && (peer->m_dependencyNodeHandle == 0u
+                    || peer->m_dependencyNodeHandle == peer->m_writeDependencyHandle)
+            : peer->m_readDependencyHandle == object.handle;
     };
-    const bool completePeerLinks =
-        (object.m_writeDependencyHandle == 0u
-            || object.m_dependencyNodeHandle == 0u
-            || object.m_writeDependencyHandle
-                == object.m_dependencyNodeHandle)
-        && validGeometryPeer(
-            object.m_readDependencyHandle, true)
-        && validGeometryPeer(
-            object.m_writeDependencyHandle, false);
-    const bool completeSubentity =
-        validGeometrySubentity(object);
-    if (!object.m_dependencyFieldsParsed
-        || !object.m_dependencyWireComplete
-        || object.m_classVersion != 1u
-        || (object.m_dependencyOrder != 0
-            && object.m_dependencyOrder != -10000)
-        || object.m_dependencyHandle == 0u
-        || object.m_dependencyHandle == DRW::NoHandle
-        || object.m_dependencyBodyHandle != 0u
-        || object.m_dependencyNamePresent
-        || !object.m_dependencyName.empty()
-        || !object.m_geomDependencyFieldsParsed
-        || object.m_geomClassVersion != 0
-        || !object.m_geomEnabled
-        || !completeSubentity
-        || !completePeerLinks
-        || object.m_geomDependentOnCompoundObject
-        || !completeGeometryPrefixes
-        || ownerGroup == nullptr
-        || layoutSymbolKey(ownerGroup->m_recordName)
-            != "ACDBASSOC2DCONSTRAINTGROUP"
-        || groupActionCount != 1u
-        || groupNodeReferenceCount != 1u
-        || dependentEntity
-            == associativeEntityTargets.end()
-        || dependentEntityBacklinks != 1u)
+    const bool completePeerLinks = geometryLinksAgree(object)
+        && validGeometryPeer(object.m_readDependencyHandle, true)
+        && validGeometryPeer(object.m_writeDependencyHandle, false);
+    if (!object.m_dependencyFieldsParsed || !object.m_dependencyWireComplete
+        || !simpleDependencyBody(object) || !validGeometryFields(object)
+        || object.m_dependencyHandle == 0u || object.m_dependencyHandle == DRW::NoHandle
+        || !completePeerLinks || !completeGeometryPrefixes
+        || !hasAssociativeType(ownerGroup, "ACDBASSOC2DCONSTRAINTGROUP")
+        || groupActionCount != 1u || groupNodeReferenceCount != 1u
+        || dependentEntity == associativeEntityTargets.end() || dependentEntityBacklinks != 1u)
         return reject(
             ExtensionGraphFailure::InvalidGraph,
             "ACDBASSOCGEOMDEPENDENCY profile mismatch: handle="
             + std::to_string(object.handle)
-            + " dependencyParsed="
-            + std::to_string(object.m_dependencyFieldsParsed)
-            + " dependencyWire="
-            + std::to_string(object.m_dependencyWireComplete)
-            + " dependencyClass="
-            + std::to_string(object.m_classVersion)
-            + " order="
-            + std::to_string(object.m_dependencyOrder)
-            + " dependencyTarget="
-            + std::to_string(object.m_dependencyHandle)
-            + " geomParsed="
-            + std::to_string(object.m_geomDependencyFieldsParsed)
-            + " geomClass="
-            + std::to_string(object.m_geomClassVersion)
-            + " enabled="
-            + std::to_string(object.m_geomEnabled)
+            + " dependencyParsed=" + std::to_string(object.m_dependencyFieldsParsed)
+            + " dependencyWire=" + std::to_string(object.m_dependencyWireComplete)
+            + " dependencyClass=" + std::to_string(object.m_classVersion)
+            + " order=" + std::to_string(object.m_dependencyOrder)
+            + " dependencyTarget=" + std::to_string(object.m_dependencyHandle)
+            + " geomParsed=" + std::to_string(object.m_geomDependencyFieldsParsed)
+            + " geomClass=" + std::to_string(object.m_geomClassVersion)
+            + " enabled=" + std::to_string(object.m_geomEnabled)
             + " subentity="
             + object.m_geomPersistentSubentityClassName
-            + " compound="
-            + std::to_string(object.m_geomDependentOnCompoundObject)
-            + " subentityFields="
-            + std::to_string(
+            + " compound=" + std::to_string(object.m_geomDependentOnCompoundObject)
+            + " subentityFields=" + std::to_string(
                 object.m_geomPersistentSubentityFieldsParsed)
-            + " subentityVersion="
-            + std::to_string(
+            + " subentityVersion=" + std::to_string(
                 object.m_geomPersistentSubentityClassVersion)
-            + " indices="
-            + std::to_string(
+            + " indices=" + std::to_string(
                 object.m_geomPersistentSubentityIndex1)
-            + ","
-            + std::to_string(
+            + "," + std::to_string(
                 object.m_geomPersistentSubentityIndex2)
-            + " body="
-            + std::to_string(
+            + " body=" + std::to_string(
                 object.m_dependencyBodyHandle)
-            + " namePresent="
-            + std::to_string(
+            + " namePresent=" + std::to_string(
                 object.m_dependencyNamePresent)
-            + " nameSize="
-            + std::to_string(
+            + " nameSize=" + std::to_string(
                 object.m_dependencyName.size())
-            + " prefixComplete="
-            + std::to_string(completeGeometryPrefixes)
-            + " group="
-            + std::to_string(object.parentHandle)
-            + " groupActions="
-            + std::to_string(groupActionCount)
-            + " nodeRefs="
-            + std::to_string(groupNodeReferenceCount)
-            + " entityTarget="
-            + std::to_string(dependentEntity
+            + " prefixComplete=" + std::to_string(completeGeometryPrefixes)
+            + " group=" + std::to_string(object.parentHandle)
+            + " groupActions=" + std::to_string(groupActionCount)
+            + " nodeRefs=" + std::to_string(groupNodeReferenceCount)
+            + " entityTarget=" + std::to_string(dependentEntity
                 != associativeEntityTargets.end())
-            + " backlinks="
-            + std::to_string(dependentEntityBacklinks));
+            + " backlinks=" + std::to_string(dependentEntityBacklinks));
     return true;
 }
 
@@ -1455,17 +1371,6 @@ bool dx_iface::validateAssociativeVariableProfile(
         CompletePrefix&& completePrefix,
         ValidVariableOwnedDependencies&& validVariableOwnedDependencies) {
     auto& associativeRecords = std::get<9>(graphState);
-    const auto network = associativeRecords.find(
-        object.m_owningNetworkHandle);
-    const std::size_t ownedMemberships =
-        network == associativeRecords.end() ? 0u
-        : static_cast<std::size_t>(std::count_if(
-            network->second->m_actions.begin(),
-            network->second->m_actions.end(),
-            [&object](const DRW_AssociativeHandleRef& ref) {
-                return ref.m_handle == object.handle
-                    && ref.m_isOwned;
-            }));
     const bool validValue =
         (object.m_variableValueCode == 40
             && object.m_variableValueKind
@@ -1500,29 +1405,7 @@ bool dx_iface::validateAssociativeVariableProfile(
             && !object.m_associativeVariableWireComplete)
         || !object.m_variableValueParsed
         || object.m_variableClassVersion != 2
-        || object.m_classVersion != 1u
-        || object.m_owningNetworkHandle == 0u
-        || object.parentHandle
-            != object.m_owningNetworkHandle
-        || network == associativeRecords.end()
-        || layoutSymbolKey(
-            network->second->m_recordName)
-            != "ACDBASSOCNETWORK"
-        || ownedMemberships != 1u
-        || object.m_actionBodyHandle != 0u
-        || object.m_maxDependencyIndex < 0
-        || static_cast<std::size_t>(
-            object.m_maxDependencyIndex)
-            > m_extensionGraphLimits.maxEdges
-        || !object.m_dependencies.empty()
-        || !object.m_ownedParams.empty()
-        || !object.m_ownedActions.empty()
-        || object.m_valueParamCount != 0u
-        || object.m_valueParamsParsed
-        || object.m_actionParamPrefixParsed
-        || object.m_singleDependencyActionParamParsed
-        || object.m_compoundActionParamParsed
-        || !object.m_actions.empty()
+        || !ownedActionProfile(object, associativeRecords, m_extensionGraphLimits.maxEdges)
         || object.m_variableOwnedDependencies.size() > 1u
         || !completeVariablePrefixes
         || !completeVariableDependencies
@@ -1543,247 +1426,107 @@ bool dx_iface::validateAssociativeValueDependencyProfile(
         CompleteValueDependency&& completeValueDependency,
         VariableOwnsDependency&& variableOwnsDependency) {
     auto& associativeRecords = std::get<9>(graphState);
-    const auto owner = associativeRecords.find(
-        object.parentHandle);
-    const auto target = associativeRecords.find(
-        object.m_dependencyHandle);
-    const auto isVariable = [](
-            const DRW_AssociativeObject* candidate) {
-        return candidate != nullptr
-            && layoutSymbolKey(
-                candidate->m_recordName)
-                == "ACDBASSOCVARIABLE";
+    const bool dxf = data->sourceFormat == dx_source_format::DXF;
+    const auto* ownerAction = associativeRecord(associativeRecords, object.parentHandle);
+    const auto* targetVariable = associativeRecord(associativeRecords, object.m_dependencyHandle);
+    const auto isVariable = [](const DRW_AssociativeObject* candidate) {
+        return hasAssociativeType(candidate, "ACDBASSOCVARIABLE");
     };
-    const auto isConstraintGroup = [](
-            const DRW_AssociativeObject* candidate) {
-        return candidate != nullptr
-            && layoutSymbolKey(
-                candidate->m_recordName)
-                == "ACDBASSOC2DCONSTRAINTGROUP";
+    const auto isConstraintGroup = [](const DRW_AssociativeObject* candidate) {
+        return hasAssociativeType(candidate, "ACDBASSOC2DCONSTRAINTGROUP");
     };
-    const auto countOwnedAction = [](
-            const DRW_AssociativeObject& network,
-            std::uint32_t actionHandle) {
-        return std::count_if(
-            network.m_actions.begin(),
-            network.m_actions.end(),
-            [actionHandle](
-                    const DRW_AssociativeHandleRef& ref) {
-                return ref.m_handle == actionHandle
-                    && ref.m_isOwned;
-            });
-    };
-    const DRW_AssociativeObject* ownerAction =
-        owner == associativeRecords.end()
-            ? nullptr : owner->second;
-    const DRW_AssociativeObject* targetVariable =
-        target == associativeRecords.end()
-            ? nullptr : target->second;
-    const bool ownerIsVariable =
-        isVariable(ownerAction);
-    const bool ownerIsGroup =
-        isConstraintGroup(ownerAction);
-    const std::uint32_t ownerNetworkHandle =
-        ownerIsVariable || ownerIsGroup
-            ? ownerAction->m_owningNetworkHandle : 0u;
-    const auto network = ownerNetworkHandle != 0u
-        && ownerNetworkHandle != DRW::NoHandle
-        ? associativeRecords.find(
-            ownerNetworkHandle)
-        : associativeRecords.end();
-    const DRW_AssociativeObject* owningNetwork =
-        network == associativeRecords.end()
-            ? nullptr : network->second;
-    const std::size_t targetBacklinks =
-        isVariable(targetVariable)
-            ? static_cast<std::size_t>(std::count(
-                targetVariable->reactorHandles.begin(),
-                targetVariable->reactorHandles.end(),
-                object.handle))
-            : 0u;
-    const auto validActionOwner = [&] (
-            const DRW_AssociativeObject* candidate,
-            std::uint32_t dependencyHandle) {
-        if (candidate == nullptr
-            || candidate->parentHandle
-                != ownerNetworkHandle
-            || ownerNetworkHandle == 0u
-            || ownerNetworkHandle == DRW::NoHandle)
+    const bool ownerIsVariable = isVariable(ownerAction);
+    const bool ownerIsGroup = isConstraintGroup(ownerAction);
+    const std::uint32_t ownerNetworkHandle = ownerIsVariable || ownerIsGroup
+        ? ownerAction->m_owningNetworkHandle : 0u;
+    const auto* owningNetwork = ownerNetworkHandle != 0u && ownerNetworkHandle != DRW::NoHandle
+        ? associativeRecord(associativeRecords, ownerNetworkHandle) : nullptr;
+    const std::size_t targetBacklinks = isVariable(targetVariable)
+        ? static_cast<std::size_t>(std::count(targetVariable->reactorHandles.begin(),
+              targetVariable->reactorHandles.end(), object.handle)) : 0u;
+    const auto validActionOwner = [&](const DRW_AssociativeObject* candidate,
+                                      std::uint32_t dependencyHandle) {
+        if (candidate == nullptr || candidate->parentHandle != ownerNetworkHandle
+            || ownerNetworkHandle == 0u || ownerNetworkHandle == DRW::NoHandle
+            || candidate->m_owningNetworkHandle != ownerNetworkHandle)
             return false;
-        if (isConstraintGroup(candidate)) {
-            return candidate->m_owningNetworkHandle
-                    == ownerNetworkHandle
-                && candidate->m_constraintActionsParsed
-                && std::count(
-                    candidate->m_constraintActions.begin(),
-                    candidate->m_constraintActions.end(),
-                    dependencyHandle) == 1;
-        }
+        if (isConstraintGroup(candidate))
+            return candidate->m_constraintActionsParsed
+                && constraintActionCount(candidate, dependencyHandle) == 1u;
         return isVariable(candidate)
-            && candidate->m_owningNetworkHandle
-                == ownerNetworkHandle
-            && (data->sourceFormat
-                    == dx_source_format::DXF
-                ? candidate->m_actionPrefixParsed
-                    && candidate->m_associativeVariableFieldsParsed
-                : variableOwnsDependency(
-                    *candidate, dependencyHandle));
+            && (dxf ? candidate->m_actionPrefixParsed && candidate->m_associativeVariableFieldsParsed
+                    : variableOwnsDependency(*candidate, dependencyHandle));
     };
-    const auto validDependencyPeer =
-        [&](std::uint32_t peerHandle,
-            bool peerNode) {
+    const auto validDependencyPeer = [&](std::uint32_t peerHandle, bool peerNode) {
         if (peerHandle == 0u)
             return true;
-        const auto peerIt = associativeRecords.find(
-            peerHandle);
-        if (peerIt == associativeRecords.end()
-            || peerHandle == object.handle)
+        const auto* peer = associativeRecord(associativeRecords, peerHandle);
+        if (peerHandle == object.handle || !hasAssociativeType(peer, "ACDBASSOCVALUEDEPENDENCY")
+            || !peer->m_dependencyFieldsParsed || (!dxf && !peer->m_dependencyWireComplete)
+            || !completeValueDependency(*peer) || !simpleDependencyBody(*peer)
+            || peer->m_dependencyHandle != object.m_dependencyHandle)
             return false;
-        const DRW_AssociativeObject& peer =
-            *peerIt->second;
-        if (layoutSymbolKey(peer.m_recordName)
-                != "ACDBASSOCVALUEDEPENDENCY"
-            || !peer.m_dependencyFieldsParsed
-            || (data->sourceFormat
-                    != dx_source_format::DXF
-                && !peer.m_dependencyWireComplete)
-            || !completeValueDependency(peer)
-            || peer.m_classVersion != 1u
-            || peer.m_dependencyHandle
-                != object.m_dependencyHandle
-            || peer.m_dependencyBodyHandle != 0u
-            || peer.m_dependencyNamePresent
-            || !peer.m_dependencyName.empty())
+        const auto* peerOwner = associativeRecord(associativeRecords,
+            static_cast<std::uint32_t>(peer->parentHandle));
+        if (!validActionOwner(peerOwner, peer->handle)
+            || !hasAssociativeType(owningNetwork, "ACDBASSOCNETWORK")
+            || countOwnedAction(*owningNetwork, peerOwner->handle) != 1u)
             return false;
-        const auto peerOwner =
-            associativeRecords.find(
-                static_cast<std::uint32_t>(
-                    peer.parentHandle));
-        const DRW_AssociativeObject* peerOwnerAction =
-            peerOwner == associativeRecords.end()
-                ? nullptr : peerOwner->second;
-        if (!validActionOwner(peerOwnerAction,
-                              peer.handle))
-            return false;
-        const auto peerNetwork =
-            associativeRecords.find(
-                peerOwnerAction->m_owningNetworkHandle);
-        if (peerOwnerAction->m_owningNetworkHandle
-                != ownerNetworkHandle
-            || peerNetwork == associativeRecords.end()
-            || layoutSymbolKey(peerNetwork->second
-                    ->m_recordName)
-                != "ACDBASSOCNETWORK"
-            || countOwnedAction(*peerNetwork->second,
-                    peerOwnerAction->handle) != 1)
-            return false;
-        return peerNode
-            ? peer.m_dependencyNodeHandle
-                == object.handle
-            : peer.m_readDependencyHandle
-                == object.handle;
+        return peerNode ? peer->m_dependencyNodeHandle == object.handle
+                        : peer->m_readDependencyHandle == object.handle;
     };
-    const bool validPeerLinks =
-        validDependencyPeer(
-            object.m_readDependencyHandle, true)
-        && validDependencyPeer(
-            object.m_dependencyNodeHandle, false);
-    const bool completeDependencyPrefix =
-        data->sourceFormat == dx_source_format::DXF
-        ? object.m_dependencyFieldsParsed
-        : completePrefix(
-            DRW_AssociativePrefixStatus::Kind::AcDbAssocDependency,
-            1u, 4u, 0u, 0);
-    if (!object.m_dependencyFieldsParsed
-        || (data->sourceFormat
-                != dx_source_format::DXF
-            && !object.m_dependencyWireComplete)
-        || object.m_classVersion != 1u
-        || object.m_dependencyOrder != 0
-        || object.m_dependencyHandle == 0u
-        || object.m_dependencyHandle == DRW::NoHandle
-        || object.m_dependencyBodyHandle != 0u
-        || object.m_dependencyNamePresent
-        || !object.m_dependencyName.empty()
-        || !completeValueDependency(object)
-        || !completeDependencyPrefix
-        || (!ownerIsVariable && !ownerIsGroup)
-        || !validActionOwner(ownerAction,
-                             object.handle)
-        || (ownerIsVariable
-            && ownerAction->m_maxDependencyIndex <= 0)
-        || !isVariable(targetVariable)
-        || !targetVariable->m_associativeVariableFieldsParsed
-        || (data->sourceFormat
-                != dx_source_format::DXF
-            && !targetVariable->m_associativeVariableWireComplete)
-        || owningNetwork == nullptr
-        || layoutSymbolKey(owningNetwork->m_recordName)
-            != "ACDBASSOCNETWORK"
+    const bool validPeerLinks = validDependencyPeer(object.m_readDependencyHandle, true)
+        && validDependencyPeer(object.m_dependencyNodeHandle, false);
+    const bool completeDependencyPrefix = dxf ? object.m_dependencyFieldsParsed
+        : completePrefix(DRW_AssociativePrefixStatus::Kind::AcDbAssocDependency, 1u, 4u, 0u, 0);
+    if (!object.m_dependencyFieldsParsed || (!dxf && !object.m_dependencyWireComplete)
+        || !simpleDependencyBody(object) || object.m_dependencyOrder != 0
+        || object.m_dependencyHandle == 0u || object.m_dependencyHandle == DRW::NoHandle
+        || !completeValueDependency(object) || !completeDependencyPrefix
+        || (!ownerIsVariable && !ownerIsGroup) || !validActionOwner(ownerAction, object.handle)
+        || (ownerIsVariable && ownerAction->m_maxDependencyIndex <= 0)
+        || !isVariable(targetVariable) || !targetVariable->m_associativeVariableFieldsParsed
+        || (!dxf && !targetVariable->m_associativeVariableWireComplete)
+        || !hasAssociativeType(owningNetwork, "ACDBASSOCNETWORK")
         || !owningNetwork->m_networkFieldsParsed
-        || ownerAction->m_owningNetworkHandle
-            != owningNetwork->handle
-        || targetVariable->m_owningNetworkHandle
-            != owningNetwork->handle
-        || ownerAction->parentHandle
-            != owningNetwork->handle
-        || targetVariable->parentHandle
-            != owningNetwork->handle
-        || countOwnedAction(*owningNetwork,
-                ownerAction->handle) != 1
-        || countOwnedAction(*owningNetwork,
-                targetVariable->handle) != 1
-        || targetBacklinks != 1u
-        || !validPeerLinks)
+        || ownerAction->m_owningNetworkHandle != owningNetwork->handle
+        || targetVariable->m_owningNetworkHandle != owningNetwork->handle
+        || ownerAction->parentHandle != owningNetwork->handle
+        || targetVariable->parentHandle != owningNetwork->handle
+        || countOwnedAction(*owningNetwork, ownerAction->handle) != 1u
+        || countOwnedAction(*owningNetwork, targetVariable->handle) != 1u
+        || targetBacklinks != 1u || !validPeerLinks)
         return reject(
             ExtensionGraphFailure::InvalidGraph,
             "ACDBASSOCVALUEDEPENDENCY profile mismatch: handle="
             + std::to_string(object.handle)
-            + " dependencyParsed="
-            + std::to_string(object.m_dependencyFieldsParsed)
-            + " dependencyWire="
-            + std::to_string(object.m_dependencyWireComplete)
-            + " actionPrefix="
-            + std::to_string(object.m_actionPrefixParsed)
-            + " dependencyClass="
-            + std::to_string(object.m_classVersion)
-            + " order="
-            + std::to_string(object.m_dependencyOrder)
-            + " target="
-            + std::to_string(object.m_dependencyHandle)
-            + " valueParsed="
-            + std::to_string(object.m_valueDependencyFieldsParsed)
-            + " ownerVariable="
-            + std::to_string(ownerIsVariable)
-            + " ownerGroup="
-            + std::to_string(ownerIsGroup)
-            + " ownerValid="
-            + std::to_string(validActionOwner(
+            + " dependencyParsed=" + std::to_string(object.m_dependencyFieldsParsed)
+            + " dependencyWire=" + std::to_string(object.m_dependencyWireComplete)
+            + " actionPrefix=" + std::to_string(object.m_actionPrefixParsed)
+            + " dependencyClass=" + std::to_string(object.m_classVersion)
+            + " order=" + std::to_string(object.m_dependencyOrder)
+            + " target=" + std::to_string(object.m_dependencyHandle)
+            + " valueParsed=" + std::to_string(object.m_valueDependencyFieldsParsed)
+            + " ownerVariable=" + std::to_string(ownerIsVariable)
+            + " ownerGroup=" + std::to_string(ownerIsGroup)
+            + " ownerValid=" + std::to_string(validActionOwner(
                 ownerAction, object.handle))
-            + " targetVariable="
-            + std::to_string(isVariable(targetVariable))
-            + " targetParsed="
-            + std::to_string(targetVariable != nullptr
+            + " targetVariable=" + std::to_string(isVariable(targetVariable))
+            + " targetParsed=" + std::to_string(targetVariable != nullptr
                 && targetVariable->m_associativeVariableFieldsParsed)
-            + " network="
-            + std::to_string(ownerNetworkHandle)
-            + " networkParsed="
-            + std::to_string(owningNetwork != nullptr
+            + " network=" + std::to_string(ownerNetworkHandle)
+            + " networkParsed=" + std::to_string(owningNetwork != nullptr
                 && owningNetwork->m_networkFieldsParsed)
-            + " ownerMember="
-            + std::to_string(owningNetwork != nullptr
+            + " ownerMember=" + std::to_string(owningNetwork != nullptr
                 && ownerAction != nullptr
                 ? countOwnedAction(*owningNetwork,
                     ownerAction->handle) : 0)
-            + " targetMember="
-            + std::to_string(owningNetwork != nullptr
+            + " targetMember=" + std::to_string(owningNetwork != nullptr
                 && targetVariable != nullptr
                 ? countOwnedAction(*owningNetwork,
                     targetVariable->handle) : 0)
-            + " backlinks="
-            + std::to_string(targetBacklinks)
-            + " peers="
-            + std::to_string(validPeerLinks));
+            + " backlinks=" + std::to_string(targetBacklinks)
+            + " peers=" + std::to_string(validPeerLinks));
     return true;
 }
 
