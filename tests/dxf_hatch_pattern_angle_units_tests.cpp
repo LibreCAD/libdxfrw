@@ -19,7 +19,7 @@ namespace {
 constexpr double kDegreesToRadians = 3.14159265358979323846 / 180.0;
 
 struct HatchWriter final : LC3CompatCheck {
-    HatchWriter(dxfRW& codec, bool mpolygon) : codec(codec), mpolygon(mpolygon) {
+    HatchWriter(dxfRW& codec, bool mpolygon, bool gradient = false) : codec(codec), mpolygon(mpolygon) {
         DRW_Hatch& hatch = mpolygon ? static_cast<DRW_Hatch&>(polygon) : plain;
         hatch.name = "ANSI31";
         hatch.solid = 0;
@@ -30,6 +30,15 @@ struct HatchWriter final : LC3CompatCheck {
         if (mpolygon) {
             polygon.dxfVersion = 1;
             polygon.solid = 0;
+        }
+        if (gradient) {
+            hatch.isGradient = 1;
+            hatch.gradName = "LINEAR";
+            hatch.gradAngle = 0.5;
+            hatch.gradColors.emplace_back(0.0, 0x123456, 0, 0xC2u, "red", "book");
+            hatch.gradColors.emplace_back(1.0, -1, 7, 0xC3u);
+            hatch.seedPoints.push_back({2.0, 3.0, 0.0});
+            hatch.seedPoints.push_back({4.0, 5.0, 0.0});
         }
     }
 
@@ -55,11 +64,17 @@ struct HatchReader final : LC3CompatCheck {
         angle = hatch->angle;
         if (!hatch->patternLines.empty())
             lineAngle = hatch->patternLines.front().angle;
+        gradient = hatch->isGradient;
+        colors = hatch->gradColors;
+        seeds = hatch->seedPoints;
     }
 
     int count{0};
     double angle{0.0};
     double lineAngle{0.0};
+    int gradient{0};
+    std::vector<DRW_Hatch::GradientStop> colors;
+    std::vector<DRW_Coord> seeds;
 };
 
 bool rawDxfAngles(const std::filesystem::path& path, bool binary,
@@ -127,6 +142,23 @@ int main() {
                 std::cerr << "DXF HATCH radian API readback mismatch\n";
                 return 3;
             }
+            dxfRW gradientWriter(path.string().c_str());
+            HatchWriter gradientSource(gradientWriter, mpolygon, true);
+            if (!gradientWriter.write(&gradientSource, DRW::AC1027, binary)
+                || !gradientSource.accepted)
+                return 4;
+            dxfRW gradientReader(path.string().c_str());
+            HatchReader gradientResult;
+            if (!gradientReader.read(&gradientResult, false)
+                || gradientResult.count != 1 || gradientResult.gradient != 1
+                || gradientResult.colors.size() != 2 || gradientResult.seeds.size() != 2
+                || gradientResult.colors[0].rgb != 0x123456
+                || gradientResult.colors[0].colorName != "red"
+                || gradientResult.colors[0].colorBookName != "book"
+                || gradientResult.colors[1].aciColor != 7
+                || gradientResult.seeds[0].x != 2.0 || gradientResult.seeds[0].y != 3.0
+                || gradientResult.seeds[1].x != 4.0 || gradientResult.seeds[1].y != 5.0)
+                return 5;
         }
     }
     std::cout << "DXF HATCH/MPOLYGON degree wire and radian API PASS\n";

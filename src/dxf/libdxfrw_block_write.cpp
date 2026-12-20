@@ -1495,6 +1495,219 @@ void writeHatchBoundaryEdges(dxfWriter* writer, const DRW_HatchLoop& loop,
 }
 }
 
+namespace {
+// A closed LINE/ARC edge loop can be represented by polyline bulges,
+// the MPOLYGON path form used by LibreCAD and ezdxf. Keep every other
+// edge profile on the existing writer path rather than approximate it.
+struct PolygonSegment {
+    double startX, startY, endX, endY, bulge;
+};
+
+bool polygonSegmentFor(const DRW_Entity* edge, PolygonSegment& segment) {
+    if (edge == nullptr)
+        return false;
+    if (edge->eType == DRW::LINE) {
+        const auto* line = dynamic_cast<const DRW_Line*>(edge);
+        if (line == nullptr)
+            return false;
+        segment = {line->basePoint.x, line->basePoint.y,
+                   line->secPoint.x, line->secPoint.y, 0.0};
+    } else if (edge->eType == DRW::ARC) {
+        const auto* arc = dynamic_cast<const DRW_Arc*>(edge);
+        if (arc == nullptr || (arc->isccw != 0 && arc->isccw != 1)
+            || !std::isfinite(arc->radious) || arc->radious <= 0.0
+            || !std::isfinite(arc->staangle)
+            || !std::isfinite(arc->endangle))
+            return false;
+        constexpr double fullTurn = 2.0 * M_PI;
+        const double start = arc->isccw ? arc->staangle : -arc->staangle;
+        const double end = arc->isccw ? arc->endangle : -arc->endangle;
+        const double delta = arc->isccw ? end - start : start - end;
+        if (!std::isfinite(delta) || std::abs(delta) >= fullTurn)
+            return false;
+        double sweep = std::fmod(delta, fullTurn);
+        if (sweep < 0.0)
+            sweep += fullTurn;
+        if (sweep == 0.0)
+            return false;
+        const double startX = arc->radious * std::cos(start);
+        const double startY = arc->radious * std::sin(start);
+        const double endX = arc->radious * std::cos(end);
+        const double endY = arc->radious * std::sin(end);
+        segment = {arc->basePoint.x + startX,
+                   arc->basePoint.y + startY,
+                   arc->basePoint.x + endX,
+                   arc->basePoint.y + endY,
+                   (arc->isccw ? 1.0 : -1.0) * std::tan(sweep / 4.0)};
+        // A bulge carries radius through its endpoints. When a small
+        // arc is far from the origin, adding the center can round
+        // those endpoints enough to change or collapse the circle.
+        // Retain the original edge unless its offsets and chord
+        // survive to a small fraction of the arc's own scale.
+        const double tolerance = 1e-10 * arc->radious;
+        const double chord = std::hypot(segment.endX - segment.startX,
+                                        segment.endY - segment.startY);
+        const double expectedChord = arc->radious * (2.0 * std::sin(sweep / 2.0));
+        if (!std::isfinite(chord) || !std::isfinite(expectedChord)
+            || chord <= 0.0 || expectedChord <= 0.0
+            || std::abs((segment.startX - arc->basePoint.x) - startX) > tolerance
+            || std::abs((segment.startY - arc->basePoint.y) - startY) > tolerance
+            || std::abs((segment.endX - arc->basePoint.x) - endX) > tolerance
+            || std::abs((segment.endY - arc->basePoint.y) - endY) > tolerance
+            || std::abs(chord - expectedChord) > 1e-10 * expectedChord)
+            return false;
+    } else {
+        return false;
+    }
+    return std::isfinite(segment.startX) && std::isfinite(segment.startY)
+        && std::isfinite(segment.endX) && std::isfinite(segment.endY)
+        && std::isfinite(segment.bulge);
+}
+bool canProjectPolygonPolyline(const DRW_HatchLoop& loop) {
+    if ((loop.type & 2) != 0 || loop.objlist.size() < 2)
+        return false;
+    const auto connected = [](const PolygonSegment& left,
+                              const PolygonSegment& right) {
+        const double scale = std::max({1.0, std::abs(left.endX),
+            std::abs(left.endY), std::abs(right.startX),
+            std::abs(right.startY)});
+        const double leftLength = std::hypot(left.endX - left.startX,
+                                             left.endY - left.startY);
+        const double rightLength = std::hypot(right.endX - right.startX,
+                                              right.endY - right.startY);
+        if (!std::isfinite(leftLength) || !std::isfinite(rightLength)
+            || leftLength <= 0.0 || rightLength <= 0.0)
+            return false;
+        const double tolerance = std::min(
+            64.0 * std::numeric_limits<double>::epsilon() * scale,
+            1e-10 * std::min(leftLength, rightLength));
+        return std::hypot(left.endX - right.startX,
+                          left.endY - right.startY) <= tolerance;
+    };
+    PolygonSegment first{}, previous{};
+    for (std::size_t i = 0; i < loop.objlist.size(); ++i) {
+        PolygonSegment current{};
+        if (!polygonSegmentFor(loop.objlist[i].get(), current))
+            return false;
+        if (i == 0) {
+            first = current;
+        } else if (!connected(previous, current))
+            return false;
+        previous = current;
+    }
+    return connected(previous, first);
+}
+bool polygonFullCircleFor(const DRW_HatchLoop& loop, PolygonSegment& circle) {
+    if ((loop.type & 2) != 0 || loop.objlist.size() != 1
+        || !loop.objlist[0] || loop.objlist[0]->eType != DRW::ARC)
+        return false;
+    const auto* arc = dynamic_cast<const DRW_Arc*>(loop.objlist[0].get());
+    if (arc == nullptr || (arc->isccw != 0 && arc->isccw != 1)
+        || !std::isfinite(arc->radious) || arc->radious <= 0.0
+        || !std::isfinite(arc->staangle) || !std::isfinite(arc->endangle))
+        return false;
+    constexpr double fullTurn = 2.0 * M_PI;
+    const double span = std::abs(arc->endangle - arc->staangle);
+    if (!std::isfinite(span)
+        || std::abs(span - fullTurn)
+            > 8.0 * std::numeric_limits<double>::epsilon() * fullTurn)
+        return false;
+    const double angle = arc->isccw ? arc->staangle : -arc->staangle;
+    const double dx = arc->radious * std::cos(angle);
+    const double dy = arc->radious * std::sin(angle);
+    circle = {arc->basePoint.x + dx, arc->basePoint.y + dy,
+              arc->basePoint.x - dx, arc->basePoint.y - dy,
+              arc->isccw ? 1.0 : -1.0};
+    const double tolerance = 1e-10 * arc->radious;
+    const double chord = std::hypot(circle.endX - circle.startX,
+                                    circle.endY - circle.startY);
+    const double diameter = 2.0 * arc->radious;
+    return std::isfinite(circle.startX) && std::isfinite(circle.startY)
+        && std::isfinite(circle.endX) && std::isfinite(circle.endY)
+        && std::isfinite(chord) && std::isfinite(diameter)
+        && chord > 0.0 && diameter > 0.0
+        && std::abs((circle.startX - arc->basePoint.x) - dx) <= tolerance
+        && std::abs((circle.startY - arc->basePoint.y) - dy) <= tolerance
+        && std::abs((circle.endX - arc->basePoint.x) + dx) <= tolerance
+        && std::abs((circle.endY - arc->basePoint.y) + dy) <= tolerance
+        && std::abs(chord - diameter) <= 1e-10 * diameter;
+}
+}
+
+namespace {
+void writeHatchPolylineBoundary(dxfWriter* writer, const DRW_HatchLoop& loop,
+                                bool polygon) {
+    const auto* polyline = loop.objlist.empty() ? nullptr
+        : dynamic_cast<const DRW_LWPolyline*>(loop.objlist.front().get());
+    const bool hasBulge = polyline && std::any_of(
+        polyline->vertlist.begin(), polyline->vertlist.end(),
+        [](const std::shared_ptr<DRW_Vertex2D>& vertex) {
+            return vertex && vertex->bulge != 0.0;
+        });
+    const int closed = polyline ? (polyline->flags & 1) : 0;
+    if (polygon) {
+        writer->writeInt16(73, closed);
+        writer->writeInt16(72, hasBulge ? 1 : 0);
+    } else {
+        writer->writeInt16(72, hasBulge ? 1 : 0);
+        writer->writeInt16(73, closed);
+    }
+    writer->writeInt32(93, polyline ? static_cast<int>(polyline->vertlist.size()) : 0);
+    if (!polyline)
+        return;
+    for (const auto& vertex : polyline->vertlist) {
+        writer->writeDouble(10, vertex->x);
+        writer->writeDouble(20, vertex->y);
+        if (hasBulge)
+            writer->writeDouble(42, vertex->bulge);
+    }
+}
+void writeHatchGradient(dxfWriter* writer, const DRW_Hatch& hatch) {
+    if (hasHatchGradientDxfPayload(hatch)) {
+        writer->writeInt32(450, hatch.isGradient);
+        writer->writeInt32(451, hatch.gradReserved);
+        writer->writeDouble(460, hatch.gradAngle);
+        writer->writeDouble(461, hatch.gradShift);
+        writer->writeInt32(452, hatch.singleColor);
+        writer->writeDouble(462, hatch.gradTint);
+        writer->writeInt32(453, static_cast<int>(hatch.gradColors.size()));
+        for (const DRW_Hatch::GradientStop &stop : hatch.gradColors) {
+            writer->writeDouble(463, stop.value);
+            if (stop.aciColor != 0 || stop.colorMethod == 0xC1u)
+                writer->writeInt16(63, stop.aciColor);
+            if (stop.rgb >= 0)
+                writer->writeInt32(421, stop.rgb);
+            if (!stop.colorName.empty())
+                writer->writeUtf8String(432, stop.colorName);
+            if (!stop.colorBookName.empty())
+                writer->writeUtf8String(433, stop.colorBookName);
+        }
+        writer->writeUtf8String(470, hatch.gradName);
+    }
+}
+void writeHatchPatternLines(dxfWriter* writer, const DRW_Hatch& hatch) {
+    const int nDefLines = static_cast<int>(hatch.patternLines.size());
+    writer->writeInt16(78, nDefLines);
+    for (const DRW_Hatch::PatternLine &pl : hatch.patternLines) {
+        writer->writeDouble(53, pl.angle * ARAD);
+        writer->writeDouble(43, pl.baseX);
+        writer->writeDouble(44, pl.baseY);
+        writer->writeDouble(45, pl.offsetX);
+        writer->writeDouble(46, pl.offsetY);
+        writer->writeInt16(79, static_cast<int>(pl.dashList.size()));
+        for (double d : pl.dashList)
+            writer->writeDouble(49, d);
+    }
+}
+void writeHatchSeeds(dxfWriter* writer, const DRW_Hatch& hatch) {
+    writer->writeInt32(98, static_cast<int>(hatch.seedPoints.size()));
+    for (const DRW_Coord& point : hatch.seedPoints) {
+        writer->writeDouble(10, point.x);
+        writer->writeDouble(20, point.y);
+    }
+}
+}
+
 bool dxfRW::writeHatch(DRW_Hatch *ent){
     if (ent != nullptr && typeid(*ent) == typeid(DRW_MPolygon))
         return ent->eType == DRW::MPOLYGON
@@ -1556,24 +1769,7 @@ bool dxfRW::writeHatch(DRW_Hatch *ent){
             DRW_HatchLoop *loop = ent->looplist.at(i).get();
             writer->writeInt32(92, loop->type);
             if ((loop->type & 2) == 2) {
-                // Polyline boundary path
-                DRW_LWPolyline *pl = nullptr;
-                if (!loop->objlist.empty())
-                    pl = dynamic_cast<DRW_LWPolyline*>(loop->objlist.at(0).get());
-                const bool hasBulge = pl && std::any_of(
-                    pl->vertlist.begin(), pl->vertlist.end(),
-                    [](const std::shared_ptr<DRW_Vertex2D>& v){ return v && v->bulge != 0.0; });
-                writer->writeInt16(72, hasBulge ? 1 : 0);
-                writer->writeInt16(73, pl ? (pl->flags & 1) : 0); // is-closed
-                const int nv = pl ? static_cast<int>(pl->vertlist.size()) : 0;
-                writer->writeInt32(93, nv);
-                for (int v = 0; v < nv; ++v) {
-                    const auto &vtx = pl->vertlist.at(v);
-                    writer->writeDouble(10, vtx->x);
-                    writer->writeDouble(20, vtx->y);
-                    if (hasBulge)
-                        writer->writeDouble(42, vtx->bulge);
-                }
+                writeHatchPolylineBoundary(writer.get(), *loop, false);
                 if (!writeBoundaryHandles(*loop))
                     return false;
             } else {
@@ -1592,18 +1788,7 @@ bool dxfRW::writeHatch(DRW_Hatch *ent){
             writer->writeInt16(77, ent->doubleflag);
         }
         // code 78 (def-line count) is written for both solid and pattern fills
-        const int nDefLines = static_cast<int>(ent->patternLines.size());
-        writer->writeInt16(78, nDefLines);
-        for (const DRW_Hatch::PatternLine &pl : ent->patternLines) {
-            writer->writeDouble(53, pl.angle * ARAD);
-            writer->writeDouble(43, pl.baseX);
-            writer->writeDouble(44, pl.baseY);
-            writer->writeDouble(45, pl.offsetX);
-            writer->writeDouble(46, pl.offsetY);
-            writer->writeInt16(79, static_cast<int>(pl.dashList.size()));
-            for (double d : pl.dashList)
-                writer->writeDouble(49, d);
-        }
+        writeHatchPatternLines(writer.get(), *ent);
         const bool hasDerivedBoundary = std::any_of(
             ent->looplist.begin(), ent->looplist.end(),
             [](const std::shared_ptr<DRW_HatchLoop>& loop) {
@@ -1612,34 +1797,9 @@ bool dxfRW::writeHatch(DRW_Hatch *ent){
         if (ent->pixelSize != 0.0 || hasDerivedBoundary)
             writer->writeDouble(47, ent->pixelSize);
         // Seed points (group 98 = count, then 10/20 pairs).
-        const int seedCount = static_cast<int>(ent->seedPoints.size());
-        writer->writeInt32(98, seedCount);
-        for (const DRW_Coord &pt : ent->seedPoints) {
-            writer->writeDouble(10, pt.x);
-            writer->writeDouble(20, pt.y);
-        }
+        writeHatchSeeds(writer.get(), *ent);
         // Gradient block (R2004+ DXF; codes 450-470 + 463/421/63 per stop).
-        if (hasHatchGradientDxfPayload(*ent)) {
-            writer->writeInt32(450, ent->isGradient);
-            writer->writeInt32(451, ent->gradReserved);
-            writer->writeDouble(460, ent->gradAngle);
-            writer->writeDouble(461, ent->gradShift);
-            writer->writeInt32(452, ent->singleColor);
-            writer->writeDouble(462, ent->gradTint);
-            writer->writeInt32(453, static_cast<int>(ent->gradColors.size()));
-            for (const DRW_Hatch::GradientStop &stop : ent->gradColors) {
-                writer->writeDouble(463, stop.value);
-                if (stop.aciColor != 0 || stop.colorMethod == 0xC1u)
-                    writer->writeInt16(63, stop.aciColor);
-                if (stop.rgb >= 0)
-                    writer->writeInt32(421, stop.rgb);
-                if (!stop.colorName.empty())
-                    writer->writeUtf8String(432, stop.colorName);
-                if (!stop.colorBookName.empty())
-                    writer->writeUtf8String(433, stop.colorBookName);
-            }
-            writer->writeUtf8String(470, ent->gradName);
-        }
+        writeHatchGradient(writer.get(), *ent);
         if (!ent->extData.empty() && !writeExtData(ent->extData))
             return false;
     } else {
@@ -1685,141 +1845,6 @@ bool dxfRW::writeMPolygon(DRW_MPolygon *ent){
             }
             return true;
         };
-        // A closed LINE/ARC edge loop can be represented by polyline bulges,
-        // the MPOLYGON path form used by LibreCAD and ezdxf. Keep every other
-        // edge profile on the existing writer path rather than approximate it.
-        struct PolygonSegment {
-            double startX, startY, endX, endY, bulge;
-        };
-        const auto segmentFor = [](const DRW_Entity* edge, PolygonSegment& segment) {
-            if (edge == nullptr)
-                return false;
-            if (edge->eType == DRW::LINE) {
-                const auto* line = dynamic_cast<const DRW_Line*>(edge);
-                if (line == nullptr)
-                    return false;
-                segment = {line->basePoint.x, line->basePoint.y,
-                           line->secPoint.x, line->secPoint.y, 0.0};
-            } else if (edge->eType == DRW::ARC) {
-                const auto* arc = dynamic_cast<const DRW_Arc*>(edge);
-                if (arc == nullptr || (arc->isccw != 0 && arc->isccw != 1)
-                    || !std::isfinite(arc->radious) || arc->radious <= 0.0
-                    || !std::isfinite(arc->staangle)
-                    || !std::isfinite(arc->endangle))
-                    return false;
-                constexpr double fullTurn = 2.0 * M_PI;
-                const double start = arc->isccw ? arc->staangle : -arc->staangle;
-                const double end = arc->isccw ? arc->endangle : -arc->endangle;
-                const double delta = arc->isccw ? end - start : start - end;
-                if (!std::isfinite(delta) || std::abs(delta) >= fullTurn)
-                    return false;
-                double sweep = std::fmod(delta, fullTurn);
-                if (sweep < 0.0)
-                    sweep += fullTurn;
-                if (sweep == 0.0)
-                    return false;
-                const double startX = arc->radious * std::cos(start);
-                const double startY = arc->radious * std::sin(start);
-                const double endX = arc->radious * std::cos(end);
-                const double endY = arc->radious * std::sin(end);
-                segment = {arc->basePoint.x + startX,
-                           arc->basePoint.y + startY,
-                           arc->basePoint.x + endX,
-                           arc->basePoint.y + endY,
-                           (arc->isccw ? 1.0 : -1.0) * std::tan(sweep / 4.0)};
-                // A bulge carries radius through its endpoints. When a small
-                // arc is far from the origin, adding the center can round
-                // those endpoints enough to change or collapse the circle.
-                // Retain the original edge unless its offsets and chord
-                // survive to a small fraction of the arc's own scale.
-                const double tolerance = 1e-10 * arc->radious;
-                const double chord = std::hypot(segment.endX - segment.startX,
-                                                segment.endY - segment.startY);
-                const double expectedChord = arc->radious * (2.0 * std::sin(sweep / 2.0));
-                if (!std::isfinite(chord) || !std::isfinite(expectedChord)
-                    || chord <= 0.0 || expectedChord <= 0.0
-                    || std::abs((segment.startX - arc->basePoint.x) - startX) > tolerance
-                    || std::abs((segment.startY - arc->basePoint.y) - startY) > tolerance
-                    || std::abs((segment.endX - arc->basePoint.x) - endX) > tolerance
-                    || std::abs((segment.endY - arc->basePoint.y) - endY) > tolerance
-                    || std::abs(chord - expectedChord) > 1e-10 * expectedChord)
-                    return false;
-            } else {
-                return false;
-            }
-            return std::isfinite(segment.startX) && std::isfinite(segment.startY)
-                && std::isfinite(segment.endX) && std::isfinite(segment.endY)
-                && std::isfinite(segment.bulge);
-        };
-        const auto canProjectPolyline = [&segmentFor](const DRW_HatchLoop& loop) {
-            if ((loop.type & 2) != 0 || loop.objlist.size() < 2)
-                return false;
-            const auto connected = [](const PolygonSegment& left,
-                                      const PolygonSegment& right) {
-                const double scale = std::max({1.0, std::abs(left.endX),
-                    std::abs(left.endY), std::abs(right.startX),
-                    std::abs(right.startY)});
-                const double leftLength = std::hypot(left.endX - left.startX,
-                                                     left.endY - left.startY);
-                const double rightLength = std::hypot(right.endX - right.startX,
-                                                      right.endY - right.startY);
-                if (!std::isfinite(leftLength) || !std::isfinite(rightLength)
-                    || leftLength <= 0.0 || rightLength <= 0.0)
-                    return false;
-                const double tolerance = std::min(
-                    64.0 * std::numeric_limits<double>::epsilon() * scale,
-                    1e-10 * std::min(leftLength, rightLength));
-                return std::hypot(left.endX - right.startX,
-                                  left.endY - right.startY) <= tolerance;
-            };
-            PolygonSegment first{}, previous{};
-            for (std::size_t i = 0; i < loop.objlist.size(); ++i) {
-                PolygonSegment current{};
-                if (!segmentFor(loop.objlist[i].get(), current))
-                    return false;
-                if (i == 0) {
-                    first = current;
-                } else if (!connected(previous, current))
-                    return false;
-                previous = current;
-            }
-            return connected(previous, first);
-        };
-        const auto fullCircleFor = [](const DRW_HatchLoop& loop, PolygonSegment& circle) {
-            if ((loop.type & 2) != 0 || loop.objlist.size() != 1
-                || !loop.objlist[0] || loop.objlist[0]->eType != DRW::ARC)
-                return false;
-            const auto* arc = dynamic_cast<const DRW_Arc*>(loop.objlist[0].get());
-            if (arc == nullptr || (arc->isccw != 0 && arc->isccw != 1)
-                || !std::isfinite(arc->radious) || arc->radious <= 0.0
-                || !std::isfinite(arc->staangle) || !std::isfinite(arc->endangle))
-                return false;
-            constexpr double fullTurn = 2.0 * M_PI;
-            const double span = std::abs(arc->endangle - arc->staangle);
-            if (!std::isfinite(span)
-                || std::abs(span - fullTurn)
-                    > 8.0 * std::numeric_limits<double>::epsilon() * fullTurn)
-                return false;
-            const double angle = arc->isccw ? arc->staangle : -arc->staangle;
-            const double dx = arc->radious * std::cos(angle);
-            const double dy = arc->radious * std::sin(angle);
-            circle = {arc->basePoint.x + dx, arc->basePoint.y + dy,
-                      arc->basePoint.x - dx, arc->basePoint.y - dy,
-                      arc->isccw ? 1.0 : -1.0};
-            const double tolerance = 1e-10 * arc->radious;
-            const double chord = std::hypot(circle.endX - circle.startX,
-                                            circle.endY - circle.startY);
-            const double diameter = 2.0 * arc->radious;
-            return std::isfinite(circle.startX) && std::isfinite(circle.startY)
-                && std::isfinite(circle.endX) && std::isfinite(circle.endY)
-                && std::isfinite(chord) && std::isfinite(diameter)
-                && chord > 0.0 && diameter > 0.0
-                && std::abs((circle.startX - arc->basePoint.x) - dx) <= tolerance
-                && std::abs((circle.startY - arc->basePoint.y) - dy) <= tolerance
-                && std::abs((circle.endX - arc->basePoint.x) + dx) <= tolerance
-                && std::abs((circle.endY - arc->basePoint.y) + dy) <= tolerance
-                && std::abs(chord - diameter) <= 1e-10 * diameter;
-        };
         const bool polylineOnly = m_dxfWriteAttemptActive
             ? m_mPolygonPolylinePathsOnlySelected : m_mPolygonPolylinePathsOnly;
         if (polylineOnly) {
@@ -1831,7 +1856,7 @@ bool dxfRW::writeMPolygon(DRW_MPolygon *ent){
                         return m_dxfWriteAttemptActive ? failDxfWrite() : false;
                 } else {
                     PolygonSegment circle{};
-                    if (!fullCircleFor(*loop, circle) && !canProjectPolyline(*loop))
+                    if (!polygonFullCircleFor(*loop, circle) && !canProjectPolygonPolyline(*loop))
                         return m_dxfWriteAttemptActive ? failDxfWrite() : false;
                 }
             }
@@ -1854,7 +1879,7 @@ bool dxfRW::writeMPolygon(DRW_MPolygon *ent){
         for (int i = 0; i < loopCount; ++i) {
             DRW_HatchLoop *loop = ent->looplist.at(i).get();
             PolygonSegment circle{};
-            if (fullCircleFor(*loop, circle)) {
+            if (polygonFullCircleFor(*loop, circle)) {
                 writer->writeInt32(92, loop->type | 2);
                 writer->writeInt16(73, 1);
                 writer->writeInt16(72, 1);
@@ -1869,11 +1894,11 @@ bool dxfRW::writeMPolygon(DRW_MPolygon *ent){
                     return false;
                 continue;
             }
-            if (canProjectPolyline(*loop)) {
+            if (canProjectPolygonPolyline(*loop)) {
                 bool hasBulge = false;
                 for (const auto& edge : loop->objlist) {
                     PolygonSegment segment{};
-                    (void)segmentFor(edge.get(), segment);
+                    (void)polygonSegmentFor(edge.get(), segment);
                     hasBulge = hasBulge || segment.bulge != 0.0;
                 }
                 writer->writeInt32(92, loop->type | 2);
@@ -1882,7 +1907,7 @@ bool dxfRW::writeMPolygon(DRW_MPolygon *ent){
                 writer->writeInt32(93, static_cast<int>(loop->objlist.size()));
                 for (const auto& edge : loop->objlist) {
                     PolygonSegment segment{};
-                    (void)segmentFor(edge.get(), segment);
+                    (void)polygonSegmentFor(edge.get(), segment);
                     writer->writeDouble(10, segment.startX);
                     writer->writeDouble(20, segment.startY);
                     if (hasBulge)
@@ -1894,23 +1919,7 @@ bool dxfRW::writeMPolygon(DRW_MPolygon *ent){
             }
             writer->writeInt32(92, loop->type);
             if ((loop->type & 2) == 2) {
-                DRW_LWPolyline *pl = nullptr;
-                if (!loop->objlist.empty())
-                    pl = dynamic_cast<DRW_LWPolyline*>(loop->objlist.at(0).get());
-                const bool hasBulge = pl && std::any_of(
-                    pl->vertlist.begin(), pl->vertlist.end(),
-                    [](const std::shared_ptr<DRW_Vertex2D>& v){ return v && v->bulge != 0.0; });
-                writer->writeInt16(73, pl ? (pl->flags & 1) : 0);
-                writer->writeInt16(72, hasBulge ? 1 : 0);
-                const int nv = pl ? static_cast<int>(pl->vertlist.size()) : 0;
-                writer->writeInt32(93, nv);
-                for (int v = 0; v < nv; ++v) {
-                    const auto &vtx = pl->vertlist.at(v);
-                    writer->writeDouble(10, vtx->x);
-                    writer->writeDouble(20, vtx->y);
-                    if (hasBulge)
-                        writer->writeDouble(42, vtx->bulge);
-                }
+                writeHatchPolylineBoundary(writer.get(), *loop, true);
                 if (!writeBoundaryHandles(*loop))
                     return false;
             } else {
@@ -1930,18 +1939,7 @@ bool dxfRW::writeMPolygon(DRW_MPolygon *ent){
         }
         if (ent->annotatedBoundary != 0)
             writer->writeInt16(73, ent->annotatedBoundary);
-        const int nDefLines = static_cast<int>(ent->patternLines.size());
-        writer->writeInt16(78, nDefLines);
-        for (const DRW_Hatch::PatternLine &pl : ent->patternLines) {
-            writer->writeDouble(53, pl.angle * ARAD);
-            writer->writeDouble(43, pl.baseX);
-            writer->writeDouble(44, pl.baseY);
-            writer->writeDouble(45, pl.offsetX);
-            writer->writeDouble(46, pl.offsetY);
-            writer->writeInt16(79, static_cast<int>(pl.dashList.size()));
-            for (double d : pl.dashList)
-                writer->writeDouble(49, d);
-        }
+        writeHatchPatternLines(writer.get(), *ent);
         if (ent->pixelSize != 0.0)
             writer->writeDouble(47, ent->pixelSize);
         if (ent->fillColorAci != 0)
@@ -1950,35 +1948,11 @@ bool dxfRW::writeMPolygon(DRW_MPolygon *ent){
             writer->writeInt32(421, ent->fillColorRgb);
         if (!ent->fillColorName.empty())
             writer->writeUtf8String(430, ent->fillColorName);
-        writer->writeInt32(98, static_cast<int>(ent->seedPoints.size()));
-        for (const DRW_Coord& point : ent->seedPoints) {
-            writer->writeDouble(10, point.x);
-            writer->writeDouble(20, point.y);
-        }
+        writeHatchSeeds(writer.get(), *ent);
         writer->writeDouble(11, ent->xDirX);
         writer->writeDouble(21, ent->xDirY);
         writer->writeInt32(99, ent->degenerateLoops);
-        if (hasHatchGradientDxfPayload(*ent)) {
-            writer->writeInt32(450, ent->isGradient);
-            writer->writeInt32(451, ent->gradReserved);
-            writer->writeDouble(460, ent->gradAngle);
-            writer->writeDouble(461, ent->gradShift);
-            writer->writeInt32(452, ent->singleColor);
-            writer->writeDouble(462, ent->gradTint);
-            writer->writeInt32(453, static_cast<int>(ent->gradColors.size()));
-            for (const DRW_Hatch::GradientStop &stop : ent->gradColors) {
-                writer->writeDouble(463, stop.value);
-                if (stop.aciColor != 0 || stop.colorMethod == 0xC1u)
-                    writer->writeInt16(63, stop.aciColor);
-                if (stop.rgb >= 0)
-                    writer->writeInt32(421, stop.rgb);
-                if (!stop.colorName.empty())
-                    writer->writeUtf8String(432, stop.colorName);
-                if (!stop.colorBookName.empty())
-                    writer->writeUtf8String(433, stop.colorBookName);
-            }
-            writer->writeUtf8String(470, ent->gradName);
-        }
+        writeHatchGradient(writer.get(), *ent);
         if (!ent->extData.empty() && !writeExtData(ent->extData))
             return false;
     }
