@@ -23,8 +23,18 @@ compares generated files in five versions with LibreDWG and checks four
 hash-pinned source files in AC1021, AC1024, AC1027 and AC1032. Optional ODA
 conversion to AC1032 checks the title, author, hyperlink base and property
 values. Typed edits include non-ASCII text and are compared with LibreDWG
-and ODA in all five versions. The evidence covers the section, not full drawing
-graph preservation.
+and ODA in all five versions for the short controls. Long, multi-block edits
+are checked against LibreDWG in all five versions. AC1021 output keeps the
+file-addressed SummaryInfo bytes contiguous and stores parity after them.
+The reader checks the section CRC when physical and RS page sizes coincide.
+The evidence covers the section, not full drawing graph preservation.
+
+ODA File Converter can discard long SummaryInfo during resave. The same
+behavior occurred on an original AC1021 Autodesk-labeled witness with a
+265-character metadata payload. Its SHA-256 is
+`3eb8c946863ca733a289813589ecee8ea383aa63b4c5fa2a22fe31feacf02f71`.
+Long-value native interoperability remains unqualified. The witness is not
+redistributed.
 
 Run the focused tests with CTest. To enable the external witness and native
 checks, configure with the paths below. The witness directory must contain

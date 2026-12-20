@@ -421,9 +421,10 @@ ValidationResult validateR2007DataPage(const R2007Section& section,
                            blockCountNumerator))
         return fail(ValidationCategory::Topology);
     const std::uint64_t blockCount = blockCountNumerator / 251;
-    if (section.name == "AcDb:Preview" && section.encoding == 1) {
-        // The preview stores contiguous data followed by parity, so its file
-        // offsets remain physical even when the payload spans RS blocks.
+    if ((section.name == "AcDb:Preview" || section.name == "AcDb:SummaryInfo")
+        && section.encoding == 1) {
+        // File-header addresses require contiguous data followed by parity
+        // for preview and SummaryInfo, including across RS block boundaries.
         if (sectionPage.compressedSize != sectionPage.uncompressedSize
             || alignedCompressedSize > physicalPage.bytes.size()
             || blockCount > (physicalPage.bytes.size() - alignedCompressedSize) / 4u
@@ -1101,11 +1102,13 @@ ValidationResult validateR2007(const R2007Snapshot& snapshot) {
                     return fail(ValidationCategory::Topology);
                 expectedPhysicalSize &= ~static_cast<std::uint64_t>(
                     kR2007PageAlignment - 1);
-                if (section.name == "AcDb:Preview" && section.encoding == 1) {
-                    std::uint64_t blocks = 0;
-                    if (!dwgSafety::add(section.maxSize, 250u, blocks)
+                if ((section.name == "AcDb:Preview" || section.name == "AcDb:SummaryInfo")
+                    && section.encoding == 1) {
+                    std::uint64_t blocks = 0, alignedCapacity = 0;
+                    if (!dwgSafety::alignUp8(section.maxSize, alignedCapacity)
+                        || !dwgSafety::add(alignedCapacity, 250u, blocks)
                         || !dwgSafety::multiply(blocks / 251u, 4u, blocks)
-                        || !dwgSafety::add(section.maxSize, blocks, expectedPhysicalSize)
+                        || !dwgSafety::add(alignedCapacity, blocks, expectedPhysicalSize)
                         || !dwgSafety::add(expectedPhysicalSize, kR2007PageAlignment - 1,
                                            expectedPhysicalSize))
                         return fail(ValidationCategory::Topology);

@@ -391,13 +391,14 @@ bool encodeDataPage(const std::uint8_t* data, std::size_t size,
     }
 }
 
-// Encoding 1 stores the data contiguously, followed by the RS parity. The
-// preview needs this form because its directory uses physical file offsets.
-bool encodePreviewPage(const std::uint8_t* data, std::size_t size,
-                       std::size_t capacity, std::vector<std::uint8_t>& page) {
+// File-header addresses refer to contiguous bytes for previews and SummaryInfo.
+// Place RS parity after the payload so it cannot interrupt those bytes.
+bool encodeContiguousDataPage(const std::uint8_t* data, std::size_t size,
+                              std::size_t capacity, std::vector<std::uint8_t>& page) {
     const std::size_t aligned = (size + 7u) & ~std::size_t(7u);
     const std::size_t blocks = (aligned + 250u) / 251u;
-    const std::size_t capacityBlocks = (capacity + 250u) / 251u;
+    const std::size_t alignedCapacity = (capacity + 7u) & ~std::size_t(7u);
+    const std::size_t capacityBlocks = (alignedCapacity + 250u) / 251u;
     if (!blocks || size > capacity || blocks > UINT32_MAX / 255u)
         return false;
     std::vector<std::uint8_t> padded(blocks * 251u, 0u), encoded(blocks * 255u);
@@ -405,7 +406,7 @@ bool encodePreviewPage(const std::uint8_t* data, std::size_t size,
     if (!dwgRSCodec::encode251(padded.data(), encoded.data(),
                                static_cast<std::uint32_t>(blocks)))
         return false;
-    page.assign((capacity + 4u * capacityBlocks + 31u) & ~std::size_t(31u), 0u);
+    page.assign((alignedCapacity + 4u * capacityBlocks + 31u) & ~std::size_t(31u), 0u);
     std::copy_n(padded.begin(), aligned, page.begin());
     for (std::size_t i = 0; i < blocks; ++i)
         std::copy_n(encoded.begin() + i * 255u + 251u, 4u,
@@ -1166,6 +1167,11 @@ bool dwgWriter21::finalize() {
         section.hashCode = sectionHashCode(name);
         section.maxSize = maxSizeOverride != 0
             ? maxSizeOverride : dataPageCapacityFor(name);
+        // SummaryInfo is addressed directly in the file header. Keep its
+        // complete payload in one contiguous stored page.
+        const bool summary = std::strcmp(name, "AcDb:SummaryInfo") == 0;
+        if (summary && section.maxSize < size)
+            section.maxSize = (static_cast<std::uint64_t>(size) + 31u) & ~std::uint64_t{31u};
         if (section.maxSize == 0
             || section.maxSize > dwgSafety::MaxBufferSize
             || section.maxSize > dwgSafety::MaxPageCap)
@@ -1187,10 +1193,11 @@ bool dwgWriter21::finalize() {
                 return false;
             const std::size_t chunk = static_cast<std::size_t>(std::min<std::uint64_t>(
                 section.maxSize, static_cast<std::uint64_t>(size) - start));
-            // AcDb:AppInfo is the uncompressed encoding-1 metadata profile
-            // specified in ODA 5.2. Other sections retain normal compression.
+            // File-addressed sections must remain contiguous. AppInfo also
+            // uses the uncompressed encoding-1 metadata profile.
             const bool preview = std::strcmp(name, "AcDb:Preview") == 0;
-            const auto compressed = (std::strcmp(name, "AcDb:AppInfo") == 0 || preview)
+            const auto compressed = (std::strcmp(name, "AcDb:AppInfo") == 0
+                                     || preview || summary)
                 ? std::vector<std::uint8_t>{}
                 : compressDataPage(data + start, chunk);
             const bool isCompressed = !compressed.empty();
@@ -1205,7 +1212,7 @@ bool dwgWriter21::finalize() {
             // Stored pages still use the R2007 RS(255,251) physical envelope;
             // only the section-map cSize/uSize equality distinguishes them
             // from LZ-compressed pages.
-            if (!(preview ? encodePreviewPage(pageData, pageDataSize,
+            if (!((preview || summary) ? encodeContiguousDataPage(pageData, pageDataSize,
                                                section.maxSize, physical.bytes)
                           : encodeDataPage(pageData, pageDataSize, section.encoding,
                                            physical.bytes)))
@@ -1255,8 +1262,8 @@ bool dwgWriter21::finalize() {
         // R2004 readers preserve their compression marker (2) in the shared
         // raw-section carrier. R2007+ section maps instead require the
         // interleaved Reed-Solomon encoding marker (4).
-        const std::uint64_t encoding = section.m_encoding == 2
-            ? 4 : section.m_encoding;
+        const std::uint64_t encoding = section.m_name == "AcDb:SummaryInfo" ? 1
+            : section.m_encoding == 2 ? 4 : section.m_encoding;
         if (!appendSection(section.m_name.c_str(),
                            section.m_data.empty() ? nullptr : section.m_data.data(),
                            static_cast<std::uint32_t>(section.m_data.size()),
@@ -1320,7 +1327,7 @@ bool dwgWriter21::finalize() {
             || !placeFilePreview(preview, address))
             return false;
         std::vector<std::uint8_t> encoded;
-        if (!encodePreviewPage(preview.data(), preview.size(), section->maxSize, encoded)
+        if (!encodeContiguousDataPage(preview.data(), preview.size(), section->maxSize, encoded)
             || encoded.size() != page->bytes.size())
             return false;
         page->bytes = std::move(encoded);

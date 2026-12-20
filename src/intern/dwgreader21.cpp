@@ -591,9 +591,17 @@ bool dwgReader21::parseDataPage(const dwgSectionInfo &si, std::uint8_t *dData){
             return false;
         }
 
+        // SummaryInfo has a direct file-header address. Its stored bytes
+        // can be contiguous even when the physical size also matches an
+        // RS-sized page. Use the CRC to distinguish that layout.
+        const bool contiguousSummary = si.name == "AcDb:SummaryInfo"
+            && si.compressed == 1 && !compressionApplied && pi.crc != 0
+            && dwgUtil::crc64Mirrored(
+                   dwgUtil::updateSeed1(r2007CrcSeed, pi.cSize),
+                   tmpPageRaw.data(), pi.cSize) == pi.crc;
         std::vector<std::uint8_t> tmpPageRS;
         bool rsDecoded = false;
-        if (rsExtent) {
+        if (rsExtent && !contiguousSummary) {
             if (pi.size > std::numeric_limits<int>::max()
                 || !DRW::resize(tmpPageRS, static_cast<int>(pi.size))) {
                 recordPageFailure(pi, DwgIntegrityCheckKind::PageGeometry);
@@ -606,8 +614,10 @@ bool dwgReader21::parseDataPage(const dwgSectionInfo &si, std::uint8_t *dData){
                       tmpPageRaw.data(), tmpPageRS.data(), chunks);
         }
 
-        bool useRsDecodedPage = rsExtent;
-        if (compressionApplied) {
+        bool useRsDecodedPage = rsExtent && !contiguousSummary;
+        if (contiguousSummary) {
+            useRsDecodedPage = false;
+        } else if (compressionApplied) {
             // ODA §5.4 applies the section's Reed-Solomon encoding after
             // optional compression.  A physical extent can coincidentally
             // equal both align32(cSize) and align32(RS(cSize)); for compressed

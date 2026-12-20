@@ -197,14 +197,60 @@ bool typedControls() {
     }
     return true;
 }
-bool typedEdit(const std::string& source, const std::string& destination) {
+std::string longTitle() {
+    std::string title;
+    std::uint32_t state = 12345u;
+    for (unsigned i = 0; i < 900u; ++i) {
+        state = state * 1664525u + 1013904223u;
+        title.push_back(static_cast<char>('!' + ((state >> 16u) % 94u)));
+    }
+    return title;
+}
+bool typedEdit(const std::string& source, const std::string& destination,
+               bool useLongTitle = false) {
     DRW_RawDwgSection raw, encoded;
     DRW_DwgSummaryInfo info;
     if (!readSummary(source, raw)
         || !DRW_decodeDwgSummaryInfo(raw, "ANSI_1252", info)) return false;
-    info.title = info.version == DRW::AC1018 ? u8"Café" : u8"Café 🗺";
+    info.title = useLongTitle ? longTitle()
+        : info.version == DRW::AC1018 ? u8"Café" : u8"Café 🗺";
     info.properties.emplace_back("Edited", u8"Åsa");
     return DRW_encodeDwgSummaryInfo(info, encoded) && writeSummary(destination, encoded);
+}
+bool longSummaryControl(const std::string& source, const std::string& destination,
+                        DRW::Version version) {
+    DRW_RawDwgSection raw;
+    DRW_DwgSummaryInfo info;
+    if (!typedEdit(source, destination, true) || !readSummary(destination, raw)
+        || !DRW_decodeDwgSummaryInfo(raw, "ANSI_1252", info)
+        || info.title != longTitle() || info.properties.size() != 2u
+        || info.properties.back() != std::make_pair(std::string("Edited"), std::string(u8"Åsa")))
+        return false;
+    if (version != DRW::AC1021) return true;
+    for (const std::uint64_t capacity : {1951u, 1953u, 2001u, 2008u, 2049u, 2051u, 4097u}) {
+        auto section = raw;
+        section.m_maxSize = capacity;
+        const auto path = destination + "-capacity.dwg";
+        DRW_RawDwgSection reread;
+        if (!writeSummary(path, section) || !readSummary(path, reread)
+            || reread.m_data != raw.m_data) {
+            std::cerr << "SummaryInfo capacity failed " << capacity << '\n';
+            return false;
+        }
+    }
+    // The file-header address must point to uninterrupted bytes, including
+    // across Reed-Solomon blocks.
+    std::ifstream file(destination, std::ios::binary);
+    unsigned char address[4]{};
+    file.seekg(0x20);
+    file.read(reinterpret_cast<char*>(address), 4);
+    const std::uint32_t offset = std::uint32_t(address[0])
+        | (std::uint32_t(address[1]) << 8u) | (std::uint32_t(address[2]) << 16u)
+        | (std::uint32_t(address[3]) << 24u);
+    std::vector<std::uint8_t> bytes(raw.m_data.size());
+    file.seekg(offset);
+    file.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    return file && bytes == raw.m_data;
 }
 bool checksumRetry(const std::string& path) {
     std::fstream file(path, std::ios::in | std::ios::out | std::ios::binary);
@@ -237,8 +283,9 @@ bool checksumRetry(const std::string& path) {
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc == 4 && std::string(argv[1]) == "--typed-edit")
-        return typedEdit(argv[2], argv[3]) ? 0 : 1;
+    if (argc == 4 && (std::string(argv[1]) == "--typed-edit"
+                      || std::string(argv[1]) == "--typed-long"))
+        return typedEdit(argv[2], argv[3], std::string(argv[1]) == "--typed-long") ? 0 : 1;
     if (argc == 4 && std::string(argv[1]) == "--replay") {
         DRW_RawDwgSection section;
         return readSummary(argv[2], section) && writeSummary(argv[3], section) ? 0 : 1;
@@ -268,6 +315,7 @@ int main(int argc, char** argv) {
         dwgR reader(copy.c_str());
         SummaryWriter adapter;
         if (!reader.read(&adapter, false) || adapter.summariesRead != 1u) return 5;
+        if (!longSummaryControl(source, copy + "-long.dwg", version)) return 8;
         if (version == DRW::AC1018 && !checksumRetry(copy)) return 6;
     }
     return 0;

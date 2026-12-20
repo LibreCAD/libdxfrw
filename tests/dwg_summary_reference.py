@@ -22,6 +22,15 @@ def summary(dwgre, path):
     return json.loads(result.stdout)["SummaryInfo"]
 
 
+def long_title():
+    state = 12345
+    title = []
+    for _ in range(900):
+        state = (state * 1664525 + 1013904223) & 0xffffffff
+        title.append(chr(33 + ((state >> 16) % 94)))
+    return "".join(title)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--probe", required=True)
@@ -66,6 +75,12 @@ def main():
                 expected.setdefault("props", []).append({"tag": "Edited", "value": "Åsa"})
                 if summary(args.dwgread, edited) != expected:
                     raise ValueError(f"{version}: typed edit changed unrelated fields")
+                long_edited = root / (version + f"-long-{index}.dwg")
+                subprocess.run([args.probe, "--typed-long", str(source), str(long_edited)],
+                               check=True, timeout=60)
+                expected["TITLE"] = long_title()
+                if summary(args.dwgread, long_edited) != expected:
+                    raise ValueError(f"{version}: long SummaryInfo changed on readback")
                 if index == 0:
                     (edited_inputs / (version + ".dwg")).write_bytes(edited.read_bytes())
             print(version, "SummaryInfo and typed edit match")
