@@ -4619,5 +4619,56 @@
         "reason": "One custom FIELD in generated AC1015 output retains its owning dictionary entry, ACAD evaluator ID, code and integer value 42 with its display string through ODA resave and LibreDWG readback. Child fields, evaluation, other value types and native R2000 producer evidence remain open."
       }
     }
+  },
+  "core:OBJECT:RASTERVARIABLES": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/objects/drw_objects_object_output.cpp",
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
+        ],
+        "reason": "Generated AC1015 ACAD_IMAGE_VARS retains its root dictionary slot, owner, version, frame, image quality and units through ODA resave and LibreDWG readback. Other settings, IMAGE linkage and rendering remain open."
+      }
+    }
+  },
+  "oda:20.4.91:RASTERVARIABLES": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/objects/drw_objects_object_output.cpp",
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
+        ],
+        "reason": "Generated AC1015 ACAD_IMAGE_VARS retains its root dictionary slot, owner, version, frame, image quality and units through ODA resave and LibreDWG readback. Other settings, IMAGE linkage and rendering remain open."
+      }
+    }
+  },
+  "core:OBJECT:WIPEOUTVARIABLES": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/objects/drw_objects_object_output.cpp",
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
+        ],
+        "reason": "Generated AC1015 ACAD_WIPEOUT_VARS retains the root dictionary slot, owner and display-frame flag through ODA resave and LibreDWG readback. WIPEOUT geometry, rendering and producer qualification remain open."
+      }
+    }
   }
 }
