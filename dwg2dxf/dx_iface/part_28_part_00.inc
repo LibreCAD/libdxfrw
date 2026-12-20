@@ -84,60 +84,35 @@ void dx_iface::addPlotSettings(const DRW_PlotSettings* data) {
     }
 }
 
-void dx_iface::addDataStorage(const DRW_DataStorageSection& data) {
-    if (cData == nullptr || cData->dataStorageCaptureFailed)
+namespace {
+template<typename Section>
+void retainDataStorage(dx_data* target, Section&& section) {
+    if (!target || target->dataStorageCaptureFailed)
         return;
-    if (cData->dataStorageRetainedSections
-        >= DataStorageCaptureMaxSections) {
-        cData->dataStorageCaptureFailed = true;
-        return;
-    }
-
-    std::size_t estimatedBytes = 0u;
-    if (!estimateDataStorageSectionBytes(data, estimatedBytes)
-        || cData->dataStorageRetainedBytes
-            > DataStorageCaptureMaxRetainedBytes
-        || estimatedBytes > DataStorageCaptureMaxRetainedBytes
-                                - cData->dataStorageRetainedBytes) {
-        cData->dataStorageCaptureFailed = true;
+    std::size_t bytes = 0u;
+    if (target->dataStorageRetainedSections >= dx_iface::DataStorageCaptureMaxSections
+        || !estimateDataStorageSectionBytes(section, bytes)
+        || target->dataStorageRetainedBytes > dx_iface::DataStorageCaptureMaxRetainedBytes
+        || bytes > dx_iface::DataStorageCaptureMaxRetainedBytes - target->dataStorageRetainedBytes) {
+        target->dataStorageCaptureFailed = true;
         return;
     }
-
     try {
-        cData->dataStorageSections.push_back(data);
-        ++cData->dataStorageRetainedSections;
-        cData->dataStorageRetainedBytes += estimatedBytes;
+        target->dataStorageSections.push_back(std::forward<Section>(section));
+        ++target->dataStorageRetainedSections;
+        target->dataStorageRetainedBytes += bytes;
     } catch (...) {
-        cData->dataStorageCaptureFailed = true;
+        target->dataStorageCaptureFailed = true;
     }
+}
+} // namespace
+
+void dx_iface::addDataStorage(const DRW_DataStorageSection& data) {
+    retainDataStorage(cData, data);
 }
 
 void dx_iface::addDataStorage(DRW_DataStorageSection&& data) {
-    if (cData == nullptr || cData->dataStorageCaptureFailed)
-        return;
-    if (cData->dataStorageRetainedSections
-        >= DataStorageCaptureMaxSections) {
-        cData->dataStorageCaptureFailed = true;
-        return;
-    }
-
-    std::size_t estimatedBytes = 0u;
-    if (!estimateDataStorageSectionBytes(data, estimatedBytes)
-        || cData->dataStorageRetainedBytes
-            > DataStorageCaptureMaxRetainedBytes
-        || estimatedBytes > DataStorageCaptureMaxRetainedBytes
-                                - cData->dataStorageRetainedBytes) {
-        cData->dataStorageCaptureFailed = true;
-        return;
-    }
-
-    try {
-        cData->dataStorageSections.push_back(std::move(data));
-        ++cData->dataStorageRetainedSections;
-        cData->dataStorageRetainedBytes += estimatedBytes;
-    } catch (...) {
-        cData->dataStorageCaptureFailed = true;
-    }
+    retainDataStorage(cData, std::move(data));
 }
 
 void dx_iface::addBlockRecord(const DRW_Block_Record& data) {
@@ -350,123 +325,110 @@ void dx_iface::addDwgDbColorEedSource(
     cData->dwgDbColorEedRetainedBytes += bytes;
 }
 
+namespace {
+// Stage the late callback updates. No entity is changed until both the
+// typed object and its display appearance have been inserted successfully.
+struct DbColorPatch {
+    DRW_Entity* entity;
+    std::int32_t rgb;
+    bool setRgb, setName;
+    UTF8STRING displayName;
+};
+
+bool prepareDbColorPatches(const dx_data& data, const dx_data::DwgDbColorKey& key,
+                           const dx_data::DwgDbColorAppearance& appearance,
+                           std::vector<DbColorPatch>& patches) {
+    const auto references = data.dwgDbColorEntityReferences.equal_range(key);
+    const auto count = static_cast<std::size_t>(std::distance(references.first, references.second));
+    constexpr auto limit = dx_iface::DwgDbColorPatchMaxRetainedBytes;
+    if (count > limit / sizeof(DbColorPatch))
+        return false;
+    std::size_t bytes = count * sizeof(DbColorPatch);
+    patches.reserve(count);
+    for (auto it = references.first; it != references.second; ++it) {
+        auto* entity = it->second;
+        if (!entity || !entity->hasDwgAcDbColorHandle() || entity->dwgAcDbColorHandle() != key.second)
+            return false;
+        const bool setRgb = appearance.rgb >= 0 && entity->color24 == -1;
+        const bool setName = !appearance.displayName.empty() && entity->colorName.empty();
+        if (!setRgb && !setName)
+            continue;
+        DbColorPatch patch{entity, appearance.rgb, setRgb, setName, {}};
+        if (setName) {
+            if (appearance.displayName.size() > limit - bytes)
+                return false;
+            bytes += appearance.displayName.size();
+            patch.displayName = appearance.displayName;
+        }
+        patches.push_back(std::move(patch));
+    }
+    return true;
+}
+} // namespace
+
 void dx_iface::addDbColor(const DRW_DbColor& data) {
-    if (cData == nullptr)
+    if (!cData)
         return;
-
-    if (cData->sourceFormat == dx_source_format::DXF) {
-        if (cData->importGeneration == 0u || data.handle == 0u
-            || data.handle == DRW::NoHandle || data.rgb < -1
-            || data.rgb > 0x00FFFFFF
-            || cData->dxfDbColorCaptureFailed
-            || cData->dxfDbColorObjectRetainedRecords
-                >= DwgDbColorCaptureMaxRecords) {
-            cData->dxfDbColorCaptureFailed = true;
-            return;
-        }
-        std::size_t bytes = 0u;
-        if (!estimateDbColorTypedBytes(data, bytes)
-            || cData->dxfDbColorObjectRetainedBytes
-                > DwgDbColorCaptureMaxRetainedBytes
-            || bytes > DwgDbColorCaptureMaxRetainedBytes
-                - cData->dxfDbColorObjectRetainedBytes) {
-            cData->dxfDbColorCaptureFailed = true;
-            return;
-        }
-        const dx_data::DwgDbColorKey key{
-            cData->importGeneration, data.handle};
-        try {
-            if (!cData->dxfDbColorObjects.emplace(key, data).second) {
-                cData->dxfDbColorCaptureFailed = true;
-                return;
-            }
-        } catch (...) {
-            cData->dxfDbColorCaptureFailed = true;
-            return;
-        }
-        ++cData->dxfDbColorObjectRetainedRecords;
-        cData->dxfDbColorObjectRetainedBytes += bytes;
+    const bool dxf = cData->sourceFormat == dx_source_format::DXF;
+    if (dxf ? cData->dxfDbColorCaptureFailed
+            : (cData->sourceFormat != dx_source_format::DWG || !cData->dwgReadOutcome.attempted
+               || cData->dwgDbColorCaptureFailed))
         return;
-    }
-
-    if (cData->sourceFormat != dx_source_format::DWG
-        || !cData->dwgReadOutcome.attempted
-        || cData->dwgDbColorCaptureFailed)
-        return;
-
-    const auto reject = [this]() {
-        cData->dwgDbColorCaptureFailed = true;
-        cData->typedEntityCaptureFailed = true;
+    const auto reject = [&]() {
+        if (dxf) {
+            cData->dxfDbColorCaptureFailed = true;
+        } else {
+            cData->dwgDbColorCaptureFailed = true;
+            cData->typedEntityCaptureFailed = true;
+        }
     };
-    if (cData->importGeneration == 0u || data.handle == 0u
-        || data.handle == DRW::NoHandle
-        || data.rgb < -1 || data.rgb > 0x00FFFFFF
-        || cData->dwgDbColorRetainedRecords
-            >= DwgDbColorCaptureMaxRecords) {
-        reject();
-        return;
-    }
+    if (!cData->importGeneration || !data.handle || data.handle == DRW::NoHandle
+        || data.rgb < -1 || data.rgb > 0x00FFFFFF)
+        return reject();
 
     constexpr std::size_t maxDisplayNameBytes = 1024u * 1024u;
-    if (data.name.size() > maxDisplayNameBytes
-        || data.bookName.size() > maxDisplayNameBytes
-        || data.name.size() > maxDisplayNameBytes - data.bookName.size()) {
-        reject();
-        return;
-    }
+    if (!dxf && (cData->dwgDbColorRetainedRecords >= DwgDbColorCaptureMaxRecords
+        || data.name.size() > maxDisplayNameBytes || data.bookName.size() > maxDisplayNameBytes
+        || data.name.size() > maxDisplayNameBytes - data.bookName.size()))
+        return reject();
+
+    constexpr auto limit = DwgDbColorCaptureMaxRetainedBytes;
+    auto& records = dxf ? cData->dxfDbColorObjectRetainedRecords : cData->dwgDbColorObjectRetainedRecords;
+    auto& bytes = dxf ? cData->dxfDbColorObjectRetainedBytes : cData->dwgDbColorObjectRetainedBytes;
     std::size_t typedObjectBytes = 0u;
-    if (cData->dwgDbColorObjectRetainedRecords
-            >= DwgDbColorCaptureMaxRecords
-        || !estimateDbColorTypedBytes(data, typedObjectBytes)
-        || cData->dwgDbColorObjectRetainedBytes
-            > DwgDbColorCaptureMaxRetainedBytes
-        || typedObjectBytes > DwgDbColorCaptureMaxRetainedBytes
-            - cData->dwgDbColorObjectRetainedBytes) {
-        reject();
-        return;
-    }
-    const std::size_t displayNameBytes = data.name.size()
-        + data.bookName.size()
-        + (data.bookName.empty() ? 0u : 1u);
-    constexpr std::size_t appearanceMapNodeOverhead = 4u * sizeof(void*);
-    constexpr std::size_t appearanceBaseBytes =
-        sizeof(std::pair<const dx_data::DwgDbColorKey,
-                         dx_data::DwgDbColorAppearance>)
-        + appearanceMapNodeOverhead;
-    if (displayNameBytes > DwgDbColorCaptureMaxRetainedBytes
-            - appearanceBaseBytes
-        || cData->dwgDbColorRetainedBytes
-            > DwgDbColorCaptureMaxRetainedBytes
-        || appearanceBaseBytes + displayNameBytes
-            > DwgDbColorCaptureMaxRetainedBytes
-                - cData->dwgDbColorRetainedBytes) {
-        reject();
+    if (records >= DwgDbColorCaptureMaxRecords || !estimateDbColorTypedBytes(data, typedObjectBytes)
+        || bytes > limit || typedObjectBytes > limit - bytes)
+        return reject();
+    const dx_data::DwgDbColorKey key{cData->importGeneration, data.handle};
+    if (dxf) {
+        try {
+            if (!cData->dxfDbColorObjects.emplace(key, data).second)
+                return reject();
+        } catch (...) {
+            return reject();
+        }
+        ++records;
+        bytes += typedObjectBytes;
         return;
     }
 
-    const dx_data::DwgDbColorKey key{
-        cData->importGeneration, data.handle};
-    if (cData->dwgDbColors.find(key) != cData->dwgDbColors.end()
-        || cData->dwgDbColorObjects.find(key)
-            != cData->dwgDbColorObjects.end()) {
-        reject();
-        return;
-    }
+    const auto displayNameBytes = data.name.size() + data.bookName.size()
+        + (data.bookName.empty() ? 0u : 1u);
+    constexpr std::size_t appearanceBaseBytes =
+        sizeof(std::pair<const dx_data::DwgDbColorKey, dx_data::DwgDbColorAppearance>) + 4u * sizeof(void*);
+    if (displayNameBytes > limit - appearanceBaseBytes || cData->dwgDbColorRetainedBytes > limit
+        || appearanceBaseBytes + displayNameBytes > limit - cData->dwgDbColorRetainedBytes
+        || cData->dwgDbColors.count(key) || cData->dwgDbColorObjects.count(key))
+        return reject();
 
     std::shared_ptr<const DRW_DbColor> eedBaseline;
     std::size_t eedBaselineBytes = 0u;
     auto eedSource = cData->dwgDbColorEedSources.find(key);
-    if (eedSource != cData->dwgDbColorEedSources.end()
-        && !cData->dwgDbColorEedCaptureFailed) {
+    if (eedSource != cData->dwgDbColorEedSources.end() && !cData->dwgDbColorEedCaptureFailed) {
         constexpr std::size_t sharedOverhead = 2u * sizeof(void*);
-        if (eedSource->second.typedBaseline
-            || typedObjectBytes > DwgDbColorCaptureMaxRetainedBytes
-                - sharedOverhead
-            || cData->dwgDbColorEedRetainedBytes
-                > DwgDbColorCaptureMaxRetainedBytes
-            || typedObjectBytes + sharedOverhead
-                > DwgDbColorCaptureMaxRetainedBytes
-                    - cData->dwgDbColorEedRetainedBytes) {
+        if (eedSource->second.typedBaseline || typedObjectBytes > limit - sharedOverhead
+            || cData->dwgDbColorEedRetainedBytes > limit
+            || typedObjectBytes + sharedOverhead > limit - cData->dwgDbColorEedRetainedBytes) {
             cData->dwgDbColorEedCaptureFailed = true;
         } else {
             try {
@@ -480,6 +442,8 @@ void dx_iface::addDbColor(const DRW_DbColor& data) {
 
     dx_data::DwgDbColorAppearance appearance;
     appearance.rgb = data.rgb;
+    std::vector<DbColorPatch> patches;
+    bool objectInserted = false;
     try {
         if (!data.bookName.empty()) {
             appearance.displayName.reserve(displayNameBytes);
@@ -487,88 +451,24 @@ void dx_iface::addDbColor(const DRW_DbColor& data) {
             appearance.displayName.push_back('$');
         }
         appearance.displayName.append(data.name);
-    } catch (...) {
-        reject();
-        return;
-    }
-
-    const auto references = cData->dwgDbColorEntityReferences.equal_range(key);
-    const std::size_t referenceCount = static_cast<std::size_t>(
-        std::distance(references.first, references.second));
-    struct Patch {
-        DRW_Entity* entity{nullptr};
-        std::int32_t rgb{-1};
-        bool setRgb{false};
-        bool setName{false};
-        UTF8STRING displayName;
-    };
-    if (referenceCount > DwgDbColorPatchMaxRetainedBytes / sizeof(Patch)) {
-        reject();
-        return;
-    }
-    std::size_t patchBytes = referenceCount * sizeof(Patch);
-    std::vector<Patch> patches;
-    try {
-        patches.reserve(referenceCount);
-        for (auto reference = references.first;
-             reference != references.second; ++reference) {
-            DRW_Entity* entity = reference->second;
-            if (entity == nullptr || !entity->hasDwgAcDbColorHandle()
-                || entity->dwgAcDbColorHandle() != data.handle) {
-                reject();
-                return;
-            }
-            Patch patch;
-            patch.entity = entity;
-            patch.setRgb = appearance.rgb >= 0 && entity->color24 == -1;
-            patch.rgb = appearance.rgb;
-            patch.setName = !appearance.displayName.empty()
-                && entity->colorName.empty();
-            if (patch.setName) {
-                if (appearance.displayName.size()
-                    > DwgDbColorPatchMaxRetainedBytes - patchBytes) {
-                    reject();
-                    return;
-                }
-                patchBytes += appearance.displayName.size();
-                patch.displayName = appearance.displayName;
-            }
-            if (patch.setRgb || patch.setName)
-                patches.push_back(std::move(patch));
-        }
-    } catch (...) {
-        reject();
-        return;
-    }
-
-    bool objectInserted = false;
-    try {
-        const auto object = cData->dwgDbColorObjects.emplace(key, data);
-        if (!object.second) {
-            reject();
-            return;
-        }
+        if (!prepareDbColorPatches(*cData, key, appearance, patches)
+            || !cData->dwgDbColorObjects.emplace(key, data).second)
+            return reject();
         objectInserted = true;
-        const auto inserted = cData->dwgDbColors.emplace(
-            key, std::move(appearance));
-        if (!inserted.second) {
+        if (!cData->dwgDbColors.emplace(key, std::move(appearance)).second) {
             cData->dwgDbColorObjects.erase(key);
-            reject();
-            return;
+            return reject();
         }
     } catch (...) {
         if (objectInserted)
             cData->dwgDbColorObjects.erase(key);
-        reject();
-        return;
+        return reject();
     }
-
     if (eedBaseline) {
         eedSource->second.typedBaseline = std::move(eedBaseline);
         cData->dwgDbColorEedRetainedBytes += eedBaselineBytes;
     }
-
-    for (Patch& patch : patches) {
+    for (auto& patch : patches) {
         if (patch.setRgb)
             patch.entity->color24 = patch.rgb;
         if (patch.setName)
@@ -576,9 +476,40 @@ void dx_iface::addDbColor(const DRW_DbColor& data) {
     }
     ++cData->dwgDbColorRetainedRecords;
     cData->dwgDbColorRetainedBytes += appearanceBaseBytes + displayNameBytes;
-    ++cData->dwgDbColorObjectRetainedRecords;
-    cData->dwgDbColorObjectRetainedBytes += typedObjectBytes;
+    ++records;
+    bytes += typedObjectBytes;
 }
+
+namespace {
+template<typename Row>
+struct DbColorNameIndex {
+    std::map<std::uint32_t, const Row*> handles;
+    std::map<std::string, const Row*> names;
+
+    template<typename Rows>
+    bool build(const Rows& rows, std::size_t& bytes) {
+        // Live rows are caller-mutable. Charge both temporary indexes and
+        // their normalized names before allocating. Null marks a collision.
+        constexpr auto limit = dx_iface::DwgDbColorCaptureMaxRetainedBytes;
+        constexpr auto overhead = 16u * sizeof(void*) + sizeof(std::uint32_t) + sizeof(std::string);
+        for (const auto& row : rows) {
+            if (bytes > limit || overhead > limit - bytes || row.name.size() > limit - bytes - overhead)
+                return false;
+            bytes += overhead + row.name.size();
+            const auto handle = handles.emplace(row.handle, &row);
+            if (!handle.second)
+                handle.first->second = nullptr;
+            std::string key;
+            if (!dx_symbol_output::nameKey(row.name, key))
+                continue;
+            const auto named = names.emplace(std::move(key), &row);
+            if (!named.second)
+                named.first->second = nullptr;
+        }
+        return true;
+    }
+};
+} // namespace
 
 bool dx_iface::hasUnchangedDwgDbColorEedDependencies(
         const dx_data& data) const noexcept {
@@ -593,38 +524,10 @@ bool dx_iface::hasUnchangedDwgDbColorEedDependencies(
         || data.layers.size() > DwgDbColorCaptureMaxRecords)
         return false;
     try {
-        std::map<std::uint32_t, const DRW_AppId*> apps;
-        std::map<std::uint32_t, const DRW_Layer*> layers;
-        std::map<std::string, const DRW_AppId*> appsByName;
-        std::map<std::string, const DRW_Layer*> layersByName;
+        DbColorNameIndex<DRW_AppId> apps;
+        DbColorNameIndex<DRW_Layer> layers;
         std::size_t indexBytes = 0u;
-        static constexpr std::size_t rowOverhead = 16u * sizeof(void*)
-            + sizeof(std::uint32_t) + sizeof(std::string);
-        const auto indexRows = [&indexBytes](
-                const auto& rows, auto& byHandle, auto& byName) {
-            for (const auto& row : rows) {
-                // Live rows are caller-mutable; bound their normalized name
-                // copies and both temporary indexes before allocating them.
-                if (indexBytes > DwgDbColorCaptureMaxRetainedBytes
-                    || rowOverhead > DwgDbColorCaptureMaxRetainedBytes - indexBytes
-                    || row.name.size() > DwgDbColorCaptureMaxRetainedBytes
-                        - indexBytes - rowOverhead)
-                    return false;
-                indexBytes += rowOverhead + row.name.size();
-                const auto handle = byHandle.emplace(row.handle, &row);
-                if (!handle.second)
-                    handle.first->second = nullptr;
-                std::string key;
-                if (!dx_symbol_output::nameKey(row.name, key))
-                    continue;
-                const auto named = byName.emplace(std::move(key), &row);
-                if (!named.second)
-                    named.first->second = nullptr;
-            }
-            return true;
-        };
-        if (!indexRows(data.appIds, apps, appsByName)
-            || !indexRows(data.layers, layers, layersByName))
+        if (!apps.build(data.appIds, indexBytes) || !layers.build(data.layers, indexBytes))
             return false;
         const char* page = data.sourceVersion > DRW::AC1018 ? "UTF-16"
             : data.dwgReadOutcome.sourceCodePageFieldPresent
@@ -681,66 +584,41 @@ bool dx_iface::hasUnchangedDwgDbColorEedDependencies(
                 || baseline.hasDxfColorIndex() != live.hasDxfColorIndex())
                 return false;
             std::vector<std::uint8_t> indexed(baseline.extData.size(), 0u);
-            for (const auto& reference : evidence->second.appIds) {
-                if (reference.indexInExtData >= indexed.size()
-                    || indexed[reference.indexInExtData] != 0u
-                    || reference.handleRef == 0u
-                    || reference.handleRef == DRW::NoHandle
-                    || reference.useRawHandleRef || reference.rawHandleRef != 0u)
-                    return false;
-                const DRW_Variant* value = baseline.extData[reference.indexInExtData];
-                const auto immutable = data.m_standardDwgAppIdSources.find(
-                    {data.importGeneration, reference.handleRef});
-                const auto row = apps.find(reference.handleRef);
-                std::string nameKey;
-                if (value == nullptr || value->code() != 1001
-                    || value->type() != DRW_Variant::STRING || !value->content.s
-                    || immutable == data.m_standardDwgAppIdSources.end()
-                    || !immutable->second || row == apps.end() || !row->second
-                    || !immutable->second->hasUnchangedDwgSourceName()
-                    || !immutable->second->hasBoundDwgNameProfile(data.sourceVersion, page)
-                    || immutable->second->dwgNameDecodeIssues() != 0u
-                    || *value->content.s != immutable->second->name
-                    || row->second->name != immutable->second->name
-                    || !row->second->sameDwgNameSource(*immutable->second)
-                    || !dx_symbol_output::nameKey(row->second->name, nameKey))
-                    return false;
-                const auto byName = appsByName.find(nameKey);
-                if (byName == appsByName.end() || byName->second != row->second)
-                    return false;
-                indexed[reference.indexInExtData] = 1u;
-            }
-            for (const auto& reference : evidence->second.layers) {
-                if (reference.indexInExtData >= indexed.size()
-                    || indexed[reference.indexInExtData] != 0u
-                    || reference.handleRef == 0u
-                    || reference.handleRef == DRW::NoHandle
-                    || reference.useRawHandleRef || reference.rawHandleRef != 0u)
-                    return false;
-                const DRW_Variant* value = baseline.extData[reference.indexInExtData];
-                const auto immutable = data.m_standardDwgLayerSources.find(
-                    {data.importGeneration, reference.handleRef});
-                const auto row = layers.find(reference.handleRef);
-                std::string nameKey;
-                if (value == nullptr || value->code() != 1003
-                    || value->type() != DRW_Variant::STRING || !value->content.s
-                    || !value->isLayerRef()
-                    || value->rawDwgLayerReference() != reference.handleRef
-                    || immutable == data.m_standardDwgLayerSources.end()
-                    || !immutable->second || row == layers.end() || !row->second
-                    || !immutable->second->hasUnchangedDwgSourceName()
-                    || !immutable->second->hasBoundDwgNameProfile(data.sourceVersion, page)
-                    || immutable->second->dwgNameDecodeIssues() != 0u
-                    || *value->content.s != immutable->second->name
-                    || row->second->name != immutable->second->name
-                    || !row->second->sameDwgNameSource(*immutable->second)
-                    || !dx_symbol_output::nameKey(row->second->name, nameKey))
-                    return false;
-                const auto byName = layersByName.find(nameKey);
-                if (byName == layersByName.end() || byName->second != row->second)
-                    return false;
-                indexed[reference.indexInExtData] = 2u;
-            }
+            const auto matches = [&](const auto& references, const auto& sources,
+                                     const auto& rows, int code) {
+                for (const auto& ref : references) {
+                    const auto pos = ref.indexInExtData;
+                    if (pos >= indexed.size() || indexed[pos] || !ref.handleRef
+                        || ref.handleRef == DRW::NoHandle || ref.useRawHandleRef || ref.rawHandleRef)
+                        return false;
+                    const auto* value = baseline.extData[pos];
+                    if (!value || value->code() != code || value->type() != DRW_Variant::STRING
+                        || !value->content.s || (code == 1003 && (!value->isLayerRef()
+                            || value->rawDwgLayerReference() != ref.handleRef)))
+                        return false;
+                    const auto immutable = sources.find({data.importGeneration, ref.handleRef});
+                    const auto row = rows.handles.find(ref.handleRef);
+                    if (immutable == sources.end() || !immutable->second
+                        || row == rows.handles.end() || !row->second)
+                        return false;
+                    const auto& source = *immutable->second;
+                    std::string key;
+                    if (!source.hasUnchangedDwgSourceName()
+                        || !source.hasBoundDwgNameProfile(data.sourceVersion, page)
+                        || source.dwgNameDecodeIssues() != 0u || *value->content.s != source.name
+                        || row->second->name != source.name || !row->second->sameDwgNameSource(source)
+                        || !dx_symbol_output::nameKey(row->second->name, key))
+                        return false;
+                    const auto name = rows.names.find(key);
+                    if (name == rows.names.end() || name->second != row->second)
+                        return false;
+                    indexed[pos] = code == 1001 ? 1u : 2u;
+                }
+                return true;
+            };
+            if (!matches(evidence->second.appIds, data.m_standardDwgAppIdSources, apps, 1001)
+                || !matches(evidence->second.layers, data.m_standardDwgLayerSources, layers, 1003))
+                return false;
             for (std::size_t index = 0; index < baseline.extData.size(); ++index) {
                 const DRW_Variant* value = baseline.extData[index];
                 if (value == nullptr
@@ -987,154 +865,70 @@ void dx_iface::addVisualStyle(const DRW_VisualStyle& data) {
     retainVisualStyleTyped(cData, data);
 }
 
-void dx_iface::addField(const DRW_Field& data) {
-    retainTableResource(dx_tableResourceFamily::Field,data);
-    observeResourceOrigin(&data,nullptr);
-    constexpr std::size_t listNodeLinkBytes = 2u * sizeof(void*);
-    if (cData == nullptr || cData->fieldCarrierTypedCaptureFailed)
+namespace {
+template<typename Field, typename Estimate>
+void retainTypedField(dx_data& data, const Field& value, std::list<Field>& rows,
+                      Estimate estimate) {
+    if (data.fieldCarrierTypedCaptureFailed)
         return;
-    dx_fieldCarrierImportReceipt& receipt = cData->fieldCarrierImport;
-    const bool trackedImport = cData->sourceFormat == dx_source_format::DXF
-        && cData->importGeneration != 0u
-        && receipt.generation == cData->importGeneration;
+    auto& receipt = data.fieldCarrierImport;
+    const bool dxf = data.sourceFormat == dx_source_format::DXF;
+    const bool tracked = dxf && data.importGeneration != 0u;
     const auto reject = [&](bool resourceLimit) {
-        cData->fieldCarrierTypedCaptureFailed = true;
-        if (trackedImport || cData->sourceFormat == dx_source_format::DXF) {
-            receipt.typedResourceLimitExceeded =
-                receipt.typedResourceLimitExceeded || resourceLimit;
-            receipt.typedCaptureFailed =
-                receipt.typedCaptureFailed || !resourceLimit;
+        data.fieldCarrierTypedCaptureFailed = true;
+        if (dxf) {
+            if (resourceLimit)
+                receipt.typedResourceLimitExceeded = true;
+            else
+                receipt.typedCaptureFailed = true;
         }
     };
-    if (cData->sourceFormat == dx_source_format::DXF
-        && cData->importGeneration != 0u && !trackedImport) {
-        reject(false);
-        return;
-    }
-    if (cData->fieldCarrierTypedRetainedRecords
-            >= kMaxAdapterFieldTypedRecords
-        || (trackedImport
-            && receipt.typedCallbacks >= kMaxAdapterFieldTypedRecords)) {
-        reject(true);
-        return;
-    }
+    if (tracked && receipt.generation != data.importGeneration)
+        return reject(false);
+    if (data.fieldCarrierTypedRetainedRecords >= kMaxAdapterFieldTypedRecords
+        || (tracked && receipt.typedCallbacks >= kMaxAdapterFieldTypedRecords))
+        return reject(true);
 
-    std::size_t estimatedBytes = 0u;
-    std::size_t itemCount = 0u;
-    if (!estimateFieldTypedBytes(data, estimatedBytes, itemCount)
-        || estimatedBytes > kMaxAdapterFieldTypedRetainedBytes
-                                - listNodeLinkBytes) {
-        reject(true);
-        return;
-    }
-    estimatedBytes += listNodeLinkBytes;
-    if (cData->fieldCarrierTypedItemCount
-            > kMaxAdapterFieldTypedItems
-        || itemCount > kMaxAdapterFieldTypedItems
-                            - cData->fieldCarrierTypedItemCount
-        || cData->fieldCarrierTypedRetainedBytes
-            > kMaxAdapterFieldTypedRetainedBytes
-        || estimatedBytes > kMaxAdapterFieldTypedRetainedBytes
-                                - cData->fieldCarrierTypedRetainedBytes
-        || (trackedImport
-            && (receipt.typedItemCount > kMaxAdapterFieldTypedItems
-                || itemCount > kMaxAdapterFieldTypedItems
-                                  - receipt.typedItemCount
-                || receipt.typedRetainedBytes
-                    > kMaxAdapterFieldTypedRetainedBytes
-                || estimatedBytes > kMaxAdapterFieldTypedRetainedBytes
-                                      - receipt.typedRetainedBytes))) {
-        reject(true);
-        return;
-    }
+    constexpr std::size_t nodeLinks = 2u * sizeof(void*);
+    std::size_t bytes = 0u, items = 0u;
+    if (!estimate(value, bytes, items) || bytes > kMaxAdapterFieldTypedRetainedBytes - nodeLinks)
+        return reject(true);
+    bytes += nodeLinks;
+    const auto fits = [&](std::size_t priorItems, std::size_t priorBytes) {
+        return priorItems <= kMaxAdapterFieldTypedItems && items <= kMaxAdapterFieldTypedItems - priorItems
+            && priorBytes <= kMaxAdapterFieldTypedRetainedBytes
+            && bytes <= kMaxAdapterFieldTypedRetainedBytes - priorBytes;
+    };
+    if (!fits(data.fieldCarrierTypedItemCount, data.fieldCarrierTypedRetainedBytes)
+        || (tracked && !fits(receipt.typedItemCount, receipt.typedRetainedBytes)))
+        return reject(true);
 
     try {
-        cData->fields.push_back(data);
-        ++cData->fieldCarrierTypedRetainedRecords;
-        cData->fieldCarrierTypedItemCount += itemCount;
-        cData->fieldCarrierTypedRetainedBytes += estimatedBytes;
-        if (trackedImport) {
-            ++receipt.typedCallbacks;
-            receipt.typedItemCount += itemCount;
-            receipt.typedRetainedBytes += estimatedBytes;
-        }
+        rows.push_back(value);
     } catch (...) {
-        reject(false);
+        return reject(false);
     }
+    ++data.fieldCarrierTypedRetainedRecords;
+    data.fieldCarrierTypedItemCount += items;
+    data.fieldCarrierTypedRetainedBytes += bytes;
+    if (tracked) {
+        ++receipt.typedCallbacks;
+        receipt.typedItemCount += items;
+        receipt.typedRetainedBytes += bytes;
+    }
+}
+} // namespace
+
+void dx_iface::addField(const DRW_Field& data) {
+    retainTableResource(dx_tableResourceFamily::Field, data);
+    observeResourceOrigin(&data, nullptr);
+    if (cData)
+        retainTypedField(*cData, data, cData->fields, estimateFieldTypedBytes);
 }
 
 void dx_iface::addFieldList(const DRW_FieldList& data) {
-    constexpr std::size_t listNodeLinkBytes = 2u * sizeof(void*);
-    if (cData == nullptr || cData->fieldCarrierTypedCaptureFailed)
-        return;
-    dx_fieldCarrierImportReceipt& receipt = cData->fieldCarrierImport;
-    const bool trackedImport = cData->sourceFormat == dx_source_format::DXF
-        && cData->importGeneration != 0u
-        && receipt.generation == cData->importGeneration;
-    const auto reject = [&](bool resourceLimit) {
-        cData->fieldCarrierTypedCaptureFailed = true;
-        if (trackedImport || cData->sourceFormat == dx_source_format::DXF) {
-            receipt.typedResourceLimitExceeded =
-                receipt.typedResourceLimitExceeded || resourceLimit;
-            receipt.typedCaptureFailed =
-                receipt.typedCaptureFailed || !resourceLimit;
-        }
-    };
-    if (cData->sourceFormat == dx_source_format::DXF
-        && cData->importGeneration != 0u && !trackedImport) {
-        reject(false);
-        return;
-    }
-    if (cData->fieldCarrierTypedRetainedRecords
-            >= kMaxAdapterFieldTypedRecords
-        || (trackedImport
-            && receipt.typedCallbacks >= kMaxAdapterFieldTypedRecords)) {
-        reject(true);
-        return;
-    }
-
-    std::size_t estimatedBytes = 0u;
-    std::size_t itemCount = 0u;
-    if (!estimateFieldListTypedBytes(data, estimatedBytes, itemCount)
-        || estimatedBytes > kMaxAdapterFieldTypedRetainedBytes
-                                - listNodeLinkBytes) {
-        reject(true);
-        return;
-    }
-    estimatedBytes += listNodeLinkBytes;
-    if (cData->fieldCarrierTypedItemCount
-            > kMaxAdapterFieldTypedItems
-        || itemCount > kMaxAdapterFieldTypedItems
-                            - cData->fieldCarrierTypedItemCount
-        || cData->fieldCarrierTypedRetainedBytes
-            > kMaxAdapterFieldTypedRetainedBytes
-        || estimatedBytes > kMaxAdapterFieldTypedRetainedBytes
-                                - cData->fieldCarrierTypedRetainedBytes
-        || (trackedImport
-            && (receipt.typedItemCount > kMaxAdapterFieldTypedItems
-                || itemCount > kMaxAdapterFieldTypedItems
-                                  - receipt.typedItemCount
-                || receipt.typedRetainedBytes
-                    > kMaxAdapterFieldTypedRetainedBytes
-                || estimatedBytes > kMaxAdapterFieldTypedRetainedBytes
-                                      - receipt.typedRetainedBytes))) {
-        reject(true);
-        return;
-    }
-
-    try {
-        cData->fieldLists.push_back(data);
-        ++cData->fieldCarrierTypedRetainedRecords;
-        cData->fieldCarrierTypedItemCount += itemCount;
-        cData->fieldCarrierTypedRetainedBytes += estimatedBytes;
-        if (trackedImport) {
-            ++receipt.typedCallbacks;
-            receipt.typedItemCount += itemCount;
-            receipt.typedRetainedBytes += estimatedBytes;
-        }
-    } catch (...) {
-        reject(false);
-    }
+    if (cData)
+        retainTypedField(*cData, data, cData->fieldLists, estimateFieldListTypedBytes);
 }
 
 void dx_iface::addProxyObject(const DRW_ProxyObject& data) {
