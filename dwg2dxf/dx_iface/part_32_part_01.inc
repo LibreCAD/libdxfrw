@@ -1240,19 +1240,260 @@ bool dx_iface::prepareDwgGeoDataOutput(bool debug) {
     return m_extensionGeoDataHandles.size() == typedCount;
 }
 
-bool dx_iface::validateImportedDxfPointCloudExSourceBindings(
-        dx_data& data, std::size_t& boundCount,
-        const char*& failure) noexcept {
-    using Physical = DRW_DxfPhysicalEntitySource;
-    using Callback = DRW_DxfEntitiesCallback;
+namespace {
+namespace point_cloud_source {
+using Physical = DRW_DxfPhysicalEntitySource;
+
+const Physical* findRecord(const std::vector<Physical>& records,
+                           const DRW_DxfPhysicalRecordSpan& begin) {
+    const auto found = std::lower_bound(records.begin(), records.end(),
+        begin.ordinal, [](const Physical& record, std::size_t ordinal) {
+            return record.marker.ordinal < ordinal;
+        });
+    return found != records.end()
+            && found->marker.ordinal == begin.ordinal
+        ? &*found : nullptr;
+}
+
+// Erasing a matched handle rejects duplicate callbacks, including a callback
+// from a BLOCK that already appeared in ENTITIES. The inventory must end empty.
+template<typename Cloud>
+struct Inventory {
+    static constexpr bool extended = std::is_same_v<Cloud, DRW_PointCloudEx>;
+    static constexpr auto type = extended ? DRW::POINTCLOUDEX : DRW::POINTCLOUD;
+    std::unordered_map<std::uint32_t, const Cloud*> pending;
+
+    bool collect(const dx_data& data) {
+        std::unordered_set<const dx_ifaceBlock*> scanned;
+        const auto scan = [&](const dx_ifaceBlock* block) {
+            if (!block)
+                return false;
+            if (!scanned.insert(block).second)
+                return true;
+            for (const DRW_Entity* entity : block->ent) {
+                if (!entity)
+                    return false;
+                if (entity->eType != type)
+                    continue;
+                const auto* cloud = dynamic_cast<const Cloud*>(entity);
+                if (!cloud || typeid(*entity) != typeid(Cloud)
+                    || cloud->handle == 0u || cloud->handle == DRW::NoHandle
+                    || !pending.emplace(cloud->handle, cloud).second)
+                    return false;
+            }
+            return true;
+        };
+        return scan(data.mBlock) && std::all_of(data.blocks.begin(), data.blocks.end(), scan);
+    }
+
+    bool bind(const Cloud& original, DRW::Version version) {
+        const auto emitted = pending.find(original.handle);
+        if (emitted == pending.end() || original.parentHandle != emitted->second->parentHandle)
+            return false;
+        if constexpr (extended) {
+            if (!pointCloudExModelEqual(original, *emitted->second, version))
+                return false;
+        } else if (!pointCloudModelEqual(original, *emitted->second, version)) {
+            return false;
+        }
+        pending.erase(emitted);
+        return true;
+    }
+
+    template<typename Scope>
+    const char* bindEntities(const Scope& scope, const dx_data& data,
+                             std::uint64_t containerId, bool allowDefinitionReferences) {
+        using Callback = DRW_DxfEntitiesCallback;
+        constexpr auto callback = extended ? Callback::addPointCloudEx : Callback::addPointCloud;
+        constexpr auto name = extended ? "POINTCLOUDEX" : "POINTCLOUD";
+        const auto& certificate = scope.certificate;
+        if (scope.container != &data
+            || scope.generation != data.importGeneration
+            || scope.containerId != containerId
+            || !scope.physical || !scope.delivery || !scope.observed
+            || !scope.context || !certificate
+            || certificate->container != &data
+            || certificate->generation != scope.generation
+            || certificate->containerId != scope.containerId
+            || certificate->section != scope.section
+            || certificate->physical.get() != scope.physical.get()
+            || certificate->delivery.get() != scope.delivery.get()
+            || certificate->observed.get() != scope.observed.get()
+            || scope.physical->status
+                != DRW_DxfEntitiesSource::Status::Complete
+            || scope.delivery->status
+                != DRW_DxfEntitiesDeliverySource::Status::Complete
+            || scope.delivery->completedEvents
+                != scope.delivery->events.size()
+            || scope.observed->size() != scope.delivery->events.size()
+            || scope.physical->version != data.sourceVersion
+            || scope.delivery->version != scope.physical->version
+            || scope.delivery->binary != scope.physical->binary
+            || !scope.context->captured
+            || scope.context->sourceVersion != scope.physical->version
+            || scope.context->binary != scope.physical->binary) {
+            return extended
+                ? "DXF ENTITIES source/delivery ownership is incomplete"
+                : "DXF ENTITIES POINTCLOUD source/delivery ownership is incomplete";
+        }
+        std::unordered_set<std::size_t> matchedPhysical;
+        for (std::size_t i = 0u; i < scope.delivery->events.size(); ++i) {
+            const auto& event = scope.delivery->events[i];
+            if (event.callback != callback)
+                continue;
+            const auto& observed = (*scope.observed)[i];
+            if (event.origin
+                    != DRW_DxfEntitiesDeliveryEvent::Origin::Parser
+                || event.dispatch >= scope.delivery->dispatches.size()
+                || !event.hasValue
+                || event.entityType
+                    != static_cast<std::int32_t>(type)
+                || !observed.valueObserved || observed.modelUnavailable
+                || !observed.model) {
+                return extended
+                    ? "DXF ENTITIES POINTCLOUDEX event lacks an exact typed callback"
+                    : "DXF ENTITIES POINTCLOUD event lacks an exact typed callback";
+            }
+            const auto& dispatch =
+                scope.delivery->dispatches[event.dispatch];
+            if (dispatch.events != 1u || dispatch.firstEvent != i) {
+                return extended
+                    ? "DXF ENTITIES POINTCLOUDEX dispatch is not one-to-one"
+                    : "DXF ENTITIES POINTCLOUD dispatch is not one-to-one";
+            }
+            const Physical* record = findRecord(
+                scope.physical->records, dispatch.begin);
+            if (record == nullptr
+                || !pointCloudExDispatchMatchesRecord(
+                    *record, dispatch.begin, dispatch.end)
+                || !pointCloudPhysicalRecordValid(*record, name, data.sourceVersion,
+                                                  scope.physical->binary)
+                || !matchedPhysical.insert(record->marker.ordinal).second) {
+                return extended
+                    ? "DXF ENTITIES POINTCLOUDEX event does not bind to one complete physical record"
+                    : "DXF ENTITIES POINTCLOUD event does not bind to one complete physical record";
+            }
+            const DRW_Entity& observedModel = *observed.model;
+            const auto* cloud = dynamic_cast<const Cloud*>(&observedModel);
+            const bool identified = cloud && typeid(observedModel) == typeid(Cloud)
+                && cloud->handle == event.handle && cloud->parentHandle == event.owner;
+            if constexpr (extended) {
+                if (!identified || !pointCloudExSourceFieldProfileComplete(
+                        *record, *cloud, data.sourceVersion, scope.physical->binary)
+                    || !bind(*cloud, data.sourceVersion))
+                    return "DXF ENTITIES POINTCLOUDEX fields are outside the bounded profile or differ from its emitted model";
+            } else {
+                if (!identified)
+                    return "DXF ENTITIES POINTCLOUD callback identity or owner differs from its dispatch";
+                if (!pointCloudSourceFieldProfileComplete(
+                        *record, *cloud, data.sourceVersion, scope.physical->binary,
+                        allowDefinitionReferences))
+                    return allowDefinitionReferences
+                        ? "DXF ENTITIES POINTCLOUD fields or definition/reactor references are outside the classic graph profile"
+                        : "DXF ENTITIES POINTCLOUD fields are outside the reference-free field profile";
+                if (!bind(*cloud, data.sourceVersion))
+                    return "DXF ENTITIES POINTCLOUD callback differs from its emitted model";
+            }
+        }
+        for (const Physical& record : scope.physical->records) {
+            if (dx_block_membership::equal(record.name, name)
+                && matchedPhysical.count(record.marker.ordinal) != 1u) {
+                return extended
+                    ? "DXF ENTITIES POINTCLOUDEX physical record has no unique typed callback"
+                    : "DXF ENTITIES POINTCLOUD physical record has no unique typed callback";
+            }
+        }
+        return nullptr;
+    }
+};
+
+template<typename Source>
+const char* bindExBlocks(const Source& source, const dx_data& data,
+                         Inventory<DRW_PointCloudEx>& inventory) {
     using BlockCallback = DRW_DxfBlockCallback;
+    for (const auto& blockEntry : source.blockSources) {
+        const auto& row = blockEntry.second;
+        if (!row.children || !row.delivery) {
+            if (row.deliveryExpected) {
+                return "DXF BLOCK POINTCLOUDEX source scope was not fully captured";
+            }
+            continue;
+        }
+        if (!row.closed || !row.beginPaired || !row.footerPaired
+            || !row.deliveryFinished || row.deliveryPending
+            || row.deliveryNext != row.delivery->events.size()
+            || row.children->status
+                != DRW_DxfBlockChildrenSource::Status::Complete
+            || row.delivery->status
+                != DRW_DxfBlockDeliverySource::Status::Complete
+            || row.children->version != data.sourceVersion
+            || row.delivery->version != row.children->version
+            || row.delivery->binary != row.children->binary
+            || row.children->blockHandle != blockEntry.first
+            || row.delivery->blockHandle != blockEntry.first
+            || row.pointCloudExModels.size()
+                != row.pointCloudExModelOwners.size()) {
+            return "DXF BLOCK point-cloud source/delivery closure is incomplete";
+        }
+        std::unordered_set<std::size_t> matchedPhysical;
+        std::size_t blockCloudEvents = 0u;
+        for (std::size_t i = 0u; i < row.delivery->events.size(); ++i) {
+            const auto& event = row.delivery->events[i];
+            if (event.callback != BlockCallback::addPointCloudEx)
+                continue;
+            ++blockCloudEvents;
+            if (!event.hasValue
+                || event.entityType
+                    != static_cast<std::int32_t>(DRW::POINTCLOUDEX)
+                || event.dispatch >= row.delivery->dispatches.size()) {
+                return "DXF BLOCK POINTCLOUDEX event is malformed";
+            }
+            const auto& dispatch = row.delivery->dispatches[event.dispatch];
+            const Physical* record = findRecord(
+                row.children->records, dispatch.begin);
+            const auto model = row.pointCloudExModels.find(event.dispatch);
+            const auto owner = row.pointCloudExModelOwners.find(event.dispatch);
+            if (dispatch.events != 1u || dispatch.firstEvent != i
+                || record == nullptr
+                || !pointCloudExDispatchMatchesRecord(
+                    *record, dispatch.begin, dispatch.end)
+                || !pointCloudExPhysicalRecordValid(
+                    *record, row.children->version, row.children->binary)
+                || !matchedPhysical.insert(record->marker.ordinal).second
+                || model == row.pointCloudExModels.end()
+                || owner == row.pointCloudExModelOwners.end()
+                || !model->second || !owner->second
+                || model->second.get() != owner->second.get()
+                || model->second->handle != event.handle
+                || model->second->parentHandle != event.owner
+                || !pointCloudExSourceFieldProfileComplete(
+                    *record, *model->second, row.children->version,
+                    row.children->binary)
+                || !inventory.bind(*model->second, row.children->version)) {
+                return "DXF BLOCK POINTCLOUDEX fields are outside the bounded profile or differ from their output model";
+            }
+        }
+        if (blockCloudEvents != row.pointCloudExModels.size()) {
+            return "DXF BLOCK POINTCLOUDEX model snapshots do not match callbacks";
+        }
+        for (const Physical& record : row.children->records) {
+            if (dx_block_membership::equal(record.name, "POINTCLOUDEX")
+                && matchedPhysical.count(record.marker.ordinal) != 1u) {
+                return "DXF BLOCK POINTCLOUDEX physical record has no unique typed callback";
+            }
+        }
+    }
+    return nullptr;
+}
+
+template<typename Cloud, typename Source>
+bool bindSources(const dx_data& data, const Source& source, std::uint64_t containerId,
+                 std::size_t& boundCount, const char*& failure,
+                 bool allowDefinitionReferences = false) noexcept {
+    constexpr bool extended = Inventory<Cloud>::extended;
     boundCount = 0u;
-    failure = "incomplete DXF point-cloud source capture";
-    auto& source = data.m_tableDxfSource;
-    data.pointCloudExSourceBindingAttempted = true;
-    data.pointCloudExSourceBindingComplete = false;
-    data.pointCloudExSourceFieldProfileComplete = false;
-    data.pointCloudExSourceBoundEntities = 0u;
+    failure = extended ? "incomplete DXF point-cloud source capture"
+                       : "incomplete DXF POINTCLOUD source capture";
     if (data.sourceFormat != dx_source_format::DXF
         || data.importGeneration == 0u
         || !data.dxfReadOutcome.readReturned
@@ -1267,246 +1508,58 @@ bool dx_iface::validateImportedDxfPointCloudExSourceBindings(
         || source.blockSourceCaptureFailed
         || source.blockChildrenCaptureFailed
         || source.blockDeliveryCaptureFailed
-        || !data.m_entitiesContainerIdentity.value)
+        || !containerId)
         return false;
-
-    std::unordered_map<std::uint32_t, const DRW_PointCloudEx*> output;
-    std::unordered_set<const dx_ifaceBlock*> scanned;
-    std::unordered_set<std::uint32_t> boundHandles;
-    std::size_t outputCount = 0u;
-    const auto scanOutput = [&](const dx_ifaceBlock* block) {
-        if (block == nullptr)
-            return false;
-        if (!scanned.insert(block).second)
-            return true;
-        for (const DRW_Entity* entity : block->ent) {
-            if (entity == nullptr)
-                return false;
-            if (entity->eType != DRW::POINTCLOUDEX)
-                continue;
-            const auto* cloud = dynamic_cast<const DRW_PointCloudEx*>(entity);
-            if (cloud == nullptr || typeid(*entity) != typeid(DRW_PointCloudEx)
-                || cloud->handle == 0u || cloud->handle == DRW::NoHandle
-                || !output.emplace(cloud->handle, cloud).second)
-                return false;
-            ++outputCount;
-        }
-        return true;
-    };
     try {
-        if (!scanOutput(data.mBlock)) {
-            failure = "retained DXF POINTCLOUDEX output inventory is ambiguous";
+        Inventory<Cloud> inventory;
+        if (!inventory.collect(data)) {
+            failure = extended
+                ? "retained DXF POINTCLOUDEX output inventory is ambiguous"
+                : "retained DXF POINTCLOUD output inventory is ambiguous";
             return false;
         }
-        for (const dx_ifaceBlock* block : data.blocks) {
-            if (!scanOutput(block)) {
-                failure = "retained DXF POINTCLOUDEX output inventory is ambiguous";
-                return false;
-            }
-        }
-        const auto bind = [&](const DRW_PointCloudEx& original,
-                              DRW::Version version) {
-            const auto emitted = output.find(original.handle);
-            return emitted != output.end()
-                && original.parentHandle == emitted->second->parentHandle
-                && pointCloudExModelEqual(original, *emitted->second, version)
-                && boundHandles.insert(original.handle).second;
-        };
-        const auto findRecord = [](const std::vector<Physical>& records,
-                                   const DRW_DxfPhysicalRecordSpan& begin)
-                -> const Physical* {
-            const auto found = std::lower_bound(records.begin(), records.end(),
-                begin.ordinal, [](const Physical& record, std::size_t ordinal) {
-                    return record.marker.ordinal < ordinal;
-                });
-            return found != records.end()
-                    && found->marker.ordinal == begin.ordinal
-                ? &*found : nullptr;
-        };
-
-        std::size_t physicalEntityCount = 0u;
+        const auto count = inventory.pending.size();
         for (const auto& scope : source.entitiesDeliveries) {
-            const auto& certificate = scope.certificate;
-            if (scope.container != &data
-                || scope.generation != data.importGeneration
-                || scope.containerId != data.m_entitiesContainerIdentity.value
-                || !scope.physical || !scope.delivery || !scope.observed
-                || !scope.context || !certificate
-                || certificate->container != &data
-                || certificate->generation != scope.generation
-                || certificate->containerId != scope.containerId
-                || certificate->section != scope.section
-                || certificate->physical.get() != scope.physical.get()
-                || certificate->delivery.get() != scope.delivery.get()
-                || certificate->observed.get() != scope.observed.get()
-                || scope.physical->status
-                    != DRW_DxfEntitiesSource::Status::Complete
-                || scope.delivery->status
-                    != DRW_DxfEntitiesDeliverySource::Status::Complete
-                || scope.delivery->completedEvents
-                    != scope.delivery->events.size()
-                || scope.observed->size() != scope.delivery->events.size()
-                || scope.physical->version != data.sourceVersion
-                || scope.delivery->version != scope.physical->version
-                || scope.delivery->binary != scope.physical->binary
-                || !scope.context->captured
-                || scope.context->sourceVersion != scope.physical->version
-                || scope.context->binary != scope.physical->binary) {
-                failure = "DXF ENTITIES source/delivery ownership is incomplete";
+            failure = inventory.bindEntities(scope, data, containerId, allowDefinitionReferences);
+            if (failure)
                 return false;
-            }
-            std::unordered_set<std::size_t> matchedPhysical;
-            for (std::size_t i = 0u; i < scope.delivery->events.size(); ++i) {
-                const auto& event = scope.delivery->events[i];
-                if (event.callback != Callback::addPointCloudEx)
-                    continue;
-                const auto& observed = (*scope.observed)[i];
-                if (event.origin
-                        != DRW_DxfEntitiesDeliveryEvent::Origin::Parser
-                    || event.dispatch >= scope.delivery->dispatches.size()
-                    || !event.hasValue
-                    || event.entityType
-                        != static_cast<std::int32_t>(DRW::POINTCLOUDEX)
-                    || !observed.valueObserved || observed.modelUnavailable
-                    || !observed.model) {
-                    failure = "DXF ENTITIES POINTCLOUDEX event lacks an exact typed callback";
-                    return false;
-                }
-                const auto& dispatch =
-                    scope.delivery->dispatches[event.dispatch];
-                if (dispatch.events != 1u || dispatch.firstEvent != i) {
-                    failure = "DXF ENTITIES POINTCLOUDEX dispatch is not one-to-one";
-                    return false;
-                }
-                const Physical* record = findRecord(
-                    scope.physical->records, dispatch.begin);
-                if (record == nullptr
-                    || !pointCloudExDispatchMatchesRecord(
-                        *record, dispatch.begin, dispatch.end)
-                    || !pointCloudExPhysicalRecordValid(
-                        *record, scope.physical->version,
-                        scope.physical->binary)
-                    || !matchedPhysical.insert(record->marker.ordinal).second) {
-                    failure = "DXF ENTITIES POINTCLOUDEX event does not bind to one complete physical record";
-                    return false;
-                }
-                const DRW_Entity& observedModel = *observed.model;
-                const auto* cloud =
-                    dynamic_cast<const DRW_PointCloudEx*>(&observedModel);
-                if (cloud == nullptr
-                    || typeid(observedModel) != typeid(DRW_PointCloudEx)
-                    || cloud->handle != event.handle
-                    || cloud->parentHandle != event.owner
-                    || !pointCloudExSourceFieldProfileComplete(
-                        *record, *cloud, scope.physical->version,
-                        scope.physical->binary)
-                    || !bind(*cloud, scope.physical->version)) {
-                    failure = "DXF ENTITIES POINTCLOUDEX fields are outside the bounded profile or differ from its emitted model";
-                    return false;
-                }
-                ++physicalEntityCount;
-            }
-            for (const Physical& record : scope.physical->records) {
-                if (dx_block_membership::equal(record.name, "POINTCLOUDEX")
-                    && matchedPhysical.count(record.marker.ordinal) != 1u) {
-                    failure = "DXF ENTITIES POINTCLOUDEX physical record has no unique typed callback";
-                    return false;
-                }
-            }
         }
-
-        for (const auto& blockEntry : source.blockSources) {
-            const auto& row = blockEntry.second;
-            if (!row.children || !row.delivery) {
-                if (row.deliveryExpected) {
-                    failure = "DXF BLOCK POINTCLOUDEX source scope was not fully captured";
-                    return false;
-                }
-                continue;
-            }
-            if (!row.closed || !row.beginPaired || !row.footerPaired
-                || !row.deliveryFinished || row.deliveryPending
-                || row.deliveryNext != row.delivery->events.size()
-                || row.children->status
-                    != DRW_DxfBlockChildrenSource::Status::Complete
-                || row.delivery->status
-                    != DRW_DxfBlockDeliverySource::Status::Complete
-                || row.children->version != data.sourceVersion
-                || row.delivery->version != row.children->version
-                || row.delivery->binary != row.children->binary
-                || row.children->blockHandle != blockEntry.first
-                || row.delivery->blockHandle != blockEntry.first
-                || row.pointCloudExModels.size()
-                    != row.pointCloudExModelOwners.size()) {
-                failure = "DXF BLOCK point-cloud source/delivery closure is incomplete";
+        if constexpr (extended) {
+            failure = bindExBlocks(source, data, inventory);
+            if (failure)
                 return false;
-            }
-            std::unordered_set<std::size_t> matchedPhysical;
-            std::size_t blockCloudEvents = 0u;
-            for (std::size_t i = 0u; i < row.delivery->events.size(); ++i) {
-                const auto& event = row.delivery->events[i];
-                if (event.callback != BlockCallback::addPointCloudEx)
-                    continue;
-                ++blockCloudEvents;
-                if (!event.hasValue
-                    || event.entityType
-                        != static_cast<std::int32_t>(DRW::POINTCLOUDEX)
-                    || event.dispatch >= row.delivery->dispatches.size()) {
-                    failure = "DXF BLOCK POINTCLOUDEX event is malformed";
-                    return false;
-                }
-                const auto& dispatch = row.delivery->dispatches[event.dispatch];
-                const Physical* record = findRecord(
-                    row.children->records, dispatch.begin);
-                const auto model = row.pointCloudExModels.find(event.dispatch);
-                const auto owner = row.pointCloudExModelOwners.find(event.dispatch);
-                if (dispatch.events != 1u || dispatch.firstEvent != i
-                    || record == nullptr
-                    || !pointCloudExDispatchMatchesRecord(
-                        *record, dispatch.begin, dispatch.end)
-                    || !pointCloudExPhysicalRecordValid(
-                        *record, row.children->version, row.children->binary)
-                    || !matchedPhysical.insert(record->marker.ordinal).second
-                    || model == row.pointCloudExModels.end()
-                    || owner == row.pointCloudExModelOwners.end()
-                    || !model->second || !owner->second
-                    || model->second.get() != owner->second.get()
-                    || model->second->handle != event.handle
-                    || model->second->parentHandle != event.owner
-                    || !pointCloudExSourceFieldProfileComplete(
-                        *record, *model->second, row.children->version,
-                        row.children->binary)
-                    || !bind(*model->second, row.children->version)) {
-                    failure = "DXF BLOCK POINTCLOUDEX fields are outside the bounded profile or differ from their output model";
-                    return false;
-                }
-                ++physicalEntityCount;
-            }
-            if (blockCloudEvents != row.pointCloudExModels.size()) {
-                failure = "DXF BLOCK POINTCLOUDEX model snapshots do not match callbacks";
-                return false;
-            }
-            for (const Physical& record : row.children->records) {
-                if (dx_block_membership::equal(record.name, "POINTCLOUDEX")
-                    && matchedPhysical.count(record.marker.ordinal) != 1u) {
-                    failure = "DXF BLOCK POINTCLOUDEX physical record has no unique typed callback";
-                    return false;
-                }
-            }
         }
-        if (physicalEntityCount != outputCount
-            || boundHandles.size() != outputCount) {
-            failure = "DXF POINTCLOUDEX callbacks and emitted entity inventory differ";
+        if (!inventory.pending.empty()) {
+            failure = extended
+                ? "DXF POINTCLOUDEX callbacks and emitted entity inventory differ"
+                : "DXF POINTCLOUD callbacks and emitted entity inventory differ";
             return false;
         }
+        boundCount = count;
+        failure = nullptr;
+        return true;
     } catch (...) {
-        failure = "allocation failure while binding DXF POINTCLOUDEX source rows";
+        failure = extended
+            ? "allocation failure while binding DXF POINTCLOUDEX source rows"
+            : "allocation failure while binding DXF POINTCLOUD source rows";
         return false;
     }
-    boundCount = outputCount;
-    data.pointCloudExSourceBoundEntities = outputCount;
+}
+} // namespace point_cloud_source
+}
+
+bool dx_iface::validateImportedDxfPointCloudExSourceBindings(
+        dx_data& data, std::size_t& boundCount,
+        const char*& failure) noexcept {
+    data.pointCloudExSourceBindingAttempted = true;
+    data.pointCloudExSourceBindingComplete = false;
+    data.pointCloudExSourceFieldProfileComplete = false;
+    data.pointCloudExSourceBoundEntities = 0u;
+    if (!point_cloud_source::bindSources<DRW_PointCloudEx>(data, data.m_tableDxfSource,
+            data.m_entitiesContainerIdentity.value, boundCount, failure))
+        return false;
+    data.pointCloudExSourceBoundEntities = boundCount;
     data.pointCloudExSourceFieldProfileComplete = true;
     data.pointCloudExSourceBindingComplete = true;
-    failure = nullptr;
     return true;
 }
