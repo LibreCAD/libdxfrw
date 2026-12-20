@@ -570,7 +570,7 @@ bool dwgWriter15::emitFieldListObject(std::uint32_t handle,
         return false;
     }
     DRW_UNUSED(sb);
-    if (!fieldList.encodeDwg(m_version, &body, nullptr, hb))
+    if (!drw_detail::encodeFieldList(fieldList, m_version, &body, hb, m_version == DRW::AC1015))
         return false;
 
     finishObject();
@@ -606,7 +606,7 @@ bool dwgWriter15::emitFieldObject(
             &layerRefs, fileCodePageId())) {
         return false;
     }
-    if (!field.encodeDwg(m_version, &body, sb, hb))
+    if (!drw_detail::encodeField(field, m_version, &body, sb, hb, m_version == DRW::AC1015))
         return false;
 
     finishObject();

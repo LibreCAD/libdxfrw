@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// ODA §§20.4.44–45, 20.4.54, 20.4.72, 20.4.73, 20.4.74, 20.4.84, 20.4.87, 20.4.93 and 20.4.104.
+// ODA §§20.4.44–45, 20.4.54, 20.4.72, 20.4.73, 20.4.74, 20.4.76–77, 20.4.84, 20.4.87, 20.4.93 and 20.4.104.
 // R2000 keeps the XDic owner slot.
 #include "lc3_compat_check.cpp"
 #include "intern/dwgwriter15.h"
@@ -125,6 +125,18 @@ struct GraphSource final : Source {
         order.m_sortHandles = {0x301u, 0x300u};
         order.m_entityHandles = {0x300u, 0x301u};
         dictionary.m_entries.push_back({"Order", order.handle});
+        list.handle = 0x211u;
+        list.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
+        field.handle = 0x212u;
+        field.parentHandle = dictionaryHandle;
+        field.m_evaluatorId = "ACAD";
+        field.m_fieldCode = "DeckWidth";
+        field.m_value.m_dataType = 1;
+        field.m_value.m_value = DRW_Variant(0, 42);
+        field.m_valueString = "42";
+        field.m_valueStringLength = 2;
+        list.m_fieldHandles = {field.handle};
+        dictionary.m_entries.push_back({"Width", field.handle});
     }
     void writeDwgClasses() override {
         Source::writeDwgClasses();
@@ -136,7 +148,10 @@ struct GraphSource final : Source {
             && writer.registerDwgNamedObjectDictionaryEntry("Defaults", defaults.handle)
             && writer.registerDictionaryWithDefaultObjectClass(&defaults)
             && writer.registerDictionaryVarObjectClass(&unit)
-            && writer.registerSortEntsTableObjectClass(&order);
+            && writer.registerSortEntsTableObjectClass(&order)
+            && writer.registerDwgNamedObjectDictionaryEntry("ACAD_FIELDLIST", list.handle)
+            && writer.registerFieldListObjectClass(&list)
+            && writer.registerFieldObjectClass(&field);
     }
     void writeEntities() override {
         DRW_Line line;
@@ -154,7 +169,8 @@ struct GraphSource final : Source {
             && writer.writeDictionary(&styles) && writer.writeMLineStyle(&style)
             && writer.writeMLeaderStyle(&leader) && writer.writeDictionaryVar(&variable)
             && writer.writeDictionaryWithDefault(&defaults) && writer.writeDictionaryVar(&unit)
-            && writer.writeSortEntsTable(&order);
+            && writer.writeSortEntsTable(&order)
+            && writer.writeFieldList(&list) && writer.writeField(&field);
     }
     DRW_Dictionary layouts;
     DRW_Layout layout;
@@ -162,6 +178,8 @@ struct GraphSource final : Source {
     struct Order : DRW_SortEntsTable {
         using DRW_SortEntsTable::encodeDwg;
     } order;
+    struct List : DRW_FieldList { using DRW_FieldList::encodeDwg; } list;
+    struct Field : DRW_Field { using DRW_Field::encodeDwg; } field;
     DRW_Dictionary styles;
     DRW_MLineStyle style;
     DRW_MLeaderStyle leader;
@@ -211,7 +229,7 @@ bool checkRoles() {
         || !writer.links(0x104u, {{4, DRW::DwgNamedObjectsDictionaryHandle},
                                   {3, 0}, {2, 0}, {2, recordHandle}, {2, 0},
                                   {2, graph.leader.handle}, {2, graph.variable.handle},
-                                  {2, graph.order.handle}})
+                                  {2, graph.order.handle}, {2, graph.field.handle}})
         || !writer.writeLayout(graph.layout)
         || !writer.links(graph.layout.handle, {{4, graph.layouts.handle}, {3, 0},
                  {4, DRW::DwgPaperSpaceBlockRecordHandle}, {4, 0}, {5, 0}, {5, 0}}))
@@ -278,6 +296,21 @@ bool checkRoles() {
         std::cerr << "Unexpected R2000 SORTENTSTABLE handles\n";
         return false;
     }
+    dwgBufferW listBody, listHandles, fieldBody, fieldHandles;
+    const auto& listRefs = listHandles.handleOccurrences();
+    const auto& fieldRefs = fieldHandles.handleOccurrences();
+    if (!graph.list.encodeDwg(DRW::AC1015, &listBody, nullptr, &listHandles)
+        || listRefs.size() != 3u || listRefs[1].code != 0u || listRefs[1].reference != 0u
+        || !graph.field.encodeDwg(DRW::AC1015, &fieldBody, nullptr, &fieldHandles)
+        || fieldRefs.size() != 2u || fieldRefs[1].code != 0u || fieldRefs[1].reference != 0u
+        || !writer.writeFieldList(graph.list)
+        || !writer.links(graph.list.handle, {{4, DRW::DwgNamedObjectsDictionaryHandle},
+                                             {3, 0}, {4, graph.field.handle}})
+        || !writer.writeField(graph.field)
+        || !writer.links(graph.field.handle, {{4, dictionaryHandle}, {3, 0}})) {
+        std::cerr << "Unexpected R2000 FIELDLIST or FIELD references\n";
+        return false;
+    }
     // A present XDic must keep its actual reference, even after reactors.
     source.record.handle++;
     source.record.reactorHandles.push_back(0x200u);
@@ -296,7 +329,7 @@ int main(int argc, char** argv) {
     if (argc == 3 && std::string(argv[2]) == "--graph") {
         dwgRW writer(argv[1]);
         GraphSource graph(writer);
-        return writer.reserveHandle(graph.order.handle)
+        return writer.reserveHandle(graph.field.handle)
             && writer.write(&graph, DRW::AC1015, true) && graph.ok ? 0 : 1;
     }
     if (argc != 2) return 2;

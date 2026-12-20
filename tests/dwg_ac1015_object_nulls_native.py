@@ -119,6 +119,17 @@ def check_graph(objects, root, dictionary, version):
             or second["start"] != [0, 0, 0] or second["end"] != [3, 2, 1]):
         raise ValueError("incorrect SORTENTSTABLE keys, entity order or model geometry")
 
+    listing, field = get("FIELDLIST", 529), get("FIELD", 530)
+    if (root["items"]["ACAD_FIELDLIST"] != [2, 2, 529, 529]
+            or listing["ownerhandle"][-1] != 12 or listing["unknown"] != 0
+            or listing["fields"] != [[4, 2, 530, 530]]
+            or dictionary["items"]["Width"] != [2, 2, 530, 530]
+            or field["ownerhandle"][-1] != 256 or field["id"] != "ACAD"
+            or field["code"] != "DeckWidth" or field["value.data_type"] != 1
+            or field["value.data_long"] != 42 or field["value_string"] != "42"
+            or field["value_string_length"] != 2):
+        raise ValueError("incorrect FIELDLIST member, FIELD owner, evaluator or stored value")
+
 
 def main():
     parser = argparse.ArgumentParser()

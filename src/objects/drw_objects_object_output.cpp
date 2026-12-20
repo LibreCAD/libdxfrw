@@ -1459,49 +1459,37 @@ bool DRW_Field::isDwgPayloadValid(DRW::Version version) const noexcept {
 // child values vector + child handles + object handles.
 bool DRW_Field::encodeDwg(DRW::Version version, dwgBufferW *buf,
                           dwgBufferW *strBuf, dwgBufferW *handleBuf) const {
-  if (buf == nullptr || !isDwgPayloadValid(version))
-    return false;
-  dwgBufferW *sb = (strBuf != nullptr && version > DRW::AC1018) ? strBuf : buf;
-  dwgBufferW *hb =
-      (handleBuf != nullptr && version > DRW::AC1014) ? handleBuf : buf;
-  try {
-    dwgBufferW bodyStage = *buf;
-    DwgBufferStage stringStageStorage;
-    dwgBufferW *stringStage = &bodyStage;
-    if (sb != buf) {
-      stringStageStorage.emplace(*sb);
-      stringStage = &*stringStageStorage;
-    }
-    DwgBufferStage handleStageStorage;
-    dwgBufferW *handleStage = &bodyStage;
-    if (hb == buf) {
-      handleStage = &bodyStage;
-    } else if (hb == sb) {
-      handleStage = stringStage;
-    } else {
-      handleStageStorage.emplace(*hb);
-      handleStage = &*handleStageStorage;
-    }
+  return drw_detail::encodeField(*this, version, buf, strBuf, handleBuf, false);
+}
 
-    stringStage->putVariableText(version, m_evaluatorId);
-    stringStage->putVariableText(version, m_fieldCode);
-    bodyStage.putBitLong(static_cast<std::int32_t>(m_childHandles.size()));
-    bodyStage.putBitLong(static_cast<std::int32_t>(m_objectHandles.size()));
+bool drw_detail::encodeField(const DRW_Field& field, DRW::Version version, dwgBufferW* buf,
+                             dwgBufferW* strBuf, dwgBufferW* handleBuf, bool typedNullXdict) {
+  if (!buf || !field.isDwgPayloadValid(version))
+    return false;
+  try {
+    DwgOutputStreams streams(version, buf, strBuf, handleBuf);
+    dwgBufferW& bodyStage = *streams.body();
+    dwgBufferW* const stringStage = streams.strings();
+    dwgBufferW* const handleStage = streams.handles();
+    stringStage->putVariableText(version, field.m_evaluatorId);
+    stringStage->putVariableText(version, field.m_fieldCode);
+    bodyStage.putBitLong(static_cast<std::int32_t>(field.m_childHandles.size()));
+    bodyStage.putBitLong(static_cast<std::int32_t>(field.m_objectHandles.size()));
     if (version < DRW::AC1021)
-      stringStage->putVariableText(version, m_formatString);
-    bodyStage.putBitLong(m_evaluationOptionFlags);
-    bodyStage.putBitLong(m_filingOptionFlags);
-    bodyStage.putBitLong(m_fieldStateFlags);
-    bodyStage.putBitLong(m_evaluationStatusFlags);
-    bodyStage.putBitLong(m_evaluationErrorCode);
-    stringStage->putVariableText(version, m_evaluationErrorMessage);
-    if (!writeCadValue(version, &bodyStage, stringStage, m_value,
+      stringStage->putVariableText(version, field.m_formatString);
+    bodyStage.putBitLong(field.m_evaluationOptionFlags);
+    bodyStage.putBitLong(field.m_filingOptionFlags);
+    bodyStage.putBitLong(field.m_fieldStateFlags);
+    bodyStage.putBitLong(field.m_evaluationStatusFlags);
+    bodyStage.putBitLong(field.m_evaluationErrorCode);
+    stringStage->putVariableText(version, field.m_evaluationErrorMessage);
+    if (!writeCadValue(version, &bodyStage, stringStage, field.m_value,
                        CadValueWireContext::Field, true))
       return false;
-    stringStage->putVariableText(version, m_valueString);
-    bodyStage.putBitLong(m_valueStringLength);
-    bodyStage.putBitLong(static_cast<std::int32_t>(m_childValues.size()));
-    for (const auto &cv : m_childValues) {
+    stringStage->putVariableText(version, field.m_valueString);
+    bodyStage.putBitLong(field.m_valueStringLength);
+    bodyStage.putBitLong(static_cast<std::int32_t>(field.m_childValues.size()));
+    for (const auto &cv : field.m_childValues) {
       stringStage->putVariableText(version, cv.m_key);
       if (!writeCadValue(version, &bodyStage, stringStage, cv.m_value,
                          CadValueWireContext::Field))
@@ -1511,37 +1499,33 @@ bool DRW_Field::encodeDwg(DRW::Version version, dwgBufferW *buf,
     // Common handle prefix + child handles + object handles. Note: parser
     // reads child + object handles inline after the common prefix at AC1018.
     putCommonObjectHandlePrefix(
-        handleStage, static_cast<std::uint32_t>(parentHandle), numReactors,
-        xDictFlag, &reactorHandles, xDictHandle);
-    if (cadValueHasDwgObjectHandle(version, m_value)
-        && !writeCadValueHandle(version, handleStage, m_value,
+        handleStage, field.parentHandle, field.reactorCount(), field.extensionDictionaryFlag(),
+        &field.reactorHandles, field.xDictHandle, DRW::DwgSoftPointer, false, typedNullXdict);
+    if (DRW_Field::cadValueHasDwgObjectHandle(version, field.m_value)
+        && !writeCadValueHandle(version, handleStage, field.m_value,
                                 CadValueWireContext::Field))
       return false;
-    for (const auto &cv : m_childValues) {
-      if (cadValueHasDwgObjectHandle(version, cv.m_value)
+    for (const auto &cv : field.m_childValues) {
+      if (DRW_Field::cadValueHasDwgObjectHandle(version, cv.m_value)
           && !writeCadValueHandle(version, handleStage, cv.m_value,
                                   CadValueWireContext::Field))
         return false;
     }
-    const DwgReferencePolicy childPolicy =
-        dwgReferencePolicy(version, DwgReferenceKind::ChildField);
-    const DwgReferencePolicy objectPolicy =
-        dwgReferencePolicy(version, DwgReferenceKind::Object);
+    const DRW_Field::DwgReferencePolicy childPolicy =
+        DRW_Field::dwgReferencePolicy(version, DRW_Field::DwgReferenceKind::ChildField);
+    const DRW_Field::DwgReferencePolicy objectPolicy =
+        DRW_Field::dwgReferencePolicy(version, DRW_Field::DwgReferenceKind::Object);
     if (!childPolicy.hasHandleStreamSlot || !objectPolicy.hasHandleStreamSlot)
       return false;
-    for (std::uint32_t ref : m_childHandles)
+    for (std::uint32_t ref : field.m_childHandles)
       handleStage->putHandle(makeRefW(ref, childPolicy.wireHandleCode));
-    for (std::uint32_t ref : m_objectHandles)
+    for (std::uint32_t ref : field.m_objectHandles)
       handleStage->putHandle(makeRefW(ref, objectPolicy.wireHandleCode));
 
     if (!bodyStage.isGood() || !stringStage->isGood()
         || !handleStage->isGood())
       return false;
-    buf->swap(bodyStage);
-    if (sb != buf)
-      sb->swap(*stringStageStorage);
-    if (hb != buf && hb != sb)
-      hb->swap(*handleStageStorage);
+    streams.commit();
     return true;
   } catch (const std::bad_alloc &) {
     return false;
@@ -1560,47 +1544,35 @@ bool DRW_FieldList::isDwgPayloadValid(DRW::Version version) const noexcept {
         && fieldPolicy.hasHandleStreamSlot && fieldPolicy.allowsNull;
 }
 
-// FIELDLIST (AcDbFieldList) encoder — ODA §20.4.67.  Body: numFields BL +
-// unknown bit B.  Handle stream: common prefix + N field handles.
-bool DRW_FieldList::encodeDwg(DRW::Version version, dwgBufferW *buf,
-                               dwgBufferW *strBuf,
-                               dwgBufferW *handleBuf) const {
-    if (buf == nullptr || !isDwgPayloadValid(version))
-        return false;
+bool DRW_FieldList::encodeDwg(DRW::Version version, dwgBufferW* buf,
+                              dwgBufferW* strBuf, dwgBufferW* handleBuf) const {
     DRW_UNUSED(strBuf);
-    dwgBufferW *hb = (handleBuf != nullptr && version > DRW::AC1014) ? handleBuf : buf;
+    return drw_detail::encodeFieldList(*this, version, buf, handleBuf, false);
+}
 
-    try {
-        dwgBufferW bodyStage = *buf;
-        DwgBufferStage handleStageStorage;
-        dwgBufferW *handleStage = &bodyStage;
-        if (hb != buf) {
-            handleStageStorage.emplace(*hb);
-            handleStage = &*handleStageStorage;
-        }
-        bodyStage.putBitLong(static_cast<std::int32_t>(m_fieldHandles.size()));
-        bodyStage.putBit(m_unknown ? 1 : 0);
-
-    putCommonObjectHandlePrefix(
-        handleStage, static_cast<std::uint32_t>(parentHandle), numReactors,
-        xDictFlag, &reactorHandles, xDictHandle);
-    const DRW_Field::DwgReferencePolicy fieldPolicy =
-        DRW_Field::dwgReferencePolicy(
-            version, DRW_Field::DwgReferenceKind::FieldListMember);
-    if (!fieldPolicy.hasHandleStreamSlot)
+bool drw_detail::encodeFieldList(const DRW_FieldList& list, DRW::Version version,
+                                 dwgBufferW* buf, dwgBufferW* handleBuf, bool typedNullXdict) {
+    if (!buf || !list.isDwgPayloadValid(version))
         return false;
-    for (std::uint32_t ref : m_fieldHandles) {
-        handleStage->putHandle(makeRefW(
-            ref, ref == DRW::NoHandle ? DRW::DwgNullReference
-                                       : fieldPolicy.wireHandleCode));
-    }
-        if (!bodyStage.isGood() || !handleStage->isGood())
+    try {
+        DwgOutputStreams streams(version, buf, nullptr, handleBuf);
+        auto* body = streams.body();
+        auto* handles = streams.handles();
+        // ODA §20.4.77. Preserve every slot, including null list members.
+        body->putBitLong(static_cast<std::int32_t>(list.m_fieldHandles.size()));
+        body->putBit(list.m_unknown);
+        putCommonObjectHandlePrefix(
+            handles, list.parentHandle, list.reactorCount(), list.extensionDictionaryFlag(),
+            &list.reactorHandles, list.xDictHandle, DRW::DwgSoftPointer, false, typedNullXdict);
+        const auto policy = DRW_Field::dwgReferencePolicy(
+            version, DRW_Field::DwgReferenceKind::FieldListMember);
+        for (const auto ref : list.m_fieldHandles)
+            handles->putHandle(makeRefW(ref, policy.wireHandleCode));
+        if (!body->isGood() || !handles->isGood())
             return false;
-        buf->swap(bodyStage);
-        if (hb != buf)
-            hb->swap(*handleStageStorage);
+        streams.commit();
         return true;
-    } catch (const std::bad_alloc &) {
+    } catch (const std::bad_alloc&) {
         return false;
     }
 }
