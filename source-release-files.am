@@ -808,6 +808,7 @@ EXTRA_DIST = \
     tests/dwg_layout_reference.py \
     tests/dwg_legacy_block_content_chain_libredwg.py \
     tests/dwg_legacy_block_content_chain_tests.cpp \
+    tests/dwg_legacy_compound_oda.py \
     tests/dwg_legacy_extrusion_oda_ezdxf.py \
     tests/dwg_legacy_insert_chain_libredwg.py \
     tests/dwg_legacy_insert_chain_tests.cpp \

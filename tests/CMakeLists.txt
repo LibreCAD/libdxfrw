@@ -882,6 +882,18 @@ libdxfrw_add_test(NAME libdxfrw_dwg_legacy_insert_chain
     TIMEOUT 30)
 
 
+if(LIBDXFRW_ENABLE_ODA_BASIC_GEOMETRY)
+    libdxfrw_add_test(NAME libdxfrw_dwg_legacy_compound_oda
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_legacy_compound_oda.py
+            --polyline $<TARGET_FILE:libdxfrw_dwg_legacy_polyline_chain_tests>
+            --insert $<TARGET_FILE:libdxfrw_dwg_legacy_insert_chain_tests>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+            --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
+        LABELS "dwg;AC1015;legacy-chain;polyline;insert;native;independent-output"
+        TIMEOUT 300)
+endif()
+
 add_executable(libdxfrw_dwg_legacy_block_content_chain_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_legacy_block_content_chain_tests.cpp)
 target_compile_features(libdxfrw_dwg_legacy_block_content_chain_tests PRIVATE cxx_std_17)
