@@ -1302,11 +1302,13 @@ bool typedAc1021VisualStyleWriterRoundTrip(
             || groupIndex(63) == raw.groups.size()
             || raw.groups[groupIndex(63)].i_val() != 7
             || groupIndex(421) == raw.groups.size()
-            || raw.groups[groupIndex(421)].i64_val() != 0xC2FFFFFFu
+            || raw.groups[groupIndex(421)].type() != DRW_Variant::INTEGER
+            || static_cast<std::uint32_t>(raw.groups[groupIndex(421)].i_val()) != 0xC2FFFFFFu
             || groupIndex(66) == raw.groups.size()
             || raw.groups[groupIndex(66)].i_val() != 9
             || groupIndex(424) == raw.groups.size()
-            || raw.groups[groupIndex(424)].i64_val() != 0xC2808080u)
+            || raw.groups[groupIndex(424)].type() != DRW_Variant::INTEGER
+            || static_cast<std::uint32_t>(raw.groups[groupIndex(424)].i_val()) != 0xC2808080u)
             return fail("AC1021 VisualStyle legacy fields or CMC extension changed on readback");
         const DRW_VisualStyle& typed = readback.visualStyles.front();
         if (typed.m_body.edgeStyleApply != 2)
