@@ -1261,6 +1261,81 @@ bool DRW_MLeaderStyle::parseCode(int code, const std::unique_ptr<dxfReader>& rea
     return true;
 }
 
+namespace {
+// ODA §§20.1, 20.4.87. The three CMC records share the body and text
+// cursors. Resource handles follow in the separate handle stream.
+struct MLeaderStyleBody {
+    DRW::Version version;
+    dwgBuffer *body, *strings;
+    std::uint32_t bodyEnd, stringEnd;
+
+    bool text(UTF8STRING& value) const {
+        return readVariableTextWithinBounds(body, strings, version, bodyEnd, stringEnd, value);
+    }
+    bool bs(std::uint16_t& value) const {
+        std::int32_t n = 0;
+        if (!readBitShortWithinBody(body, version, bodyEnd, n)) return false;
+        value = static_cast<std::uint16_t>(n);
+        return true;
+    }
+    bool bl(std::int32_t& value) const {
+        return readBitLongWithinBody(body, version, bodyEnd, value);
+    }
+    bool bd(double& value) const {
+        return readBitDoubleWithinBody(body, version, bodyEnd, value) && std::isfinite(value);
+    }
+    bool flag(bool& value) const {
+        return readBitWithinBody(body, version, bodyEnd, value);
+    }
+    bool coord(DRW_Coord& v) const {
+        return read3BitDoubleWithinBody(body, version, bodyEnd, v)
+            && std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+    }
+    bool color(int& value, std::int32_t& rgb, UTF8STRING& name, UTF8STRING& book,
+               std::uint8_t& method, std::uint8_t& flags, std::uint16_t& index) const {
+        std::uint32_t raw = 0;
+        bool hasRgb = false;
+        if (!readCmColorWithinBounds(body, strings, version, bodyEnd, stringEnd, raw, &rgb,
+                                     &name, &book, &hasRgb, &method, &flags, &index))
+            return false;
+        value = static_cast<int>(raw);
+        if (!hasRgb) rgb = -1;
+        return true;
+    }
+
+    bool prefix(DRW_MLeaderStyle& s) const {
+        return (version < DRW::AC1024 || bs(s.styleVersion))
+            && bs(s.contentType) && bs(s.drawMLeaderOrder) && bs(s.drawLeaderOrder)
+            && bl(s.maxLeaderPoints) && bd(s.firstSegmentAngle) && bd(s.secondSegmentAngle)
+            && bs(s.leaderType)
+            && color(s.leaderColor, s.leaderColorRgb, s.leaderColorName, s.leaderColorBookName,
+                     s.leaderColorDwgMethod, s.leaderColorDwgFlags, s.leaderColorDwgIndex)
+            && bl(s.leaderLineWeight) && flag(s.landingEnabled) && bd(s.landingGap)
+            && flag(s.autoIncludeLanding) && bd(s.landingDistance) && text(s.description)
+            && bd(s.arrowHeadSize) && text(s.textDefault) && bs(s.leftAttachment) && bs(s.rightAttachment);
+    }
+
+    bool tail(DRW_MLeaderStyle& s) const {
+        return (s.styleVersion < 2 || bs(s.textAngleType)) && bs(s.textAlignmentType)
+            && color(s.textColor, s.textColorRgb, s.textColorName, s.textColorBookName,
+                     s.textColorDwgMethod, s.textColorDwgFlags, s.textColorDwgIndex)
+            && bd(s.textHeight) && flag(s.textFrameEnabled)
+            && (s.styleVersion < 2 || flag(s.alwaysAlignTextLeft)) && bd(s.alignSpace)
+            && color(s.blockColor, s.blockColorRgb, s.blockColorName, s.blockColorBookName,
+                     s.blockColorDwgMethod, s.blockColorDwgFlags, s.blockColorDwgIndex)
+            && coord(s.blockScale) && flag(s.blockScaleEnabled) && bd(s.blockRotation)
+            && flag(s.blockRotationEnabled) && bs(s.blockConnectionType) && bd(s.scaleFactor)
+            && flag(s.propertyChanged) && flag(s.isAnnotative) && bd(s.breakSize)
+            && (version < DRW::AC1024 || (bs(s.attachmentDirection)
+                && bs(s.topAttachment) && bs(s.bottomAttachment)))
+            && (version < DRW::AC1027 || flag(s.textExtended))
+            && body->isGood() && strings->isGood()
+            && objectBodyFitsSize(currentObjectDwgBit(body), bodyEnd)
+            && objectBodyFitsSize(currentObjectDwgBit(strings), stringEnd);
+    }
+};
+} // namespace
+
 bool DRW_MLeaderStyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
     reset();
     const auto fail = drw_detail::makeDwgObjectParseFailure(
@@ -1269,361 +1344,95 @@ bool DRW_MLeaderStyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint3
         return fail();
 
     try {
-    DRW_MLeaderStyle parsed;
-    parsed.reset();
-    dwgBuffer sBuff = *buf;
-    dwgBuffer *sBuf = buf;
-    if (version > DRW::AC1018) {  // 2007+
-        sBuf = &sBuff;
-    }
-    bool ret = parsed.DRW_TableEntry::parseDwg(version, buf, sBuf, bs);
-    DRW_DBG("\n***************************** parsing MLeaderStyle ***************\n");
-    if (!ret)
-        return fail();
+        DRW_MLeaderStyle parsed;
+        parsed.reset();
+        dwgBuffer sBuff = *buf;
+        dwgBuffer *sBuf = buf;
+        if (version > DRW::AC1018) {  // 2007+
+            sBuf = &sBuff;
+        }
+        bool ret = parsed.DRW_TableEntry::parseDwg(version, buf, sBuf, bs);
+        DRW_DBG("\n***************************** parsing MLeaderStyle ***************\n");
+        if (!ret)
+            return fail();
 
-    dwgBuffer bodyBuff = *buf;
-    dwgBuffer bodyStringBuff = sBuff;
-    dwgBuffer *bodyBuf = version > DRW::AC1018 ? &bodyBuff : buf;
-    dwgBuffer *bodySBuf = version > DRW::AC1018 ? &bodyStringBuff : sBuf;
+        dwgBuffer bodyBuff = *buf;
+        dwgBuffer bodyStringBuff = sBuff;
+        dwgBuffer *bodyBuf = version > DRW::AC1018 ? &bodyBuff : buf;
+        dwgBuffer *bodySBuf = version > DRW::AC1018 ? &bodyStringBuff : sBuf;
 
-    std::uint32_t bodyEnd = 0;
-    std::uint32_t stringEnd = 0;
-    if (!resolveR2007StreamBounds(version, bodyStringBuff, parsed.objSize, bodyEnd, stringEnd))
-        return fail();
+        std::uint32_t bodyEnd = 0;
+        std::uint32_t stringEnd = 0;
+        if (!resolveR2007StreamBounds(version, bodyStringBuff, parsed.objSize, bodyEnd, stringEnd))
+            return fail();
 
-    const auto readText = [version, bodyBuf, bodySBuf, bodyEnd,
-                           stringEnd](UTF8STRING& value) {
-        return readVariableTextWithinBounds(bodyBuf, bodySBuf, version,
-                                            bodyEnd, stringEnd, value);
-    };
-    const auto readShort = [bodyBuf, version, bodyEnd](std::uint16_t& value) {
-        std::int32_t parsedValue = 0;
-        if (!readBitShortWithinBody(bodyBuf, version, bodyEnd,
-                                    parsedValue))
-            return false;
-        value = static_cast<std::uint16_t>(parsedValue);
+        const MLeaderStyleBody fields{version, bodyBuf, bodySBuf, bodyEnd, stringEnd};
+        if (!fields.prefix(parsed) || !fields.tail(parsed))
+            return fail();
+
+        // Common handle stream: parentHandle + reactors + xdic must be read
+        // unconditionally — seekObjectHandleStream is a no-op pre-R2007+ but
+        // the inline handle prefix still needs consuming.
+        dwgBuffer hBuff = *buf;
+        dwgBuffer *hBuf = (version > DRW::AC1018) ? &hBuff : buf;
+        std::uint64_t handleEndBit = 0;
+        if (!parsed.getDwgHandleEndBit(version, *hBuf, handleEndBit))
+            return fail();
+        seekObjectHandleStream(version, hBuf, parsed.objSize);
+        std::uint32_t parsedParentHandle = 0;
+        std::vector<std::uint32_t> parsedReactors;
+        std::uint32_t parsedXDictHandle = 0;
+        dwgHandle parsedLeaderLineTypeHandle;
+        dwgHandle parsedArrowHeadBlockHandle;
+        dwgHandle parsedTextStyleHandle;
+        dwgHandle parsedBlockHandle;
+        if (!hBuf->isGood()
+            || !parsed.readDwgObjectCommonHandles(version, hBuf, &parsedParentHandle, &parsedReactors, &parsedXDictHandle))
+            return fail();
+        const auto readHardPointerField = [&parsed, version, hBuf]
+            (const char *name, dwgHandle& field) {
+            const std::uint64_t startBit = currentObjectDwgBit(hBuf);
+            const bool read = parsed.readDwgObjectHandleWithinFrame(
+                version, *hBuf, false, field);
+            const bool roleValid = read
+                && (field.ref == 0
+                    ? field.code == 0 || field.code == DRW::DwgHardPointer
+                    : field.code == DRW::DwgHardPointer);
+            parsed.m_dwgHandleFieldSpans.push_back(makeObjectSubrecordRange(
+                name, startBit, currentObjectDwgBit(hBuf), version, 1u,
+                roleValid));
+            return roleValid;
+        };
+        if (!readHardPointerField("mleader-style-handle-line-type",
+                                  parsedLeaderLineTypeHandle)
+            || !readHardPointerField("mleader-style-handle-arrow-head",
+                                     parsedArrowHeadBlockHandle)
+            || !readHardPointerField("mleader-style-handle-text-style",
+                                     parsedTextStyleHandle)
+            || !readHardPointerField("mleader-style-handle-block",
+                                     parsedBlockHandle))
+            return fail();
+
+        if (!hBuf->isGood())
+            return fail();
+
+        parsed.leaderColorDwgMetadataPresent = version >= DRW::AC1018;
+        parsed.textColorDwgMetadataPresent = version >= DRW::AC1018;
+        parsed.blockColorDwgMetadataPresent = version >= DRW::AC1018;
+        parsed.parentHandle = parsedParentHandle;
+        parsed.reactorHandles = std::move(parsedReactors);
+        parsed.xDictHandle = parsedXDictHandle;
+        parsed.leaderLineTypeHandle = parsedLeaderLineTypeHandle;
+        parsed.arrowHeadBlockHandle = parsedArrowHeadBlockHandle;
+        parsed.textStyleHandle = parsedTextStyleHandle;
+        parsed.blockHandle = parsedBlockHandle;
+
+        *this = std::move(parsed);
+
+        DRW_DBG("mleader style version: "); DRW_DBG(styleVersion);
+        DRW_DBG(" contentType: "); DRW_DBG(contentType);
+        DRW_DBG(" name: "); DRW_DBG(name); DRW_DBG("\n");
         return true;
-    };
-    const auto readLong = [bodyBuf, version, bodyEnd](std::int32_t& value) {
-        return readBitLongWithinBody(bodyBuf, version, bodyEnd, value);
-    };
-    const auto readDouble = [bodyBuf, version, bodyEnd](double& value) {
-        return readBitDoubleWithinBody(bodyBuf, version, bodyEnd, value);
-    };
-    const auto readFiniteDouble = [&readDouble](double& value) {
-        return readDouble(value) && std::isfinite(value);
-    };
-    const auto readFlag = [bodyBuf, version, bodyEnd](bool& value) {
-        return readBitWithinBody(bodyBuf, version, bodyEnd, value);
-    };
-    const auto readColor = [bodyBuf, bodySBuf, version, bodyEnd,
-                            stringEnd](int& value, std::int32_t& rgb24,
-                                       UTF8STRING& name,
-                                       UTF8STRING& bookName,
-                                       std::uint8_t& method,
-                                       std::uint8_t& flags,
-                                       std::uint16_t& reservedIndex) {
-        std::uint32_t parsedValue = 0;
-        std::int32_t parsedRgb = -1;
-        bool hasRgbColor = false;
-        std::uint8_t parsedMethod = 0;
-        std::uint8_t parsedFlags = 0;
-        std::uint16_t parsedIndex = 0;
-        if (!readCmColorWithinBounds(bodyBuf, bodySBuf, version, bodyEnd,
-                                     stringEnd, parsedValue, &parsedRgb,
-                                     &name, &bookName, &hasRgbColor,
-                                     &parsedMethod, &parsedFlags,
-                                     &parsedIndex))
-            return false;
-        value = static_cast<int>(parsedValue);
-        rgb24 = hasRgbColor ? parsedRgb : -1;
-        method = parsedMethod;
-        flags = parsedFlags;
-        reservedIndex = parsedIndex;
-        return true;
-    };
-    const auto readCoord = [bodyBuf, version, bodyEnd](DRW_Coord& value) {
-        return read3BitDoubleWithinBody(bodyBuf, version, bodyEnd, value)
-            && std::isfinite(value.x) && std::isfinite(value.y)
-            && std::isfinite(value.z);
-    };
-
-    std::uint16_t parsedStyleVersion = 2;
-    std::uint16_t parsedContentType = 0;
-    std::uint16_t parsedDrawMLeaderOrder = 0;
-    std::uint16_t parsedDrawLeaderOrder = 0;
-    std::int32_t parsedMaxLeaderPoints = 0;
-    double parsedFirstSegmentAngle = 0.0;
-    double parsedSecondSegmentAngle = 0.0;
-    std::uint16_t parsedLeaderType = 0;
-    int parsedLeaderColor = 0;
-    std::int32_t parsedLeaderColorRgb = -1;
-    std::uint8_t parsedLeaderColorDwgMethod = 0;
-    std::uint8_t parsedLeaderColorDwgFlags = 0;
-    std::uint16_t parsedLeaderColorDwgIndex = 0;
-    UTF8STRING parsedLeaderColorName;
-    UTF8STRING parsedLeaderColorBookName;
-    std::int32_t parsedLeaderLineWeight = 0;
-    bool parsedLandingEnabled = false;
-    double parsedLandingGap = 0.0;
-    bool parsedAutoIncludeLanding = false;
-    double parsedLandingDistance = 0.0;
-    UTF8STRING parsedDescription;
-    double parsedArrowHeadSize = 0.0;
-    UTF8STRING parsedTextDefault;
-    std::uint16_t parsedLeftAttachment = 0;
-    std::uint16_t parsedRightAttachment = 0;
-    std::uint16_t parsedTextAngleType = 0;
-    std::uint16_t parsedTextAlignmentType = 0;
-    int parsedTextColor = 0;
-    std::int32_t parsedTextColorRgb = -1;
-    std::uint8_t parsedTextColorDwgMethod = 0;
-    std::uint8_t parsedTextColorDwgFlags = 0;
-    std::uint16_t parsedTextColorDwgIndex = 0;
-    UTF8STRING parsedTextColorName;
-    UTF8STRING parsedTextColorBookName;
-    double parsedTextHeight = 0.0;
-    bool parsedTextFrameEnabled = false;
-    bool parsedAlwaysAlignTextLeft = false;
-    double parsedAlignSpace = 0.0;
-    int parsedBlockColor = 0;
-    std::int32_t parsedBlockColorRgb = -1;
-    std::uint8_t parsedBlockColorDwgMethod = 0;
-    std::uint8_t parsedBlockColorDwgFlags = 0;
-    std::uint16_t parsedBlockColorDwgIndex = 0;
-    UTF8STRING parsedBlockColorName;
-    UTF8STRING parsedBlockColorBookName;
-    DRW_Coord parsedBlockScale(1, 1, 1);
-    bool parsedBlockScaleEnabled = false;
-    double parsedBlockRotation = 0.0;
-    bool parsedBlockRotationEnabled = false;
-    std::uint16_t parsedBlockConnectionType = 0;
-    double parsedScaleFactor = 1.0;
-    bool parsedPropertyChanged = false;
-    bool parsedIsAnnotative = false;
-    double parsedBreakSize = 0.0;
-    std::uint16_t parsedAttachmentDirection = 0;
-    std::uint16_t parsedTopAttachment = 0;
-    std::uint16_t parsedBottomAttachment = 0;
-    bool parsedTextExtended = false;
-
-    // Per spec page 217: R2010 adds a leading style version (BS 179, expected
-    // value 2).  Earlier files don't write it.  The IsNewFormat predicate the
-    // spec mentions also flips on with an ACAD_MLEADERVER appid extension —
-    // that's read via EED, which is already consumed by the entity preamble.
-    if (version >= DRW::AC1024
-        && !readShort(parsedStyleVersion))
-        return fail();
-    if (!readShort(parsedContentType)
-        || !readShort(parsedDrawMLeaderOrder)
-        || !readShort(parsedDrawLeaderOrder)
-        || !readLong(parsedMaxLeaderPoints)
-        || !readFiniteDouble(parsedFirstSegmentAngle)
-        || !readFiniteDouble(parsedSecondSegmentAngle)
-        || !readShort(parsedLeaderType)
-        || !readColor(parsedLeaderColor, parsedLeaderColorRgb,
-                      parsedLeaderColorName, parsedLeaderColorBookName,
-                      parsedLeaderColorDwgMethod,
-                      parsedLeaderColorDwgFlags,
-                      parsedLeaderColorDwgIndex))
-        return fail();
-    // leaderLineTypeHandle 340 — handle stream
-    if (!readLong(parsedLeaderLineWeight)
-        || !readFlag(parsedLandingEnabled)
-        || !readFiniteDouble(parsedLandingGap)
-        || !readFlag(parsedAutoIncludeLanding)
-        || !readFiniteDouble(parsedLandingDistance)
-        || !readText(parsedDescription))
-        return fail();
-    // arrowHeadBlockHandle 341 — handle stream
-    if (!readFiniteDouble(parsedArrowHeadSize)
-        || !readText(parsedTextDefault))
-        return fail();
-    // textStyleHandle 342 — handle stream
-    if (!readShort(parsedLeftAttachment)
-        || !readShort(parsedRightAttachment))
-        return fail();
-    // textAngleType(175) + alwaysAlignTextLeft(297) are gated on the object's
-    // own class_version >= 2, NOT the file version. libreDWG (dwg2.spec
-    // MLEADERSTYLE): R2010+ reads class_version (179) from the stream, while
-    // R2007 (AC1021) does NOT write it but forces class_version = 2 — so these
-    // fields ARE present on R2007. styleVersion defaults to 2 (drw_objects.h),
-    // so styleVersion>=2 is true for both AC1021 and AC1024+. The old
-    // `version>=AC1024` gate dropped them on AC1021 → whole-record desync for
-    // ODA/AutoCAD. (write-review #21)
-    if (parsedStyleVersion >= 2) {
-        if (!readShort(parsedTextAngleType))
-            return fail();
-    }
-    if (!readShort(parsedTextAlignmentType)
-        || !readColor(parsedTextColor, parsedTextColorRgb,
-                      parsedTextColorName, parsedTextColorBookName,
-                      parsedTextColorDwgMethod,
-                      parsedTextColorDwgFlags,
-                      parsedTextColorDwgIndex)
-        || !readFiniteDouble(parsedTextHeight)
-        || !readFlag(parsedTextFrameEnabled))
-        return fail();
-    if (parsedStyleVersion >= 2) {
-        if (!readFlag(parsedAlwaysAlignTextLeft))
-            return fail();
-    }
-    if (!readFiniteDouble(parsedAlignSpace)
-        || !readColor(parsedBlockColor, parsedBlockColorRgb,
-                      parsedBlockColorName, parsedBlockColorBookName,
-                      parsedBlockColorDwgMethod,
-                      parsedBlockColorDwgFlags,
-                      parsedBlockColorDwgIndex)
-        || !readCoord(parsedBlockScale)
-        || !readFlag(parsedBlockScaleEnabled)
-        || !readFiniteDouble(parsedBlockRotation)
-        || !readFlag(parsedBlockRotationEnabled)
-        || !readShort(parsedBlockConnectionType)
-        || !readFiniteDouble(parsedScaleFactor)
-        || !readFlag(parsedPropertyChanged)
-        || !readFlag(parsedIsAnnotative)
-        || !readFiniteDouble(parsedBreakSize))
-        return fail();
-    // blockHandle 343 — handle stream
-    if (version >= DRW::AC1024) {
-        if (!readShort(parsedAttachmentDirection)
-            || !readShort(parsedTopAttachment)
-            || !readShort(parsedBottomAttachment))
-            return fail();
-    }
-    if (version >= DRW::AC1027) {
-        if (!readFlag(parsedTextExtended))
-            return fail();
-    }
-
-    const std::uint64_t bodyBitOffset =
-        bodyBuf->getPosition() * 8u + bodyBuf->getBitPos();
-    if (!bodyBuf->isGood() || !bodySBuf->isGood()
-        || !objectBodyFitsSize(bodyBitOffset, bodyEnd)
-        || !objectBodyFitsSize(currentObjectDwgBit(bodySBuf), stringEnd))
-        return fail();
-
-    // Common handle stream: parentHandle + reactors + xdic must be read
-    // unconditionally — seekObjectHandleStream is a no-op pre-R2007+ but
-    // the inline handle prefix still needs consuming.
-    dwgBuffer hBuff = *buf;
-    dwgBuffer *hBuf = (version > DRW::AC1018) ? &hBuff : buf;
-    std::uint64_t handleEndBit = 0;
-    if (!parsed.getDwgHandleEndBit(version, *hBuf, handleEndBit))
-        return fail();
-    seekObjectHandleStream(version, hBuf, parsed.objSize);
-    std::uint32_t parsedParentHandle = 0;
-    std::vector<std::uint32_t> parsedReactors;
-    std::uint32_t parsedXDictHandle = 0;
-    dwgHandle parsedLeaderLineTypeHandle;
-    dwgHandle parsedArrowHeadBlockHandle;
-    dwgHandle parsedTextStyleHandle;
-    dwgHandle parsedBlockHandle;
-    if (!hBuf->isGood()
-        || !parsed.readDwgObjectCommonHandles(version, hBuf, &parsedParentHandle, &parsedReactors, &parsedXDictHandle))
-        return fail();
-    const auto readHardPointerField = [&parsed, version, hBuf]
-        (const char *name, dwgHandle& field) {
-        const std::uint64_t startBit = currentObjectDwgBit(hBuf);
-        const bool read = parsed.readDwgObjectHandleWithinFrame(
-            version, *hBuf, false, field);
-        const bool roleValid = read
-            && (field.ref == 0
-                ? field.code == 0 || field.code == DRW::DwgHardPointer
-                : field.code == DRW::DwgHardPointer);
-        parsed.m_dwgHandleFieldSpans.push_back(makeObjectSubrecordRange(
-            name, startBit, currentObjectDwgBit(hBuf), version, 1u,
-            roleValid));
-        return roleValid;
-    };
-    if (!readHardPointerField("mleader-style-handle-line-type",
-                              parsedLeaderLineTypeHandle)
-        || !readHardPointerField("mleader-style-handle-arrow-head",
-                                 parsedArrowHeadBlockHandle)
-        || !readHardPointerField("mleader-style-handle-text-style",
-                                 parsedTextStyleHandle)
-        || !readHardPointerField("mleader-style-handle-block",
-                                 parsedBlockHandle))
-        return fail();
-
-    if (!hBuf->isGood())
-        return fail();
-
-    parsed.styleVersion = parsedStyleVersion;
-    parsed.contentType = parsedContentType;
-    parsed.drawMLeaderOrder = parsedDrawMLeaderOrder;
-    parsed.drawLeaderOrder = parsedDrawLeaderOrder;
-    parsed.maxLeaderPoints = parsedMaxLeaderPoints;
-    parsed.firstSegmentAngle = parsedFirstSegmentAngle;
-    parsed.secondSegmentAngle = parsedSecondSegmentAngle;
-    parsed.leaderType = parsedLeaderType;
-    parsed.leaderColor = parsedLeaderColor;
-    parsed.leaderColorRgb = parsedLeaderColorRgb;
-    parsed.leaderColorName = std::move(parsedLeaderColorName);
-    parsed.leaderColorBookName = std::move(parsedLeaderColorBookName);
-    parsed.leaderColorDwgMethod = parsedLeaderColorDwgMethod;
-    parsed.leaderColorDwgFlags = parsedLeaderColorDwgFlags;
-    parsed.leaderColorDwgIndex = parsedLeaderColorDwgIndex;
-    parsed.leaderColorDwgMetadataPresent = version >= DRW::AC1018;
-    parsed.leaderLineWeight = parsedLeaderLineWeight;
-    parsed.landingEnabled = parsedLandingEnabled;
-    parsed.landingGap = parsedLandingGap;
-    parsed.autoIncludeLanding = parsedAutoIncludeLanding;
-    parsed.landingDistance = parsedLandingDistance;
-    parsed.description = std::move(parsedDescription);
-    parsed.arrowHeadSize = parsedArrowHeadSize;
-    parsed.textDefault = std::move(parsedTextDefault);
-    parsed.leftAttachment = parsedLeftAttachment;
-    parsed.rightAttachment = parsedRightAttachment;
-    parsed.textAngleType = parsedTextAngleType;
-    parsed.textAlignmentType = parsedTextAlignmentType;
-    parsed.textColor = parsedTextColor;
-    parsed.textColorRgb = parsedTextColorRgb;
-    parsed.textColorName = std::move(parsedTextColorName);
-    parsed.textColorBookName = std::move(parsedTextColorBookName);
-    parsed.textColorDwgMethod = parsedTextColorDwgMethod;
-    parsed.textColorDwgFlags = parsedTextColorDwgFlags;
-    parsed.textColorDwgIndex = parsedTextColorDwgIndex;
-    parsed.textColorDwgMetadataPresent = version >= DRW::AC1018;
-    parsed.textHeight = parsedTextHeight;
-    parsed.textFrameEnabled = parsedTextFrameEnabled;
-    parsed.alwaysAlignTextLeft = parsedAlwaysAlignTextLeft;
-    parsed.alignSpace = parsedAlignSpace;
-    parsed.blockColor = parsedBlockColor;
-    parsed.blockColorRgb = parsedBlockColorRgb;
-    parsed.blockColorName = std::move(parsedBlockColorName);
-    parsed.blockColorBookName = std::move(parsedBlockColorBookName);
-    parsed.blockColorDwgMethod = parsedBlockColorDwgMethod;
-    parsed.blockColorDwgFlags = parsedBlockColorDwgFlags;
-    parsed.blockColorDwgIndex = parsedBlockColorDwgIndex;
-    parsed.blockColorDwgMetadataPresent = version >= DRW::AC1018;
-    parsed.blockScale = parsedBlockScale;
-    parsed.blockScaleEnabled = parsedBlockScaleEnabled;
-    parsed.blockRotation = parsedBlockRotation;
-    parsed.blockRotationEnabled = parsedBlockRotationEnabled;
-    parsed.blockConnectionType = parsedBlockConnectionType;
-    parsed.scaleFactor = parsedScaleFactor;
-    parsed.propertyChanged = parsedPropertyChanged;
-    parsed.isAnnotative = parsedIsAnnotative;
-    parsed.breakSize = parsedBreakSize;
-    parsed.attachmentDirection = parsedAttachmentDirection;
-    parsed.topAttachment = parsedTopAttachment;
-    parsed.bottomAttachment = parsedBottomAttachment;
-    parsed.textExtended = parsedTextExtended;
-    parsed.parentHandle = parsedParentHandle;
-    parsed.reactorHandles = std::move(parsedReactors);
-    parsed.xDictHandle = parsedXDictHandle;
-    parsed.leaderLineTypeHandle = parsedLeaderLineTypeHandle;
-    parsed.arrowHeadBlockHandle = parsedArrowHeadBlockHandle;
-    parsed.textStyleHandle = parsedTextStyleHandle;
-    parsed.blockHandle = parsedBlockHandle;
-
-    *this = std::move(parsed);
-
-    DRW_DBG("mleader style version: "); DRW_DBG(styleVersion);
-    DRW_DBG(" contentType: "); DRW_DBG(contentType);
-    DRW_DBG(" name: "); DRW_DBG(name); DRW_DBG("\n");
-    return true;
     } catch (...) {
         return fail();
     }
