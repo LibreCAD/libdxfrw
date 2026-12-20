@@ -892,6 +892,74 @@ bool dxfWriter::writeUtf8ChunksPreservingCaretJ(
     return true;
 }
 
+namespace {
+
+// Consume one byte or an entire paragraph break. Empty means a bare CR.
+std::string_view takeMTextUnit(std::string_view& text) {
+    const auto unit = text.substr(0, 1);
+    text.remove_prefix(1);
+    if (unit.front() == '\r') {
+        if (text.empty() || text.front() != '\n')
+            return {};
+        text.remove_prefix(1);
+    } else if (unit.front() != '\n') {
+        return unit;
+    }
+    return "\\P";
+}
+
+// Modern compatible MTEXT expands LF and CRLF into \P lazily so that only
+// the chunk backing store holds the full normalized text. Group bytes after
+// expansion, just as the compatible encoder does with pre-normalized input.
+struct MTextScalars {
+    std::string_view remaining;
+    bool expandBreaks;
+    bool pendingP = false;
+    std::array<char, 4> bytes{};
+
+    bool empty() const { return !pendingP && remaining.empty(); }
+
+    bool takeByte(char& value) {
+        if (pendingP) {
+            pendingP = false;
+            value = 'P';
+            return true;
+        }
+        const auto unit = takeMTextUnit(remaining);
+        if (unit.empty())
+            return false;
+        value = unit.front();
+        pendingP = unit.size() == 2;
+        return true;
+    }
+
+    // The compatible route groups by the lead byte and keeps short tails.
+    static std::size_t width(unsigned char lead) {
+        return lead < 0x80u ? 1u : lead < 0xE0u ? 2u : lead < 0xF0u ? 3u : 4u;
+    }
+
+    bool next(std::string_view& scalar) {
+        if (!expandBreaks) {
+            scalar = remaining.substr(0, width(remaining.front()));
+            remaining.remove_prefix(scalar.size());
+            return true;
+        }
+        if (!takeByte(bytes[0]))
+            return false;
+        const std::size_t expected = width(bytes[0]);
+        std::size_t size = 1;
+        while (size < expected && !empty()) {
+            if (!takeByte(bytes[size]))
+                return false;
+            ++size;
+        }
+        scalar = std::string_view(bytes.data(), size);
+        return true;
+    }
+};
+
+} // namespace
+
 bool dxfWriter::writeUtf8MTextChunks(std::string_view text,
                                     int continuationCode, int finalCode,
                                     std::size_t maxBytes,
@@ -904,142 +972,15 @@ bool dxfWriter::writeUtf8MTextChunks(std::string_view text,
         return failText(TextFailure::UnsafeRecordText);
     const bool hasLineBreak = text.find('\r') != std::string_view::npos
         || text.find('\n') != std::string_view::npos;
-    if (hasLineBreak && !requiresLosslessText() && encoder.isDxfFormat()
-        && encoder.getSourceVersion() >= DRW::AC1021) {
-        // Modern compatible DXF uses an identity UTF-8 mapping. Normalize
-        // CR/LF lazily into the one encoded backing store rather than keeping
-        // both a full normalized string and its chunked output alive.
-        std::string encodedChunks;
-        std::vector<EncodedTextChunk> chunks;
-        std::size_t chunkStart = 0u;
-        std::size_t chunkCharacters = 0u;
-        std::size_t lastScalarBytes = 0u;
-        const auto appendEncodedScalar = [&](std::string_view encoded,
-                                             std::size_t characters) {
-            if (encoded.size() > maxBytes || characters > maxCharacters)
-                return recordWriteResult(false);
-            const std::size_t chunkBytes = encodedChunks.size() - chunkStart;
-            if (chunkBytes != 0u
-                && (encoded.size() > maxBytes - chunkBytes
-                    || characters > maxCharacters - chunkCharacters)) {
-                chunks.push_back({chunkStart, chunkBytes});
-                chunkStart = encodedChunks.size();
-                chunkCharacters = 0u;
-                lastScalarBytes = 0u;
-            }
-            if (encoded.size() > encodedChunks.max_size() - encodedChunks.size())
-                return recordWriteResult(false);
-            encodedChunks.append(encoded);
-            chunkCharacters += characters;
-            lastScalarBytes = encoded.size();
-            return true;
-        };
-
-        std::size_t sourceOffset = 0u;
-        bool pendingParagraphMarker = false;
-        const auto nextNormalizedByte = [&](char& value) {
-            if (pendingParagraphMarker) {
-                pendingParagraphMarker = false;
-                value = 'P';
-                return 1;
-            }
-            if (sourceOffset == text.size())
-                return 0;
-            const char current = text[sourceOffset++];
-            if (current == '\r') {
-                if (sourceOffset == text.size() || text[sourceOffset] != '\n')
-                    return -1;
-                ++sourceOffset;
-                pendingParagraphMarker = true;
-                value = '\\';
-                return 1;
-            }
-            if (current == '\n') {
-                pendingParagraphMarker = true;
-                value = '\\';
-                return 1;
-            }
-            value = current;
-            return 1;
-        };
-
-        bool pendingCaret = false;
-        for (;;) {
-            std::array<char, 4> scalar{};
-            const int first = nextNormalizedByte(scalar[0]);
-            if (first == 0)
-                break;
-            if (first < 0)
-                return failText(TextFailure::UnsafeRecordText);
-            const auto lead = static_cast<unsigned char>(scalar[0]);
-            const std::size_t expected = lead < 0x80u ? 1u
-                : lead < 0xE0u ? 2u : lead < 0xF0u ? 3u : 4u;
-            std::size_t scalarSize = 1u;
-            while (scalarSize < expected) {
-                const int next = nextNormalizedByte(scalar[scalarSize]);
-                if (next < 0)
-                    return failText(TextFailure::UnsafeRecordText);
-                if (next == 0)
-                    break;
-                ++scalarSize;
-            }
-            std::string_view encodedScalar(scalar.data(), scalarSize);
-            char caret[2] = {};
-            const std::size_t caretBytes = !m_binaryStrings && scalarSize == 1u
-                    && scalar[0] != '^'
-                ? encodeDxfAsciiControl(
-                    static_cast<unsigned char>(scalar[0]), caret) : 0u;
-            if (caretBytes != 0u)
-                encodedScalar = std::string_view(caret, caretBytes);
-            if (pendingCaret) {
-                std::string pair("^");
-                pair.append(encodedScalar);
-                if (!appendEncodedScalar(pair, 2u)) return false;
-                pendingCaret = false;
-            } else if (scalarSize == 1u && scalar[0] == '^') {
-                pendingCaret = true;
-            } else if (!appendEncodedScalar(encodedScalar, 1u)) {
-                return false;
-            }
-        }
-        if (pendingCaret && !appendEncodedScalar("^", 1u)) return false;
-
-        const std::size_t finalChunkSize = encodedChunks.size() - chunkStart;
-        if (!chunks.empty() && chunkCharacters == maxCharacters
-            && lastScalarBytes != 0u && lastScalarBytes <= finalChunkSize) {
-            const std::size_t finalScalarOffset =
-                encodedChunks.size() - lastScalarBytes;
-            chunks.push_back({chunkStart, finalChunkSize - lastScalarBytes});
-            chunks.push_back({finalScalarOffset, lastScalarBytes});
-        } else {
-            chunks.push_back({chunkStart, finalChunkSize});
-        }
-        for (std::size_t index = 0; index < chunks.size(); ++index) {
-            const EncodedTextChunk& chunk = chunks[index];
-            if (!writeString(index + 1u == chunks.size() ? finalCode
-                                                         : continuationCode,
-                             std::string_view(encodedChunks.data() + chunk.offset,
-                                              chunk.size)))
-                return false;
-        }
-        return true;
-    }
-    if (text.find('\r') != std::string_view::npos
-        || text.find('\n') != std::string_view::npos) {
+    const bool modernUtf8 = usesCompatibleModernDxfUtf8();
+    const bool expandBreaks = hasLineBreak && modernUtf8;
+    if (hasLineBreak && !expandBreaks) {
         normalizedText.reserve(text.size());
-        for (std::size_t offset = 0; offset < text.size();) {
-            if (text[offset] == '\r') {
-                if (offset + 1u >= text.size() || text[offset + 1u] != '\n')
-                    return failText(TextFailure::UnsafeRecordText);
-                normalizedText += "\\P";
-                offset += 2u;
-            } else if (text[offset] == '\n') {
-                normalizedText += "\\P";
-                ++offset;
-            } else {
-                normalizedText.push_back(text[offset]);
-                ++offset;
-            }
+        while (!text.empty()) {
+            const auto unit = takeMTextUnit(text);
+            if (unit.empty())
+                return failText(TextFailure::UnsafeRecordText);
+            normalizedText.append(unit);
         }
         text = normalizedText;
     }
@@ -1054,7 +995,7 @@ bool dxfWriter::writeUtf8MTextChunks(std::string_view text,
         std::size_t chunkStart = 0u;
         std::size_t chunkCharacters = 0u;
         std::size_t lastScalarBytes = 0u;
-        const bool asciiPassThrough = encoder.getCodePage() != "UTF-16";
+        const bool asciiPassThrough = expandBreaks || encoder.getCodePage() != "UTF-16";
         const auto appendEncodedScalar = [&](std::string_view encoded,
                                              std::size_t characters) {
             if (encoded.size() > maxBytes || characters > maxCharacters)
@@ -1086,42 +1027,24 @@ bool dxfWriter::writeUtf8MTextChunks(std::string_view text,
             if (caret) { pendingCaret = true; return true; }
             return appendEncodedScalar(scalar, 1u);
         };
-        for (std::size_t offset = 0; offset < text.size();) {
-            const auto lead = static_cast<unsigned char>(text[offset]);
-            std::size_t length = lead < 0x80u ? 1u
-                : lead < 0xE0u ? 2u : lead < 0xF0u ? 3u : 4u;
-            if (length > text.size() - offset)
-                length = text.size() - offset;
-            if (lead < 0x80u) {
-                char caret[2] = {};
-                const std::size_t caretBytes = !m_binaryStrings && lead != '^'
-                    ? encodeDxfAsciiControl(lead, caret) : 0u;
-                const std::string_view scalar = caretBytes != 0u
-                    ? std::string_view(caret, caretBytes)
-                    : text.substr(offset, length);
-                if (asciiPassThrough || usesCompatibleModernDxfUtf8()
-                    || caretBytes != 0u) {
-                    if (!appendMTextScalar(scalar, lead == '^'))
-                        return false;
-                } else {
-                    const std::string encoded = fromUtf8String(
-                        text.substr(offset, length));
-                    if (!appendMTextScalar(encoded, lead == '^'))
-                        return false;
-                }
-            } else if (usesCompatibleModernDxfUtf8()) {
-                // Modern compatible DXF is an identity UTF-8 mapping for
-                // every scalar, not only ASCII. Keep the caller's scalar as
-                // a view instead of allocating a per-scalar encoded string.
-                if (!appendMTextScalar(text.substr(offset, length), false))
+        MTextScalars input{text, expandBreaks};
+        while (!input.empty()) {
+            std::string_view scalar;
+            if (!input.next(scalar))
+                return failText(TextFailure::UnsafeRecordText);
+            const auto lead = static_cast<unsigned char>(scalar.front());
+            char caret[2] = {};
+            const std::size_t caretBytes = !m_binaryStrings && lead != '^'
+                ? encodeDxfAsciiControl(lead, caret) : 0u;
+            if (caretBytes != 0u) {
+                if (!appendMTextScalar(std::string_view(caret, caretBytes), false))
                     return false;
-            } else {
-                const std::string encoded =
-                    fromUtf8String(text.substr(offset, length));
-                if (!appendMTextScalar(encoded, false))
+            } else if (modernUtf8 || (lead < 0x80u && asciiPassThrough)) {
+                if (!appendMTextScalar(scalar, lead == '^'))
                     return false;
+            } else if (!appendMTextScalar(fromUtf8String(scalar), lead == '^')) {
+                return false;
             }
-            offset += length;
         }
         if (pendingCaret && !appendEncodedScalar("^", 1u)) return false;
         const std::size_t finalChunkSize = encodedChunks.size() - chunkStart;
