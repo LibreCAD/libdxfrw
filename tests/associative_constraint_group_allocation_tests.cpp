@@ -483,6 +483,26 @@ bool runRoute(bool binary) {
         return false;
     }
 
+    {
+        Codec retry(binary);
+        using DataKind = DRW_AssociativeConstraintNode::DataKind;
+        auto& kind = retry.group.m_constraintNodes.front().m_dataKind;
+        kind = static_cast<DataKind>(-1);
+        if (retry.writer.writeAssociativeConstraintGroup(&retry.group)
+            || !retry.outputBuffer.empty() || kind != static_cast<DataKind>(-1)
+            || !DxfAssociativeConstraintGroupAllocationTestAccess::hasEmptyHandleMap(retry.writer)) {
+            std::cerr << "unknown constraint node kind did not roll back\n";
+            return false;
+        }
+        DxfAssociativeConstraintGroupAllocationTestAccess::resetForRetry(retry.writer);
+        kind = DataKind::Geometrical;
+        if (!retry.writer.writeAssociativeConstraintGroup(&retry.group)
+            || !appendSentinel(retry) || retry.outputBuffer.str() != expectedBytes) {
+            std::cerr << "constraint node kind correction did not retry cleanly\n";
+            return false;
+        }
+    }
+
     for (long offset = 0; offset < allocationCount; ++offset) {
         Codec retry(binary);
         const DRW_AssociativeObject baseline = retry.group;

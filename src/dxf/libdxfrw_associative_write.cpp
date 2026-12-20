@@ -293,6 +293,7 @@ bool dxfRW::writeAssociativeConstraintGroup(DRW_AssociativeObject *ent) {
             ++expectedHandleCount;
             break;
         case DRW_AssociativeConstraintNode::DataKind::Unsupported:
+        default:
             return failDxfWrite();
         }
     }
@@ -538,6 +539,7 @@ bool dxfRW::writeAssociativeConstraintGroup(DRW_AssociativeObject *ent) {
                 }
                 break;
             case DRW_AssociativeConstraintNode::DataKind::Unsupported:
+            default:
                 return failDxfWrite();
             }
         }
