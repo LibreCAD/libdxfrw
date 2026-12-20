@@ -744,13 +744,13 @@ bool assignRawDxfInteger(DRW_Variant& group, std::int64_t value) {
     return true;
 }
 
-bool assignRawDxfUnsigned(DRW_Variant& group, std::uint32_t value) {
+std::int32_t signedDxfLong(std::uint32_t value) {
     const std::int64_t signedValue =
         value <= static_cast<std::uint32_t>(
                      std::numeric_limits<std::int32_t>::max())
             ? static_cast<std::int64_t>(value)
             : static_cast<std::int64_t>(value) - 0x100000000LL;
-    return assignRawDxfInteger(group, signedValue);
+    return static_cast<std::int32_t>(signedValue);
 }
 
 bool assignRawDxfDouble(DRW_Variant& group, double value) {
@@ -764,19 +764,6 @@ bool assignRawDxfString(DRW_Variant& group, const UTF8STRING& value) {
     if (group.type() != DRW_Variant::STRING)
         return false;
     group = DRW_Variant(group.code(), value);
-    return true;
-}
-
-bool assignRawDxfHandle(DRW_Variant& group, std::uint32_t value) {
-    if (group.type() != DRW_Variant::STRING)
-        return false;
-    std::array<char, 9> text{};
-    const auto encoded = std::to_chars(text.data(), text.data() + text.size(),
-                                       value, 16);
-    if (encoded.ec != std::errc{})
-        return false;
-    group = DRW_Variant(group.code(),
-        UTF8STRING(text.data(), static_cast<std::size_t>(encoded.ptr - text.data())));
     return true;
 }
 

@@ -167,28 +167,279 @@ bool insertRawDxfTextGroup(DRW_RawDxfObject& raw,
                              DRW_Variant(300, value), value);
 }
 
+UTF8STRING viewStyleHandleText(std::uint32_t value) {
+    std::array<char, 9> text{};
+    const auto result = std::to_chars(text.data(), text.data() + text.size(), value, 16);
+    return result.ec == std::errc{}
+        ? UTF8STRING(text.data(), static_cast<std::size_t>(result.ptr - text.data()))
+        : UTF8STRING();
+}
+
+// Retain the source spelling when the typed value did not change. An updated
+// value must also replace its raw lexeme when the source carries one.
+struct ViewStyleOverlay {
+    DRW_RawDxfObject& raw;
+    const char* subclass;
+    bool hasDocVersion = false;
+    bool hasDescription = false;
+    bool hasModified = false;
+    bool hasDisplayName = false;
+    bool hasDocFlags = false;
+    bool hasClassVersion = false;
+    bool hasFlags = false;
+    bool hasIdentifierExclude = false;
+    bool hasViewLabelPattern = false;
+    bool hasLabelStyle = false;
+    bool hasLabelColor = false;
+    bool hasLabelHeight = false;
+    bool hasLabelOffset = false;
+    bool hasLabelAttachment = false;
+    bool hasLabelAlignment = false;
+
+    std::size_t index(const DRW_Variant& group) const {
+        return static_cast<std::size_t>(&group - raw.groups.data());
+    }
+
+    bool setInteger(DRW_Variant& group, std::int64_t value) const {
+        if (group.type() != DRW_Variant::INTEGER)
+            return false;
+        const bool changed = group.i_val() != value;
+        if (!assignRawDxfInteger(group, value))
+            return false;
+        if (changed && raw.hasRawValues)
+            raw.rawValues[index(group)] = std::to_string(value);
+        return true;
+    }
+
+    bool setUnsigned(DRW_Variant& group, std::uint32_t value) const {
+        return setInteger(group, signedDxfLong(value));
+    }
+
+    bool setDouble(DRW_Variant& group, double value) const {
+        if (group.type() != DRW_Variant::DOUBLE)
+            return false;
+        const bool changed = group.d_val() != value;
+        if (!assignRawDxfDouble(group, value))
+            return false;
+        if (changed && raw.hasRawValues) {
+            std::array<char, 64> text{};
+            const auto encoded = std::to_chars(
+                text.data(), text.data() + text.size(), value,
+                std::chars_format::general,
+                std::numeric_limits<double>::max_digits10);
+            if (encoded.ec != std::errc{})
+                return false;
+            raw.rawValues[index(group)].assign(text.data(), encoded.ptr);
+        }
+        return true;
+    }
+
+    bool setString(DRW_Variant& group, const UTF8STRING& value) const {
+        if (group.type() != DRW_Variant::STRING || group.c_str() == nullptr)
+            return false;
+        const bool changed = value != group.c_str();
+        if (!assignRawDxfString(group, value))
+            return false;
+        if (changed && raw.hasRawValues)
+            raw.rawValues[index(group)] = value;
+        return true;
+    }
+
+    bool setHandle(DRW_Variant& group, std::uint32_t value) const {
+        if (group.type() != DRW_Variant::STRING || group.c_str() == nullptr)
+            return false;
+        const char* begin = group.c_str();
+        const char* end = begin + std::char_traits<char>::length(begin);
+        std::uint32_t previous = 0;
+        const auto parsed = std::from_chars(begin, end, previous, 16);
+        if (parsed.ec != std::errc{} || parsed.ptr != end)
+            return false;
+        const UTF8STRING replacement = viewStyleHandleText(value);
+        if (replacement.empty() || !assignRawDxfString(group, replacement))
+            return false;
+        if (previous != value && raw.hasRawValues)
+            raw.rawValues[index(group)] = replacement;
+        return true;
+    }
+
+    bool updateModelDoc(DRW_Variant& group, const DRW_ModelDocViewStyle& doc) {
+        switch (group.code()) {
+        case 70:
+            hasDocVersion = true;
+            return setInteger(group, doc.m_modelDocClassVersion);
+        case 3:
+            hasDescription = true;
+            return setString(group, doc.m_description);
+        case 290:
+            hasModified = true;
+            return setInteger(group, doc.m_modifiedForRecompute ? 1 : 0);
+        case 300:
+            hasDisplayName = true;
+            return setString(group, doc.m_displayName);
+        case 90:
+            hasDocFlags = true;
+            return setUnsigned(group, doc.m_viewStyleFlags);
+        default:
+            return true;
+        }
+    }
+
+    template<typename Style>
+    bool updateLabel(DRW_Variant& group, const Style& style, std::size_t colorIndex,
+                     std::size_t& doubleCount, std::size_t& longCount) {
+        switch (group.code()) {
+        case 340:
+            hasLabelStyle = true;
+            return setHandle(group, style.m_viewLabelTextStyleHandle);
+        case 62:
+            hasLabelColor = true;
+            return setInteger(group, viewStyleDxfAciValue(
+                style.m_colorCmc[colorIndex], style.m_viewLabelTextColor));
+        case 40:
+            if (doubleCount++ == 0) {
+                hasLabelHeight = true;
+                return setDouble(group, style.m_viewLabelTextHeight);
+            }
+            hasLabelOffset = true;
+            return setDouble(group, style.m_viewLabelOffset);
+        case 90:
+            if (longCount++ == 0) {
+                hasLabelAttachment = true;
+                return setUnsigned(group, style.m_viewLabelAttachment);
+            }
+            hasLabelAlignment = true;
+            return setUnsigned(group, style.m_viewLabelAlignment);
+        case 300:
+            hasViewLabelPattern = true;
+            return setString(group, style.m_viewLabelPattern);
+        default:
+            return true;
+        }
+    }
+
+    template<typename Style>
+    bool insertLabelStyle(const Style& style, const Style& defaults,
+                          std::size_t colorIndex) const {
+        if (!hasLabelStyle && style.m_viewLabelTextStyleHandle != defaults.m_viewLabelTextStyleHandle) {
+            const auto handle = style.m_viewLabelTextStyleHandle;
+            const auto reference = viewStyleHandleText(handle);
+            if (handle == 0 || handle == DRW::NoHandle || reference.empty()
+                || !insertRawDxfGroup(raw, subclass, 3, DRW_Variant(340, reference), reference))
+                return false;
+        }
+        if (!hasLabelColor && style.m_viewLabelTextColor != defaults.m_viewLabelTextColor) {
+            const int color = viewStyleDxfAciValue(
+                style.m_colorCmc[colorIndex], style.m_viewLabelTextColor);
+            if (color < std::numeric_limits<std::int16_t>::min()
+                || color > std::numeric_limits<std::int16_t>::max()
+                || !insertRawDxfGroup(raw, subclass, 3, DRW_Variant(62, color),
+                                     std::to_string(color)))
+                return false;
+        }
+        return true;
+    }
+
+    template<typename Style>
+    bool insertLabelMeasurements(const Style& style, const Style& defaults) const {
+        // Repeated codes are positional. A new second field needs the
+        // default first field when both were absent in the source.
+        const bool offset = !hasLabelOffset && style.m_viewLabelOffset != defaults.m_viewLabelOffset;
+        const auto insertDouble = [this](double value) {
+            if (!std::isfinite(value))
+                return false;
+            std::array<char, 64> text{};
+            const auto encoded = std::to_chars(
+                text.data(), text.data() + text.size(), value,
+                std::chars_format::general, std::numeric_limits<double>::max_digits10);
+            return encoded.ec == std::errc{}
+                && insertRawDxfGroup(raw, subclass, 3, DRW_Variant(40, value),
+                                     UTF8STRING(text.data(), encoded.ptr));
+        };
+        if (!hasLabelHeight && (offset || style.m_viewLabelTextHeight != defaults.m_viewLabelTextHeight)
+            && !insertDouble(style.m_viewLabelTextHeight))
+            return false;
+        if (offset && !insertDouble(style.m_viewLabelOffset))
+            return false;
+        const bool alignment = !hasLabelAlignment
+            && style.m_viewLabelAlignment != defaults.m_viewLabelAlignment;
+        const auto insertLong = [this](std::uint32_t value) {
+            const auto encoded = signedDxfLong(value);
+            return insertRawDxfGroup(raw, subclass, 3, DRW_Variant(90, encoded),
+                                     std::to_string(encoded));
+        };
+        if (!hasLabelAttachment
+            && (alignment || style.m_viewLabelAttachment != defaults.m_viewLabelAttachment)
+            && !insertLong(style.m_viewLabelAttachment))
+            return false;
+        return !alignment || insertLong(style.m_viewLabelAlignment);
+    }
+
+    template<typename Style>
+    bool insertMissingHeader(const Style& style, const Style& defaults) const {
+        const auto& doc = style.m_modelDoc;
+        const auto& base = defaults.m_modelDoc;
+        if (!hasDocVersion && doc.m_modelDocClassVersion != base.m_modelDocClassVersion
+            && !insertRawModelDocViewStyleGroup(raw,
+                DRW_Variant(70, static_cast<std::int32_t>(doc.m_modelDocClassVersion)),
+                std::to_string(doc.m_modelDocClassVersion)))
+            return false;
+        if (!hasDescription && doc.m_description != base.m_description
+            && !insertRawModelDocViewStyleGroup(raw,
+                DRW_Variant(3, doc.m_description), doc.m_description))
+            return false;
+        if (!hasModified && doc.m_modifiedForRecompute != base.m_modifiedForRecompute
+            && !insertRawModelDocViewStyleGroup(raw,
+                DRW_Variant(290, doc.m_modifiedForRecompute ? 1 : 0),
+                doc.m_modifiedForRecompute ? "1" : "0"))
+            return false;
+        if (!hasDisplayName && doc.m_displayName != base.m_displayName
+            && !insertRawModelDocViewStyleGroup(raw,
+                DRW_Variant(300, doc.m_displayName), doc.m_displayName))
+            return false;
+        if (!hasDocFlags && doc.m_viewStyleFlags != base.m_viewStyleFlags) {
+            const auto flags = signedDxfLong(doc.m_viewStyleFlags);
+            if (!insertRawModelDocViewStyleGroup(raw,
+                    DRW_Variant(90, flags), std::to_string(flags)))
+                return false;
+        }
+        if (!hasClassVersion && style.m_classVersion != defaults.m_classVersion
+            && (style.m_classVersion > std::numeric_limits<std::int16_t>::max()
+                || !insertRawViewStyleHeaderGroup(raw, subclass,
+                    DRW_Variant(70, static_cast<std::int32_t>(style.m_classVersion)),
+                    std::to_string(style.m_classVersion))))
+            return false;
+        if (!hasFlags && style.m_flags != defaults.m_flags) {
+            const auto flags = signedDxfLong(style.m_flags);
+            if (!insertRawViewStyleHeaderGroup(raw, subclass,
+                    DRW_Variant(90, flags), std::to_string(flags)))
+                return false;
+        }
+        if (!hasIdentifierExclude
+            && style.m_identifierExcludeCharacters != defaults.m_identifierExcludeCharacters
+            && !insertRawDxfTextGroup(raw, subclass, 1, style.m_identifierExcludeCharacters))
+            return false;
+        return hasViewLabelPattern || style.m_viewLabelPattern == defaults.m_viewLabelPattern
+            || insertRawDxfTextGroup(raw, subclass, 3, style.m_viewLabelPattern);
+    }
+};
+
 namespace detail_view_style_fields {
     enum DetailField : std::size_t {
-        Detail_DocVersion, Detail_DocDescription, Detail_DocModified, Detail_DocDisplayName, Detail_DocFlags,
-        Detail_ClassVersion, Detail_Flags, Detail_IdentifierStyle, Detail_ArrowSymbol, Detail_BoundaryLineType,
-        Detail_ViewLabelTextStyle, Detail_ConnectionLineType, Detail_BorderLineType,
-        Detail_IdentifierColor, Detail_ArrowColor, Detail_BoundaryLineColor, Detail_ViewLabelTextColor,
+        Detail_IdentifierStyle, Detail_ArrowSymbol, Detail_BoundaryLineType,
+        Detail_ConnectionLineType, Detail_BorderLineType,
+        Detail_IdentifierColor, Detail_ArrowColor, Detail_BoundaryLineColor,
         Detail_ConnectionLineColor, Detail_BorderLineColor, Detail_IdentifierHeight, Detail_ArrowSize,
-        Detail_IdentifierOffset, Detail_ViewLabelTextHeight, Detail_ViewLabelOffset,
-        Detail_BoundaryLineWeight, Detail_ViewLabelAttachment, Detail_ViewLabelAlignment,
+        Detail_IdentifierOffset,
+        Detail_BoundaryLineWeight,
         Detail_ConnectionLineWeight, Detail_BorderLineWeight, Detail_IdentifierPlacement,
-        Detail_ModelEdge, Detail_IdentifierExclude, Detail_ViewLabelPattern, Detail_DetailFieldCount
+        Detail_ModelEdge, Detail_DetailFieldCount
     };
 } // namespace detail_view_style_fields
 
-template<typename SetInteger, typename SetUnsigned, typename SetDouble,
-         typename SetString, typename SetHandle>
 bool overlayExistingDetailViewStyleGroups(
         DRW_RawDxfObject& raw, const DRW_DetailViewStyle& style,
         std::array<bool, detail_view_style_fields::Detail_DetailFieldCount>& seen,
-        const SetInteger& setRawDxfInteger, const SetUnsigned& setRawDxfUnsigned,
-        const SetDouble& setRawDxfDouble, const SetString& setRawDxfString,
-        const SetHandle& setRawDxfHandle) {
+        ViewStyleOverlay& overlay) {
     using namespace detail_view_style_fields;
     const auto mark = [&seen](DetailField field) {
         seen[static_cast<std::size_t>(field)] = true;
@@ -214,33 +465,8 @@ bool overlayExistingDetailViewStyleGroups(
             continue;
         }
         if (subclass == "AcDbModelDocViewStyle") {
-            switch (code) {
-            case 70:
-                mark(Detail_DocVersion);
-                if (!setRawDxfInteger(group,
-                        style.m_modelDoc.m_modelDocClassVersion)) return false;
-                break;
-            case 3:
-                mark(Detail_DocDescription);
-                if (!setRawDxfString(group, style.m_modelDoc.m_description)) return false;
-                break;
-            case 290:
-                mark(Detail_DocModified);
-                if (!setRawDxfInteger(group,
-                        style.m_modelDoc.m_modifiedForRecompute ? 1 : 0)) return false;
-                break;
-            case 300:
-                mark(Detail_DocDisplayName);
-                if (!setRawDxfString(group, style.m_modelDoc.m_displayName)) return false;
-                break;
-            case 90:
-                mark(Detail_DocFlags);
-                if (!setRawDxfUnsigned(group,
-                        style.m_modelDoc.m_viewStyleFlags)) return false;
-                break;
-            default:
-                break;
-            }
+            if (!overlay.updateModelDoc(group, style.m_modelDoc))
+                return false;
             continue;
         }
         if (subclass != "AcDbDetailViewStyle")
@@ -252,10 +478,15 @@ bool overlayExistingDetailViewStyleGroups(
             handleCount = colorCount = doubleCount = longCount = 0;
             continue;
         }
+        if (currentGroup == 3 && code != 70) {
+            if (!overlay.updateLabel(group, style, 3u, doubleCount, longCount))
+                return false;
+            continue;
+        }
         switch (code) {
         case 70:
-            mark(Detail_ClassVersion);
-            if (!setRawDxfInteger(group, style.m_classVersion)) return false;
+            overlay.hasClassVersion = true;
+            if (!overlay.setInteger(group, style.m_classVersion)) return false;
             break;
         case 340:
             if (currentGroup == 1) {
@@ -263,19 +494,16 @@ bool overlayExistingDetailViewStyleGroups(
                 mark(first ? Detail_IdentifierStyle : Detail_ArrowSymbol);
                 const std::uint32_t value = first
                     ? style.m_identifierStyleHandle : style.m_arrowSymbolHandle;
-                if (!setRawDxfHandle(group, value)) return false;
+                if (!overlay.setHandle(group, value)) return false;
             } else if (currentGroup == 2) {
                 mark(Detail_BoundaryLineType);
-                if (!setRawDxfHandle(group, style.m_boundaryLineTypeHandle)) return false;
-            } else if (currentGroup == 3) {
-                mark(Detail_ViewLabelTextStyle);
-                if (!setRawDxfHandle(group, style.m_viewLabelTextStyleHandle)) return false;
+                if (!overlay.setHandle(group, style.m_boundaryLineTypeHandle)) return false;
             } else if (currentGroup == 4) {
                 const bool first = handleCount++ == 0;
                 mark(first ? Detail_ConnectionLineType : Detail_BorderLineType);
                 const std::uint32_t value = first
                     ? style.m_connectionLineTypeHandle : style.m_borderLineTypeHandle;
-                if (!setRawDxfHandle(group, value)) return false;
+                if (!overlay.setHandle(group, value)) return false;
             }
             break;
         case 62:
@@ -286,15 +514,11 @@ bool overlayExistingDetailViewStyleGroups(
                 const int value = viewStyleDxfAciValue(
                     style.m_colorCmc[colorIndex], first
                     ? style.m_identifierColor : style.m_arrowSymbolColor);
-                if (!setRawDxfInteger(group, value)) return false;
+                if (!overlay.setInteger(group, value)) return false;
             } else if (currentGroup == 2) {
                 mark(Detail_BoundaryLineColor);
-                if (!setRawDxfInteger(group, viewStyleDxfAciValue(
+                if (!overlay.setInteger(group, viewStyleDxfAciValue(
                         style.m_colorCmc[2], style.m_boundaryLineColor))) return false;
-            } else if (currentGroup == 3) {
-                mark(Detail_ViewLabelTextColor);
-                if (!setRawDxfInteger(group, viewStyleDxfAciValue(
-                        style.m_colorCmc[3], style.m_viewLabelTextColor))) return false;
             } else if (currentGroup == 4) {
                 const bool first = colorCount++ == 0;
                 mark(first ? Detail_ConnectionLineColor : Detail_BorderLineColor);
@@ -302,7 +526,7 @@ bool overlayExistingDetailViewStyleGroups(
                 const int value = viewStyleDxfAciValue(
                     style.m_colorCmc[colorIndex], first
                     ? style.m_connectionLineColor : style.m_borderLineColor);
-                if (!setRawDxfInteger(group, value)) return false;
+                if (!overlay.setInteger(group, value)) return false;
             }
             break;
         case 40:
@@ -314,52 +538,37 @@ bool overlayExistingDetailViewStyleGroups(
                     ? style.m_identifierHeight
                     : occurrence == 1 ? style.m_arrowSymbolSize
                                       : style.m_identifierOffset;
-                if (!setRawDxfDouble(group, value)) return false;
-            } else if (currentGroup == 3) {
-                const bool first = doubleCount++ == 0;
-                mark(first ? Detail_ViewLabelTextHeight : Detail_ViewLabelOffset);
-                const double value = first
-                    ? style.m_viewLabelTextHeight : style.m_viewLabelOffset;
-                if (!setRawDxfDouble(group, value)) return false;
+                if (!overlay.setDouble(group, value)) return false;
             }
             break;
         case 90:
             if (currentGroup == 0 || currentGroup == -1) {
-                mark(Detail_Flags);
-                if (!setRawDxfUnsigned(group, style.m_flags)) return false;
+                overlay.hasFlags = true;
+                if (!overlay.setUnsigned(group, style.m_flags)) return false;
             } else if (currentGroup == 2) {
                 mark(Detail_BoundaryLineWeight);
-                if (!setRawDxfInteger(group, style.m_boundaryLineWeight)) return false;
-            } else if (currentGroup == 3) {
-                const bool first = longCount++ == 0;
-                mark(first ? Detail_ViewLabelAttachment : Detail_ViewLabelAlignment);
-                const std::uint32_t value = first
-                    ? style.m_viewLabelAttachment : style.m_viewLabelAlignment;
-                if (!setRawDxfUnsigned(group, value)) return false;
+                if (!overlay.setInteger(group, style.m_boundaryLineWeight)) return false;
             } else if (currentGroup == 4) {
                 const bool first = longCount++ == 0;
                 mark(first ? Detail_ConnectionLineWeight : Detail_BorderLineWeight);
                 const std::int32_t value = first
                     ? style.m_connectionLineWeight : style.m_borderLineWeight;
-                if (!setRawDxfInteger(group, value)) return false;
+                if (!overlay.setInteger(group, value)) return false;
             }
             break;
         case 280:
             if (currentGroup == 1) {
                 mark(Detail_IdentifierPlacement);
-                if (!setRawDxfInteger(group, style.m_identifierPlacement)) return false;
+                if (!overlay.setInteger(group, style.m_identifierPlacement)) return false;
             } else if (currentGroup == 4) {
                 mark(Detail_ModelEdge);
-                if (!setRawDxfInteger(group, style.m_modelEdge)) return false;
+                if (!overlay.setInteger(group, style.m_modelEdge)) return false;
             }
             break;
         case 300:
             if (currentGroup == 1) {
-                mark(Detail_IdentifierExclude);
-                if (!setRawDxfString(group, style.m_identifierExcludeCharacters)) return false;
-            } else if (currentGroup == 3) {
-                mark(Detail_ViewLabelPattern);
-                if (!setRawDxfString(group, style.m_viewLabelPattern)) return false;
+                overlay.hasIdentifierExclude = true;
+                if (!overlay.setString(group, style.m_identifierExcludeCharacters)) return false;
             }
             break;
         default:
@@ -371,19 +580,19 @@ bool overlayExistingDetailViewStyleGroups(
     return true;
 }
 
-template<typename Missing, typename HandleText>
+template<typename Missing>
 bool insertDetailIdentifierGroups(DRW_RawDxfObject& raw,
         const DRW_DetailViewStyle& style, const Missing& missing,
-        const HandleText& handleText, bool insertIdentifierStyle,
+        bool insertIdentifierStyle,
         bool insertArrowSymbol, bool insertIdentifierColor, bool insertArrowColor,
         bool insertIdentifierHeight, bool insertArrowSize,
         bool insertIdentifierOffset) {
     using namespace detail_view_style_fields;
-    const auto insertGroup1Handle = [&raw, &handleText](
+    const auto insertGroup1Handle = [&raw](
             std::uint32_t handle) {
         if (handle == 0 || handle == DRW::NoHandle)
             return false;
-        const UTF8STRING reference = handleText(handle);
+        const UTF8STRING reference = viewStyleHandleText(handle);
         return !reference.empty()
             && insertRawDxfGroup(raw, "AcDbDetailViewStyle", 1,
                 DRW_Variant(340, reference), reference);
@@ -457,67 +666,17 @@ bool insertDetailIdentifierGroups(DRW_RawDxfObject& raw,
     return true;
 }
 
-template<typename Missing, typename SignedLong, typename DecimalText>
-bool insertDetailLabelMeasurements(DRW_RawDxfObject& raw,
-        const DRW_DetailViewStyle& style, const Missing& missing,
-        const SignedLong& signedDxfLong, const DecimalText& decimalText,
-        bool insertViewLabelOffset, bool insertViewLabelTextHeight,
-        bool insertViewLabelAlignment, bool insertViewLabelAttachment) {
-    using namespace detail_view_style_fields;
-    const int lastMissingGroup3Double = insertViewLabelOffset ? 1
-        : insertViewLabelTextHeight ? 0 : -1;
-    for (int occurrence = 0; occurrence <= lastMissingGroup3Double;
-         ++occurrence) {
-        const DetailField field = occurrence == 0
-            ? Detail_ViewLabelTextHeight : Detail_ViewLabelOffset;
-        if (missing(field)) {
-            const double value = occurrence == 0
-                ? style.m_viewLabelTextHeight : style.m_viewLabelOffset;
-            if (!std::isfinite(value))
-                return false;
-            std::array<char, 64> text{};
-            const auto encoded = std::to_chars(
-                text.data(), text.data() + text.size(), value,
-                std::chars_format::general,
-                std::numeric_limits<double>::max_digits10);
-            if (encoded.ec != std::errc{})
-                return false;
-            const UTF8STRING lexeme(text.data(),
-                static_cast<std::size_t>(encoded.ptr - text.data()));
-            if (!insertRawDxfGroup(raw, "AcDbDetailViewStyle", 3,
-                    DRW_Variant(40, value), lexeme))
-                return false;
-        }
-    }
-    const int lastMissingGroup3Long = insertViewLabelAlignment ? 1
-        : insertViewLabelAttachment ? 0 : -1;
-    for (int occurrence = 0; occurrence <= lastMissingGroup3Long;
-         ++occurrence) {
-        const DetailField field = occurrence == 0
-            ? Detail_ViewLabelAttachment : Detail_ViewLabelAlignment;
-        if (missing(field)) {
-            const std::uint32_t unsignedValue = occurrence == 0
-                ? style.m_viewLabelAttachment : style.m_viewLabelAlignment;
-            const std::int32_t value = signedDxfLong(unsignedValue);
-            if (!insertRawDxfGroup(raw, "AcDbDetailViewStyle", 3,
-                    DRW_Variant(90, value), decimalText(value)))
-                return false;
-        }
-    }
-    return true;
-}
-
-template<typename Missing, typename HandleText>
+template<typename Missing>
 bool insertDetailConnectionGroups(DRW_RawDxfObject& raw,
         const DRW_DetailViewStyle& style, const Missing& missing,
-        const HandleText& handleText, bool insertConnectionLineType,
+        bool insertConnectionLineType,
         bool insertBorderLineType, bool insertConnectionLineColor,
         bool insertBorderLineColor, bool insertConnectionLineWeight,
         bool insertBorderLineWeight) {
     using namespace detail_view_style_fields;
-    const auto insertGroup4Handle = [&raw, &handleText](
+    const auto insertGroup4Handle = [&raw](
             std::uint32_t handle) {
-        const UTF8STRING reference = handleText(handle);
+        const UTF8STRING reference = viewStyleHandleText(handle);
         return !reference.empty()
             && insertRawDxfGroup(raw, "AcDbDetailViewStyle", 4,
                 DRW_Variant(340, reference), reference);
@@ -573,9 +732,8 @@ bool insertDetailConnectionGroups(DRW_RawDxfObject& raw,
     return true;
 }
 
-template<typename HandleText>
 bool insertDetailBoundaryGroups(DRW_RawDxfObject& raw,
-        const DRW_DetailViewStyle& style, const HandleText& handleText,
+        const DRW_DetailViewStyle& style,
         bool insertBoundaryLineColor, bool insertBoundaryLineWeight,
         bool insertBoundaryLineType) {
     if (insertBoundaryLineColor) {
@@ -595,7 +753,7 @@ bool insertDetailBoundaryGroups(DRW_RawDxfObject& raw,
             std::to_string(style.m_boundaryLineWeight)))
         return false;
     if (insertBoundaryLineType) {
-        const UTF8STRING reference = handleText(style.m_boundaryLineTypeHandle);
+        const UTF8STRING reference = viewStyleHandleText(style.m_boundaryLineTypeHandle);
         if (style.m_boundaryLineTypeHandle == 0
             || style.m_boundaryLineTypeHandle == DRW::NoHandle
             || reference.empty()
@@ -622,158 +780,15 @@ bool overlayDetailViewStyleGroups(DRW_RawDxfObject& raw,
             return false;
     }
 
-    const auto rawIndex = [&raw](const DRW_Variant& group) {
-        return static_cast<std::size_t>(&group - raw.groups.data());
-    };
-    const auto decimalText = [](std::int64_t value) {
-        std::array<char, 32> text{};
-        const auto result = std::to_chars(text.data(), text.data() + text.size(),
-                                          value);
-        return result.ec == std::errc{}
-            ? UTF8STRING(text.data(), static_cast<std::size_t>(result.ptr - text.data()))
-            : UTF8STRING();
-    };
-    const auto signedDxfLong = [](std::uint32_t value) {
-        const std::int64_t signedValue =
-            value <= static_cast<std::uint32_t>(
-                         std::numeric_limits<std::int32_t>::max())
-                ? static_cast<std::int64_t>(value)
-                : static_cast<std::int64_t>(value) - 0x100000000LL;
-        return static_cast<std::int32_t>(signedValue);
-    };
-    const auto handleText = [](std::uint32_t value) {
-        std::array<char, 9> text{};
-        const auto result = std::to_chars(text.data(), text.data() + text.size(),
-                                          value, 16);
-        return result.ec == std::errc{}
-            ? UTF8STRING(text.data(), static_cast<std::size_t>(result.ptr - text.data()))
-            : UTF8STRING();
-    };
-    const auto updateRawLexeme = [&raw, &rawIndex](
-            const DRW_Variant& group, const UTF8STRING& value) {
-        if (raw.hasRawValues)
-            raw.rawValues[rawIndex(group)] = value;
-    };
-    const auto setRawDxfInteger = [&updateRawLexeme, &decimalText](
-            DRW_Variant& group, std::int64_t value) {
-        if (group.type() != DRW_Variant::INTEGER)
-            return false;
-        const bool changed = group.i_val() != value;
-        if (!assignRawDxfInteger(group, value))
-            return false;
-        if (changed)
-            updateRawLexeme(group, decimalText(value));
-        return true;
-    };
-    const auto setRawDxfUnsigned = [&updateRawLexeme, &decimalText](
-            DRW_Variant& group, std::uint32_t value) {
-        if (group.type() != DRW_Variant::INTEGER)
-            return false;
-        const std::int64_t signedValue =
-            value <= static_cast<std::uint32_t>(
-                         std::numeric_limits<std::int32_t>::max())
-                ? static_cast<std::int64_t>(value)
-                : static_cast<std::int64_t>(value) - 0x100000000LL;
-        const bool changed = group.i_val() != signedValue;
-        if (!assignRawDxfUnsigned(group, value))
-            return false;
-        if (changed)
-            updateRawLexeme(group, decimalText(signedValue));
-        return true;
-    };
-    const auto setRawDxfDouble = [&raw, &rawIndex](
-            DRW_Variant& group, double value) {
-        if (group.type() != DRW_Variant::DOUBLE || !std::isfinite(value))
-            return false;
-        const bool changed = group.d_val() != value;
-        if (!assignRawDxfDouble(group, value))
-            return false;
-        if (changed && raw.hasRawValues) {
-            std::array<char, 64> text{};
-            const auto encoded = std::to_chars(
-                text.data(), text.data() + text.size(), value,
-                std::chars_format::general,
-                std::numeric_limits<double>::max_digits10);
-            if (encoded.ec != std::errc{})
-                return false;
-            raw.rawValues[rawIndex(group)] = UTF8STRING(
-                text.data(), static_cast<std::size_t>(encoded.ptr - text.data()));
-        }
-        return true;
-    };
-    const auto setRawDxfString = [&updateRawLexeme](
-            DRW_Variant& group, const UTF8STRING& value) {
-        if (group.type() != DRW_Variant::STRING || group.c_str() == nullptr)
-            return false;
-        const bool changed = value != group.c_str();
-        if (!assignRawDxfString(group, value))
-            return false;
-        if (changed)
-            updateRawLexeme(group, value);
-        return true;
-    };
-    const auto setRawDxfHandle = [&updateRawLexeme](
-            DRW_Variant& group, std::uint32_t value) {
-        if (group.type() != DRW_Variant::STRING || group.c_str() == nullptr)
-            return false;
-        const char* begin = group.c_str();
-        const char* end = begin + std::char_traits<char>::length(begin);
-        std::uint32_t previous = 0;
-        const auto parsed = std::from_chars(begin, end, previous, 16);
-        if (parsed.ec != std::errc{} || parsed.ptr != end)
-            return false;
-        std::array<char, 9> text{};
-        const auto encoded = std::to_chars(text.data(), text.data() + text.size(),
-                                           value, 16);
-        if (encoded.ec != std::errc{})
-            return false;
-        const UTF8STRING replacement(
-            text.data(), static_cast<std::size_t>(encoded.ptr - text.data()));
-        const bool changed = previous != value;
-        if (!assignRawDxfHandle(group, value))
-            return false;
-        if (changed)
-            updateRawLexeme(group, replacement);
-        return true;
-    };
-
+    ViewStyleOverlay overlay{raw, "AcDbDetailViewStyle"};
     using namespace detail_view_style_fields;
     std::array<bool, Detail_DetailFieldCount> seen{};
-    if (!overlayExistingDetailViewStyleGroups(raw, style, seen,
-            setRawDxfInteger, setRawDxfUnsigned, setRawDxfDouble,
-            setRawDxfString, setRawDxfHandle))
+    if (!overlayExistingDetailViewStyleGroups(raw, style, seen, overlay))
         return false;
     const DRW_DetailViewStyle defaults;
     const auto missing = [&seen](DetailField field) {
         return !seen[static_cast<std::size_t>(field)];
     };
-    const bool insertDocVersion = missing(Detail_DocVersion)
-        && style.m_modelDoc.m_modelDocClassVersion
-            != defaults.m_modelDoc.m_modelDocClassVersion;
-    const bool insertDocDescription = missing(Detail_DocDescription)
-        && style.m_modelDoc.m_description
-            != defaults.m_modelDoc.m_description;
-    const bool insertDocModified = missing(Detail_DocModified)
-        && style.m_modelDoc.m_modifiedForRecompute
-            != defaults.m_modelDoc.m_modifiedForRecompute;
-    const bool insertDocDisplayName = missing(Detail_DocDisplayName)
-        && style.m_modelDoc.m_displayName
-            != defaults.m_modelDoc.m_displayName;
-    const bool insertDocFlags = missing(Detail_DocFlags)
-        && style.m_modelDoc.m_viewStyleFlags
-            != defaults.m_modelDoc.m_viewStyleFlags;
-    const bool insertClassVersion = missing(Detail_ClassVersion)
-        && style.m_classVersion != defaults.m_classVersion;
-    const bool insertFlags = missing(Detail_Flags)
-        && style.m_flags != defaults.m_flags;
-    const bool insertIdentifierExclude = missing(Detail_IdentifierExclude)
-        && style.m_identifierExcludeCharacters
-            != defaults.m_identifierExcludeCharacters;
-    const bool insertViewLabelPattern = missing(Detail_ViewLabelPattern)
-        && style.m_viewLabelPattern != defaults.m_viewLabelPattern;
-    const bool insertViewLabelTextStyle = missing(Detail_ViewLabelTextStyle)
-        && style.m_viewLabelTextStyleHandle
-            != defaults.m_viewLabelTextStyleHandle;
     const bool insertIdentifierStyle = missing(Detail_IdentifierStyle)
         && style.m_identifierStyleHandle != defaults.m_identifierStyleHandle;
     const bool insertArrowSymbol = missing(Detail_ArrowSymbol)
@@ -788,14 +803,6 @@ bool overlayDetailViewStyleGroups(DRW_RawDxfObject& raw,
         && style.m_arrowSymbolSize != defaults.m_arrowSymbolSize;
     const bool insertIdentifierOffset = missing(Detail_IdentifierOffset)
         && style.m_identifierOffset != defaults.m_identifierOffset;
-    const bool insertViewLabelTextHeight = missing(Detail_ViewLabelTextHeight)
-        && style.m_viewLabelTextHeight != defaults.m_viewLabelTextHeight;
-    const bool insertViewLabelOffset = missing(Detail_ViewLabelOffset)
-        && style.m_viewLabelOffset != defaults.m_viewLabelOffset;
-    const bool insertViewLabelAttachment = missing(Detail_ViewLabelAttachment)
-        && style.m_viewLabelAttachment != defaults.m_viewLabelAttachment;
-    const bool insertViewLabelAlignment = missing(Detail_ViewLabelAlignment)
-        && style.m_viewLabelAlignment != defaults.m_viewLabelAlignment;
     const bool insertConnectionLineType = missing(Detail_ConnectionLineType)
         && style.m_connectionLineTypeHandle
             != defaults.m_connectionLineTypeHandle;
@@ -809,8 +816,6 @@ bool overlayDetailViewStyleGroups(DRW_RawDxfObject& raw,
         && style.m_connectionLineWeight != defaults.m_connectionLineWeight;
     const bool insertBorderLineWeight = missing(Detail_BorderLineWeight)
         && style.m_borderLineWeight != defaults.m_borderLineWeight;
-    const bool insertViewLabelTextColor = missing(Detail_ViewLabelTextColor)
-        && style.m_viewLabelTextColor != defaults.m_viewLabelTextColor;
     const bool insertIdentifierPlacement = missing(Detail_IdentifierPlacement)
         && style.m_identifierPlacement != defaults.m_identifierPlacement;
     const bool insertModelEdge = missing(Detail_ModelEdge)
@@ -822,158 +827,22 @@ bool overlayDetailViewStyleGroups(DRW_RawDxfObject& raw,
         && style.m_boundaryLineColor != defaults.m_boundaryLineColor;
     const bool insertBoundaryLineWeight = missing(Detail_BoundaryLineWeight)
         && style.m_boundaryLineWeight != defaults.m_boundaryLineWeight;
-    if ((missing(Detail_DocVersion) && !insertDocVersion
-            && style.m_modelDoc.m_modelDocClassVersion
-                != defaults.m_modelDoc.m_modelDocClassVersion)
-        || (missing(Detail_DocDescription) && !insertDocDescription
-            && style.m_modelDoc.m_description != defaults.m_modelDoc.m_description)
-        || (missing(Detail_DocModified) && !insertDocModified
-            && style.m_modelDoc.m_modifiedForRecompute
-                != defaults.m_modelDoc.m_modifiedForRecompute)
-        || (missing(Detail_DocDisplayName) && !insertDocDisplayName
-            && style.m_modelDoc.m_displayName != defaults.m_modelDoc.m_displayName)
-        || (missing(Detail_DocFlags) && !insertDocFlags
-            && style.m_modelDoc.m_viewStyleFlags
-                != defaults.m_modelDoc.m_viewStyleFlags)
-        || (missing(Detail_ClassVersion) && !insertClassVersion
-            && style.m_classVersion != defaults.m_classVersion)
-        || (missing(Detail_Flags) && !insertFlags
-            && style.m_flags != defaults.m_flags)
-        || (missing(Detail_IdentifierStyle) && !insertIdentifierStyle
-            && style.m_identifierStyleHandle != defaults.m_identifierStyleHandle)
-        || (missing(Detail_ArrowSymbol) && !insertArrowSymbol
-            && style.m_arrowSymbolHandle != defaults.m_arrowSymbolHandle)
-        || (missing(Detail_BoundaryLineType) && !insertBoundaryLineType
-            && style.m_boundaryLineTypeHandle != defaults.m_boundaryLineTypeHandle)
-        || (missing(Detail_ViewLabelTextStyle) && !insertViewLabelTextStyle
-            && style.m_viewLabelTextStyleHandle != defaults.m_viewLabelTextStyleHandle)
-        || (missing(Detail_ConnectionLineType) && !insertConnectionLineType
-            && style.m_connectionLineTypeHandle != defaults.m_connectionLineTypeHandle)
-        || (missing(Detail_BorderLineType) && !insertBorderLineType
-            && style.m_borderLineTypeHandle != defaults.m_borderLineTypeHandle)
-        || (missing(Detail_IdentifierColor) && !insertIdentifierColor
-            && style.m_identifierColor != defaults.m_identifierColor)
-        || (missing(Detail_ArrowColor) && !insertArrowColor
-            && style.m_arrowSymbolColor != defaults.m_arrowSymbolColor)
-        || (missing(Detail_BoundaryLineColor) && !insertBoundaryLineColor
-            && style.m_boundaryLineColor != defaults.m_boundaryLineColor)
-        || (missing(Detail_ViewLabelTextColor) && !insertViewLabelTextColor
-            && style.m_viewLabelTextColor != defaults.m_viewLabelTextColor)
-        || (missing(Detail_ConnectionLineColor) && !insertConnectionLineColor
-            && style.m_connectionLineColor != defaults.m_connectionLineColor)
-        || (missing(Detail_BorderLineColor) && !insertBorderLineColor
-            && style.m_borderLineColor != defaults.m_borderLineColor)
-        || (missing(Detail_IdentifierHeight) && !insertIdentifierHeight
-            && style.m_identifierHeight != defaults.m_identifierHeight)
-        || (missing(Detail_ArrowSize) && !insertArrowSize
-            && style.m_arrowSymbolSize != defaults.m_arrowSymbolSize)
-        || (missing(Detail_IdentifierOffset) && !insertIdentifierOffset
-            && style.m_identifierOffset != defaults.m_identifierOffset)
-        || (missing(Detail_ViewLabelTextHeight) && !insertViewLabelTextHeight
-            && style.m_viewLabelTextHeight != defaults.m_viewLabelTextHeight)
-        || (missing(Detail_ViewLabelOffset) && !insertViewLabelOffset
-            && style.m_viewLabelOffset != defaults.m_viewLabelOffset)
-        || (missing(Detail_BoundaryLineWeight) && !insertBoundaryLineWeight
-            && style.m_boundaryLineWeight != defaults.m_boundaryLineWeight)
-        || (missing(Detail_ViewLabelAttachment) && !insertViewLabelAttachment
-            && style.m_viewLabelAttachment != defaults.m_viewLabelAttachment)
-        || (missing(Detail_ViewLabelAlignment) && !insertViewLabelAlignment
-            && style.m_viewLabelAlignment != defaults.m_viewLabelAlignment)
-        || (missing(Detail_ConnectionLineWeight) && !insertConnectionLineWeight
-            && style.m_connectionLineWeight != defaults.m_connectionLineWeight)
-        || (missing(Detail_BorderLineWeight) && !insertBorderLineWeight
-            && style.m_borderLineWeight != defaults.m_borderLineWeight)
-        || (missing(Detail_IdentifierPlacement) && !insertIdentifierPlacement
-            && style.m_identifierPlacement != defaults.m_identifierPlacement)
-        || (missing(Detail_ModelEdge) && !insertModelEdge
-            && style.m_modelEdge != defaults.m_modelEdge)
-        || (missing(Detail_IdentifierExclude) && !insertIdentifierExclude
-            && style.m_identifierExcludeCharacters
-                != defaults.m_identifierExcludeCharacters)
-        || (missing(Detail_ViewLabelPattern) && !insertViewLabelPattern
-            && style.m_viewLabelPattern != defaults.m_viewLabelPattern)) {
+    if (!overlay.insertMissingHeader(style, defaults))
         return false;
-    }
-    if ((insertDocVersion
-            && !insertRawModelDocViewStyleGroup(raw,
-                DRW_Variant(70, static_cast<std::int32_t>(
-                    style.m_modelDoc.m_modelDocClassVersion)),
-                std::to_string(style.m_modelDoc.m_modelDocClassVersion)))
-        || (insertDocDescription
-            && !insertRawModelDocViewStyleGroup(raw,
-                DRW_Variant(3, style.m_modelDoc.m_description),
-                style.m_modelDoc.m_description))
-        || (insertDocModified
-            && !insertRawModelDocViewStyleGroup(raw,
-                DRW_Variant(290,
-                    static_cast<std::int32_t>(
-                        style.m_modelDoc.m_modifiedForRecompute ? 1 : 0)),
-                style.m_modelDoc.m_modifiedForRecompute ? "1" : "0"))
-        || (insertDocDisplayName
-            && !insertRawModelDocViewStyleGroup(raw,
-                DRW_Variant(300, style.m_modelDoc.m_displayName),
-                style.m_modelDoc.m_displayName))
-        || (insertDocFlags
-            && !insertRawModelDocViewStyleGroup(raw,
-                DRW_Variant(90,
-                    signedDxfLong(style.m_modelDoc.m_viewStyleFlags)),
-                decimalText(signedDxfLong(
-                    style.m_modelDoc.m_viewStyleFlags))))
-        || (insertClassVersion
-            && (style.m_classVersion
-                    > static_cast<std::uint16_t>(
-                        std::numeric_limits<std::int16_t>::max())
-                || !insertRawViewStyleHeaderGroup(raw,
-                    "AcDbDetailViewStyle",
-                    DRW_Variant(70,
-                        static_cast<std::int32_t>(style.m_classVersion)),
-                    std::to_string(style.m_classVersion))))
-        || (insertFlags
-            && !insertRawViewStyleHeaderGroup(raw,
-                "AcDbDetailViewStyle",
-                DRW_Variant(90, signedDxfLong(style.m_flags)),
-                decimalText(signedDxfLong(style.m_flags))))
-        || (insertIdentifierExclude
-            && !insertRawDxfTextGroup(raw, "AcDbDetailViewStyle", 1,
-                                      style.m_identifierExcludeCharacters))
-        || (insertViewLabelPattern
-            && !insertRawDxfTextGroup(raw, "AcDbDetailViewStyle", 3,
-                                      style.m_viewLabelPattern)))
-        return false;
-    if (!insertDetailIdentifierGroups(raw, style, missing, handleText,
+    if (!insertDetailIdentifierGroups(raw, style, missing,
             insertIdentifierStyle, insertArrowSymbol, insertIdentifierColor,
             insertArrowColor, insertIdentifierHeight, insertArrowSize,
             insertIdentifierOffset))
         return false;
-    if (!insertDetailLabelMeasurements(raw, style, missing, signedDxfLong,
-            decimalText, insertViewLabelOffset, insertViewLabelTextHeight,
-            insertViewLabelAlignment, insertViewLabelAttachment))
+    if (!overlay.insertLabelMeasurements(style, defaults))
         return false;
-    if (!insertDetailConnectionGroups(raw, style, missing, handleText,
+    if (!insertDetailConnectionGroups(raw, style, missing,
             insertConnectionLineType, insertBorderLineType,
             insertConnectionLineColor, insertBorderLineColor,
             insertConnectionLineWeight, insertBorderLineWeight))
         return false;
-    if (insertViewLabelTextStyle) {
-        const UTF8STRING reference = handleText(
-            style.m_viewLabelTextStyleHandle);
-        if (style.m_viewLabelTextStyleHandle == 0
-            || style.m_viewLabelTextStyleHandle == DRW::NoHandle
-            || reference.empty()
-            || !insertRawDxfGroup(raw, "AcDbDetailViewStyle", 3,
-                DRW_Variant(340, reference), reference))
-            return false;
-    }
-    if (insertViewLabelTextColor) {
-        const int color = viewStyleDxfAciValue(
-            style.m_colorCmc[3], style.m_viewLabelTextColor);
-        if (color < std::numeric_limits<std::int16_t>::min()
-            || color
-                > std::numeric_limits<std::int16_t>::max()
-            || !insertRawDxfGroup(raw, "AcDbDetailViewStyle", 3,
-                DRW_Variant(62, color), std::to_string(color)))
-            return false;
-    }
+    if (!overlay.insertLabelStyle(style, defaults, 3u))
+        return false;
     if ((insertIdentifierPlacement
             && !insertRawDxfGroup(raw, "AcDbDetailViewStyle", 1,
                 DRW_Variant(280,
@@ -985,7 +854,7 @@ bool overlayDetailViewStyleGroups(DRW_RawDxfObject& raw,
                     static_cast<std::int32_t>(style.m_modelEdge)),
                 std::to_string(style.m_modelEdge))))
         return false;
-    if (!insertDetailBoundaryGroups(raw, style, handleText,
+    if (!insertDetailBoundaryGroups(raw, style,
             insertBoundaryLineColor, insertBoundaryLineWeight,
             insertBoundaryLineType))
         return false;
@@ -995,17 +864,16 @@ bool overlayDetailViewStyleGroups(DRW_RawDxfObject& raw,
 
 
 enum SectionField : std::size_t {
-    DocVersion, DocDescription, DocModified, DocDisplayName, DocFlags,
-    ClassVersion, Flags, IdentifierStyle, ArrowStart, ArrowEnd,
-    PlaneLineType, BendLineType, ViewLabelTextStyle,
+    IdentifierStyle, ArrowStart, ArrowEnd,
+    PlaneLineType, BendLineType,
     IdentifierColor, ArrowColor, PlaneLineColor, BendLineColor,
-    ViewLabelTextColor, HatchColor, HatchBackgroundColor,
+    HatchColor, HatchBackgroundColor,
     IdentifierHeight, ArrowSize, ArrowExtension, IdentifierOffset,
     BendLineLength, EndLineOvershoot, EndLineLength,
-    ViewLabelTextHeight, ViewLabelOffset, HatchScale, HatchAngles,
+    HatchScale, HatchAngles,
     IdentifierPosition, ArrowPosition, PlaneLineWeight, BendLineWeight,
-    ViewLabelAttachment, ViewLabelAlignment, HatchTransparency,
-    UnknownB1, UnknownB2, IdentifierExclude, ViewLabelPattern,
+    HatchTransparency,
+    UnknownB1, UnknownB2,
     HatchPattern, SectionFieldCount
 };
 }

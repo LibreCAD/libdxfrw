@@ -213,6 +213,57 @@ void appendViewStyleFields(DRW_RawDxfObject& output,
         else output.groups.emplace_back(code, 0);
     }
 }
+
+bool beginDwgViewStyle(DRW_RawDxfObject& output, const dx_data* cData,
+                       const DRW_TableEntry* typed, const char* record,
+                       const char* subclass) {
+    if (cData == nullptr
+        || cData->sourceFormat != dx_source_format::DWG
+        || cData->sourceVersion == DRW::UNKNOWNV
+        || typed->handle == 0 || typed->handle == DRW::NoHandle
+        || typed->parentHandle == 0
+        || typed->parentHandle == DRW::NoHandle
+        || typed->reactorCount() > 1
+        || (typed->reactorCount() == 1u
+            && typed->reactorHandles
+                != std::vector<std::uint32_t>{
+                    static_cast<std::uint32_t>(
+                        typed->parentHandle)})
+        || typed->extensionDictionaryFlag() > 1u
+        || (typed->xDictHandle == DRW::NoHandle
+            && typed->extensionDictionaryFlag() != 0u)
+        || typed->hasDataStorageBinaryData()
+        || !typed->extData.empty() || !typed->appData.empty()
+        || !typed->pendingAppIdResolutions.empty()
+        || !typed->pendingLayerRefResolutions.empty()) {
+        return false;
+    }
+    output.name = record;
+    output.handle = typed->handle;
+    output.parentHandle = typed->parentHandle;
+    output.m_version = cData->sourceVersion;
+    output.groups.emplace_back(5, proxyHandleString(typed->handle));
+    if (typed->reactorCount() == 1u) {
+        output.groups.emplace_back(102, "{ACAD_REACTORS");
+        output.groups.emplace_back(
+            330, proxyHandleString(typed->reactorHandles.front()));
+        output.groups.emplace_back(102, "}");
+    }
+    if (typed->xDictHandle != 0u) {
+        output.groups.emplace_back(102, "{ACAD_XDICTIONARY");
+        output.groups.emplace_back(
+            360, proxyHandleString(typed->xDictHandle));
+        output.groups.emplace_back(102, "}");
+    }
+    output.groups.emplace_back(330,
+                               proxyHandleString(typed->parentHandle));
+    output.groups.emplace_back(100, "AcDbModelDocViewStyle");
+    appendViewStyleFields(output, {70, 3, 290});
+    output.groups.emplace_back(100, subclass);
+    appendViewStyleFields(output, {70, 71, 90});
+    output.groups.emplace_back(71, 1);
+    return true;
+}
 }
 
 bool dx_iface::writeDetailViewStyleRaw(DRW_RawDxfObject* raw,
@@ -222,51 +273,9 @@ bool dx_iface::writeDetailViewStyleRaw(DRW_RawDxfObject* raw,
     try {
         DRW_RawDxfObject output;
         if (raw == nullptr) {
-            if (cData == nullptr
-                || cData->sourceFormat != dx_source_format::DWG
-                || cData->sourceVersion == DRW::UNKNOWNV
-                || typed->handle == 0 || typed->handle == DRW::NoHandle
-                || typed->parentHandle == 0
-                || typed->parentHandle == DRW::NoHandle
-                || typed->reactorCount() > 1
-                || (typed->reactorCount() == 1u
-                    && typed->reactorHandles
-                        != std::vector<std::uint32_t>{
-                            static_cast<std::uint32_t>(
-                                typed->parentHandle)})
-                || typed->extensionDictionaryFlag() > 1u
-                || (typed->xDictHandle == DRW::NoHandle
-                    && typed->extensionDictionaryFlag() != 0u)
-                || typed->hasDataStorageBinaryData()
-                || !typed->extData.empty() || !typed->appData.empty()
-                || !typed->pendingAppIdResolutions.empty()
-                || !typed->pendingLayerRefResolutions.empty()) {
+            if (!beginDwgViewStyle(output, cData, typed,
+                    "ACDBDETAILVIEWSTYLE", "AcDbDetailViewStyle"))
                 return false;
-            }
-            output.name = "ACDBDETAILVIEWSTYLE";
-            output.handle = typed->handle;
-            output.parentHandle = typed->parentHandle;
-            output.m_version = cData->sourceVersion;
-            output.groups.emplace_back(5, proxyHandleString(typed->handle));
-            if (typed->reactorCount() == 1u) {
-                output.groups.emplace_back(102, "{ACAD_REACTORS");
-                output.groups.emplace_back(
-                    330, proxyHandleString(typed->reactorHandles.front()));
-                output.groups.emplace_back(102, "}");
-            }
-            if (typed->xDictHandle != 0u) {
-                output.groups.emplace_back(102, "{ACAD_XDICTIONARY");
-                output.groups.emplace_back(
-                    360, proxyHandleString(typed->xDictHandle));
-                output.groups.emplace_back(102, "}");
-            }
-            output.groups.emplace_back(330,
-                                       proxyHandleString(typed->parentHandle));
-            output.groups.emplace_back(100, "AcDbModelDocViewStyle");
-            appendViewStyleFields(output, {70, 3, 290});
-            output.groups.emplace_back(100, "AcDbDetailViewStyle");
-            appendViewStyleFields(output, {70, 71, 90});
-            output.groups.emplace_back(71, 1);
             appendViewStyleFields(output, {340, 62, 40, 340, 62, 40, 300, 40, 280});
             output.groups.emplace_back(71, 2);
             appendViewStyleFields(output, {340, 90, 62});
@@ -297,50 +306,9 @@ bool dx_iface::writeSectionViewStyleRaw(DRW_RawDxfObject* raw,
     try {
         DRW_RawDxfObject output;
         if (raw == nullptr) {
-            if (cData == nullptr
-                || cData->sourceFormat != dx_source_format::DWG
-                || cData->sourceVersion == DRW::UNKNOWNV
-                || typed->handle == 0 || typed->handle == DRW::NoHandle
-                || typed->parentHandle == 0
-                || typed->parentHandle == DRW::NoHandle
-                || typed->reactorCount() > 1
-                || (typed->reactorCount() == 1u
-                    && typed->reactorHandles
-                        != std::vector<std::uint32_t>{
-                            static_cast<std::uint32_t>(
-                                typed->parentHandle)})
-                || typed->extensionDictionaryFlag() > 1u
-                || (typed->xDictHandle == DRW::NoHandle
-                    && typed->extensionDictionaryFlag() != 0u)
-                || typed->hasDataStorageBinaryData()
-                || !typed->extData.empty() || !typed->appData.empty()
-                || !typed->pendingAppIdResolutions.empty()
-                || !typed->pendingLayerRefResolutions.empty())
+            if (!beginDwgViewStyle(output, cData, typed,
+                    "ACDBSECTIONVIEWSTYLE", "AcDbSectionViewStyle"))
                 return false;
-            output.name = "ACDBSECTIONVIEWSTYLE";
-            output.handle = typed->handle;
-            output.parentHandle = typed->parentHandle;
-            output.m_version = cData->sourceVersion;
-            output.groups.emplace_back(5, proxyHandleString(typed->handle));
-            if (typed->reactorCount() == 1u) {
-                output.groups.emplace_back(102, "{ACAD_REACTORS");
-                output.groups.emplace_back(
-                    330, proxyHandleString(typed->reactorHandles.front()));
-                output.groups.emplace_back(102, "}");
-            }
-            if (typed->xDictHandle != 0u) {
-                output.groups.emplace_back(102, "{ACAD_XDICTIONARY");
-                output.groups.emplace_back(
-                    360, proxyHandleString(typed->xDictHandle));
-                output.groups.emplace_back(102, "}");
-            }
-            output.groups.emplace_back(330,
-                                       proxyHandleString(typed->parentHandle));
-            output.groups.emplace_back(100, "AcDbModelDocViewStyle");
-            appendViewStyleFields(output, {70, 3, 290});
-            output.groups.emplace_back(100, "AcDbSectionViewStyle");
-            appendViewStyleFields(output, {70, 71, 90});
-            output.groups.emplace_back(71, 1);
             appendViewStyleFields(output, {340, 62, 40, 340, 340, 62, 40,
                                            300, 40, 90, 40, 90});
             output.groups.emplace_back(71, 2);
