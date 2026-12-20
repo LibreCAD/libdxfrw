@@ -729,769 +729,416 @@ bool DRW_PointCloudColorMap::encodeDwg(DRW::Version version, dwgBufferW *buf,
     }
 }
 
-bool DRW_Material::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
-    // AcDbMaterial: name/description, color/physical controls, and all
-    // documented base plus Normal Map fields are typed. Later procedural and
-    // physical fields still reuse codes and remain raw unless unambiguous.
-    if (m_dxfPreStrengthNormalMapMethod && code != 465)
-        return false;
-    if (m_hasDiffuseMapTransform
-        && m_dxfDiffuseMapTransformCount < m_diffuseMapTransform.size()
-        && code != 43)
-        return false;
-    if (m_hasSpecularMapTransform
-        && m_dxfSpecularMapTransformCount < m_specularMapTransform.size()
-        && code != 47)
-        return false;
-    if (m_hasReflectionMapTransform
-        && m_dxfReflectionMapTransformCount
-            < m_reflectionMapTransform.size()
-        && code != 49)
-        return false;
-    if (m_hasOpacityMapTransform
-        && m_dxfOpacityMapTransformCount < m_opacityMapTransform.size()
-        && code != 142)
-        return false;
-    if (m_hasBumpMapTransform
-        && m_dxfBumpMapTransformCount < m_bumpMapTransform.size()
-        && code != 144)
-        return false;
-    if (m_hasRefractionMapTransform
-        && m_dxfRefractionMapTransformCount
-            < m_refractionMapTransform.size()
-        && code != 147)
-        return false;
-    if (m_hasNormalMapTransform
-        && m_dxfNormalMapTransformCount < m_normalMapTransform.size()
-        && code != 43)
-        return false;
-    // Some producers reuse 73 for the specular color method. Only
-    // disambiguate it after a complete diffuse matrix and specular gloss.
-    // Sparse records retain their existing raw-replay treatment.
-    const bool specularMethod73 = code == 73 && m_hasSpecularGlossFactor
-        && !m_hasSpecularColorMethod && !m_hasSpecularColorFactor
-        && !m_hasSpecularMapBlendFactor && !m_dxfPastPreNormalMapFields
-        && m_hasDiffuseMapTransform
-        && m_dxfDiffuseMapTransformCount == m_diffuseMapTransform.size();
-    if (specularMethod73) {
+namespace {
+
+// MATERIAL reuses the same group codes in different parts of one record.
+// Keep the reader state on the object and bind only the active record here.
+struct MaterialDxfFields {
+    DRW_Material& mat;
+    const std::unique_ptr<dxfReader>& reader;
+    bool& pastBase;
+    bool& diffuseBeforeRefraction;
+    bool& inferredBoundary;
+    bool& repeatedDiffuse;
+    bool& awaitingStrength;
+    bool& proceduralStarted;
+    bool& proceduralEnded;
+    bool& implicitTail;
+
+    template<class T>
+    bool integer(T& target, bool& present, int low = 0, int high = 1) const {
         int value = 0;
-        if (!readDxfIntInRange(reader, 0, 1, value))
+        if (!readDxfIntInRange(reader, low, high, value))
             return false;
-        m_specularColorMethod = static_cast<std::uint8_t>(value);
-        m_hasSpecularColorMethod = true;
-        return true;
-    }
-    // Only a unique preceding diffuse tuple can distinguish an inferred
-    // normal-map tuple. Preserve existing explicit-marker profiles.
-    if (!m_dxfPastPreNormalMapFields) {
-        if ((code == 3 && m_hasDiffuseMapFileName)
-            || (code == 72 && m_hasDiffuseMapSource)
-            || (code == 73 && m_hasDiffuseMapProjection)
-            || (code == 74 && m_hasDiffuseMapTiling)
-            || (code == 75 && m_hasDiffuseMapAutoTransform))
-            m_dxfRepeatedDiffuseMapField = true;
-    } else if (m_dxfInferredNormalMapBoundary) {
-        if ((code == 3 && m_hasNormalMapFileName)
-            || (code == 72 && m_hasNormalMapSource)
-            || (code == 73 && m_hasNormalMapProjection)
-            || (code == 74 && m_hasNormalMapTiling)
-            || (code == 75 && m_hasNormalMapAutoTransform))
-            return false;
-    }
-    const auto completeMap = [](
-            bool hasBlend, bool hasSource, std::uint8_t source,
-            bool hasFileName, bool hasProjection, bool hasTiling,
-            bool hasAutoTransform, bool hasTransform,
-            std::size_t transformCount) {
-        return hasBlend && hasSource && source <= 1u
-            && hasFileName == (source == 1u) && hasProjection && hasTiling
-            && hasAutoTransform && hasTransform && transformCount == 16u;
-    };
-    const bool completeNonproceduralBaseMaps =
-        m_hasAmbientColorMethod && m_hasAmbientColorFactor
-        && m_ambientColorMethod <= 1u
-        && m_hasAmbientColorValue == (m_ambientColorMethod == 1u)
-        && m_hasDiffuseColorMethod && m_hasDiffuseColorFactor
-        && m_diffuseColorMethod <= 1u
-        && m_hasDiffuseColorValue == (m_diffuseColorMethod == 1u)
-        && m_hasSpecularColorMethod && m_hasSpecularColorFactor
-        && m_specularColorMethod <= 1u
-        && m_hasSpecularColorValue == (m_specularColorMethod == 1u)
-        && m_hasSpecularGlossFactor
-        && completeMap(m_hasDiffuseMapBlendFactor,
-            m_hasDiffuseMapSource, m_diffuseMapSource,
-            m_hasDiffuseMapFileName, m_hasDiffuseMapProjection,
-            m_hasDiffuseMapTiling, m_hasDiffuseMapAutoTransform,
-            m_hasDiffuseMapTransform, m_dxfDiffuseMapTransformCount)
-        && completeMap(m_hasSpecularMapBlendFactor,
-            m_hasSpecularMapSource, m_specularMapSource,
-            m_hasSpecularMapFileName, m_hasSpecularMapProjection,
-            m_hasSpecularMapTiling, m_hasSpecularMapAutoTransform,
-            m_hasSpecularMapTransform, m_dxfSpecularMapTransformCount)
-        && completeMap(m_hasReflectionMapBlendFactor,
-            m_hasReflectionMapSource, m_reflectionMapSource,
-            m_hasReflectionMapFileName, m_hasReflectionMapProjection,
-            m_hasReflectionMapTiling, m_hasReflectionMapAutoTransform,
-            m_hasReflectionMapTransform, m_dxfReflectionMapTransformCount)
-        && m_hasOpacityPercent
-        && completeMap(m_hasOpacityMapBlendFactor,
-            m_hasOpacityMapSource, m_opacityMapSource,
-            m_hasOpacityMapFileName, m_hasOpacityMapProjection,
-            m_hasOpacityMapTiling, m_hasOpacityMapAutoTransform,
-            m_hasOpacityMapTransform, m_dxfOpacityMapTransformCount)
-        && completeMap(m_hasBumpMapBlendFactor,
-            m_hasBumpMapSource, m_bumpMapSource,
-            m_hasBumpMapFileName, m_hasBumpMapProjection,
-            m_hasBumpMapTiling, m_hasBumpMapAutoTransform,
-            m_hasBumpMapTransform, m_dxfBumpMapTransformCount)
-        && m_hasRefractionIndex
-        && completeMap(m_hasRefractionMapBlendFactor,
-            m_hasRefractionMapSource, m_refractionMapSource,
-            m_hasRefractionMapFileName, m_hasRefractionMapProjection,
-            m_hasRefractionMapTiling, m_hasRefractionMapAutoTransform,
-            m_hasRefractionMapTransform, m_dxfRefractionMapTransformCount);
-    const auto readMapFile = [&](auto& retainedBytes, auto& name,
-                                 bool& present, bool semantic = false) {
-        if (!replaceDxfRetainedStringField(
-                reader, retainedBytes, name, semantic
-                    ? reader->getSemanticUtf8String() : reader->getUtf8String()))
-            return false;
+        target = static_cast<T>(value);
         present = true;
         return true;
-    };
-    const auto readFiniteScalar = [&](double& target, bool& present) {
+    }
+
+    bool mode(std::int16_t& target, bool& present) const {
+        return integer(target, present, (std::numeric_limits<std::int16_t>::min)(),
+                       (std::numeric_limits<std::int16_t>::max)());
+    }
+
+    bool scalar(double& target, bool& present, bool unitInterval = false) const {
         const double value = reader->getDouble();
-        if (!std::isfinite(value))
+        if (!std::isfinite(value) || (unitInterval && (value < 0.0 || value > 1.0)))
             return false;
         target = value;
         present = true;
         return true;
-    };
-    const auto readMapTransform = [&](auto& transform, std::size_t& count,
-                                      bool& present) {
-        if (count >= transform.size())
-            return false;
+    }
+
+    bool color(std::uint32_t& target, bool& present) const {
+        target = reader->getUInt32();
+        present = true;
+        return true;
+    }
+
+    bool readBlend() const {
         const double value = reader->getDouble();
         if (!std::isfinite(value))
             return false;
-        transform[count++] = value;
+        if (!pastBase && mat.m_hasDiffuseMapBlendFactor) {
+            // In the absence of 464/465, only a complete, unique diffuse
+            // tuple followed by refraction can identify a second group 42.
+            if (proceduralStarted || !diffuseBeforeRefraction || repeatedDiffuse
+                || !mat.m_hasDiffuseMapSource || !mat.m_hasDiffuseMapFileName
+                || !mat.m_hasDiffuseMapProjection || !mat.m_hasDiffuseMapTiling
+                || !mat.m_hasDiffuseMapAutoTransform || !mat.m_hasRefractionIndex
+                || !mat.m_hasRefractionMapBlendFactor || !mat.m_hasRefractionMapSource
+                || !mat.m_hasRefractionMapProjection || !mat.m_hasRefractionMapTiling
+                || !mat.m_hasRefractionMapAutoTransform)
+                return false;
+            pastBase = true;
+            inferredBoundary = true;
+        }
+        if (pastBase) {
+            if (inferredBoundary && mat.m_hasNormalMapBlendFactor)
+                return false;
+            mat.m_normalMapBlendFactor = value;
+            mat.m_hasNormalMapBlendFactor = true;
+        } else {
+            mat.m_diffuseMapBlendFactor = value;
+            mat.m_hasDiffuseMapBlendFactor = true;
+        }
+        return true;
+    }
+
+    // A repeated pre-boundary field prevents implicit normal-map inference,
+    // even if the repeated value itself is rejected.
+    bool acceptSharedField(bool diffusePresent, bool normalPresent) const {
+        if (!pastBase && diffusePresent)
+            repeatedDiffuse = true;
+        return !pastBase || !inferredBoundary || !normalPresent;
+    }
+
+    bool sharedControl(std::uint8_t& diffuse, bool& diffusePresent,
+                       std::uint8_t& normal, bool& normalPresent, int low, int high) const {
+        if (!acceptSharedField(diffusePresent, normalPresent))
+            return false;
+        return pastBase ? integer(normal, normalPresent, low, high)
+                        : integer(diffuse, diffusePresent, low, high);
+    }
+
+    // Source is a boolean choice, projection and tiling start at one,
+    // and the automatic transform is a bitset of flags 1, 2 and 4.
+    bool readBaseMap(int code) const {
+        switch (code) {
+        case 46: return scalar(mat.m_specularMapBlendFactor, mat.m_hasSpecularMapBlendFactor);
+        case 77: return integer(mat.m_specularMapSource, mat.m_hasSpecularMapSource);
+        case 78: return integer(mat.m_specularMapProjection, mat.m_hasSpecularMapProjection, 1, 4);
+        case 79: return integer(mat.m_specularMapTiling, mat.m_hasSpecularMapTiling, 1, 3);
+        case 170: return integer(mat.m_specularMapAutoTransform, mat.m_hasSpecularMapAutoTransform, 0, 7);
+        case 48: return scalar(mat.m_reflectionMapBlendFactor, mat.m_hasReflectionMapBlendFactor);
+        case 171: return integer(mat.m_reflectionMapSource, mat.m_hasReflectionMapSource);
+        case 172: return integer(mat.m_reflectionMapProjection, mat.m_hasReflectionMapProjection, 1, 4);
+        case 173: return integer(mat.m_reflectionMapTiling, mat.m_hasReflectionMapTiling, 1, 3);
+        case 174: return integer(mat.m_reflectionMapAutoTransform, mat.m_hasReflectionMapAutoTransform, 0, 7);
+        case 141: return scalar(mat.m_opacityMapBlendFactor, mat.m_hasOpacityMapBlendFactor);
+        case 175: return integer(mat.m_opacityMapSource, mat.m_hasOpacityMapSource);
+        case 176: return integer(mat.m_opacityMapProjection, mat.m_hasOpacityMapProjection, 1, 4);
+        case 177: return integer(mat.m_opacityMapTiling, mat.m_hasOpacityMapTiling, 1, 3);
+        case 178: return integer(mat.m_opacityMapAutoTransform, mat.m_hasOpacityMapAutoTransform, 0, 7);
+        case 143: return scalar(mat.m_bumpMapBlendFactor, mat.m_hasBumpMapBlendFactor);
+        case 179: return integer(mat.m_bumpMapSource, mat.m_hasBumpMapSource);
+        case 270: return integer(mat.m_bumpMapProjection, mat.m_hasBumpMapProjection, 1, 4);
+        case 271: return integer(mat.m_bumpMapTiling, mat.m_hasBumpMapTiling, 1, 3);
+        case 272: return integer(mat.m_bumpMapAutoTransform, mat.m_hasBumpMapAutoTransform, 0, 7);
+        case 146: return scalar(mat.m_refractionMapBlendFactor, mat.m_hasRefractionMapBlendFactor);
+        case 273: return integer(mat.m_refractionMapSource, mat.m_hasRefractionMapSource);
+        case 274: return integer(mat.m_refractionMapProjection, mat.m_hasRefractionMapProjection, 1, 4);
+        case 275: return integer(mat.m_refractionMapTiling, mat.m_hasRefractionMapTiling, 1, 3);
+        case 276: return integer(mat.m_refractionMapAutoTransform, mat.m_hasRefractionMapAutoTransform, 0, 7);
+        default:
+            return false;
+        }
+    }
+
+    bool readRefractionIndex() const {
+        if (pastBase)
+            return true;
+        const bool first = !mat.m_hasRefractionIndex;
+        if (!scalar(mat.m_refractionIndex, mat.m_hasRefractionIndex))
+            return false;
+        diffuseBeforeRefraction = first && mat.m_hasDiffuseMapBlendFactor
+            && mat.m_hasDiffuseMapSource && mat.m_hasDiffuseMapFileName
+            && mat.m_hasDiffuseMapProjection && mat.m_hasDiffuseMapTiling
+            && mat.m_hasDiffuseMapAutoTransform;
+        return true;
+    }
+
+    bool readBoundary(int code) const {
+        if (code == 464) {
+            if (!scalar(mat.m_luminance, mat.m_hasLuminance))
+                return false;
+        } else {
+            if (!scalar(mat.m_normalMapStrength, mat.m_hasNormalMapStrength))
+                return false;
+            if (awaitingStrength) {
+                inferredBoundary = true;
+                awaitingStrength = false;
+            }
+        }
+        pastBase = true;
+        return true;
+    }
+
+    // 270/271 can open a normal-map header before the strength marker,
+    // following a complete refraction matrix and the corresponding bump field.
+    bool readMode(int code) const {
+        if (proceduralStarted && (!proceduralEnded || code != 270))
+            return true;
+        switch (code) {
+        case 270:
+            return proceduralEnded ? mode(mat.m_mapUTile, mat.m_hasMapUTile)
+                : mode(mat.m_luminanceMode, mat.m_hasLuminanceMode);
+        case 271:
+            return mode(mat.m_normalMapMethod, mat.m_hasNormalMapMethod);
+        case 272:
+            return mode(mat.m_globalIlluminationMode, mat.m_hasGlobalIlluminationMode);
+        default:
+            return mode(mat.m_finalGatherMode, mat.m_hasFinalGatherMode);
+        }
+    }
+
+    bool readProcedure(int code) const {
+        if (implicitTail)
+            return false;
+        if (code == 292) {
+            if (!integer(mat.m_genProcTableEnd, mat.m_hasGenProcTableEnd))
+                return false;
+            proceduralEnded = true;
+        }
+        proceduralStarted = true;
+        return true;
+    }
+
+    bool readTail(int code, bool completeBase) const {
+        if (!proceduralEnded) {
+            if (proceduralStarted)
+                return true;
+            if (!completeBase) {
+                // A sparse AC1032 channel mask requires raw replay of the
+                // remaining fields instead of publishing a typed tail.
+                if (code != 94 || reader->getInt32() != 63
+                    || reader->getSourceVersion() != DRW::AC1032)
+                    return false;
+                proceduralStarted = true;
+            }
+            implicitTail = true;
+        }
+        switch (code) {
+        case 148:
+            return scalar(mat.m_translucence, mat.m_hasTranslucence);
+        case 468:
+            return scalar(mat.m_reflectivity, mat.m_hasReflectivity);
+        case 93:
+            mat.m_illuminationModel = reader->getInt32();
+            mat.m_hasIlluminationModel = true;
+            return true;
+        default:
+            mat.m_channelFlags = reader->getInt32();
+            mat.m_hasChannelFlags = true;
+            return true;
+        }
+    }
+};
+
+// Once a matrix starts it must occupy sixteen consecutive groups.
+struct MaterialDxfMatrix {
+    int code;
+    std::array<double, 16>& values;
+    std::size_t& count;
+    bool& present;
+
+    bool complete() const {
+        return present && count == values.size();
+    }
+
+    bool accepts(int next) const {
+        return !present || count >= values.size() || next == code;
+    }
+
+    bool append(const MaterialDxfFields& fields) const {
+        if (count >= values.size() || !fields.scalar(values[count], present))
+            return false;
+        ++count;
+        return true;
+    }
+};
+
+bool completeMaterialBase(const DRW_Material& mat) {
+    const auto map = [](bool blend, bool hasSource, std::uint8_t source, bool file,
+                        bool projection, bool tiling, bool automatic) {
+        return blend && hasSource && source <= 1u && file == (source == 1u)
+            && projection && tiling && automatic;
+    };
+    const auto color = [](bool hasMethod, std::uint8_t method, bool factor, bool value) {
+        return hasMethod && method <= 1u && factor && value == (method == 1u);
+    };
+    return mat.m_hasSpecularGlossFactor && mat.m_hasOpacityPercent && mat.m_hasRefractionIndex
+        && color(mat.m_hasAmbientColorMethod, mat.m_ambientColorMethod,
+                 mat.m_hasAmbientColorFactor, mat.m_hasAmbientColorValue)
+        && color(mat.m_hasDiffuseColorMethod, mat.m_diffuseColorMethod,
+                 mat.m_hasDiffuseColorFactor, mat.m_hasDiffuseColorValue)
+        && color(mat.m_hasSpecularColorMethod, mat.m_specularColorMethod,
+                 mat.m_hasSpecularColorFactor, mat.m_hasSpecularColorValue)
+        && map(mat.m_hasDiffuseMapBlendFactor, mat.m_hasDiffuseMapSource,
+               mat.m_diffuseMapSource, mat.m_hasDiffuseMapFileName, mat.m_hasDiffuseMapProjection,
+               mat.m_hasDiffuseMapTiling, mat.m_hasDiffuseMapAutoTransform)
+        && map(mat.m_hasSpecularMapBlendFactor, mat.m_hasSpecularMapSource,
+               mat.m_specularMapSource, mat.m_hasSpecularMapFileName, mat.m_hasSpecularMapProjection,
+               mat.m_hasSpecularMapTiling, mat.m_hasSpecularMapAutoTransform)
+        && map(mat.m_hasReflectionMapBlendFactor, mat.m_hasReflectionMapSource,
+               mat.m_reflectionMapSource, mat.m_hasReflectionMapFileName, mat.m_hasReflectionMapProjection,
+               mat.m_hasReflectionMapTiling, mat.m_hasReflectionMapAutoTransform)
+        && map(mat.m_hasOpacityMapBlendFactor, mat.m_hasOpacityMapSource,
+               mat.m_opacityMapSource, mat.m_hasOpacityMapFileName, mat.m_hasOpacityMapProjection,
+               mat.m_hasOpacityMapTiling, mat.m_hasOpacityMapAutoTransform)
+        && map(mat.m_hasBumpMapBlendFactor, mat.m_hasBumpMapSource,
+               mat.m_bumpMapSource, mat.m_hasBumpMapFileName, mat.m_hasBumpMapProjection,
+               mat.m_hasBumpMapTiling, mat.m_hasBumpMapAutoTransform)
+        && map(mat.m_hasRefractionMapBlendFactor, mat.m_hasRefractionMapSource,
+               mat.m_refractionMapSource, mat.m_hasRefractionMapFileName, mat.m_hasRefractionMapProjection,
+               mat.m_hasRefractionMapTiling, mat.m_hasRefractionMapAutoTransform);
+}
+
+} // namespace
+
+bool DRW_Material::parseCode(int code, const std::unique_ptr<dxfReader>& reader) {
+    if (m_dxfPreStrengthNormalMapMethod && code != 465)
+        return false;
+
+    const MaterialDxfMatrix diffuse{43, m_diffuseMapTransform,
+        m_dxfDiffuseMapTransformCount, m_hasDiffuseMapTransform};
+    const MaterialDxfMatrix specular{47, m_specularMapTransform,
+        m_dxfSpecularMapTransformCount, m_hasSpecularMapTransform};
+    const MaterialDxfMatrix reflection{49, m_reflectionMapTransform,
+        m_dxfReflectionMapTransformCount, m_hasReflectionMapTransform};
+    const MaterialDxfMatrix opacity{142, m_opacityMapTransform,
+        m_dxfOpacityMapTransformCount, m_hasOpacityMapTransform};
+    const MaterialDxfMatrix bump{144, m_bumpMapTransform,
+        m_dxfBumpMapTransformCount, m_hasBumpMapTransform};
+    const MaterialDxfMatrix refraction{147, m_refractionMapTransform,
+        m_dxfRefractionMapTransformCount, m_hasRefractionMapTransform};
+    const MaterialDxfMatrix normal{43, m_normalMapTransform,
+        m_dxfNormalMapTransformCount, m_hasNormalMapTransform};
+    if (!diffuse.accepts(code) || !specular.accepts(code) || !reflection.accepts(code)
+        || !opacity.accepts(code) || !bump.accepts(code) || !refraction.accepts(code)
+        || !normal.accepts(code))
+        return false;
+
+    const MaterialDxfFields fields{*this, reader, m_dxfPastPreNormalMapFields,
+        m_dxfCompleteDiffuseBeforeRefraction, m_dxfInferredNormalMapBoundary,
+        m_dxfRepeatedDiffuseMapField, m_dxfPreStrengthNormalMapMethod,
+        m_dxfMaterialGenProcTableStarted, m_dxfMaterialGenProcTableEnded, m_dxfMaterialImplicitTail};
+    // Some producers reuse 73 for the specular method after a complete
+    // diffuse matrix and specular gloss. Leave sparse records ambiguous.
+    if (code == 73 && m_hasSpecularGlossFactor && !m_hasSpecularColorMethod
+        && !m_hasSpecularColorFactor && !m_hasSpecularMapBlendFactor && !fields.pastBase
+        && diffuse.complete())
+        return fields.integer(m_specularColorMethod, m_hasSpecularColorMethod);
+
+    const auto readFile = [&](std::size_t& bytes, UTF8STRING& file, bool& present) {
+        if (!replaceDxfRetainedStringField(reader, bytes, file, code == 9
+                ? reader->getSemanticUtf8String() : reader->getUtf8String()))
+            return false;
         present = true;
         return true;
     };
     switch (code) {
-    case 1:
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedNameBytes, m_name,
-                reader->getUtf8String()))
-            return false;
-        break;
-    case 2:
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedDescriptionBytes, m_description,
-                reader->getUtf8String()))
-            return false;
-        break;
+    case 1: return replaceDxfRetainedStringField(reader, m_dxfRetainedNameBytes,
+                                                 m_name, reader->getUtf8String());
+    case 2: return replaceDxfRetainedStringField(reader, m_dxfRetainedDescriptionBytes,
+                                                 m_description, reader->getUtf8String());
     case 3:
-        if (!m_dxfPastPreNormalMapFields) {
-            if (!replaceDxfRetainedStringField(
-                    reader, m_dxfRetainedDiffuseMapFileNameBytes,
-                    m_diffuseMapFileName, reader->getUtf8String()))
-                return false;
-            m_hasDiffuseMapFileName = true;
-        } else {
-            if (!replaceDxfRetainedStringField(
-                    reader, m_dxfRetainedNormalMapFileNameBytes,
-                    m_normalMapFileName, reader->getUtf8String()))
-                return false;
-            m_hasNormalMapFileName = true;
-        }
-        break;
+        if (!fields.acceptSharedField(m_hasDiffuseMapFileName, m_hasNormalMapFileName))
+            return false;
+        return fields.pastBase
+            ? readFile(m_dxfRetainedNormalMapFileNameBytes, m_normalMapFileName, m_hasNormalMapFileName)
+            : readFile(m_dxfRetainedDiffuseMapFileNameBytes, m_diffuseMapFileName, m_hasDiffuseMapFileName);
     case 4:
-        if (!m_dxfPastPreNormalMapFields
-            && !readMapFile(m_dxfRetainedSpecularMapFileNameBytes,
-                            m_specularMapFileName, m_hasSpecularMapFileName))
-            return false;
-        break;
+        return fields.pastBase || readFile(m_dxfRetainedSpecularMapFileNameBytes,
+                                           m_specularMapFileName, m_hasSpecularMapFileName);
     case 6:
-        if (!m_dxfPastPreNormalMapFields
-            && !readMapFile(m_dxfRetainedReflectionMapFileNameBytes,
-                            m_reflectionMapFileName, m_hasReflectionMapFileName))
-            return false;
-        break;
+        return fields.pastBase || readFile(m_dxfRetainedReflectionMapFileNameBytes,
+                                           m_reflectionMapFileName, m_hasReflectionMapFileName);
     case 7:
-        if (!m_dxfPastPreNormalMapFields
-            && !readMapFile(m_dxfRetainedOpacityMapFileNameBytes,
-                            m_opacityMapFileName, m_hasOpacityMapFileName))
-            return false;
-        break;
+        return fields.pastBase || readFile(m_dxfRetainedOpacityMapFileNameBytes,
+                                           m_opacityMapFileName, m_hasOpacityMapFileName);
     case 8:
-        if (!m_dxfPastPreNormalMapFields
-            && !readMapFile(m_dxfRetainedBumpMapFileNameBytes,
-                            m_bumpMapFileName, m_hasBumpMapFileName))
-            return false;
-        break;
+        return fields.pastBase || readFile(m_dxfRetainedBumpMapFileNameBytes,
+                                           m_bumpMapFileName, m_hasBumpMapFileName);
     case 9:
-        if (!m_dxfPastPreNormalMapFields
-            && !readMapFile(m_dxfRetainedRefractionMapFileNameBytes,
-                            m_refractionMapFileName, m_hasRefractionMapFileName, true))
-            return false;
-        break;
-    case 70:
-    case 71: {
-        int value = 0;
-        if (!readDxfIntInRange(reader, 0, 1, value))
-            return false;
-        if (code == 70) {
-            m_ambientColorMethod = static_cast<std::uint8_t>(value);
-            m_hasAmbientColorMethod = true;
-        } else {
-            m_diffuseColorMethod = static_cast<std::uint8_t>(value);
-            m_hasDiffuseColorMethod = true;
-        }
-        break;
-    }
-    case 40:
-    case 41: {
-        const double value = reader->getDouble();
-        if (!std::isfinite(value) || value < 0.0 || value > 1.0)
-            return false;
-        if (code == 40) {
-            m_ambientColorFactor = value;
-            m_hasAmbientColorFactor = true;
-        } else {
-            m_diffuseColorFactor = value;
-            m_hasDiffuseColorFactor = true;
-        }
-        break;
-    }
-    case 90:
-        if (m_dxfPastPreNormalMapFields)
-            break;
-        m_ambientColorValue = reader->getUInt32();
-        m_hasAmbientColorValue = true;
-        break;
-    case 91:
-        m_diffuseColorValue = reader->getUInt32();
-        m_hasDiffuseColorValue = true;
-        break;
-    case 44:
-        if (!readFiniteScalar(m_specularGlossFactor, m_hasSpecularGlossFactor))
-            return false;
-        break;
-    case 76: {
-        int value = 0;
-        if (!readDxfIntInRange(reader, 0, 1, value))
-            return false;
-        m_specularColorMethod = static_cast<std::uint8_t>(value);
-        m_hasSpecularColorMethod = true;
-        break;
-    }
-    case 45: {
-        const double value = reader->getDouble();
-        if (!std::isfinite(value) || value < 0.0 || value > 1.0)
-            return false;
-        m_specularColorFactor = value;
-        m_hasSpecularColorFactor = true;
-        break;
-    }
-    case 92:
-        m_specularColorValue = reader->getUInt32();
-        m_hasSpecularColorValue = true;
-        break;
-    case 46:
-        if (!m_dxfPastPreNormalMapFields
-            && !readFiniteScalar(m_specularMapBlendFactor, m_hasSpecularMapBlendFactor))
-            return false;
-        break;
-    case 460:
-    case 461:
-    case 462:
-    case 463: {
-        if (m_dxfMaterialGenProcTableStarted)
-            break;
-        const double value = reader->getDouble();
-        if (!std::isfinite(value))
-            return false;
-        if (code == 460) {
-            m_colorBleedScale = value;
-            m_hasColorBleedScale = true;
-        } else if (code == 461) {
-            m_indirectDumpScale = value;
-            m_hasIndirectDumpScale = true;
-        } else if (code == 462) {
-            m_reflectanceScale = value;
-            m_hasReflectanceScale = true;
-        } else {
-            m_transmittanceScale = value;
-            m_hasTransmittanceScale = true;
-        }
-        break;
-    }
-    case 290: {
-        if (m_dxfMaterialGenProcTableStarted)
-            break;
-        int value = 0;
-        if (!readDxfIntInRange(reader, 0, 1, value))
-            return false;
-        m_twoSidedMaterial = value != 0;
-        m_hasTwoSidedMaterial = true;
-        break;
-    }
-    case 293: {
-        int value = 0;
-        if (!readDxfIntInRange(reader, 0, 1, value))
-            return false;
-        m_materialsAnonymous = value != 0;
-        m_hasMaterialsAnonymous = true;
-        break;
-    }
-    case 47:
-        if (!m_dxfPastPreNormalMapFields
-            && !readMapTransform(m_specularMapTransform, m_dxfSpecularMapTransformCount,
-                                 m_hasSpecularMapTransform))
-            return false;
-        break;
-    case 77:
-    case 78:
-    case 79:
-    case 170: {
-        if (m_dxfPastPreNormalMapFields)
-            break;
-        int value = 0;
-        const int minimum = code == 77 ? 0 : code == 170 ? 0 : 1;
-        const int maximum = code == 77 ? 1 : code == 78 ? 4
-            : code == 79 ? 3 : 7;
-        if (!readDxfIntInRange(reader, minimum, maximum, value))
-            return false;
-        if (code == 77) {
-            m_specularMapSource = static_cast<std::uint8_t>(value);
-            m_hasSpecularMapSource = true;
-        } else if (code == 78) {
-            m_specularMapProjection = static_cast<std::uint8_t>(value);
-            m_hasSpecularMapProjection = true;
-        } else if (code == 79) {
-            m_specularMapTiling = static_cast<std::uint8_t>(value);
-            m_hasSpecularMapTiling = true;
-        } else {
-            // Group 170 is a bitset whose documented flags are 1, 2, and 4.
-            if ((value & ~7) != 0)
-                return false;
-            m_specularMapAutoTransform = static_cast<std::uint8_t>(value);
-            m_hasSpecularMapAutoTransform = true;
-        }
-        break;
-    }
-    case 48:
-        if (!m_dxfPastPreNormalMapFields
-            && !readFiniteScalar(m_reflectionMapBlendFactor, m_hasReflectionMapBlendFactor))
-            return false;
-        break;
-    case 49:
-        if (!m_dxfPastPreNormalMapFields
-            && !readMapTransform(m_reflectionMapTransform, m_dxfReflectionMapTransformCount,
-                                 m_hasReflectionMapTransform))
-            return false;
-        break;
-    case 171:
-    case 172:
-    case 173:
-    case 174: {
-        if (m_dxfPastPreNormalMapFields)
-            break;
-        int value = 0;
-        const int minimum = code == 171 ? 0 : code == 174 ? 0 : 1;
-        const int maximum = code == 171 ? 1 : code == 172 ? 4
-            : code == 173 ? 3 : 7;
-        if (!readDxfIntInRange(reader, minimum, maximum, value))
-            return false;
-        if (code == 171) {
-            m_reflectionMapSource = static_cast<std::uint8_t>(value);
-            m_hasReflectionMapSource = true;
-        } else if (code == 172) {
-            m_reflectionMapProjection = static_cast<std::uint8_t>(value);
-            m_hasReflectionMapProjection = true;
-        } else if (code == 173) {
-            m_reflectionMapTiling = static_cast<std::uint8_t>(value);
-            m_hasReflectionMapTiling = true;
-        } else {
-            // Group 174 is a bitset whose documented flags are 1, 2, and 4.
-            if ((value & ~7) != 0)
-                return false;
-            m_reflectionMapAutoTransform = static_cast<std::uint8_t>(value);
-            m_hasReflectionMapAutoTransform = true;
-        }
-        break;
-    }
-    case 140:
-    case 141: {
-        if (m_dxfPastPreNormalMapFields)
-            break;
-        const double value = reader->getDouble();
-        if (!std::isfinite(value))
-            return false;
-        if (code == 140) {
-            m_opacityPercent = value;
-            m_hasOpacityPercent = true;
-        } else {
-            m_opacityMapBlendFactor = value;
-            m_hasOpacityMapBlendFactor = true;
-        }
-        break;
-    }
-    case 142:
-        if (!m_dxfPastPreNormalMapFields
-            && !readMapTransform(m_opacityMapTransform, m_dxfOpacityMapTransformCount,
-                                 m_hasOpacityMapTransform))
-            return false;
-        break;
-    case 143:
-        if (!m_dxfPastPreNormalMapFields
-            && !readFiniteScalar(m_bumpMapBlendFactor, m_hasBumpMapBlendFactor))
-            return false;
-        break;
-    case 145:
-    case 146: {
-        if (m_dxfPastPreNormalMapFields)
-            break;
-        const double value = reader->getDouble();
-        if (!std::isfinite(value))
-            return false;
-        if (code == 145) {
-            m_dxfCompleteDiffuseBeforeRefraction = !m_hasRefractionIndex &&
-                m_hasDiffuseMapBlendFactor && m_hasDiffuseMapSource
-                && m_hasDiffuseMapFileName && m_hasDiffuseMapProjection
-                && m_hasDiffuseMapTiling && m_hasDiffuseMapAutoTransform;
-            m_refractionIndex = value;
-            m_hasRefractionIndex = true;
-        } else {
-            m_refractionMapBlendFactor = value;
-            m_hasRefractionMapBlendFactor = true;
-        }
-        break;
-    }
-    case 144:
-        if (!m_dxfPastPreNormalMapFields
-            && !readMapTransform(m_bumpMapTransform, m_dxfBumpMapTransformCount,
-                                 m_hasBumpMapTransform))
-            return false;
-        break;
-    case 147:
-        if (!m_dxfPastPreNormalMapFields
-            && !readMapTransform(m_refractionMapTransform, m_dxfRefractionMapTransformCount,
-                                 m_hasRefractionMapTransform))
-            return false;
-        break;
-    case 464:
-    case 465: {
-        const double value = reader->getDouble();
-        if (!std::isfinite(value))
-            return false;
-        if (code == 464) {
-            m_luminance = value;
-            m_hasLuminance = true;
-        } else {
-            m_normalMapStrength = value;
-            m_hasNormalMapStrength = true;
-            if (m_dxfPreStrengthNormalMapMethod) {
-                m_dxfInferredNormalMapBoundary = true;
-                m_dxfPreStrengthNormalMapMethod = false;
-            }
-        }
-        // Group 465 is an alternate start marker when group 464 is omitted.
-        m_dxfPastPreNormalMapFields = true;
-        break;
-    }
-    case 300:
-        // Autodesk's generic procedural table starts with group 300. Later
-        // fields reuse 270/271, which otherwise identify luminance mode and
-        // Normal Map method in the preceding MATERIAL blocks.
-        if (m_dxfMaterialImplicitTail)
-            return false;
-        m_dxfMaterialGenProcTableStarted = true;
-        break;
-    case 292: {
-        if (m_dxfMaterialImplicitTail)
-            return false;
-        int value = 0;
-        if (!readDxfIntInRange(reader, 0, 1, value))
-            return false;
-        m_genProcTableEnd = value != 0;
-        m_hasGenProcTableEnd = true;
-        m_dxfMaterialGenProcTableStarted = true;
-        m_dxfMaterialGenProcTableEnded = true;
-        break;
-    }
-    case 148:
-    case 468: {
-        if (!m_dxfMaterialGenProcTableEnded) {
-            if (m_dxfMaterialGenProcTableStarted)
-                break;
-            if (!completeNonproceduralBaseMaps)
-                return false;
-            m_dxfMaterialImplicitTail = true;
-        }
-        const double value = reader->getDouble();
-        if (!std::isfinite(value))
-            return false;
-        if (code == 148) {
-            m_translucence = value;
-            m_hasTranslucence = true;
-        } else {
-            m_reflectivity = value;
-            m_hasReflectivity = true;
-        }
-        break;
-    }
-    case 93:
-    case 94: {
-        const std::int32_t value = reader->getInt32();
-        if (!m_dxfMaterialGenProcTableEnded) {
-            if (m_dxfMaterialGenProcTableStarted)
-                break;
-            if (!completeNonproceduralBaseMaps) {
-                if (code == 94 && value == 63
-                    && reader->getSourceVersion() == DRW::AC1032) {
-                    // This AC1032 channel mask can terminate a sparse or
-                    // partially modeled base-material profile. Keep the
-                    // entire remaining record raw for same-version replay;
-                    // do not publish a typed interpretation of its tail.
-                    m_channelFlags = value;
-                    m_hasChannelFlags = true;
-                    m_dxfMaterialImplicitTail = true;
-                    m_dxfMaterialGenProcTableStarted = true;
-                    break;
-                }
-                return false;
-            }
-            m_dxfMaterialImplicitTail = true;
-        }
-        if (code == 93) {
-            m_illuminationModel = value;
-            m_hasIlluminationModel = true;
-        } else {
-            m_channelFlags = value;
-            m_hasChannelFlags = true;
-        }
-        break;
-    }
-    case 42: {
-        const double value = reader->getDouble();
-        if (!std::isfinite(value))
-            return false;
-        if (!m_dxfPastPreNormalMapFields && m_hasDiffuseMapBlendFactor) {
-            // A second blend factor after complete diffuse and refraction
-            // fields starts the normal map even when optional 464/465 are
-            // omitted. Without those preceding fields its role is ambiguous;
-            // refuse instead of overwriting an already published diffuse map.
-            if (m_dxfMaterialGenProcTableStarted
-                || !m_dxfCompleteDiffuseBeforeRefraction
-                || m_dxfRepeatedDiffuseMapField
-                || !m_hasDiffuseMapSource || !m_hasDiffuseMapFileName
-                || !m_hasDiffuseMapProjection || !m_hasDiffuseMapTiling
-                || !m_hasDiffuseMapAutoTransform || !m_hasRefractionIndex
-                || !m_hasRefractionMapBlendFactor || !m_hasRefractionMapSource
-                || !m_hasRefractionMapProjection || !m_hasRefractionMapTiling
-                || !m_hasRefractionMapAutoTransform)
-                return false;
-            m_dxfPastPreNormalMapFields = true;
-            m_dxfInferredNormalMapBoundary = true;
-        }
-        if (m_dxfPastPreNormalMapFields) {
-            if (m_dxfInferredNormalMapBoundary && m_hasNormalMapBlendFactor)
-                return false;
-            m_normalMapBlendFactor = value;
-            m_hasNormalMapBlendFactor = true;
-        } else {
-            m_diffuseMapBlendFactor = value;
-            m_hasDiffuseMapBlendFactor = true;
-        }
-        break;
-    }
-    case 43:
-        if (m_dxfPastPreNormalMapFields
-            ? !readMapTransform(m_normalMapTransform, m_dxfNormalMapTransformCount,
-                                m_hasNormalMapTransform)
-            : !readMapTransform(m_diffuseMapTransform, m_dxfDiffuseMapTransformCount,
-                                m_hasDiffuseMapTransform))
-            return false;
-        break;
-    case 175:
-    case 176:
-    case 177:
-    case 178:
-    case 179:
-    case 270:
-    case 271:
-    case 272:
-    case 273:
-    case 274:
-    case 275:
-    case 276: {
-        // Some producers omit luminance and put the normal header before
-        // strength. A complete refraction matrix can close the last base mapper
-        // in that profile. Another observed layout repeats group 271 after bump
-        // tiling, immediately before group 465; that pair identifies the
-        // pre-strength normal method without a refraction matrix. Keep a first
-        // group 271 in the bump role, and require a complete normal tuple at
-        // object publication. Procedural values remain separate.
-        const bool preStrengthNormalMethod = !m_dxfMaterialGenProcTableStarted
-            && !m_dxfPastPreNormalMapFields && code == 271
-            && m_hasBumpMapTiling && !m_hasRefractionMapTransform;
-        const bool normalHeader = !m_dxfMaterialGenProcTableStarted
-            && m_hasRefractionMapTransform
-            && m_dxfRefractionMapTransformCount == m_refractionMapTransform.size()
-            && ((code == 270 && m_hasBumpMapProjection)
-                || (code == 271 && m_hasBumpMapTiling));
-        if ((m_dxfPastPreNormalMapFields || normalHeader)
-            && (code == 270 || code == 271 || code == 272 || code == 273)) {
-            if (m_dxfMaterialGenProcTableStarted
-                && (!m_dxfMaterialGenProcTableEnded || code != 270))
-                break;
-            int value = 0;
-            if (!readDxfIntInRange(
-                    reader, (std::numeric_limits<std::int16_t>::min)(),
-                    (std::numeric_limits<std::int16_t>::max)(), value))
-                return false;
-            if (code == 270) {
-                if (m_dxfMaterialGenProcTableEnded) {
-                    m_mapUTile = static_cast<std::int16_t>(value);
-                    m_hasMapUTile = true;
-                } else {
-                    m_luminanceMode = static_cast<std::int16_t>(value);
-                    m_hasLuminanceMode = true;
-                }
-            } else if (code == 271) {
-                m_normalMapMethod = static_cast<std::int16_t>(value);
-                m_hasNormalMapMethod = true;
-            } else if (code == 272) {
-                m_globalIlluminationMode = static_cast<std::int16_t>(value);
-                m_hasGlobalIlluminationMode = true;
-            } else {
-                m_finalGatherMode = static_cast<std::int16_t>(value);
-                m_hasFinalGatherMode = true;
-            }
-            break;
-        }
-        if (preStrengthNormalMethod) {
-            int value = 0;
-            if (!readDxfIntInRange(
-                    reader, (std::numeric_limits<std::int16_t>::min)(),
-                    (std::numeric_limits<std::int16_t>::max)(), value))
-                return false;
-            m_normalMapMethod = static_cast<std::int16_t>(value);
-            m_hasNormalMapMethod = true;
-            m_dxfPreStrengthNormalMapMethod = true;
-            break;
-        }
-        if (m_dxfPastPreNormalMapFields)
-            break;
-        int value = 0;
-        const int minimum = (code == 175 || code == 178 || code == 179
-                             || code == 272 || code == 273 || code == 276)
-            ? 0 : 1;
-        const int maximum = (code == 175 || code == 179 || code == 273) ? 1
-            : (code == 176 || code == 270 || code == 274) ? 4
-            : (code == 177 || code == 271 || code == 275) ? 3 : 7;
-        if (!readDxfIntInRange(reader, minimum, maximum, value))
-            return false;
-        if (code == 273) {
-            m_refractionMapSource = static_cast<std::uint8_t>(value);
-            m_hasRefractionMapSource = true;
-        } else if (code == 274) {
-            m_refractionMapProjection = static_cast<std::uint8_t>(value);
-            m_hasRefractionMapProjection = true;
-        } else if (code == 275) {
-            m_refractionMapTiling = static_cast<std::uint8_t>(value);
-            m_hasRefractionMapTiling = true;
-        } else if (code == 276) {
-            if ((value & ~7) != 0)
-                return false;
-            m_refractionMapAutoTransform = static_cast<std::uint8_t>(value);
-            m_hasRefractionMapAutoTransform = true;
-        } else if (code == 179) {
-            m_bumpMapSource = static_cast<std::uint8_t>(value);
-            m_hasBumpMapSource = true;
-        } else if (code == 270) {
-            m_bumpMapProjection = static_cast<std::uint8_t>(value);
-            m_hasBumpMapProjection = true;
-        } else if (code == 271) {
-            m_bumpMapTiling = static_cast<std::uint8_t>(value);
-            m_hasBumpMapTiling = true;
-        } else if (code == 272) {
-            if ((value & ~7) != 0)
-                return false;
-            m_bumpMapAutoTransform = static_cast<std::uint8_t>(value);
-            m_hasBumpMapAutoTransform = true;
-        } else if (code == 175) {
-            m_opacityMapSource = static_cast<std::uint8_t>(value);
-            m_hasOpacityMapSource = true;
-        } else if (code == 176) {
-            m_opacityMapProjection = static_cast<std::uint8_t>(value);
-            m_hasOpacityMapProjection = true;
-        } else if (code == 177) {
-            m_opacityMapTiling = static_cast<std::uint8_t>(value);
-            m_hasOpacityMapTiling = true;
-        } else {
-            // Group 178 is a bitset whose documented flags are 1, 2, and 4.
-            if ((value & ~7) != 0)
-                return false;
-            m_opacityMapAutoTransform = static_cast<std::uint8_t>(value);
-            m_hasOpacityMapAutoTransform = true;
-        }
-        break;
-    }
+        return fields.pastBase || readFile(m_dxfRetainedRefractionMapFileNameBytes,
+                                           m_refractionMapFileName, m_hasRefractionMapFileName);
+    case 70: return fields.integer(m_ambientColorMethod, m_hasAmbientColorMethod);
+    case 71: return fields.integer(m_diffuseColorMethod, m_hasDiffuseColorMethod);
+    case 76: return fields.integer(m_specularColorMethod, m_hasSpecularColorMethod);
+    case 40: return fields.scalar(m_ambientColorFactor, m_hasAmbientColorFactor, true);
+    case 41: return fields.scalar(m_diffuseColorFactor, m_hasDiffuseColorFactor, true);
+    case 45: return fields.scalar(m_specularColorFactor, m_hasSpecularColorFactor, true);
+    case 90: return fields.pastBase || fields.color(m_ambientColorValue, m_hasAmbientColorValue);
+    case 91: return fields.color(m_diffuseColorValue, m_hasDiffuseColorValue);
+    case 92: return fields.color(m_specularColorValue, m_hasSpecularColorValue);
+    case 44: return fields.scalar(m_specularGlossFactor, m_hasSpecularGlossFactor);
+    case 140: return fields.pastBase || fields.scalar(m_opacityPercent, m_hasOpacityPercent);
+    case 145: return fields.readRefractionIndex();
+    case 42: return fields.readBlend();
+    case 43: return (fields.pastBase ? normal : diffuse).append(fields);
+    case 47: return fields.pastBase || specular.append(fields);
+    case 49: return fields.pastBase || reflection.append(fields);
+    case 142: return fields.pastBase || opacity.append(fields);
+    case 144: return fields.pastBase || bump.append(fields);
+    case 147: return fields.pastBase || refraction.append(fields);
     case 72:
+        return fields.sharedControl(m_diffuseMapSource, m_hasDiffuseMapSource,
+                                    m_normalMapSource, m_hasNormalMapSource, 0, 1);
     case 73:
+        return fields.sharedControl(m_diffuseMapProjection, m_hasDiffuseMapProjection,
+                                    m_normalMapProjection, m_hasNormalMapProjection, 1, 4);
     case 74:
-    case 75: {
-        int value = 0;
-        const int minimum = (code == 72 || code == 75) ? 0 : 1;
-        const int maximum = code == 72 ? 1 : code == 73 ? 4
-            : code == 74 ? 3 : 7;
-        if (!readDxfIntInRange(reader, minimum, maximum, value))
-            return false;
-        if (code == 72) {
-            if (m_dxfPastPreNormalMapFields) {
-                m_normalMapSource = static_cast<std::uint8_t>(value);
-                m_hasNormalMapSource = true;
-            } else {
-                m_diffuseMapSource = static_cast<std::uint8_t>(value);
-                m_hasDiffuseMapSource = true;
-            }
-        } else if (code == 73) {
-            if (m_dxfPastPreNormalMapFields) {
-                m_normalMapProjection = static_cast<std::uint8_t>(value);
-                m_hasNormalMapProjection = true;
-            } else {
-                m_diffuseMapProjection = static_cast<std::uint8_t>(value);
-                m_hasDiffuseMapProjection = true;
-            }
-        } else if (code == 74) {
-            if (m_dxfPastPreNormalMapFields) {
-                m_normalMapTiling = static_cast<std::uint8_t>(value);
-                m_hasNormalMapTiling = true;
-            } else {
-                m_diffuseMapTiling = static_cast<std::uint8_t>(value);
-                m_hasDiffuseMapTiling = true;
-            }
-        } else {
-            // Group 75 is a bitset whose documented flags are 1, 2, and 4.
-            if ((value & ~7) != 0)
+        return fields.sharedControl(m_diffuseMapTiling, m_hasDiffuseMapTiling,
+                                    m_normalMapTiling, m_hasNormalMapTiling, 1, 3);
+    case 75:
+        return fields.sharedControl(m_diffuseMapAutoTransform, m_hasDiffuseMapAutoTransform,
+                                    m_normalMapAutoTransform, m_hasNormalMapAutoTransform, 0, 7);
+    case 46: case 48: case 77: case 78: case 79: case 170:
+    case 171: case 172: case 173: case 174:
+    case 141: case 143: case 146: case 175: case 176: case 177: case 178: case 179:
+    case 274: case 275: case 276:
+        return fields.pastBase || fields.readBaseMap(code);
+    case 270: case 271: case 272: case 273:
+        if (fields.pastBase || (!fields.proceduralStarted && refraction.complete()
+            && ((code == 270 && m_hasBumpMapProjection) || (code == 271 && m_hasBumpMapTiling))))
+            return fields.readMode(code);
+        // A second 271 after bump tiling can precede 465 without a
+        // refraction matrix. The next record must be the strength marker.
+        if (!fields.proceduralStarted && code == 271 && m_hasBumpMapTiling && !refraction.present) {
+            if (!fields.mode(m_normalMapMethod, m_hasNormalMapMethod))
                 return false;
-            if (m_dxfPastPreNormalMapFields) {
-                m_normalMapAutoTransform = static_cast<std::uint8_t>(value);
-                m_hasNormalMapAutoTransform = true;
-            } else {
-                m_diffuseMapAutoTransform = static_cast<std::uint8_t>(value);
-                m_hasDiffuseMapAutoTransform = true;
-            }
+            fields.awaitingStrength = true;
+            return true;
         }
-        break;
-    }
+        return fields.readBaseMap(code);
+    case 460: return fields.proceduralStarted || fields.scalar(m_colorBleedScale, m_hasColorBleedScale);
+    case 461: return fields.proceduralStarted || fields.scalar(m_indirectDumpScale, m_hasIndirectDumpScale);
+    case 462: return fields.proceduralStarted || fields.scalar(m_reflectanceScale, m_hasReflectanceScale);
+    case 463: return fields.proceduralStarted || fields.scalar(m_transmittanceScale, m_hasTransmittanceScale);
+    case 290: return fields.proceduralStarted || fields.integer(m_twoSidedMaterial, m_hasTwoSidedMaterial);
+    case 293: return fields.integer(m_materialsAnonymous, m_hasMaterialsAnonymous);
+    case 464: case 465:
+        return fields.readBoundary(code);
+    case 300: case 292:
+        return fields.readProcedure(code);
+    case 93: case 94: case 148: case 468:
+        return fields.readTail(code, diffuse.complete() && specular.complete()
+            && reflection.complete() && opacity.complete() && bump.complete()
+            && refraction.complete() && completeMaterialBase(*this));
     default:
         return DRW_TableEntry::parseCode(code, reader);
     }
-    return true;
 }
 
 bool DRW_DbColor::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
