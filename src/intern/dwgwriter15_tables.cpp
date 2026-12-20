@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "dwgwriter15_preamble.h"
+#include "dwgwriter15_links.h"
 #include "../objects/drw_objects_detail.h"
 
 #include <type_traits>
@@ -650,6 +651,150 @@ bool dwgWriter15::stageLegacyModelChain(
     return true;
 }
 
+// Custom entities may have preserved handles outside the contiguous built-in
+// run. Restrict the exception to the typed classes in the writer manifest.
+static bool optionalLegacyEntity(const DwgClassDefinition* definition) {
+    return definition && (definition->m_className == "AcDbRText"
+        || definition->m_className == "AcDbArcAlignedText"
+        || definition->m_className == "AcDbHelix"
+        || definition->m_className == "AcDbCamera");
+}
+
+bool dwgWriter15File::encodeEntity(DRW_Entity* entity) {
+    if (!entity || legacyModelChainActive()) return dwgWriter15::encodeEntity(entity);
+    if (!checked) {
+        hasCustom = std::any_of(m_dwgClassInstanceHandleOwners.begin(),
+            m_dwgClassInstanceHandleOwners.end(), [this](const auto& item) {
+                return optionalLegacyEntity(findDwgClassDefinition(item.second));
+            });
+        checked = true;
+    }
+    // A failed transaction or explicit rollback may reuse the same handle
+    // and the same map position. Forget the abandoned frame and its receipt.
+    while (!staged.empty() && links.at(staged.back()).index >= m_objectMap.size()) {
+        links.erase(staged.back());
+        staged.pop_back();
+    }
+    const auto* insert = dynamic_cast<const DRW_Insert*>(entity);
+    const bool parent = entity->eType == DRW::POLYLINE || (insert && insert->seqendH.ref);
+    const bool end = entity->eType == DRW::SEQEND;
+    const bool child = entity->eType == DRW::VERTEX || entity->eType == DRW::ATTRIB || end;
+    if (!child && !parent && !afterCompound && !hasCustom)
+        return dwgWriter15::encodeEntity(entity);
+
+    // Children already have a complete neighbor list. SEQEND is separate.
+    // Stage empty slots only where the file may need non-adjacent links.
+    const bool slots = !child || end;
+    ScopedDwgLegacyEntityLinks scope(slots ? &m_objectBody : nullptr,
+        slots ? &m_objectHandles : nullptr, 0, 0);
+    if (!dwgWriter15::encodeEntity(entity)) return false;
+    const auto& frame = m_lastDwgObjectFrame;
+    staged.push_back(frame.objectHandle);
+    auto& link = links[frame.objectHandle];
+    link = {};
+    link.index = m_objectMap.size() - 1u;
+    if (child) {
+        link.owner = entity->parentHandle;
+        return link.owner != 0;
+    }
+    afterCompound = parent;
+    // ODA §§20.4.1–2. The two nullable soft pointers follow XDic, after
+    // the optional owner and reactors. Use actual serialized bit offsets.
+    auto i = std::find_if(frame.occurrences.begin(), frame.occurrences.end(),
+        [](const auto& t) { return t.stream == DRW::DwgObjectHandleStream::Handles; });
+    const auto before = (entity->parentHandle != 0) + entity->reactorHandles.size();
+    if (static_cast<std::size_t>(frame.occurrences.end() - i) < before + 3u)
+        return false;
+    i += before;
+    const auto& a = i[1].token;
+    const auto& b = i[2].token;
+    if (i->token.code != DRW::DwgHardOwnership || a.code != DRW::DwgSoftPointer
+        || b.code != DRW::DwgSoftPointer || a.reference || b.reference
+        || a.startBit != i->token.endBit || b.endBit != a.startBit + 16u)
+        return false;
+    link.bit = a.startBit;
+    return true;
+}
+
+bool dwgWriter15File::orderMembers(std::vector<std::uint32_t>& handles) {
+    // Only frames still in the object map participate after rollback.
+    for (auto h : handles) {
+        auto it = links.find(h);
+        if (it == links.end()) continue;
+        auto& link = it->second;
+        if (link.index >= m_objectMap.size() || m_objectMap[link.index].first != h
+            || (link.owner && !std::binary_search(handles.begin(), handles.end(), link.owner)))
+            return false;
+    }
+    handles.erase(std::remove_if(handles.begin(), handles.end(), [this](auto h) {
+        auto it = links.find(h);
+        return it != links.end() && it->second.owner;
+    }), handles.end());
+    for (std::size_t i = 0; i < handles.size(); ++i) {
+        const auto h = handles[i];
+        const auto previous = i ? handles[i - 1] : 0u;
+        const auto next = i + 1 < handles.size() ? handles[i + 1] : 0u;
+        auto it = links.find(h);
+        if (it == links.end()) {
+            if ((previous && previous != h - 1u) || (next && next != h + 1u))
+                return false;
+            continue;
+        }
+        auto& link = it->second;
+        if (!link.bit || (link.frozen && (previous || next))) return false;
+        link.previous = previous;
+        link.next = next;
+    }
+    return true;
+}
+
+bool dwgWriter15File::writeDwgHandles() {
+    if (links.empty()) return dwgWriter15::writeDwgHandles();
+    // Expand just the two soft pointers. The data/handle boundary stays
+    // fixed. Rebuild frame lengths, CRCs and map offsets in one forward pass.
+    dwgBufferW output, pair;
+    const auto& source = m_buf.data();
+    output.reserve(source.size());
+    std::size_t cursor = 0;
+    for (auto& row : m_objectMap) {
+        const auto offset = row.second;
+        if (offset < cursor || offset >= source.size()) return false;
+        output.putBytes(source.data() + cursor, offset - cursor);
+        cursor = offset;
+        if (output.size() > std::numeric_limits<std::uint32_t>::max()) return false;
+        row.second = static_cast<std::uint32_t>(output.size());
+        const auto it = links.find(row.first);
+        if (it == links.end() || (!it->second.previous && !it->second.next)) continue;
+        const auto& link = it->second;
+        if (link.frozen) return false;
+        dwgBuffer frame(m_buf.data().data() + offset, source.size() - offset);
+        const auto length = frame.getModularShort();
+        const auto body = offset + frame.getPosition();
+        if (!frame.isGood() || length <= 0 || length > std::numeric_limits<int>::max() - 8
+            || body + length + 2 > source.size() || link.bit + 16u > 8ull * length)
+            return false;
+        pair.reset();
+        pair.putHandle(makeSoftPointer(link.previous));
+        pair.putHandle(makeSoftPointer(link.next));
+        const auto growth = pair.size() - 2u;
+        const auto start = output.size();
+        output.putModularShort(static_cast<int>(length + growth));
+        const auto bit = output.size() * 8u + link.bit;
+        const auto split = link.bit / 8u + 1u;
+        output.putBytes(source.data() + body, split);
+        output.putBytes(pair.data().data(), growth);
+        output.putBytes(source.data() + body + split, length - split);
+        if (!output.patchRawBytesAtBit(bit, pair.data().data(), pair.size())) return false;
+        output.putRawShort16(output.crc16(0xC0C1, start, output.size()));
+        cursor = body + length + 2;
+    }
+    output.putBytes(source.data() + cursor, source.size() - cursor);
+    if (!output.isGood()) return false;
+    m_buf.data().swap(output.data());
+    links.clear();
+    return dwgWriter15::writeDwgHandles();
+}
+
 bool dwgWriter15::emitDeferredBlockControl() {
     if (m_legacyModelChainActive
         && (m_legacyModelChainConflict
@@ -720,22 +865,12 @@ bool dwgWriter15::emitDeferredBlockControl() {
         };
 
     const bool implicitLinks = m_version <= DRW::AC1015 && !m_legacyModelChainActive;
-    // Optional custom entities are valid in the legacy object map but may
-    // carry preserved high handles; do not let those frames make the
-    // mandatory built-in entity chain appear non-contiguous. Keep this
-    // allowlist narrow: only typed entities whose class definitions are
-    // already present in the writer manifest may use it.
+    const auto seed = highWaterHandle();
+    bool advanceSeed = false;
     const auto isLegacyOptionalCustomEntity = [this](std::uint32_t handle) {
         const auto owner = m_dwgClassInstanceHandleOwners.find(handle);
-        if (owner == m_dwgClassInstanceHandleOwners.end())
-            return false;
-        const DwgClassDefinition* definition =
-            findDwgClassDefinition(owner->second);
-        return definition != nullptr
-            && (definition->m_className == "AcDbRText"
-                || definition->m_className == "AcDbArcAlignedText"
-                || definition->m_className == "AcDbHelix"
-                || definition->m_className == "AcDbCamera");
+        return owner != m_dwgClassInstanceHandleOwners.end()
+            && optionalLegacyEntity(findDwgClassDefinition(owner->second));
     };
 
     // Sort once per list for uniqueness, frame membership and legacy links.
@@ -784,6 +919,16 @@ bool dwgWriter15::emitDeferredBlockControl() {
         if (!copyEntityHandlesToScratch(handles))
             return nullptr;
         std::sort(entityHandleScratch.begin(), entityHandleScratch.end());
+        if (m_version == DRW::AC1015 && !entityHandleScratch.empty()) {
+            // Keep the originally allocated tail free, including the last
+            // compound's SEQEND, before taking children out of the block.
+            const auto last = entityHandleScratch.back();
+            if (last >= std::numeric_limits<std::uint32_t>::max() - 1u
+                || hasEmittedDwgObjectHandle(last + 1u)) return nullptr;
+            advanceSeed |= last + 1u == seed;
+            auto* file = dynamic_cast<dwgWriter15File*>(this);
+            if (file && !file->orderMembers(entityHandleScratch)) return nullptr;
+        }
         return &entityHandleScratch;
     };
     for (const PendingUserBlock& block : m_userBlocks) {
@@ -875,27 +1020,11 @@ bool dwgWriter15::emitDeferredBlockControl() {
     finishObject();
     if (objectWriteFailed())
         return fail();
-    if (implicitLinks && m_version == DRW::AC1015) {
-        // ODA §§20.4.1–2. An implicit successor is handle + 1 even at
-        // the end of the list. Keep it free when native software creates
-        // new objects from HANDSEED. Do not alter existing frame receipts.
-        const auto seed = highWaterHandle();
-        bool advanceSeed = false;
-        for (const auto& record : m_emittedDwgBlockRecords) {
-            if (record.entityHandles.empty())
-                continue;
-            const auto last = record.entityHandles.back();
-            if (last >= std::numeric_limits<std::uint32_t>::max() - 1u
-                || hasEmittedDwgObjectHandle(last + 1u))
-                return fail();
-            advanceSeed |= last + 1u == seed;
-        }
-        if (advanceSeed) {
-            try {
-                m_handles.reserveForWrite(seed);
-            } catch (...) {
-                return fail();
-            }
+    if (advanceSeed) {
+        try {
+            m_handles.reserveForWrite(seed);
+        } catch (...) {
+            return fail();
         }
     }
     m_blockControlEmitted = true;

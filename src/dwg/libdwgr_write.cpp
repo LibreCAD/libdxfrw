@@ -13,6 +13,7 @@
 
 
 #include "libdwgr_preamble.h"
+#include "intern/dwgwriter15_links.h"
 #line 59
 
 using drw_detail::DwgFrameExceptionScope;
@@ -370,6 +371,8 @@ bool dwgRW::getEmittedDwgBlockWriteResult(
 bool dwgRW::getLastDwgObjectHandleOccurrences(
     std::vector<DRW::DwgObjectHandleOccurrence>& occurrences) const {
     occurrences.clear();
+    if (const auto file = dynamic_cast<dwgWriter15File*>(writer.get()))
+        file->freeze(m_lastDwgObjectFrameValid ? m_lastDwgObjectFrame.objectHandle : 0u);
     if (m_lastDwgObjectFrameValid) {
         occurrences = m_lastDwgObjectFrame.occurrences;
         return true;
@@ -381,6 +384,8 @@ bool dwgRW::getLastDwgObjectHandleOccurrences(
 bool dwgRW::getLastDwgObjectFrame(
     DRW::DwgObjectFrameReceipt& frame) const {
     frame = {};
+    if (const auto file = dynamic_cast<dwgWriter15File*>(writer.get()))
+        file->freeze(m_lastDwgObjectFrameValid ? m_lastDwgObjectFrame.objectHandle : 0u);
     if (m_lastDwgObjectFrameValid) {
         frame = m_lastDwgObjectFrame;
         return true;
@@ -393,6 +398,8 @@ bool dwgRW::getLastDwgCompoundEntityWriteReceipt(
     receipt = {};
     if (!m_lastDwgCompoundEntityWriteReceipt.valid)
         return false;
+    if (const auto file = dynamic_cast<dwgWriter15File*>(writer.get()))
+        file->freeze(m_lastDwgCompoundEntityWriteReceipt.parentHandle);
     receipt = m_lastDwgCompoundEntityWriteReceipt;
     return true;
 }
@@ -962,7 +969,7 @@ bool dwgRW::write(DRW_Interface *interface_, DRW::Version ver, bool bin) {
     else if (ver == DRW::AC1018)
         writer = std::make_unique<dwgWriter18>(&filestr, &header);
     else
-        writer = std::make_unique<dwgWriter15>(&filestr, &header);
+        writer = std::make_unique<dwgWriter15File>(&filestr, &header);
 
     writer->setEedLayerByteOrder(eedLayerByteOrder);
 
@@ -1665,8 +1672,10 @@ bool dwgRW::writeInsert(DRW_Insert *ent) {
                         parentFrame, ent->handle))
         return fail();
 
-    for (const auto& attrib : ent->attlist) {
-        if (!writer->encodeEntity(attrib.get()))
+    auto* file = legacyChain ? nullptr : dynamic_cast<dwgWriter15File*>(objectWriter);
+    for (std::size_t i = 0; i < ent->attlist.size(); ++i) {
+        const auto& attrib = ent->attlist[i];
+        if (!(file ? file->encodeChild(ent->attlist, i) : writer->encodeEntity(attrib.get())))
             return fail();
         if (useEntityFrameBatchRollback)
             frameCheckpoints.push_back(objectWriter->m_lastEntityFrameCheckpoint);
@@ -2235,7 +2244,9 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
         permit.slot = child;
         return writer->encodeEntity(child);
     };
-    for (auto& v : ent->vertlist) {
+    auto* file = legacyChain ? nullptr : dynamic_cast<dwgWriter15File*>(objectWriter);
+    for (std::size_t i = 0; i < ent->vertlist.size(); ++i) {
+        auto& v = ent->vertlist[i];
         const bool hasEmittedReactor = qualifyGroupVertices
             && v->reactorHandles.size() == 1u;
         // Keep the pre-encode snapshot without copying a vector just to retain
@@ -2243,7 +2254,7 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
         const std::uint32_t emittedReactorHandle = hasEmittedReactor
             ? v->reactorHandles.front()
             : static_cast<std::uint32_t>(DRW::NoHandle);
-        if (!encodePolylineChild(v.get()))
+        if (!(file ? file->encodeChild(ent->vertlist, i) : encodePolylineChild(v.get())))
             return fail();
         if (useEntityFrameBatchRollback)
             frameCheckpoints.push_back(objectWriter->m_lastEntityFrameCheckpoint);

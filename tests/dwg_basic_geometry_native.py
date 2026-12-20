@@ -4,11 +4,12 @@
 import argparse
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 
 from dwg_basic_geometry_witness import compare, libredwg_geometry
-from dwg_basic_geometry_writer import COUNTS, EXPECTED, VERSIONS
+from dwg_basic_geometry_writer import COUNTS, EXPECTED, VERSIONS, check_legacy_links
 
 
 def check_owners(reader, path, profile):
@@ -29,15 +30,13 @@ def check_owners(reader, path, profile):
         members[insert["handle"][-1]] = "INSERT"
         expected = {"*Model_Space": ["INSERT"], "*Paper_Space": [], "BOUNDARY": [5]}
     if profile in ("attrib", "polyline"):
-        # Verify the owner transition only. Native compound child membership
-        # needs separate qualification for R2000 implicit chains.
         prior, = [o for o in blocks if o["name"] == ("BOUNDARY" if profile == "attrib" else "*Paper_Space")]
         model, = [o for o in blocks if o["name"] == "*Model_Space"]
         kind = "INSERT" if profile == "attrib" else "POLYLINE_2D"
         parent, = [o for o in objects if o.get("entity") == kind]
         line, = records
         if ([h[-1] for h in prior["entities"]] != [line["handle"][-1]]
-                or model["entities"][0][-1] != parent["handle"][-1]):
+                or [h[-1] for h in model["entities"]] != [parent["handle"][-1]]):
             raise ValueError(f"{profile} crossed the previous owner boundary")
         return
     owners = {o["name"]: [members[h[-1]] for h in o.get("entities", [])] for o in blocks}
@@ -68,6 +67,17 @@ def main():
         subprocess.run([args.oda_converter, str(incoming), str(outgoing), "ACAD2018",
                         "DWG", "0", "0", "*.dwg"], check=True, timeout=180,
                        capture_output=True)
+        legacy = Path(directory) / "legacy"
+        subset = Path(directory) / "subset"
+        legacy.mkdir()
+        subset.mkdir()
+        for name in ("custom.dwg", "chain.dwg"):
+            shutil.copyfile(incoming / name, subset / name)
+            check_legacy_links(args.dwgread, outgoing / name)
+        subprocess.run([args.oda_converter, str(subset), str(legacy), "ACAD2000",
+                        "DWG", "0", "0", "*.dwg"], check=True, timeout=90, capture_output=True)
+        for name in ("custom.dwg", "chain.dwg"):
+            check_legacy_links(args.dwgread, legacy / name)
         for version in (*VERSIONS, "default", "single", "mixed", "auto", "retry", "seed", "object",
                         "reverse", "insert", "attrib", "polyline"):
             path = outgoing / (version + ".dwg")

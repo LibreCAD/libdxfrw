@@ -136,6 +136,11 @@ struct BoundarySource final : LC3CompatCheck {
         if (mode == "seed") header.setHandSeed(0x500u);
     }
 
+    void writeDwgClasses() override {
+        if (mode == "custom" || mode == "frozen")
+            ok = writer.registerDwgEntityClassInstance(DRW_RText::kDwgClassNum, 0x201u);
+    }
+
     void line(unsigned id, std::uint32_t handle = 0, bool paper = false) {
         DRW_Line value;
         value.handle = handle;
@@ -143,7 +148,12 @@ struct BoundarySource final : LC3CompatCheck {
         value.basePoint = {static_cast<double>(id), 2, 3};
         value.secPoint = {4, 5, 6};
         DRW::DwgObjectFrameReceipt frame;
-        ok = ok && writer.writeLine(&value) && writer.getLastDwgObjectFrame(frame)
+        ok = ok && writer.writeLine(&value);
+        if (mode == "custom" || mode == "chain") {
+            highest = std::max(highest, value.handle);
+            return;
+        }
+        ok = ok && writer.getLastDwgObjectFrame(frame)
             && frame.valid && frame.objectHandle == value.handle
             && frame.version == DRW::AC1015 && frame.generation != 0;
         if (mode == "retry" && id == 9u) {
@@ -192,7 +202,29 @@ struct BoundarySource final : LC3CompatCheck {
     }
 
     void writeEntities() override {
-        if (mode == "reverse") {
+        if (mode == "custom" || mode == "frozen") {
+            // Registered before the ordinary frame, emitted after it.
+            line(1, 0x301u);
+            DRW_RText text;
+            text.handle = 0x201u;
+            text.text = "RTEXT";
+            text.basePoint = {1, 2, 0};
+            text.height = 2;
+            text.m_rTextFlags = 1;
+            ok = ok && writer.writeRText(&text);
+        } else if (mode == "chain" || mode == "frozen-parent") {
+            DRW_Polyline polyline;
+            polyline.handle = 0x301u;
+            polyline.addVertex(DRW_Vertex(1, 2, 0, 0));
+            polyline.addVertex(DRW_Vertex(3, 4, 0, 0));
+            ok = ok && writer.writePolyline(&polyline);
+            if (mode == "frozen-parent") {
+                DRW::DwgCompoundEntityWriteReceipt receipt;
+                ok = ok && writer.getLastDwgCompoundEntityWriteReceipt(receipt)
+                    && receipt.parentHandle == polyline.handle && receipt.frames.size() == 4;
+            }
+            line(1);
+        } else if (mode == "reverse") {
             line(2, 0x101u);
             line(1, 0x100u);
         } else if (mode == "insert" || mode == "attrib") {
@@ -246,7 +278,7 @@ struct BoundarySource final : LC3CompatCheck {
 };
 
 bool boundaries(const std::string& directory) {
-    for (const char* mode : {"adjacent", "fixed", "limit"}) {
+    for (const char* mode : {"adjacent", "fixed", "limit", "frozen", "frozen-parent"}) {
         const auto path = directory + "/refusal.tmp";
         std::ofstream(path) << "original";
         dwgRW writer(path.c_str());
@@ -264,7 +296,7 @@ bool boundaries(const std::string& directory) {
         }
     }
     for (const char* mode : {"single", "mixed", "auto", "retry", "seed", "object",
-                             "reverse", "insert", "attrib", "polyline"}) {
+                             "reverse", "insert", "attrib", "polyline", "custom", "chain"}) {
         const auto path = directory + "/" + mode + ".dwg";
         dwgRW writer(path.c_str());
         BoundarySource source(writer, mode);
