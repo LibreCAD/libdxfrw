@@ -670,23 +670,31 @@ ConstraintGroupResult readConstraintGroupBody(
     return ConstraintGroupResult::Continue;
 }
 
-// Stage all three streams together; commit only after the field body validates.
-struct AssocFieldProbe {
-    dwgBuffer* bodySource;
-    dwgBuffer* stringSource;
-    dwgBuffer& handleSource;
-    dwgBuffer body;
-    dwgBuffer strings;
-    dwgBuffer handles;
+// Some prefixes have no handle fields. Copy and publish just the body and
+// text streams in that case, keeping legacy inline text on the body cursor.
+struct AssocTextProbe {
+    dwgBuffer *bodySource, *stringSource;
+    dwgBuffer body, strings;
 
-    AssocFieldProbe(dwgBuffer* b, dwgBuffer* s, dwgBuffer& h)
-        : bodySource(b), stringSource(s), handleSource(h),
-          body(*b), strings(*s), handles(h) {}
+    AssocTextProbe(dwgBuffer* b, dwgBuffer* s)
+        : bodySource(b), stringSource(s), body(*b), strings(*s) {}
     dwgBuffer* text() { return bodySource == stringSource ? &body : &strings; }
     void commit() {
         *bodySource = body;
         if (bodySource != stringSource)
             *stringSource = strings;
+    }
+};
+
+// Stage all three streams together; commit only after the field body validates.
+struct AssocFieldProbe : AssocTextProbe {
+    dwgBuffer& handleSource;
+    dwgBuffer handles;
+
+    AssocFieldProbe(dwgBuffer* b, dwgBuffer* s, dwgBuffer& h)
+        : AssocTextProbe(b, s), handleSource(h), handles(h) {}
+    void commit() {
+        AssocTextProbe::commit();
         handleSource = handles;
     }
 };
@@ -1444,6 +1452,519 @@ bool readAssocActionParameters(DRW_AssociativeObject& self, DRW::Version version
     return true;
 }
 
+struct AssocHandleReader {
+    std::uint64_t end;
+    bool operator()(dwgBuffer* input, std::uint32_t& ref) const {
+        return readObjectHandleRefTransactional(input, ref, end);
+    }
+    bool operator()(dwgBuffer* input, std::uint32_t& ref,
+                    std::uint8_t expectedCode, bool nullAllowed) const {
+        if (input == nullptr || !input->isGood())
+            return false;
+        dwgBuffer probe = input->forkIndependent();
+        dwgHandle parsed;
+        if (!readBoundedObjectHandle(probe, 0u, false, parsed, end))
+            return false;
+        if (parsed.code != expectedCode && !(nullAllowed && parsed.ref == 0u)) {
+            DRW_DBG("Associative handle role mismatch code/ref/expected=");
+            DRW_DBG(static_cast<unsigned>(parsed.code)); DRW_DBG("/");
+            DRW_DBG(parsed.ref); DRW_DBG("/");
+            DRW_DBG(static_cast<unsigned>(expectedCode));
+            DRW_DBG("\n");
+            return false;
+        }
+        ref = parsed.ref;
+        *input = probe;
+        return true;
+    }
+};
+
+struct AssocValue {
+    using Variant = DRW_AssociativeObject::EvalVariantKind;
+    std::int32_t code = 0;
+    Variant kind = Variant::Unsupported;
+    double real = 0;
+    std::int32_t integer = 0;
+
+    bool read(dwgBuffer& body, DRW::Version version, std::uint32_t end) {
+        if (code == 40) {
+            kind = Variant::Real;
+            return readBitDoubleWithinBody(&body, version, end, real);
+        }
+        if (code == 90) {
+            kind = Variant::Int32;
+            return readBitLongWithinBody(&body, version, end, integer);
+        }
+        return false;
+    }
+};
+
+struct AssocReader {
+    using Prefix = DRW_AssociativePrefixStatus::Kind;
+    using Status = DRW_AssociativePrefixStatus::ParseStatus;
+
+    DRW_AssociativeObject& self;
+    DRW::Version version;
+    dwgBuffer *buf, *strings;
+    dwgBuffer& handles;
+    drw_detail::AssocObjectFrame& frame;
+    std::uint32_t objectSize;
+    AssocHandleReader readHandle;
+    bool geomEdgeTailIncomplete = false;
+
+    bool bodyFits(dwgBuffer* body, dwgBuffer* text, std::uint32_t end) const {
+        return objectBodyFitsSize(currentObjectDwgBit(body), end)
+            && objectBodyFitsSize(currentObjectDwgBit(text), frame.stringEnd);
+    }
+    bool valid(AssocTextProbe& probe, std::uint32_t end) const {
+        return probe.body.isGood() && probe.text()->isGood()
+            && bodyFits(&probe.body, probe.text(), end);
+    }
+    bool text(AssocTextProbe& probe, UTF8STRING& value) const {
+        return readVariableTextWithinBounds(&probe.body, probe.text(), version,
+                                            frame.bodyEnd, frame.stringEnd, value);
+    }
+    void status(Prefix kind, std::uint64_t start, Status result, std::uint16_t classVersion,
+                size_t refs = 0, size_t values = 0, std::int32_t count = 0) {
+        self.m_prefixStatuses.push_back(makeAssocPrefixStatus(
+            kind, start, currentObjectDwgBit(buf), result, classVersion, refs, values, count));
+    }
+
+    template<class Refs>
+    static bool reserveRefs(Refs& target, std::int32_t count) {
+        const auto limit = static_cast<std::size_t>(std::numeric_limits<int>::max());
+        if (!isValidAssocCount(count) || target.size() > limit
+            || static_cast<std::size_t>(count) > limit - target.size())
+            return false;
+        return DRW::reserve(target, static_cast<int>(target.size() + static_cast<std::size_t>(count)));
+    }
+
+    // The legacy reader can retain a partial action list. Record overflow
+    // and partial prefixes even when no subsequent fields can be decoded.
+    bool legacyNetwork(std::uint64_t start) {
+        std::int32_t ignored = 0, actions = 0, owned = 0;
+        if (!readBitShortWithinBody(buf, version, frame.bodyEnd, ignored)
+            || !readBitLongWithinBody(buf, version, frame.bodyEnd, self.m_actionIndex)
+            || !readBitLongWithinBody(buf, version, frame.bodyEnd, actions))
+            return false;
+        const auto record = [&](Status result, size_t refs, std::int32_t count) {
+            status(Prefix::AcDbAssocNetwork, start, result, self.m_classVersion, refs, 0, count);
+            return true;
+        };
+        if (!isValidAssocCount(actions))
+            return record(Status::BoundedCountOverflow, 0, actions);
+        if (!reserveRefs(self.m_actions, actions))
+            return record(Status::Partial, 0, actions);
+        for (std::int32_t i = 0; i < actions; ++i) {
+            DRW_AssociativeHandleRef ref;
+            if (!readBitWithinBody(buf, version, frame.bodyEnd, ref.m_isOwned))
+                return record(Status::Partial, 0, actions);
+            ref.m_handle = readObjectHandleRef(&handles, frame.handleEnd);
+            self.m_actions.push_back(ref);
+        }
+        if (!buf->isGood() || !handles.isGood())
+            return record(Status::Partial, 0, actions);
+        if (!readBitLongWithinBody(buf, version, frame.bodyEnd, owned))
+            return false;
+        if (!isValidAssocCount(owned))
+            return record(Status::BoundedCountOverflow, self.m_actions.size(), owned);
+        const bool reserved = reserveRefs(self.m_ownedActions, owned);
+        if (reserved) {
+            for (std::int32_t i = 0; i < owned; ++i)
+                self.m_ownedActions.push_back(readObjectHandleRef(&handles, frame.handleEnd));
+        }
+        const bool complete = reserved && handles.isGood() && bodyFits(buf, strings, frame.bodyEnd);
+        return record(prefixStatusFromGood(complete),
+                      self.m_actions.size() + self.m_ownedActions.size(), actions);
+    }
+
+    bool network() {
+        const auto start = currentObjectDwgBit(buf);
+        if (version <= DRW::AC1018)
+            return legacyNetwork(start);
+
+        dwgBuffer body = *buf;
+        dwgBuffer refs = handles;
+        const auto end = frame.objectDataEnd;
+        std::int32_t networkVersion = 0, index = 0, count = 0, ownedCount = 0;
+        std::vector<DRW_AssociativeHandleRef> actions;
+        std::vector<std::uint32_t> owned;
+        const bool requireSoftPointer = version == DRW::AC1032 && self.m_classVersion == 2u;
+        const bool requireRoles = requireSoftPointer
+            || (version == DRW::AC1024 && self.m_classVersion == 1u);
+        const auto fits = [&](std::int32_t n) {
+            return static_cast<std::uint64_t>(n)
+                <= minimumHandleCountBudgetWithin(&refs, frame.handleEnd);
+        };
+        bool complete = frame.bodyEndKnown
+            && readBitShortWithinBody(&body, version, end, networkVersion)
+            && readBitLongWithinBody(&body, version, end, index)
+            && readBitLongWithinBody(&body, version, end, count)
+            && isValidAssocCount(count) && countFitsObjectBody(&body, version, end, count, 1u)
+            && fits(count) && DRW::reserve(actions, count);
+        for (std::int32_t i = 0; complete && i < count; ++i) {
+            DRW_AssociativeHandleRef ref;
+            complete = readBitWithinBody(&body, version, end, ref.m_isOwned)
+                && (requireRoles ? readHandle(&refs, ref.m_handle,
+                        ref.m_isOwned ? DRW::DwgHardOwnership : DRW::DwgSoftPointer, true)
+                    : readHandle(&refs, ref.m_handle));
+            if (complete)
+                actions.push_back(ref);
+        }
+        complete = complete && readBitLongWithinBody(&body, version, end, ownedCount)
+            && isValidAssocCount(ownedCount) && fits(ownedCount) && DRW::reserve(owned, ownedCount);
+        for (std::int32_t i = 0; complete && i < ownedCount; ++i) {
+            std::uint32_t ref = 0;
+            complete = requireSoftPointer ? readHandle(&refs, ref, DRW::DwgSoftPointer, true)
+                                          : readHandle(&refs, ref);
+            if (complete)
+                owned.push_back(ref);
+        }
+        complete = complete && body.isGood() && refs.isGood()
+            && objectBodyFitsSize(currentObjectDwgBit(&body), end);
+        const auto result = makeAssocPrefixStatus(
+            Prefix::AcDbAssocNetwork, start, currentObjectDwgBit(&body), prefixStatusFromGood(complete),
+            self.m_classVersion, actions.size() + owned.size(), 0, count);
+        if (complete) {
+            *buf = body;
+            handles = refs;
+            // Only AC1024 qualifies for output. The observed AC1027 class 2
+            // and AC1032 records also carry distinct network fields.
+            if (version == DRW::AC1024 || version == DRW::AC1032
+                || (version == DRW::AC1027 && self.m_classVersion == 2u)) {
+                self.m_networkVersion = networkVersion;
+                self.m_networkActionIndex = index;
+                if (version == DRW::AC1024)
+                    self.m_networkFieldsParsed = true;
+            } else {
+                self.m_actionIndex = index;
+            }
+            self.m_actions = std::move(actions);
+            self.m_ownedActions = std::move(owned);
+        }
+        self.m_prefixStatuses.push_back(result);
+        return complete;
+    }
+
+    bool geomDependency() {
+        const auto start = currentObjectDwgBit(buf);
+        AssocTextProbe probe(buf, strings);
+        const auto end = frame.objectDataEnd;
+        std::int32_t geomVersion = 0, classVersion = 0, index1 = 0, index2 = 0;
+        bool enabled = false, compound = false, edgeTail = false;
+        UTF8STRING name;
+        if (!frame.bodyEndKnown || !readBitShortWithinBody(&probe.body, version, end, geomVersion)
+            || !readBitWithinBody(&probe.body, version, end, enabled) || !text(probe, name))
+            return false;
+        // Only the observed AC1024 Edge class has the BS/BL/BL extension.
+        // An incomplete extension retains the common prefix for diagnostics.
+        if (version == DRW::AC1024 && name == "AcDbAssocEdgePersSubentId") {
+            dwgBuffer edge = probe.body;
+            edgeTail = readBitShortWithinBody(&edge, version, end, classVersion)
+                && validVersion(classVersion)
+                && readBitLongWithinBody(&edge, version, end, index1)
+                && readBitLongWithinBody(&edge, version, end, index2)
+                && readBitWithinBody(&edge, version, end, compound)
+                && edge.isGood() && objectBodyFitsSize(currentObjectDwgBit(&edge), end);
+            if (edgeTail)
+                probe.body = edge;
+            else
+                geomEdgeTailIncomplete = true;
+        }
+        if ((!edgeTail && !readBitWithinBody(&probe.body, version, end, compound))
+            || !valid(probe, end))
+            return false;
+        probe.commit();
+        self.m_geomDependencyFieldsParsed = true;
+        self.m_geomClassVersion = geomVersion;
+        self.m_geomEnabled = enabled;
+        self.m_geomPersistentSubentityClassName = std::move(name);
+        if (edgeTail) {
+            self.m_geomPersistentSubentityFieldsParsed = true;
+            self.m_geomPersistentSubentityClassVersion = classVersion;
+            self.m_geomPersistentSubentityIndex1 = index1;
+            self.m_geomPersistentSubentityIndex2 = index2;
+        }
+        self.m_geomDependentOnCompoundObject = compound;
+        status(Prefix::AcDbAssocGeomDependency, start, Status::Complete, self.m_geomClassVersion, 0, 4);
+        return true;
+    }
+
+    static bool validVersion(std::int32_t value) {
+        return value >= 0 && value <= std::numeric_limits<std::uint16_t>::max();
+    }
+
+    bool dimDependency() {
+        const auto start = currentObjectDwgBit(buf);
+        AssocTextProbe probe(buf, strings);
+        const auto end = frame.bodyEndKnown ? frame.objectDataEnd : frame.bodyEnd;
+        std::int32_t dependency = 0, base = 0, classVersion = 0;
+        UTF8STRING name;
+        const bool complete = (version <= DRW::AC1018 || frame.bodyEndKnown)
+            && readBitShortWithinBody(&probe.body, version, end, dependency)
+            && readBitShortWithinBody(&probe.body, version, end, base)
+            && text(probe, name)
+            && readBitShortWithinBody(&probe.body, version, end, classVersion)
+            && validVersion(dependency) && validVersion(base) && validVersion(classVersion)
+            && valid(probe, end);
+        self.m_prefixStatuses.push_back(makeAssocPrefixStatus(
+            Prefix::AcDbAssocDependencyBody, start, currentObjectDwgBit(complete ? &probe.body : buf),
+            prefixStatusFromGood(complete), static_cast<std::uint16_t>(std::max(0, classVersion)),
+            0, complete ? 4u : 0u, 0));
+        if (!complete)
+            return false;
+        probe.commit();
+        self.m_dependencyBodyVersion = static_cast<std::uint16_t>(dependency);
+        self.m_dimBaseVersion = static_cast<std::uint16_t>(base);
+        self.m_classVersion = static_cast<std::uint16_t>(classVersion);
+        self.name = std::move(name);
+        self.m_dimensionDependencyBodyParsed = true;
+        DRW_DBG("ACDBASSOCDIMDEPENDENCYBODY span/handle/owner/versions/name=");
+        DRW_DBG(start); DRW_DBG("/");
+        DRW_DBG(currentObjectDwgBit(buf)); DRW_DBG("/");
+        DRW_DBG(self.handle); DRW_DBG("/");
+        DRW_DBG(frame.parent); DRW_DBG("/");
+        DRW_DBG(self.m_dependencyBodyVersion); DRW_DBG("/");
+        DRW_DBG(self.m_dimBaseVersion); DRW_DBG("/");
+        DRW_DBG(self.m_classVersion); DRW_DBG("/");
+        DRW_DBG(self.name.c_str()); DRW_DBG("\n");
+        return true;
+    }
+
+    bool alignedDimension() {
+        const auto start = currentObjectDwgBit(buf);
+        dwgBuffer body = *buf, refs = handles;
+        std::int32_t classVersion = 0, ignored = 0;
+        std::uint32_t dependency = 0, rNode = 0, dNode = 0;
+        const auto end = frame.bodyEndKnown ? frame.objectDataEnd : objectSize;
+        const bool modern = version > DRW::AC1018;
+        const bool complete = readBitShortWithinBody(&body, version, end, classVersion)
+            && readHandle(&refs, dependency) && readBitLongWithinBody(&body, version, end, ignored)
+            && readHandle(&refs, rNode) && readHandle(&refs, dNode) && body.isGood() && refs.isGood()
+            && (!modern || (frame.bodyEndKnown && objectBodyFitsSize(currentObjectDwgBit(&body), end)));
+        const auto result = makeAssocPrefixStatus(
+            Prefix::AcDbAssocActionBody, start, currentObjectDwgBit(&body), prefixStatusFromGood(complete),
+            static_cast<std::uint16_t>(std::max(0, classVersion)), 3, 0, 0);
+        if (complete) {
+            *buf = body;
+            handles = refs;
+            self.m_classVersion = static_cast<std::uint16_t>(classVersion);
+            self.m_dependencyHandle = dependency;
+            self.m_rNodeHandle = rNode;
+            self.m_dNodeHandle = dNode;
+        }
+        self.m_prefixStatuses.push_back(result);
+        return complete || !modern;
+    }
+
+    void valueDependency() {
+        const auto start = currentObjectDwgBit(buf);
+        AssocTextProbe probe(buf, strings);
+        std::int32_t classVersion = 0;
+        UTF8STRING name;
+        AssocValue value;
+        const auto end = frame.objectDataEnd;
+        const bool complete = readBitShortWithinBody(&probe.body, version, end, classVersion)
+            && classVersion == 0 && text(probe, name) && name.size() <= kMaxCadValueBytes
+            && readBitShortWithinBody(&probe.body, version, end, value.code)
+            && value.read(probe.body, version, end) && std::isfinite(value.real) && valid(probe, end);
+        if (complete) {
+            probe.commit();
+            self.m_valueDependencyFieldsParsed = true;
+            self.m_valueDependencyClassVersion = classVersion;
+            self.m_valueDependencyName = std::move(name);
+            self.m_valueDependencyValueCode = value.code;
+            self.m_valueDependencyValueKind = value.kind;
+            self.m_valueDependencyValueReal = value.real;
+            self.m_valueDependencyValueInt32 = value.integer;
+        }
+        status(Prefix::AcDbAssocValueDependency, start, complete ? Status::Complete : Status::Missing,
+               static_cast<std::uint16_t>(classVersion), 0, 3u, complete ? value.code : 0);
+    }
+
+    bool variableText(AssocTextProbe& probe, UTF8STRING& value) const {
+        // Some AC1024 records omit the final empty t78 string.
+        if (currentObjectDwgBit(probe.text()) == frame.stringEnd) {
+            value.clear();
+            return true;
+        }
+        dwgBuffer length = probe.text()->forkIndependent();
+        std::int32_t units = 0;
+        return readBitShortWithinBody(&length, version, frame.stringEnd, units)
+            && units >= 0 && static_cast<std::uint64_t>(units) <= kMaxCadValueBytes / 2u
+            && text(probe, value);
+    }
+
+    // The observed suffix is BS(0) or BS(1), BS(0) plus one hard-owned
+    // child. Preserve an observed marker even if the rest is incomplete.
+    struct VariableSuffix {
+        std::int32_t count = 0, marker = 0;
+        bool present = false;
+        std::vector<DRW_AssociativeHandleRef> dependencies;
+    };
+    bool variableSuffix(AssocTextProbe& probe, VariableSuffix& suffix) {
+        dwgBuffer body = probe.body, refs = handles;
+        std::int32_t size = 0;
+        if (!readBitShortWithinBody(&body, version, frame.objectDataEnd, size)
+            || (size != 0 && size != 1))
+            return false;
+        if (size == 1) {
+            suffix.present = true;
+            if (!readBitShortWithinBody(&body, version, frame.objectDataEnd, suffix.marker)
+                || suffix.marker != 0)
+                return false;
+        }
+        if (currentObjectDwgBit(&body) != frame.objectDataEnd)
+            return false;
+        if (size == 1) {
+            dwgHandle child;
+            if (!readBoundedObjectHandle(refs, self.handle, false, child, frame.handleEnd)
+                || child.code != DRW::DwgHardOwnership || !child.ref || child.ref == DRW::NoHandle)
+                return false;
+            suffix.dependencies.push_back({true, child.ref});
+        }
+        if (!consumeObjectHandleAlignmentPaddingWithinBounds(&refs, frame.handleEnd))
+            return false;
+        suffix.count = size;
+        probe.body = body;
+        handles = refs;
+        return consumeZeroPaddingWithinBounds(&probe.body, frame.objectDataEnd, 7u)
+            && consumeZeroPaddingWithinBounds(probe.text(), frame.stringEnd, 7u);
+    }
+
+    void variable() {
+        const auto start = currentObjectDwgBit(buf);
+        std::int32_t classVersion = 0;
+        VariableSuffix suffix;
+        bool fields = false, complete = false;
+        if (version == DRW::AC1024 && frame.bodyEndKnown) {
+            AssocTextProbe probe(buf, strings);
+            UTF8STRING name, expression, evaluator, description, t78;
+            AssocValue value;
+            bool hasT78 = false, b290 = false;
+            const auto end = frame.objectDataEnd;
+            fields = readBitLongWithinBody(&probe.body, version, end, classVersion)
+                && classVersion >= 0 && classVersion <= 2
+                && variableText(probe, name) && variableText(probe, expression)
+                && variableText(probe, evaluator) && variableText(probe, description)
+                && readSBitShortWithinBody(&probe.body, version, end, value.code)
+                && value.read(probe.body, version, end)
+                && readBitWithinBody(&probe.body, version, end, hasT78)
+                && variableText(probe, t78) && readBitWithinBody(&probe.body, version, end, b290)
+                && valid(probe, end);
+            if (fields) {
+                complete = variableSuffix(probe, suffix);
+                probe.commit();
+                self.m_associativeVariableFieldsParsed = true;
+                self.m_associativeVariableWireComplete = complete;
+                self.m_variableOwnedDependenciesParsed = complete;
+                self.m_variableOwnedDependencies = std::move(suffix.dependencies);
+                self.m_variableSuffixMarkerPresent = suffix.present;
+                self.m_variableSuffixMarker = suffix.marker;
+                self.m_variableClassVersion = classVersion;
+                self.m_variableName = std::move(name);
+                self.m_variableExpression = std::move(expression);
+                self.m_variableEvaluator = std::move(evaluator);
+                self.m_variableDescription = std::move(description);
+                self.m_variableValueParsed = true;
+                self.m_variableValueCode = value.code;
+                self.m_variableValueKind = value.kind;
+                self.m_variableValueReal = value.real;
+                self.m_variableValueInt32 = value.integer;
+                self.m_variableHasT78 = hasT78;
+                self.m_variableT78 = std::move(t78);
+                self.m_variableB290 = b290;
+            }
+        }
+        const auto result = complete ? Status::Complete : (fields ? Status::Partial : Status::Missing);
+        status(Prefix::AcDbAssocVariable, start, result, static_cast<std::uint16_t>(classVersion),
+               complete ? suffix.count : 0u, fields ? 10u : 0u, complete ? suffix.count : 0);
+    }
+
+    void finishDependency() {
+        if (version != DRW::AC1024 || !self.m_dependencyFieldsParsed || !frame.bodyEndKnown)
+            return;
+        const bool value = self.m_recordName == "ACDBASSOCVALUEDEPENDENCY";
+        const bool bodyComplete = (value ? self.m_valueDependencyFieldsParsed : !geomEdgeTailIncomplete)
+            && consumeZeroPaddingWithinBounds(buf, frame.objectDataEnd, 7u);
+        const bool textComplete = (!value || self.m_valueDependencyFieldsParsed)
+            && consumeZeroPaddingWithinBounds(strings, frame.stringEnd, 7u);
+        // ODA §20.1 includes final byte alignment in the R2010+ handle size.
+        const bool refsComplete = consumeObjectHandleAlignmentPaddingWithinBounds(
+            &handles, frame.handleEnd);
+        self.m_dependencyWireComplete = self.m_dependencyWireComplete
+            && bodyComplete && textComplete && refsComplete;
+    }
+
+    ConstraintGroupResult read(DRW_ConstraintGroupCandidate* candidate, bool* parsed) {
+        using Result = ConstraintGroupResult;
+        const auto action = [&]() {
+            return readAssocActionFields(self, version, buf, strings, handles, frame, readHandle);
+        };
+        const auto dependency = [&]() {
+            return readAssocDependencyFields(self, version, buf, strings, handles, frame, readHandle);
+        };
+        const auto fits = [&]() { return bodyFits(buf, strings, frame.bodyEnd); };
+        const auto suffix = [&](const char* ending) {
+            const std::string tail(ending);
+            const auto& name = self.m_recordName;
+            return name.size() >= tail.size()
+                && name.compare(name.size() - tail.size(), tail.size(), tail) == 0;
+        };
+
+        // Prefer the verified exact class layouts. For other subclasses
+        // retain the known common prefix and preserve the opaque remainder.
+        const auto& name = self.m_recordName;
+        if (name == "ACDBASSOCNETWORK") {
+            if (!action() || !network())
+                return Result::Failure;
+        } else if (name == "ACDBASSOCGEOMDEPENDENCY") {
+            if (!dependency() || !geomDependency())
+                return Result::Failure;
+        } else if (name == "ACDBASSOCDIMDEPENDENCYBODY" || name == "ASSOCDIMDEPENDENCYBODY") {
+            if (!dimDependency())
+                return Result::Failure;
+        } else if (name == "ACDBASSOCALIGNEDDIMACTIONBODY") {
+            if (!alignedDimension())
+                return Result::Failure;
+        } else if (name == "ACDBASSOCVERTEXACTIONPARAM" || name == "ACDBASSOCOSNAPPOINTREFACTIONPARAM") {
+            if (!readAssocActionParameters(self, version, buf, strings, handles, frame, readHandle))
+                return Result::Failure;
+        } else if (name == "ACDBPERSSUBENTMANAGER") {
+            const auto append = [&](auto... args) { status(args...); };
+            if (!readAssocPersSubentManager(self, version, buf, strings, objectSize, frame, fits, append))
+                return Result::Failure;
+        } else if (name == "ACDBASSOC2DCONSTRAINTGROUP"
+                   && (version == DRW::AC1024 || version == DRW::AC1032)) {
+            return readConstraintGroupBody(self, version, buf, strings, handles, frame,
+                                           candidate, parsed, action, readHandle);
+        } else if (suffix("ACTIONPARAM")) {
+            const auto start = currentObjectDwgBit(buf);
+            self.m_actionParamPrefixParsed = skipAssocActionParamPrefix(
+                version, buf, strings, frame.bodyEnd, objectSize);
+            status(Prefix::AcDbAssocActionParam, start,
+                   prefixStatusFromGood(self.m_actionParamPrefixParsed && fits()), self.m_classVersion);
+        } else if (suffix("DEPENDENCY")) {
+            if (!dependency())
+                return Result::Failure;
+            if (version == DRW::AC1024 && name == "ACDBASSOCVALUEDEPENDENCY" && frame.bodyEndKnown)
+                valueDependency();
+        } else if (name == "ACDBASSOCVARIABLE") {
+            if (!action())
+                return Result::Failure;
+            variable();
+        } else if (suffix("ACTION") || suffix("NETWORK") || suffix("VARIABLE")
+                   || name.find("2DCONSTRAINTGROUP") != std::string::npos) {
+            if (!action())
+                return Result::Failure;
+        } else {
+            status(Prefix::AcDbAssocActionBody, currentObjectDwgBit(buf),
+                   Status::Missing, self.m_classVersion);
+        }
+        return Result::Continue;
+    }
+};
+
 } // namespace
 
 bool DRW_AssociativeObject::parseDwgConstraintCandidate(
@@ -1456,841 +1977,49 @@ bool DRW_AssociativeObject::parseDwgConstraintCandidate(
     if (buf == nullptr)
         return fail();
     try {
-    reset();
-    dwgBuffer sBuff = *buf;
-    dwgBuffer *sBuf = version > DRW::AC1018 ? &sBuff : buf;
-    bool ret = DRW_TableEntry::parseDwg(version, buf, sBuf, bs);
-    DRW_DBG("\n***************************** parsing ACDBASSOC shell *******************\n");
-    if (!ret)
-        return fail();
-
-    dwgBuffer hBuff = *buf;
-    drw_detail::AssocObjectFrame frame;
-    if (!drw_detail::readAssocObjectFrame(frame, version, buf, sBuf, hBuff,
-                                         objSize, bs, handle, numReactors, xDictFlag))
-        return fail();
-    const auto objectDataEnd = frame.objectDataEnd;
-    const auto objectDataEndKnown = frame.bodyEndKnown;
-    const auto boundedBodyEnd = frame.bodyEnd;
-    const auto stringDataEnd = frame.stringEnd;
-    const auto handleEndBit = frame.handleEnd;
-    const auto commonHandlesOk = frame.commonHandlesOk;
-    const auto parsedParentHandle = frame.parent;
-    const auto parsedXDictHandle = frame.xdict;
-    auto& parsedReactors = frame.reactors;
-    const auto bodyFits = [buf, sBuf, boundedBodyEnd, stringDataEnd]() {
-        return objectBodyFitsSize(currentObjectDwgBit(buf), boundedBodyEnd)
-            && objectBodyFitsSize(currentObjectDwgBit(sBuf), stringDataEnd);
-    };
-    bool geomEdgeTailIncomplete = false;
-    const auto readHandle = [handleEndBit](dwgBuffer *handleBuffer) {
-        return readObjectHandleRef(handleBuffer, handleEndBit);
-    };
-    const auto readHandleTransactional =
-        [handleEndBit](dwgBuffer *handleBuffer, std::uint32_t& value) {
-            return readObjectHandleRefTransactional(handleBuffer, value,
-                                                    handleEndBit);
-        };
-    const auto readHandleTransactionalWithCode =
-        [handleEndBit](dwgBuffer *handleBuffer, std::uint32_t& value,
-                       std::uint8_t expectedCode, bool nullAllowed) {
-            if (handleBuffer == nullptr || !handleBuffer->isGood())
-                return false;
-            dwgBuffer probe = handleBuffer->forkIndependent();
-            dwgHandle parsed;
-            if (!readBoundedObjectHandle(probe, 0u, false, parsed,
-                                         handleEndBit))
-                return false;
-            if (parsed.code != expectedCode
-                && !(nullAllowed && parsed.ref == 0u)) {
-                DRW_DBG("Associative handle role mismatch code/ref/expected=");
-                DRW_DBG(static_cast<unsigned>(parsed.code)); DRW_DBG("/");
-                DRW_DBG(parsed.ref); DRW_DBG("/");
-                DRW_DBG(static_cast<unsigned>(expectedCode));
-                DRW_DBG("\n");
-                return false;
-            }
-            value = parsed.ref;
-            *handleBuffer = probe;
-            return true;
-        };
-    auto appendPrefixStatus = [&](DRW_AssociativePrefixStatus::Kind kind,
-                                  std::uint64_t startBit,
-                                  DRW_AssociativePrefixStatus::ParseStatus status,
-                                  std::uint16_t classVersion,
-                                  size_t decodedHandleCount = 0,
-                                  size_t decodedValueCount = 0,
-                                  std::int32_t decodedCountValue = 0) {
-        m_prefixStatuses.push_back(makeAssocPrefixStatus(
-            kind, startBit, currentObjectDwgBit(buf), status, classVersion,
-            decodedHandleCount, decodedValueCount, decodedCountValue));
-    };
-    const auto reserveRefs = [](auto& target, std::int32_t count) {
-        const auto limit = static_cast<std::size_t>(std::numeric_limits<int>::max());
-        if (!isValidAssocCount(count) || target.size() > limit
-            || static_cast<std::size_t>(count) > limit - target.size())
-            return false;
-        return DRW::reserve(target, static_cast<int>(target.size() + static_cast<std::size_t>(count)));
-    };
-    auto readHandleVector = [&](std::vector<std::uint32_t>& target, std::int32_t count) {
-        if (!reserveRefs(target, count))
-            return false;
-        for (std::int32_t i = 0; i < count; ++i)
-            target.push_back(readHandle(&hBuff));
-        return hBuff.isGood();
-    };
-    auto readOwnedRefs = [&](std::vector<DRW_AssociativeHandleRef>& target, std::int32_t count) {
-        if (!reserveRefs(target, count))
-            return false;
-        for (std::int32_t i = 0; i < count; ++i) {
-            DRW_AssociativeHandleRef ref;
-            if (!readBitWithinBody(buf, version, boundedBodyEnd,
-                                   ref.m_isOwned))
-                return false;
-            ref.m_handle = readHandle(&hBuff);
-            target.push_back(ref);
-        }
-        return buf->isGood() && hBuff.isGood();
-    };
-    auto readActionFields = [&]() {
-        return readAssocActionFields(*this, version, buf, sBuf, hBuff, frame,
-                                     readHandleTransactional);
-    };
-    auto readDependencyFields = [&]() {
-        return readAssocDependencyFields(*this, version, buf, sBuf, hBuff, frame,
-                                         readHandleTransactional);
-    };
-    // Route the shell body by class-name suffix, mirroring dwgTs
-    // readAssociativityBody (which infers behaviour from the class /
-    // objectType and defaults unknown subclasses to a raw shell). The
-    // exact-name branches below keep the extended-field decoders
-    // (network / geom-dependency / aligned-dim action body / vertex &
-    // osnap action params / perssubent); every other ACDBASSOC* falls
-    // through to a suffix-inferred common prefix and is preserved verbatim
-    // by the raw shelf. m_recordName (== the associativity class name) is
-    // always set, so the kind stays queryable even for undecoded subclasses.
-    const std::string& rn = m_recordName;
-    const auto endsWith = [](const std::string& s, const char* suffix) {
-        const std::string suf(suffix);
-        return s.size() >= suf.size()
-            && s.compare(s.size() - suf.size(), suf.size(), suf) == 0;
-    };
-
-    if (rn == "ACDBASSOCNETWORK") {
-        if (!readActionFields())
-            return fail();
-        const std::uint64_t networkStartBit = currentObjectDwgBit(buf);
-        if (version <= DRW::AC1018) {
-            std::int32_t ignoredNetworkVersion = 0;
-            std::int32_t actionCount = 0;
-            if (!readBitShortWithinBody(buf, version, boundedBodyEnd,
-                                        ignoredNetworkVersion)
-                || !readBitLongWithinBody(buf, version, boundedBodyEnd,
-                                          m_actionIndex)
-                || !readBitLongWithinBody(buf, version, boundedBodyEnd,
-                                          actionCount))
-                return fail();
-            if (!isValidAssocCount(actionCount)) {
-                appendPrefixStatus(
-                    DRW_AssociativePrefixStatus::Kind::AcDbAssocNetwork,
-                    networkStartBit,
-                    DRW_AssociativePrefixStatus::ParseStatus::BoundedCountOverflow,
-                    m_classVersion, 0, 0, actionCount);
-            } else if (readOwnedRefs(m_actions, actionCount)) {
-                std::int32_t ownedActionCount = 0;
-                if (!readBitLongWithinBody(buf, version, boundedBodyEnd,
-                                           ownedActionCount))
-                    return fail();
-                if (!isValidAssocCount(ownedActionCount)) {
-                    appendPrefixStatus(
-                        DRW_AssociativePrefixStatus::Kind::AcDbAssocNetwork,
-                        networkStartBit,
-                        DRW_AssociativePrefixStatus::ParseStatus::BoundedCountOverflow,
-                        m_classVersion, m_actions.size(), 0,
-                        ownedActionCount);
-                } else {
-                    const bool complete = readHandleVector(
-                        m_ownedActions, ownedActionCount) && bodyFits();
-                    appendPrefixStatus(
-                        DRW_AssociativePrefixStatus::Kind::AcDbAssocNetwork,
-                        networkStartBit, prefixStatusFromGood(complete),
-                        m_classVersion,
-                        m_actions.size() + m_ownedActions.size(), 0,
-                        actionCount);
-                }
-            } else {
-                appendPrefixStatus(
-                    DRW_AssociativePrefixStatus::Kind::AcDbAssocNetwork,
-                    networkStartBit,
-                    DRW_AssociativePrefixStatus::ParseStatus::Partial,
-                    m_classVersion, 0, 0, actionCount);
-            }
-        } else {
-            dwgBuffer bodyProbe = *buf;
-            dwgBuffer handleProbe = hBuff;
-            std::int32_t networkVersion = 0;
-            std::int32_t networkActionIndex = 0;
-            std::int32_t actionCount = 0;
-            std::int32_t ownedActionCount = 0;
-            std::vector<DRW_AssociativeHandleRef> actions;
-            std::vector<std::uint32_t> ownedActions;
-            size_t decodedHandleCount = 0;
-            bool complete =
-                objectDataEndKnown
-                && readBitShortWithinBody(
-                    &bodyProbe, version, objectDataEnd, networkVersion)
-                && readBitLongWithinBody(
-                    &bodyProbe, version, objectDataEnd,
-                    networkActionIndex)
-                && readBitLongWithinBody(
-                    &bodyProbe, version, objectDataEnd, actionCount)
-                && isValidAssocCount(actionCount)
-                && countFitsObjectBody(&bodyProbe, version, objectDataEnd,
-                                       actionCount, 1u)
-                && static_cast<std::uint64_t>(actionCount)
-                       <= minimumHandleCountBudgetWithin(&handleProbe, handleEndBit);
-            if (complete) {
-                if (!DRW::reserve(actions, actionCount))
-                    complete = false;
-                if (complete) {
-                    for (std::int32_t i = 0; i < actionCount; ++i) {
-                        bool isOwned = false;
-                        std::uint32_t actionHandle = 0;
-                        if (!readBitWithinBody(&bodyProbe, version,
-                                               objectDataEnd, isOwned)
-                            || !(((version == DRW::AC1024
-                                   && m_classVersion == 1u)
-                                  || (version == DRW::AC1032
-                                      && m_classVersion == 2u))
-                                ? readHandleTransactionalWithCode(
-                                      &handleProbe, actionHandle,
-                                      isOwned ? DRW::DwgHardOwnership
-                                              : DRW::DwgSoftPointer,
-                                      true)
-                                : readHandleTransactional(&handleProbe,
-                                                          actionHandle))) {
-                            complete = false;
-                            break;
-                        }
-                        actions.push_back({isOwned, actionHandle});
-                        ++decodedHandleCount;
-                    }
-                }
-            }
-            if (complete) {
-                complete =
-                    readBitLongWithinBody(&bodyProbe, version, objectDataEnd,
-                                          ownedActionCount)
-                    && isValidAssocCount(ownedActionCount)
-                    && static_cast<std::uint64_t>(ownedActionCount)
-                           <= minimumHandleCountBudgetWithin(&handleProbe, handleEndBit);
-            }
-            if (complete) {
-                if (!DRW::reserve(ownedActions, ownedActionCount))
-                    complete = false;
-                if (complete) {
-                    for (std::int32_t i = 0; i < ownedActionCount; ++i) {
-                        std::uint32_t actionHandle = 0;
-                        const bool requireSoftPointer =
-                            version == DRW::AC1032
-                            && m_classVersion == 2u;
-                        const bool handleRead = requireSoftPointer
-                            ? readHandleTransactionalWithCode(
-                                  &handleProbe, actionHandle,
-                                  DRW::DwgSoftPointer, true)
-                            : readHandleTransactional(&handleProbe,
-                                                      actionHandle);
-                        if (!handleRead) {
-                            complete = false;
-                            break;
-                        }
-                        ownedActions.push_back(actionHandle);
-                        ++decodedHandleCount;
-                    }
-                }
-            }
-            complete = complete && bodyProbe.isGood() && handleProbe.isGood()
-                && objectBodyFitsSize(currentObjectDwgBit(&bodyProbe),
-                                      objectDataEnd);
-            const auto networkStatus = makeAssocPrefixStatus(
-                DRW_AssociativePrefixStatus::Kind::AcDbAssocNetwork,
-                networkStartBit, currentObjectDwgBit(&bodyProbe),
-                prefixStatusFromGood(complete), m_classVersion,
-                decodedHandleCount, 0, actionCount);
-            if (!complete) {
-                m_prefixStatuses.push_back(networkStatus);
-                return fail();
-            }
-            *buf = bodyProbe;
-            hBuff = handleProbe;
-            if (version == DRW::AC1024) {
-                m_networkVersion = networkVersion;
-                m_networkActionIndex = networkActionIndex;
-                m_networkFieldsParsed = true;
-            } else if (version == DRW::AC1032
-                       || (version == DRW::AC1027
-                           && m_classVersion == 2u)) {
-                // Physical AC1027/AC1032 class-version-2 candidates and the
-                // LibreDWG peer expose these as distinct fields. Retain the
-                // decoded values without promoting either version to the
-                // qualified writer profile; m_networkFieldsParsed stays
-                // false.
-                m_networkVersion = networkVersion;
-                m_networkActionIndex = networkActionIndex;
-            } else {
-                // Preserve the legacy projection on unqualified versions;
-                // only AC1024 has independent source-backed field bindings.
-                m_actionIndex = networkActionIndex;
-            }
-            m_actions = std::move(actions);
-            m_ownedActions = std::move(ownedActions);
-            m_prefixStatuses.push_back(networkStatus);
-        }
-    } else if (rn == "ACDBASSOCGEOMDEPENDENCY") {
-        if (!readDependencyFields())
-            return fail();
-        const std::uint64_t geomStartBit = currentObjectDwgBit(buf);
-        const bool separateStringBuffer = sBuf != buf;
-        dwgBuffer bodyProbe = *buf;
-        dwgBuffer stringProbe = *sBuf;
-        dwgBuffer *textProbe = separateStringBuffer ? &stringProbe : &bodyProbe;
-        std::int32_t geomClassVersion = 0;
-        bool enabled = false;
-        bool dependentOnCompoundObject = false;
-        UTF8STRING persistentSubentityClassName;
-        std::int32_t persistentSubentityClassVersion = 0;
-        std::int32_t persistentSubentityIndex1 = 0;
-        std::int32_t persistentSubentityIndex2 = 0;
-        bool edgeTailParsed = false;
-        // The source-bounded AC1024 Edge profile has an additional BS/BL/BL
-        // tail before the compound flag. Keep the version gate narrow and
-        // preserve a raw/incomplete prefix if that candidate does not fit.
-        const bool decodeAc1024EdgeTail =
-            version == DRW::AC1024
-            && m_recordName == "ACDBASSOCGEOMDEPENDENCY";
-        bool complete =
-            objectDataEndKnown
-            && readBitShortWithinBody(&bodyProbe, version, objectDataEnd,
-                                       geomClassVersion)
-            && readBitWithinBody(&bodyProbe, version, objectDataEnd, enabled)
-            && readVariableTextWithinBounds(
-                &bodyProbe, textProbe, version, boundedBodyEnd,
-                stringDataEnd, persistentSubentityClassName);
-        const bool edgeTailExpected = complete && decodeAc1024EdgeTail
-            && persistentSubentityClassName == "AcDbAssocEdgePersSubentId";
-        if (edgeTailExpected) {
-            dwgBuffer edgeProbe = bodyProbe;
-            edgeTailParsed =
-                readBitShortWithinBody(&edgeProbe, version, objectDataEnd,
-                                       persistentSubentityClassVersion)
-                && persistentSubentityClassVersion >= 0
-                && persistentSubentityClassVersion
-                       <= std::numeric_limits<std::uint16_t>::max()
-                && readBitLongWithinBody(&edgeProbe, version, objectDataEnd,
-                                         persistentSubentityIndex1)
-                && readBitLongWithinBody(&edgeProbe, version, objectDataEnd,
-                                         persistentSubentityIndex2)
-                && readBitWithinBody(&edgeProbe, version, objectDataEnd,
-                                     dependentOnCompoundObject)
-                && edgeProbe.isGood()
-                && objectBodyFitsSize(currentObjectDwgBit(&edgeProbe),
-                                      objectDataEnd);
-            if (edgeTailParsed) {
-                bodyProbe = edgeProbe;
-            } else {
-                // Retain the common prefix for diagnostics/raw preservation,
-                // but never mark an unrecognized Edge tail complete.
-                geomEdgeTailIncomplete = true;
-                complete = readBitWithinBody(
-                    &bodyProbe, version, objectDataEnd,
-                    dependentOnCompoundObject);
-            }
-        } else if (complete) {
-            complete = readBitWithinBody(
-                &bodyProbe, version, objectDataEnd,
-                dependentOnCompoundObject);
-        }
-        complete = complete && bodyProbe.isGood() && textProbe->isGood()
-            && objectBodyFitsSize(currentObjectDwgBit(&bodyProbe),
-                                  objectDataEnd)
-            && objectBodyFitsSize(currentObjectDwgBit(textProbe),
-                                  stringDataEnd);
-        if (!complete)
-            return fail();
-        *buf = bodyProbe;
-        if (separateStringBuffer)
-            *sBuf = stringProbe;
-        m_geomDependencyFieldsParsed = true;
-        m_geomClassVersion = geomClassVersion;
-        m_geomEnabled = enabled;
-        m_geomPersistentSubentityClassName =
-            std::move(persistentSubentityClassName);
-        if (edgeTailParsed
-            && m_geomPersistentSubentityClassName
-                == "AcDbAssocEdgePersSubentId") {
-            m_geomPersistentSubentityFieldsParsed = true;
-            m_geomPersistentSubentityClassVersion =
-                persistentSubentityClassVersion;
-            m_geomPersistentSubentityIndex1 = persistentSubentityIndex1;
-            m_geomPersistentSubentityIndex2 = persistentSubentityIndex2;
-        }
-        m_geomDependentOnCompoundObject = dependentOnCompoundObject;
-        appendPrefixStatus(
-            DRW_AssociativePrefixStatus::Kind::AcDbAssocGeomDependency,
-            geomStartBit, prefixStatusFromGood(complete), m_geomClassVersion,
-            0, 4, 0);
-    } else if (rn == "ACDBASSOCDIMDEPENDENCYBODY"
-               || rn == "ASSOCDIMDEPENDENCYBODY") {
-        const std::uint64_t startBit = currentObjectDwgBit(buf);
-        const bool separateStringBuffer = sBuf != buf;
-        dwgBuffer bodyProbe = *buf;
-        dwgBuffer stringProbe = *sBuf;
-        dwgBuffer *textProbe = separateStringBuffer ? &stringProbe
-                                                    : &bodyProbe;
-        const std::uint32_t bodyEnd = objectDataEndKnown
-            ? objectDataEnd : boundedBodyEnd;
-        std::int32_t dependencyBodyVersion = 0;
-        std::int32_t dimBaseVersion = 0;
-        std::int32_t classVersion = 0;
-        UTF8STRING bodyName;
-        const bool modern = version > DRW::AC1018;
-        const bool complete = (!modern || objectDataEndKnown)
-            && readBitShortWithinBody(&bodyProbe, version, bodyEnd,
-                                      dependencyBodyVersion)
-            && readBitShortWithinBody(&bodyProbe, version, bodyEnd,
-                                      dimBaseVersion)
-            && readVariableTextWithinBounds(
-                &bodyProbe, textProbe, version, boundedBodyEnd,
-                stringDataEnd, bodyName)
-            && readBitShortWithinBody(&bodyProbe, version, bodyEnd,
-                                      classVersion)
-            && dependencyBodyVersion >= 0
-            && dimBaseVersion >= 0
-            && classVersion >= 0
-            && dependencyBodyVersion
-                   <= std::numeric_limits<std::uint16_t>::max()
-            && dimBaseVersion <= std::numeric_limits<std::uint16_t>::max()
-            && classVersion <= std::numeric_limits<std::uint16_t>::max()
-            && bodyProbe.isGood() && textProbe->isGood()
-            && objectBodyFitsSize(currentObjectDwgBit(&bodyProbe), bodyEnd)
-            && objectBodyFitsSize(currentObjectDwgBit(textProbe),
-                                  stringDataEnd);
-        const auto status = makeAssocPrefixStatus(
-            DRW_AssociativePrefixStatus::Kind::AcDbAssocDependencyBody,
-            startBit,
-            complete ? currentObjectDwgBit(&bodyProbe) : currentObjectDwgBit(buf),
-            prefixStatusFromGood(complete),
-            static_cast<std::uint16_t>(std::max(0, classVersion)),
-            0, complete ? 4u : 0u, 0);
-        m_prefixStatuses.push_back(status);
-        if (!complete)
+        reset();
+        dwgBuffer sBuff = *buf;
+        dwgBuffer *sBuf = version > DRW::AC1018 ? &sBuff : buf;
+        const bool ret = DRW_TableEntry::parseDwg(version, buf, sBuf, bs);
+        DRW_DBG("\n***************************** parsing ACDBASSOC shell *******************\n");
+        if (!ret)
             return fail();
 
-        *buf = bodyProbe;
-        if (separateStringBuffer)
-            *sBuf = stringProbe;
-        m_dependencyBodyVersion =
-            static_cast<std::uint16_t>(dependencyBodyVersion);
-        m_dimBaseVersion = static_cast<std::uint16_t>(dimBaseVersion);
-        m_classVersion = static_cast<std::uint16_t>(classVersion);
-        name = std::move(bodyName);
-        m_dimensionDependencyBodyParsed = true;
-        DRW_DBG("ACDBASSOCDIMDEPENDENCYBODY span/handle/owner/versions/name=");
-        DRW_DBG(startBit); DRW_DBG("/");
-        DRW_DBG(currentObjectDwgBit(buf)); DRW_DBG("/");
-        DRW_DBG(handle); DRW_DBG("/");
-        DRW_DBG(parsedParentHandle); DRW_DBG("/");
-        DRW_DBG(m_dependencyBodyVersion); DRW_DBG("/");
-        DRW_DBG(m_dimBaseVersion); DRW_DBG("/");
-        DRW_DBG(m_classVersion); DRW_DBG("/");
-        DRW_DBG(name.c_str()); DRW_DBG("\n");
-    } else if (m_recordName == "ACDBASSOCALIGNEDDIMACTIONBODY") {
-        const std::uint64_t startBit = currentObjectDwgBit(buf);
-        dwgBuffer bodyProbe = *buf;
-        dwgBuffer handleProbe = hBuff;
-        std::int32_t classVersion = 0;
-        std::int32_t ignoredActionBodyVersion = 0;
-        std::uint32_t dependencyHandle = 0;
-        std::uint32_t rNodeHandle = 0;
-        std::uint32_t dNodeHandle = 0;
-        const std::uint32_t bodyEnd = objectDataEndKnown
-            ? objectDataEnd : objSize;
-        const auto readShort = [&]() {
-            return readBitShortWithinBody(&bodyProbe, version, bodyEnd,
-                                          classVersion);
-        };
-        const auto readLong = [&]() {
-            return readBitLongWithinBody(&bodyProbe, version, bodyEnd,
-                                         ignoredActionBodyVersion);
-        };
-        const bool modern = version > DRW::AC1018;
-        const bool complete = readShort()
-            && readHandleTransactional(&handleProbe, dependencyHandle)
-            && readLong()
-            && readHandleTransactional(&handleProbe, rNodeHandle)
-            && readHandleTransactional(&handleProbe, dNodeHandle)
-            && bodyProbe.isGood() && handleProbe.isGood()
-            && (!modern || (objectDataEndKnown
-                            && objectBodyFitsSize(
-                                currentObjectDwgBit(&bodyProbe), bodyEnd)));
-        const auto status = makeAssocPrefixStatus(
-            DRW_AssociativePrefixStatus::Kind::AcDbAssocActionBody,
-            startBit, currentObjectDwgBit(&bodyProbe),
-            prefixStatusFromGood(complete),
-            static_cast<std::uint16_t>(std::max(0, classVersion)), 3, 0, 0);
-        if (!complete) {
-            m_prefixStatuses.push_back(status);
-            if (modern)
-                return fail();
-        } else {
-            *buf = bodyProbe;
-            hBuff = handleProbe;
-            m_classVersion = static_cast<std::uint16_t>(classVersion);
-            m_dependencyHandle = dependencyHandle;
-            m_rNodeHandle = rNodeHandle;
-            m_dNodeHandle = dNodeHandle;
-            m_prefixStatuses.push_back(status);
-        }
-    } else if (m_recordName == "ACDBASSOCVERTEXACTIONPARAM"
-               || rn == "ACDBASSOCOSNAPPOINTREFACTIONPARAM") {
-        if (!readAssocActionParameters(*this, version, buf, sBuf, hBuff, frame,
-                                       readHandleTransactional))
+        dwgBuffer hBuff = *buf;
+        drw_detail::AssocObjectFrame frame;
+        if (!drw_detail::readAssocObjectFrame(frame, version, buf, sBuf, hBuff,
+                                             objSize, bs, handle, numReactors, xDictFlag))
             return fail();
-    } else if (rn == "ACDBPERSSUBENTMANAGER") {
-        if (!readAssocPersSubentManager(*this, version, buf, sBuf, objSize, frame,
-                                        bodyFits, appendPrefixStatus))
-            return fail();
-    } else if (rn == "ACDBASSOC2DCONSTRAINTGROUP"
-               && (version == DRW::AC1024 || version == DRW::AC1032)) {
-        const auto result = readConstraintGroupBody(*this,
-            version, buf, sBuf, hBuff, frame, candidate, candidateParsed,
-            readActionFields, readHandleTransactionalWithCode);
+        AssocReader reader{*this, version, buf, sBuf, hBuff, frame, objSize, {frame.handleEnd}};
+        const auto result = reader.read(candidate, candidateParsed);
         if (result == ConstraintGroupResult::Failure)
             return fail();
         if (result == ConstraintGroupResult::Complete)
             return true;
-    } else if (endsWith(rn, "ACTIONPARAM")) {
-        // Generic action-param subclass (edge / path / face / object /
-        // asmbody / ...): decode the shared AcDbAssocActionParam prefix, then
-        // stop — the single/compound tail layouts vary by subclass and are
-        // preserved by the raw shelf. Mirrors the VERTEX/OSNAP branches but
-        // without the variant-specific tail.
-        const std::uint64_t prefixStartBit = currentObjectDwgBit(buf);
-        m_actionParamPrefixParsed = skipAssocActionParamPrefix(
-            version, buf, sBuf, boundedBodyEnd, objSize);
-        appendPrefixStatus(
-            DRW_AssociativePrefixStatus::Kind::AcDbAssocActionParam,
-            prefixStartBit,
-            prefixStatusFromGood(m_actionParamPrefixParsed && bodyFits()),
-            m_classVersion, 0, 0, 0);
-    } else if (endsWith(rn, "DEPENDENCY")) {
-        // ACDBASSOCDEPENDENCY + ACDBASSOCVALUEDEPENDENCY share the
-        // AcDbAssocDependency body (dwgTs cases 1228 / 1256).
-        if (!readDependencyFields())
-            return fail();
-        if (version == DRW::AC1024
-            && rn == "ACDBASSOCVALUEDEPENDENCY"
-            && objectDataEndKnown) {
-            const std::uint64_t valueStartBit = currentObjectDwgBit(buf);
-            const bool separateStringBuffer = sBuf != buf;
-            dwgBuffer bodyProbe = *buf;
-            dwgBuffer stringProbe = *sBuf;
-            dwgBuffer *textProbe = separateStringBuffer
-                ? &stringProbe : &bodyProbe;
-            std::int32_t valueClassVersion = 0;
-            UTF8STRING valueName;
-            std::int32_t valueCode = 0;
-            EvalVariantKind valueKind = EvalVariantKind::Unsupported;
-            double valueReal = 0.0;
-            std::int32_t valueInt32 = 0;
-            bool valueComplete = false;
-            bool fieldsComplete =
-                readBitShortWithinBody(&bodyProbe, version, objectDataEnd,
-                                       valueClassVersion)
-                && valueClassVersion == 0
-                && readVariableTextWithinBounds(
-                    &bodyProbe, textProbe, version, boundedBodyEnd,
-                    stringDataEnd, valueName)
-                && valueName.size() <= kMaxCadValueBytes
-                && readBitShortWithinBody(&bodyProbe, version,
-                                           objectDataEnd, valueCode);
-            if (fieldsComplete && valueCode == 40) {
-                valueComplete = readBitDoubleWithinBody(
-                    &bodyProbe, version, objectDataEnd, valueReal)
-                    && std::isfinite(valueReal);
-                valueKind = EvalVariantKind::Real;
-            } else if (fieldsComplete && valueCode == 90) {
-                valueComplete = readBitLongWithinBody(
-                    &bodyProbe, version, objectDataEnd, valueInt32);
-                valueKind = EvalVariantKind::Int32;
-            }
-            fieldsComplete = fieldsComplete && valueComplete
-                && bodyProbe.isGood() && textProbe->isGood()
-                && objectBodyFitsSize(currentObjectDwgBit(&bodyProbe),
-                                      objectDataEnd)
-                && objectBodyFitsSize(currentObjectDwgBit(textProbe),
-                                      stringDataEnd);
-            if (fieldsComplete) {
-                *buf = bodyProbe;
-                if (separateStringBuffer)
-                    *sBuf = stringProbe;
-                m_valueDependencyFieldsParsed = true;
-                m_valueDependencyClassVersion = valueClassVersion;
-                m_valueDependencyName = std::move(valueName);
-                m_valueDependencyValueCode = valueCode;
-                m_valueDependencyValueKind = valueKind;
-                m_valueDependencyValueReal = valueReal;
-                m_valueDependencyValueInt32 = valueInt32;
-            }
-            appendPrefixStatus(
-                DRW_AssociativePrefixStatus::Kind::AcDbAssocValueDependency,
-                valueStartBit,
-                fieldsComplete
-                    ? DRW_AssociativePrefixStatus::ParseStatus::Complete
-                    : DRW_AssociativePrefixStatus::ParseStatus::Missing,
-                static_cast<std::uint16_t>(valueClassVersion), 0, 3u,
-                fieldsComplete ? valueCode : 0);
+        reader.finishDependency();
+        if (frame.commonHandlesOk) {
+            parentHandle = frame.parent;
+            reactorHandles = std::move(frame.reactors);
+            xDictHandle = frame.xdict;
         }
-    } else if (rn == "ACDBASSOCVARIABLE") {
-        if (!readActionFields())
-            return fail();
-
-        const std::uint64_t variableStartBit = currentObjectDwgBit(buf);
-        bool fieldsComplete = false;
-        bool wireComplete = false;
-        std::int32_t variableClassVersion = 0;
-        UTF8STRING variableName;
-        UTF8STRING variableExpression;
-        UTF8STRING variableEvaluator;
-        UTF8STRING variableDescription;
-        std::int32_t valueCode = 0;
-        DRW_AssociativeObject::EvalVariantKind valueKind =
-            DRW_AssociativeObject::EvalVariantKind::Unsupported;
-        double valueReal = 0.0;
-        std::int32_t valueInt32 = 0;
-        bool hasT78 = false;
-        UTF8STRING t78;
-        bool b290 = false;
-        std::int32_t ownedDependencyCount = 0;
-        std::int32_t suffixMarker = 0;
-        bool suffixMarkerPresent = false;
-        bool ownedDependenciesParsed = false;
-        std::vector<DRW_AssociativeHandleRef> ownedDependencies;
-
-        if (version == DRW::AC1024 && objectDataEndKnown) {
-            const bool separateStringBuffer = sBuf != buf;
-            dwgBuffer bodyProbe = *buf;
-            dwgBuffer stringProbe = *sBuf;
-            dwgBuffer *textProbe = separateStringBuffer
-                ? &stringProbe : &bodyProbe;
-            const auto readText = [&](UTF8STRING& text) {
-                // AC1024 stores these text values in the detached string
-                // stream. Some valid objects omit the final empty t78 value
-                // by ending that stream immediately after the description.
-                if (version > DRW::AC1018
-                    && currentObjectDwgBit(textProbe) == stringDataEnd) {
-                    text.clear();
-                    return true;
-                }
-                if (version > DRW::AC1018) {
-                    dwgBuffer lengthProbe = textProbe->forkIndependent();
-                    std::int32_t codeUnits = 0;
-                    if (!readBitShortWithinBody(
-                            &lengthProbe, version, stringDataEnd, codeUnits)
-                        || codeUnits < 0
-                        || static_cast<std::uint64_t>(codeUnits)
-                               > kMaxCadValueBytes / 2u)
-                        return false;
-                }
-                return readVariableTextWithinBounds(
-                    &bodyProbe, textProbe, version, boundedBodyEnd,
-                    stringDataEnd, text);
-            };
-            const bool common =
-                readBitLongWithinBody(&bodyProbe, version, objectDataEnd,
-                                      variableClassVersion)
-                && variableClassVersion >= 0
-                && variableClassVersion <= 2
-                && readText(variableName)
-                && readText(variableExpression)
-                && readText(variableEvaluator)
-                && readText(variableDescription)
-                && readSBitShortWithinBody(&bodyProbe, version,
-                                            objectDataEnd, valueCode);
-            bool valueComplete = false;
-            if (common && valueCode == 40) {
-                valueComplete = readBitDoubleWithinBody(
-                    &bodyProbe, version, objectDataEnd, valueReal);
-                valueKind = DRW_AssociativeObject::EvalVariantKind::Real;
-            } else if (common && valueCode == 90) {
-                valueComplete = readBitLongWithinBody(
-                    &bodyProbe, version, objectDataEnd, valueInt32);
-                valueKind = DRW_AssociativeObject::EvalVariantKind::Int32;
-            }
-            fieldsComplete = common && valueComplete
-                && readBitWithinBody(&bodyProbe, version, objectDataEnd,
-                                     hasT78)
-                && readText(t78)
-                && readBitWithinBody(&bodyProbe, version, objectDataEnd,
-                                     b290)
-                && bodyProbe.isGood() && textProbe->isGood()
-                && objectBodyFitsSize(currentObjectDwgBit(&bodyProbe),
-                                      objectDataEnd)
-                && objectBodyFitsSize(currentObjectDwgBit(textProbe),
-                                      stringDataEnd);
-            if (fieldsComplete) {
-                // The three current AC1024 source profiles have two exact
-                // suffix forms: BS(0) with no object-specific handle, or
-                // BS(1), BS(0) followed by one hard-owned child handle.
-                // The second BS is retained as an uninterpreted marker;
-                // its class-level meaning is not documented by the ODA spec
-                // or the available peer schema.
-                dwgBuffer bodySuffixProbe = bodyProbe;
-                dwgBuffer handleSuffixProbe = hBuff;
-                std::int32_t suffixCount = 0;
-                bool suffixComplete = readBitShortWithinBody(
-                    &bodySuffixProbe, version, objectDataEnd, suffixCount)
-                    && (suffixCount == 0 || suffixCount == 1);
-                if (suffixComplete && suffixCount == 1) {
-                    suffixMarkerPresent = true;
-                    suffixComplete = readBitShortWithinBody(
-                        &bodySuffixProbe, version, objectDataEnd,
-                        suffixMarker)
-                        && suffixMarker == 0;
-                }
-                suffixComplete = suffixComplete
-                    && currentObjectDwgBit(&bodySuffixProbe)
-                        == objectDataEnd;
-                if (suffixComplete && suffixCount == 1) {
-                    dwgHandle child;
-                    suffixComplete = readBoundedObjectHandle(
-                        handleSuffixProbe, handle, false, child,
-                        handleEndBit)
-                        && child.code == DRW::DwgHardOwnership
-                        && child.ref != 0u && child.ref != DRW::NoHandle;
-                    if (suffixComplete)
-                        ownedDependencies.push_back({true, child.ref});
-                }
-                if (suffixComplete)
-                    suffixComplete = consumeObjectHandleAlignmentPaddingWithinBounds(
-                        &handleSuffixProbe, handleEndBit);
-                if (suffixComplete) {
-                    ownedDependencyCount = suffixCount;
-                    bodyProbe = bodySuffixProbe;
-                    hBuff = handleSuffixProbe;
-                    wireComplete = consumeZeroPaddingWithinBounds(
-                            &bodyProbe, objectDataEnd, 7u)
-                        && consumeZeroPaddingWithinBounds(
-                            textProbe, stringDataEnd, 7u);
-                    ownedDependenciesParsed = wireComplete;
-                }
-            }
-            if (fieldsComplete) {
-                *buf = bodyProbe;
-                if (separateStringBuffer)
-                    *sBuf = stringProbe;
-                m_associativeVariableFieldsParsed = true;
-                m_associativeVariableWireComplete = wireComplete;
-                m_variableOwnedDependenciesParsed =
-                    ownedDependenciesParsed;
-                m_variableOwnedDependencies = std::move(ownedDependencies);
-                m_variableSuffixMarkerPresent = suffixMarkerPresent;
-                m_variableSuffixMarker = suffixMarker;
-                m_variableClassVersion = variableClassVersion;
-                m_variableName = std::move(variableName);
-                m_variableExpression = std::move(variableExpression);
-                m_variableEvaluator = std::move(variableEvaluator);
-                m_variableDescription = std::move(variableDescription);
-                m_variableValueParsed = true;
-                m_variableValueCode = valueCode;
-                m_variableValueKind = valueKind;
-                m_variableValueReal = valueReal;
-                m_variableValueInt32 = valueInt32;
-                m_variableHasT78 = hasT78;
-                m_variableT78 = std::move(t78);
-                m_variableB290 = b290;
-            }
+        if (m_recordName == "ACDBASSOC2DCONSTRAINTGROUP") {
+            DRW_DBG("ACDBASSOC2DCONSTRAINTGROUP handles parent/owningNetwork/actions=");
+            DRW_DBG(parentHandle); DRW_DBG("/");
+            DRW_DBG(m_owningNetworkHandle); DRW_DBG("/");
+            DRW_DBG(m_constraintActions.size()); DRW_DBG("\n");
+        } else if (m_recordName == "ACDBASSOCNETWORK") {
+            DRW_DBG("ACDBASSOCNETWORK handles self/parent/owningNetwork/actions=");
+            DRW_DBG(handle); DRW_DBG("/"); DRW_DBG(parentHandle); DRW_DBG("/");
+            DRW_DBG(m_owningNetworkHandle); DRW_DBG("/");
+            DRW_DBG(m_actions.size()); DRW_DBG("\n");
+            DRW_DBG("ACDBASSOCNETWORK action indexes base/network version/index parsed=");
+            DRW_DBG(m_actionIndex); DRW_DBG("/");
+            DRW_DBG(m_networkVersion); DRW_DBG("/");
+            DRW_DBG(m_networkActionIndex); DRW_DBG("/");
+            DRW_DBG(m_networkFieldsParsed); DRW_DBG("\n");
         }
-        appendPrefixStatus(
-            DRW_AssociativePrefixStatus::Kind::AcDbAssocVariable,
-            variableStartBit,
-            wireComplete
-                ? DRW_AssociativePrefixStatus::ParseStatus::Complete
-                : (fieldsComplete
-                    ? DRW_AssociativePrefixStatus::ParseStatus::Partial
-                    : DRW_AssociativePrefixStatus::ParseStatus::Missing),
-            static_cast<std::uint16_t>(variableClassVersion),
-            ownedDependenciesParsed ? ownedDependencyCount : 0u,
-            fieldsComplete ? 10u : 0u,
-            ownedDependenciesParsed ? ownedDependencyCount : 0);
-    } else if (endsWith(rn, "ACTION") || endsWith(rn, "NETWORK")
-               || endsWith(rn, "VARIABLE")
-               || rn.find("2DCONSTRAINTGROUP") != std::string::npos) {
-        // Action-bodied subclass (ACDBASSOCACTION / ACDBASSOCVARIABLE /
-        // ACDBASSOC2DCONSTRAINTGROUP / ...): decode the AcDbAssocAction
-        // prefix, then stop. The per-subclass extension (workplane, group
-        // nodes, variable value, ...) is undocumented / polymorphic and is
-        // preserved verbatim by the raw shelf.
-        if (!readActionFields())
-            return fail();
-    } else {
-        // Any other ACDBASSOC* (surface / array action bodies, unmodeled
-        // dependency bodies, array parameters, ...): the shared prefix has
-        // already run; record a Missing marker and let the raw shelf preserve
-        // the opaque body verbatim (matches dwgTs readAssociativityBody's
-        // default -> undefined -> raw-shell path).
-        appendPrefixStatus(
-            DRW_AssociativePrefixStatus::Kind::AcDbAssocActionBody,
-            currentObjectDwgBit(buf),
-            DRW_AssociativePrefixStatus::ParseStatus::Missing,
-            m_classVersion, 0, 0, 0);
-    }
-
-    if (version == DRW::AC1024 && m_dependencyFieldsParsed
-        && objectDataEndKnown) {
-        const bool valueDependency =
-            m_recordName == "ACDBASSOCVALUEDEPENDENCY";
-        const bool bodyWireComplete = valueDependency
-            ? m_valueDependencyFieldsParsed
-                && consumeZeroPaddingWithinBounds(buf, objectDataEnd, 7u)
-            : !geomEdgeTailIncomplete
-                && consumeZeroPaddingWithinBounds(buf, objectDataEnd, 7u);
-        const bool stringWireComplete = valueDependency
-            ? m_valueDependencyFieldsParsed
-                && consumeZeroPaddingWithinBounds(sBuf, stringDataEnd, 7u)
-            : consumeZeroPaddingWithinBounds(sBuf, stringDataEnd, 7u);
-        // ODA 5.4.1 §20.1 specifies that the R2010+ handle-stream size
-        // includes padding bits so the object stream ends on a byte boundary.
-        // Those bits are alignment, not zero-valued data.
-        const bool handleWireComplete =
-            consumeObjectHandleAlignmentPaddingWithinBounds(
-                &hBuff, handleEndBit);
-        m_dependencyWireComplete = m_dependencyWireComplete
-            && bodyWireComplete && stringWireComplete && handleWireComplete;
-    }
-    if (commonHandlesOk) {
-        parentHandle = parsedParentHandle;
-        reactorHandles = std::move(parsedReactors);
-        xDictHandle = parsedXDictHandle;
-    }
-    if (rn == "ACDBASSOC2DCONSTRAINTGROUP") {
-        DRW_DBG("ACDBASSOC2DCONSTRAINTGROUP handles parent/owningNetwork/actions=");
-        DRW_DBG(parentHandle); DRW_DBG("/");
-        DRW_DBG(m_owningNetworkHandle); DRW_DBG("/");
-        DRW_DBG(m_constraintActions.size()); DRW_DBG("\n");
-    } else if (rn == "ACDBASSOCNETWORK") {
-        DRW_DBG("ACDBASSOCNETWORK handles self/parent/owningNetwork/actions=");
-        DRW_DBG(handle); DRW_DBG("/"); DRW_DBG(parentHandle); DRW_DBG("/");
-        DRW_DBG(m_owningNetworkHandle); DRW_DBG("/");
-        DRW_DBG(m_actions.size()); DRW_DBG("\n");
-        DRW_DBG("ACDBASSOCNETWORK action indexes base/network version/index parsed=");
-        DRW_DBG(m_actionIndex); DRW_DBG("/");
-        DRW_DBG(m_networkVersion); DRW_DBG("/");
-        DRW_DBG(m_networkActionIndex); DRW_DBG("/");
-        DRW_DBG(m_networkFieldsParsed); DRW_DBG("\n");
-    }
-    DRW_DBG("ACDBASSOC shell: "); DRW_DBG(m_recordName.c_str()); DRW_DBG("\n");
-    return ret;
+        DRW_DBG("ACDBASSOC shell: "); DRW_DBG(m_recordName.c_str()); DRW_DBG("\n");
+        return true;
     } catch (...) {
         return fail();
     }
