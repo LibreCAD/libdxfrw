@@ -1907,12 +1907,9 @@ void LocalDwgInterface::addRenderSettings(const DRW_RenderSettings& data)  {
                 && data.m_kind == DRW_RenderSettings::Entry
                 && data.m_classVersion == 1
                 && data.m_name == "LOCAL_RENDER_ENTRY"
-                && data.m_longs.size() >= 8
-                && data.m_longs[1] == 11
-                && data.m_longs[2] == 12
-                && data.m_shorts.size() >= 6
-                && data.m_shorts[0] == 1
-                && data.m_shorts[5] == 6
+                && data.m_longs == std::vector<std::int32_t>{1, 11, 12, 13, 14, 15, 16, 17}
+                && data.m_shorts == std::vector<std::int32_t>{
+                    1, 2, 3, 4, 5, 6, 0, 0, 0, 0, 0, 0, 0, 0}
                 && data.m_doubles.size() == 1
                 && data.m_doubles.front() == 1.5;
         if (data.handle == 0xC401u)

@@ -59,6 +59,33 @@ struct Source : LC3CompatCheck {
     bool ok = false;
 };
 
+DRW_RenderSettings renderEntry() {
+    DRW_RenderSettings entry;
+    entry.handle = 0x217u;
+    entry.parentHandle = dictionaryHandle;
+    entry.m_kind = DRW_RenderSettings::Entry;
+    entry.m_longs = {1, 1920, 1080, 17, 4, 2, 8192, 7};
+    entry.m_strings = {"Bridge.png", "Elevation", "Plan"};
+    entry.m_shorts = {2025, 4, 5, 13, 14, 15, 125, 2025, 4, 5, 13, 14, 16, 625};
+    entry.m_doubles = {1.5};
+    return entry;
+}
+
+struct EntryReader final : LC3CompatCheck {
+    void addRenderSettings(const DRW_RenderSettings& data) override {
+        if (data.m_kind != DRW_RenderSettings::Entry)
+            return;
+        const auto expected = renderEntry();
+        ++count;
+        matched = data.handle == expected.handle && data.parentHandle == dictionaryHandle
+            && data.m_longs == expected.m_longs && data.m_strings == expected.m_strings
+            && data.m_shorts == expected.m_shorts && data.m_doubles == expected.m_doubles
+            && !data.hasDwgRawData();
+    }
+    unsigned count = 0;
+    bool matched = false;
+};
+
 struct GraphSource final : Source {
     explicit GraphSource(dwgRW& output) : Source(output) {
         dictionary.m_entries = {{"EMPTY", 0}, {"RECORD", recordHandle}, {"LAST", 0}};
@@ -168,6 +195,7 @@ struct GraphSource final : Source {
         render.m_displayIndex = 2;
         dictionary.m_entries.push_back({"View", visual.handle});
         dictionary.m_entries.push_back({"Render", render.handle});
+        dictionary.m_entries.push_back({"Image", entry.handle});
     }
     void writeDwgClasses() override {
         Source::writeDwgClasses();
@@ -188,7 +216,8 @@ struct GraphSource final : Source {
             && writer.registerDwgNamedObjectDictionaryEntry("ACAD_WIPEOUT_VARS", wipeout.handle)
             && writer.registerWipeoutVariablesObjectClass(&wipeout)
             && writer.registerVisualStyleObjectClass(&visual)
-            && writer.registerRenderSettingsObjectClass(&render);
+            && writer.registerRenderSettingsObjectClass(&render)
+            && writer.registerRenderSettingsObjectClass(&entry);
     }
     void writeEntities() override {
         DRW_Line line;
@@ -209,7 +238,8 @@ struct GraphSource final : Source {
             && writer.writeSortEntsTable(&order)
             && writer.writeFieldList(&list) && writer.writeField(&field)
             && writer.writeRasterVariables(&raster) && writer.writeWipeoutVariables(&wipeout)
-            && writer.writeVisualStyle(&visual) && writer.writeRenderSettings(&render);
+            && writer.writeVisualStyle(&visual) && writer.writeRenderSettings(&render)
+            && writer.writeRenderSettings(&entry);
     }
     DRW_Dictionary layouts;
     DRW_Layout layout;
@@ -222,7 +252,7 @@ struct GraphSource final : Source {
     DRW_RasterVariables raster;
     DRW_WipeoutVariables wipeout;
     DRW_VisualStyle visual;
-    DRW_RenderSettings render;
+    DRW_RenderSettings render, entry = renderEntry();
     DRW_Dictionary styles;
     DRW_MLineStyle style;
     DRW_MLeaderStyle leader;
@@ -242,6 +272,21 @@ bool standaloneNull(std::uint32_t owner) {
     return raw.encodeDwg(DRW::AC1015, &body, nullptr, &handles)
         && refs.size() == 2u && refs.front().code == 4u && refs.front().reference == owner
         && refs.back().code == 0u && refs.back().reference == 0u;
+}
+
+bool checkEntryTimeFields() {
+    struct Raw : DRW_RenderSettings { using DRW_RenderSettings::encodeDwg; } entry;
+    entry.m_kind = DRW_RenderSettings::Entry;
+    entry.m_shorts = renderEntry().m_shorts;
+    dwgBufferW body;
+    for (auto& value : entry.m_shorts) {
+        const auto saved = value;
+        value = 65536;
+        if (entry.encodeDwg(DRW::AC1015, &body) || body.size() != 0u)
+            return false;
+        value = saved;
+    }
+    return entry.encodeDwg(DRW::AC1015, &body);
 }
 
 bool checkRoles() {
@@ -273,7 +318,8 @@ bool checkRoles() {
                                   {3, 0}, {2, 0}, {2, recordHandle}, {2, 0},
                                   {2, graph.leader.handle}, {2, graph.variable.handle},
                                   {2, graph.order.handle}, {2, graph.field.handle},
-                                  {2, graph.visual.handle}, {2, graph.render.handle}})
+                                  {2, graph.visual.handle}, {2, graph.render.handle},
+                                  {2, graph.entry.handle}})
         || !writer.writeLayout(graph.layout)
         || !writer.links(graph.layout.handle, {{4, graph.layouts.handle}, {3, 0},
                  {4, DRW::DwgPaperSpaceBlockRecordHandle}, {4, 0}, {5, 0}, {5, 0}}))
@@ -383,11 +429,16 @@ bool checkRoles() {
 }
 
 int main(int argc, char** argv) {
-    if (argc == 1) return checkRoles() ? 0 : 1;
+    if (argc == 1) return checkRoles() && checkEntryTimeFields() ? 0 : 1;
+    if (argc == 3 && std::string(argv[2]) == "--read-entry") {
+        dwgRW reader(argv[1]);
+        EntryReader data;
+        return reader.read(&data, false) && data.count == 1 && data.matched ? 0 : 1;
+    }
     if (argc == 3 && std::string(argv[2]) == "--graph") {
         dwgRW writer(argv[1]);
         GraphSource graph(writer);
-        return writer.reserveHandle(graph.render.handle)
+        return writer.reserveHandle(graph.entry.handle)
             && writer.write(&graph, DRW::AC1015, true) && graph.ok ? 0 : 1;
     }
     if (argc != 2) return 2;

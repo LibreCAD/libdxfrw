@@ -156,6 +156,18 @@ def check_graph(objects, root, dictionary, version):
             or [preset[key] for key in flags] != [1, 0, 1, 0]):
         raise ValueError("incorrect RENDERSETTINGS preset")
 
+    entry = get("RENDERENTRY", 535)
+    times = [entry[f"{prefix}_{key}"] for prefix in ("start", "end")
+             for key in ("year", "month", "day", "hour", "minute", "second", "msec")]
+    counts = ("memory_amount", "material_count", "light_count", "triangle_count", "display_index")
+    if (dictionary["items"]["Image"][-1] != 535 or entry["ownerhandle"][-1] != 256
+            or entry["image_file_name"] != "Bridge.png" or entry["preset_name"] != "Elevation"
+            or entry["view_name"] != "Plan" or entry["dimension_x"] != 1920
+            or entry["dimension_y"] != 1080 or entry["render_time"] != 1.5
+            or times != [2025, 4, 5, 13, 14, 15, 125, 2025, 4, 5, 13, 14, 16, 625]
+            or [entry[key] for key in counts] != [17, 4, 2, 8192, 7]):
+        raise ValueError("incorrect RENDERENTRY timestamps, duration or counters")
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -178,6 +190,9 @@ def main():
                 raise ValueError(f"ODA rejected {name}")
             if check(target / name, args.dwgread, b"AC1032") != handle:
                 raise ValueError(f"ODA changed the layer handle in {name}")
+        for folder in (source, target):
+            subprocess.run([args.writer, str(folder / "graph.dwg"), "--read-entry"],
+                           check=True, timeout=30)
 
 
 if __name__ == "__main__":

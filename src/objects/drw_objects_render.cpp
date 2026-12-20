@@ -1262,6 +1262,12 @@ void DRW_RenderSettings::reset() {
     m_rawDataVersion = DRW::UNKNOWNV;
 }
 
+namespace {
+// RENDERENTRY stores start and end times, each through milliseconds.
+// The following render duration and five counters start after both tuples.
+constexpr std::size_t renderEntryTimeFields = 2 * 7;
+} // namespace
+
 bool DRW_RenderSettings::parseDwg(DRW::Version version, dwgBuffer *buf,
                                   std::uint32_t bs) {
     const Kind kind = m_kind;
@@ -1429,7 +1435,7 @@ bool DRW_RenderSettings::parseDwg(DRW::Version version, dwgBuffer *buf,
         longs.push_back(classVersion);
         if (!appendLong() || !appendLong())
             return fail();
-        for (int i = 0; i < 6; ++i)
+        for (std::size_t i = 0; i < renderEntryTimeFields; ++i)
             if (!appendShort())
                 return fail();
         if (!appendDouble())
@@ -1699,7 +1705,7 @@ bool drw_detail::encodeRenderSettings(const DRW_RenderSettings& settings, DRW::V
             return false;
     }
     if (settings.m_kind == DRW_RenderSettings::Entry) {
-        for (std::size_t i = 0; i < 6; ++i) {
+        for (std::size_t i = 0; i < renderEntryTimeFields; ++i) {
             if (!validShort(shortAt(i)))
                 return false;
         }
@@ -1771,7 +1777,7 @@ bool drw_detail::encodeRenderSettings(const DRW_RenderSettings& settings, DRW::V
         stringBuf->putVariableText(version, stringAt(2, UTF8STRING()));
         buf->putBitLong(longAt(1, 0));
         buf->putBitLong(longAt(2, 0));
-        for (std::size_t i = 0; i < 6; ++i) {
+        for (std::size_t i = 0; i < renderEntryTimeFields; ++i) {
             buf->putBitShort(static_cast<std::uint16_t>(shortAt(i)));
         }
         buf->putBitDouble(doubleAt(0));
