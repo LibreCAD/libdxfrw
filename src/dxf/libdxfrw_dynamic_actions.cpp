@@ -5,6 +5,67 @@
 
 namespace drw_detail { namespace dynamic_block {
 
+namespace {
+
+struct ActionPrefix {
+    std::int32_t nodeId = 0, evalMajor = 0, evalMinor = 0;
+    std::int32_t elementMajor = 0, elementMinor = 0, eed1071 = 0;
+    std::int32_t actionCount = 0, dependencyCount = 0;
+    std::string_view elementName;
+    std::array<double, 3> location{};
+    std::vector<std::int32_t> actionIndexes;
+    std::vector<std::uint32_t> dependencyHandles;
+};
+
+// Return false on allocation failure. Malformed input leaves complete false.
+bool readActionPrefix(DynamicBlockGroups& groups, ActionPrefix& p,
+                      std::size_t tail, bool enabled, bool rejectNoHandle,
+                      bool& complete) {
+    const auto count = [&](int code, std::int32_t& value) {
+        return groups.integer(code, value) && value >= 0
+            && value <= std::numeric_limits<std::int16_t>::max();
+    };
+    complete = enabled && groups.raw.groups.size() >= 18u + tail
+        && groups.raw.groups[0].code() == 5
+        && groups.raw.groups[1].code() == 330
+        && groups.raw.groups[0].type() == DRW_Variant::STRING
+        && groups.raw.groups[1].type() == DRW_Variant::STRING
+        && groups.marker("AcDbEvalExpr")
+        && groups.integer(90, p.nodeId) && groups.integer(98, p.evalMajor)
+        && groups.integer(99, p.evalMinor) && groups.marker("AcDbBlockElement")
+        && groups.text(300, p.elementName) && groups.integer(98, p.elementMajor)
+        && groups.integer(99, p.elementMinor) && groups.integer(1071, p.eed1071)
+        && groups.marker("AcDbBlockAction") && count(70, p.actionCount)
+        && groups.hasRoom(static_cast<std::size_t>(p.actionCount), 5u + tail);
+    if (complete) {
+        try { p.actionIndexes.reserve(static_cast<std::size_t>(p.actionCount)); }
+        catch (...) { return false; }
+        for (std::int32_t i = 0; i < p.actionCount && complete; ++i) {
+            std::int32_t value = 0;
+            complete = groups.integer(91, value);
+            if (complete) p.actionIndexes.push_back(value);
+        }
+    }
+    complete = complete && count(71, p.dependencyCount)
+        && groups.hasRoom(static_cast<std::size_t>(p.dependencyCount), 4u + tail);
+    if (complete) {
+        try { p.dependencyHandles.reserve(static_cast<std::size_t>(p.dependencyCount)); }
+        catch (...) { return false; }
+        for (std::int32_t i = 0; i < p.dependencyCount && complete; ++i) {
+            std::string_view text;
+            std::uint64_t handle = 0;
+            complete = groups.text(330, text) && parseRawDxfHandleLexeme(text, handle)
+                && handle != 0 && handle <= std::numeric_limits<std::uint32_t>::max()
+                && (!rejectNoHandle || handle != DRW::NoHandle);
+            if (complete) p.dependencyHandles.push_back(static_cast<std::uint32_t>(handle));
+        }
+    }
+    complete = complete && groups.number(1010, p.location[0])
+        && groups.number(1020, p.location[1]) && groups.number(1030, p.location[2]);
+    return true;
+}
+} // namespace
+
 bool decodeLinearAction(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& raw, dxfReader* reader, std::shared_ptr<DxfReadRetainedLease>& lease) {
     // AC1024 action subclasses share the exact EvalExpr,
     // BlockElement, and BlockAction prefix. Their tails are
@@ -21,7 +82,6 @@ bool decodeLinearAction(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& ra
         && data.m_recordName == "BLOCKSTRETCHACTION";
     const std::size_t tailAfterMarker = moveAction ? 7u
         : scaleAction ? 18u : 10u;
-    const std::size_t minimumGroups = 18u + tailAfterMarker;
     std::size_t cursor = 2u;
     DynamicBlockGroups groups{raw, cursor};
     const auto reserveVector = [](auto& values,
@@ -50,17 +110,6 @@ bool decodeLinearAction(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& ra
             && value <= std::numeric_limits<std::int16_t>::max();
     };
 
-    std::int32_t nodeId = 0;
-    std::int32_t evalMajor = 0;
-    std::int32_t evalMinor = 0;
-    std::int32_t elementMajor = 0;
-    std::int32_t elementMinor = 0;
-    std::int32_t eed1071 = 0;
-    std::int32_t actionCount = 0;
-    std::int32_t dependencyCount = 0;
-    std::array<double, 3> displayLocation{};
-    std::vector<std::int32_t> actionIndexes;
-    std::vector<std::uint32_t> dependencyHandles;
     std::array<std::int32_t, 2> connectionCodes{};
     std::array<std::string_view, 2> connectionNames{};
     std::array<std::int32_t, 2> baseConnectionCodes{};
@@ -84,59 +133,11 @@ bool decodeLinearAction(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& ra
         codeReferenceIndexes;
     std::array<double, 2> actionOffsets{};
     std::int32_t actionXYType = 0;
-    std::string_view elementName;
-    bool completeBody = (moveAction || scaleAction || stretchAction)
-        && raw.groups.size() >= minimumGroups
-        && raw.groups[0].code() == 5
-        && raw.groups[1].code() == 330
-        && raw.groups[0].type() == DRW_Variant::STRING
-        && raw.groups[1].type() == DRW_Variant::STRING
-        && groups.marker("AcDbEvalExpr")
-        && groups.integer(90, nodeId)
-        && groups.integer(98, evalMajor)
-        && groups.integer(99, evalMinor)
-        && groups.marker("AcDbBlockElement")
-        && groups.text(300, elementName)
-        && groups.integer(98, elementMajor)
-        && groups.integer(99, elementMinor)
-        && groups.integer(1071, eed1071)
-        && groups.marker("AcDbBlockAction")
-        && readCount(70, actionCount)
-        && groups.hasRoom(static_cast<std::size_t>(actionCount),
-            1u + 3u + 1u + tailAfterMarker);
-    if (completeBody) {
-        if (!reserveVector(actionIndexes,
-                static_cast<std::size_t>(actionCount)))
-            return false;
-        for (std::int32_t index = 0;
-             index < actionCount && completeBody; ++index) {
-            std::int32_t value = 0;
-            completeBody = groups.integer(91, value);
-            if (completeBody)
-                actionIndexes.push_back(value);
-        }
-    }
-    completeBody = completeBody
-        && readCount(71, dependencyCount)
-        && groups.hasRoom(static_cast<std::size_t>(dependencyCount),
-            3u + 1u + tailAfterMarker);
-    if (completeBody) {
-        if (!reserveVector(dependencyHandles,
-                static_cast<std::size_t>(dependencyCount)))
-            return false;
-        for (std::int32_t index = 0;
-             index < dependencyCount && completeBody; ++index) {
-            std::uint32_t handle = 0u;
-            completeBody = takeHandle(330, handle);
-            if (completeBody)
-                dependencyHandles.push_back(handle);
-        }
-    }
-    completeBody = completeBody
-        && groups.number(1010, displayLocation[0])
-        && groups.number(1020, displayLocation[1])
-        && groups.number(1030, displayLocation[2]);
-
+    ActionPrefix prefix;
+    bool completeBody = false;
+    if (!readActionPrefix(groups, prefix, tailAfterMarker,
+                          moveAction || scaleAction || stretchAction, false, completeBody))
+        return false;
     if (completeBody && moveAction) {
         completeBody = groups.marker("AcDbBlockMoveAction")
             && groups.integer(92, connectionCodes[0])
@@ -290,13 +291,13 @@ bool decodeLinearAction(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& ra
     }
     completeBody = completeBody
         && cursor == raw.groups.size()
-        && nodeId >= 0 && evalMajor == 33 && evalMinor == 29
-        && elementMajor == 33 && elementMinor == 29;
+        && prefix.nodeId >= 0 && prefix.evalMajor == 33 && prefix.evalMinor == 29
+        && prefix.elementMajor == 33 && prefix.elementMinor == 29;
     if (completeBody) {
         DxfReadRetainedLeaseCheckpoint fieldCheckpoint(
             lease);
         if (!retainDxfReadBytes(lease,
-                reader->retainedByteBudget(), elementName.size()))
+                reader->retainedByteBudget(), prefix.elementName.size()))
             return false;
         const auto retainNames = [&](
                 const auto& names) {
@@ -316,29 +317,29 @@ bool decodeLinearAction(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& ra
                 || !retainNames(scaleConnectionNames)))
             return false;
         try {
-            data.m_nodeId = static_cast<std::uint32_t>(nodeId);
-            data.m_major = static_cast<std::uint32_t>(evalMajor);
-            data.m_minor = static_cast<std::uint32_t>(evalMinor);
+            data.m_nodeId = static_cast<std::uint32_t>(prefix.nodeId);
+            data.m_major = static_cast<std::uint32_t>(prefix.evalMajor);
+            data.m_minor = static_cast<std::uint32_t>(prefix.evalMinor);
             data.m_parentId =
                 std::numeric_limits<std::uint32_t>::max();
             data.m_valueCode = -9999;
             data.m_evalExprParsed = true;
             data.m_elementParsed = true;
             data.m_elementName.assign(
-                elementName.data(), elementName.size());
+                prefix.elementName.data(), prefix.elementName.size());
             data.m_elementMajor =
-                static_cast<std::uint32_t>(elementMajor);
+                static_cast<std::uint32_t>(prefix.elementMajor);
             data.m_elementMinor =
-                static_cast<std::uint32_t>(elementMinor);
-            data.m_eed1071 = eed1071;
-            data.m_actionCount = actionCount;
-            data.m_actionIndexes = std::move(actionIndexes);
-            data.m_dependencyCount = dependencyCount;
+                static_cast<std::uint32_t>(prefix.elementMinor);
+            data.m_eed1071 = prefix.eed1071;
+            data.m_actionCount = prefix.actionCount;
+            data.m_actionIndexes = std::move(prefix.actionIndexes);
+            data.m_dependencyCount = prefix.dependencyCount;
             data.m_dependencyHandles =
-                std::move(dependencyHandles);
+                std::move(prefix.dependencyHandles);
             data.m_displayLocation = DRW_Coord(
-                displayLocation[0], displayLocation[1],
-                displayLocation[2]);
+                prefix.location[0], prefix.location[1],
+                prefix.location[2]);
             if (moveAction) {
                 data.m_connectionCodes.assign(
                     connectionCodes.begin(),
@@ -412,100 +413,13 @@ bool decodeFlipAction(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& raw,
     // AcDbBlockFlipAction connection points.
     std::size_t cursor = 2u;
     DynamicBlockGroups groups{raw, cursor};
-    std::int32_t nodeId = 0;
-    std::int32_t evalMajor = 0;
-    std::int32_t evalMinor = 0;
-    std::int32_t elementMajor = 0;
-    std::int32_t elementMinor = 0;
-    std::int32_t eed1071 = 0;
-    std::int32_t actionCount = 0;
-    std::int32_t dependencyCount = 0;
-    std::array<double, 3> location{};
     std::array<std::int32_t, 4> connectionCodes{};
     std::array<std::string_view, 4> connectionNames{};
-    std::vector<std::int32_t> actionIndexes;
-    std::vector<std::uint32_t> dependencyHandles;
-    const DRW_Variant* elementName = nullptr;
-    bool completeBody = raw.groups.size() >= 26u
-        && raw.groups[0].code() == 5
-        && raw.groups[1].code() == 330
-        && raw.groups[0].type() == DRW_Variant::STRING
-        && raw.groups[1].type() == DRW_Variant::STRING
-        && groups.marker("AcDbEvalExpr")
-        && groups.integer(90, nodeId)
-        && groups.integer(98, evalMajor)
-        && groups.integer(99, evalMinor)
-        && groups.marker("AcDbBlockElement");
-    elementName = completeBody ? groups.take(300) : nullptr;
+    ActionPrefix prefix;
+    bool completeBody = false;
+    if (!readActionPrefix(groups, prefix, 8u, true, true, completeBody))
+        return false;
     completeBody = completeBody
-        && stringGroup(elementName, 300)
-        && groups.integer(98, elementMajor)
-        && groups.integer(99, elementMinor)
-        && groups.integer(1071, eed1071)
-        && groups.marker("AcDbBlockAction")
-        && groups.integer(70, actionCount)
-        && actionCount >= 0
-        && actionCount
-            <= std::numeric_limits<std::int16_t>::max();
-    if (completeBody) {
-        const std::size_t reservedGroups =
-            static_cast<std::size_t>(actionCount) + 1u + 3u
-            + 1u + 8u;
-        completeBody = cursor <= raw.groups.size()
-            && raw.groups.size() - cursor >= reservedGroups;
-    }
-    if (completeBody) {
-        try {
-            actionIndexes.reserve(
-                static_cast<std::size_t>(actionCount));
-        } catch (...) {
-            return false;
-        }
-        for (std::int32_t index = 0;
-             index < actionCount && completeBody; ++index) {
-            std::int32_t actionIndex = 0;
-            completeBody = groups.integer(91, actionIndex);
-            if (completeBody)
-                actionIndexes.push_back(actionIndex);
-        }
-    }
-    completeBody = completeBody
-        && groups.integer(71, dependencyCount)
-        && dependencyCount >= 0
-        && dependencyCount
-            <= std::numeric_limits<std::int16_t>::max();
-    if (completeBody) {
-        const std::size_t reservedGroups = 3u + 1u + 8u;
-        completeBody = cursor <= raw.groups.size()
-            && raw.groups.size() - cursor >= reservedGroups
-            && static_cast<std::size_t>(dependencyCount)
-                <= raw.groups.size() - cursor - reservedGroups;
-    }
-    if (completeBody) {
-        try {
-            dependencyHandles.reserve(
-                static_cast<std::size_t>(dependencyCount));
-        } catch (...) {
-            return false;
-        }
-        for (std::int32_t index = 0;
-             index < dependencyCount && completeBody; ++index) {
-            const DRW_Variant* group = groups.take(330);
-            std::uint64_t handle = 0u;
-            completeBody = stringGroup(group, 330)
-                && parseRawDxfHandleLexeme(group->c_str(), handle)
-                && handle != 0u
-                && handle <= std::numeric_limits<std::uint32_t>::max()
-                && handle != DRW::NoHandle;
-            if (completeBody)
-                dependencyHandles.push_back(
-                    static_cast<std::uint32_t>(handle));
-        }
-    }
-    completeBody = completeBody
-        && groups.number(1010, location[0])
-        && groups.number(1020, location[1])
-        && groups.number(1030, location[2])
         && groups.marker("AcDbBlockFlipAction");
     for (std::size_t index = 0u;
          index < connectionCodes.size() && completeBody; ++index) {
@@ -523,11 +437,11 @@ bool decodeFlipAction(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& raw,
     }
     completeBody = completeBody
         && cursor == raw.groups.size()
-        && nodeId >= 0
-        && evalMajor == 33 && evalMinor == 29
-        && elementMajor == 33 && elementMinor == 29;
+        && prefix.nodeId >= 0
+        && prefix.evalMajor == 33 && prefix.evalMinor == 29
+        && prefix.elementMajor == 33 && prefix.elementMinor == 29;
     if (completeBody) {
-        const char* name = elementName->c_str();
+        const char* name = prefix.elementName.data();
         DxfReadRetainedLeaseCheckpoint fieldCheckpoint(
             lease);
         if (!retainDxfReadBytes(lease,
@@ -540,9 +454,9 @@ bool decodeFlipAction(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& raw,
                 return false;
         }
         try {
-            data.m_nodeId = static_cast<std::uint32_t>(nodeId);
-            data.m_major = static_cast<std::uint32_t>(evalMajor);
-            data.m_minor = static_cast<std::uint32_t>(evalMinor);
+            data.m_nodeId = static_cast<std::uint32_t>(prefix.nodeId);
+            data.m_major = static_cast<std::uint32_t>(prefix.evalMajor);
+            data.m_minor = static_cast<std::uint32_t>(prefix.evalMinor);
             data.m_parentId =
                 std::numeric_limits<std::uint32_t>::max();
             data.m_valueCode = -9999;
@@ -550,17 +464,17 @@ bool decodeFlipAction(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& raw,
             data.m_elementParsed = true;
             data.m_elementName = name;
             data.m_elementMajor =
-                static_cast<std::uint32_t>(elementMajor);
+                static_cast<std::uint32_t>(prefix.elementMajor);
             data.m_elementMinor =
-                static_cast<std::uint32_t>(elementMinor);
-            data.m_eed1071 = eed1071;
-            data.m_actionCount = actionCount;
-            data.m_actionIndexes = std::move(actionIndexes);
-            data.m_dependencyCount = dependencyCount;
+                static_cast<std::uint32_t>(prefix.elementMinor);
+            data.m_eed1071 = prefix.eed1071;
+            data.m_actionCount = prefix.actionCount;
+            data.m_actionIndexes = std::move(prefix.actionIndexes);
+            data.m_dependencyCount = prefix.dependencyCount;
             data.m_dependencyHandles =
-                std::move(dependencyHandles);
+                std::move(prefix.dependencyHandles);
             data.m_displayLocation = DRW_Coord(
-                location[0], location[1], location[2]);
+                prefix.location[0], prefix.location[1], prefix.location[2]);
             data.m_connectionCodes.assign(
                 connectionCodes.begin(), connectionCodes.end());
             data.m_connectionNames.clear();
@@ -586,101 +500,18 @@ bool decodeLookupAction(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& ra
     const auto readCount = [&](int code, std::int32_t& value) {
         return groups.integer(code, value) && value >= 0;
     };
-    const auto takeHandle = [&](int code,
-                                std::uint32_t& value) {
-        std::string_view text;
-        std::uint64_t handle = 0u;
-        if (!groups.text(code, text)
-            || !parseRawDxfHandleLexeme(text, handle)
-            || handle == 0u
-            || handle > std::numeric_limits<std::uint32_t>::max()
-            || handle == DRW::NoHandle)
-            return false;
-        value = static_cast<std::uint32_t>(handle);
-        return true;
-    };
-
-    std::int32_t nodeId = 0;
-    std::int32_t evalMajor = 0;
-    std::int32_t evalMinor = 0;
-    std::int32_t elementMajor = 0;
-    std::int32_t elementMinor = 0;
-    std::int32_t eed1071 = 0;
-    std::int32_t actionCount = 0;
-    std::int32_t dependencyCount = 0;
     std::int32_t rowCount = 0;
     std::int32_t columnCount = 0;
-    std::array<double, 3> displayLocation{};
-    std::vector<std::int32_t> actionIndexes;
-    std::vector<std::uint32_t> dependencyHandles;
     std::vector<std::string_view> expressions;
     std::vector<std::vector<std::int32_t>> connectionCodes;
     std::vector<std::vector<std::string_view>> connectionNames;
     std::vector<bool> entryFlags282;
     std::vector<bool> entryFlags281;
-    std::string_view elementName;
-    bool completeBody = raw.groups.size() >= 22u
-        && raw.groups[0].code() == 5
-        && raw.groups[1].code() == 330
-        && raw.groups[0].type() == DRW_Variant::STRING
-        && raw.groups[1].type() == DRW_Variant::STRING
-        && groups.marker("AcDbEvalExpr")
-        && groups.integer(90, nodeId)
-        && groups.integer(98, evalMajor)
-        && groups.integer(99, evalMinor)
-        && groups.marker("AcDbBlockElement")
-        && groups.text(300, elementName)
-        && groups.integer(98, elementMajor)
-        && groups.integer(99, elementMinor)
-        && groups.integer(1071, eed1071)
-        && groups.marker("AcDbBlockAction")
-        && readCount(70, actionCount)
-        && actionCount
-            <= std::numeric_limits<std::int16_t>::max();
-    if (completeBody) {
-        completeBody = groups.hasRoom(
-            static_cast<std::size_t>(actionCount), 9u);
-    }
-    if (completeBody) {
-        try {
-            actionIndexes.reserve(
-                static_cast<std::size_t>(actionCount));
-        } catch (...) {
-            return false;
-        }
-        for (std::int32_t index = 0;
-             index < actionCount && completeBody; ++index) {
-            std::int32_t actionIndex = 0;
-            completeBody = groups.integer(91, actionIndex);
-            if (completeBody)
-                actionIndexes.push_back(actionIndex);
-        }
-    }
+    ActionPrefix prefix;
+    bool completeBody = false;
+    if (!readActionPrefix(groups, prefix, 4u, true, true, completeBody))
+        return false;
     completeBody = completeBody
-        && readCount(71, dependencyCount)
-        && dependencyCount
-            <= std::numeric_limits<std::int16_t>::max()
-        && groups.hasRoom(
-            static_cast<std::size_t>(dependencyCount), 8u);
-    if (completeBody) {
-        try {
-            dependencyHandles.reserve(
-                static_cast<std::size_t>(dependencyCount));
-        } catch (...) {
-            return false;
-        }
-        for (std::int32_t index = 0;
-             index < dependencyCount && completeBody; ++index) {
-            std::uint32_t handle = 0u;
-            completeBody = takeHandle(330, handle);
-            if (completeBody)
-                dependencyHandles.push_back(handle);
-        }
-    }
-    completeBody = completeBody
-        && groups.number(1010, displayLocation[0])
-        && groups.number(1020, displayLocation[1])
-        && groups.number(1030, displayLocation[2])
         && groups.marker("AcDbBlockLookupAction")
         && readCount(92, rowCount)
         && readCount(93, columnCount);
@@ -779,9 +610,9 @@ bool decodeLookupAction(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& ra
         && groups.integer(280, flag280)
         && (flag280 == 0 || flag280 == 1)
         && cursor == raw.groups.size()
-        && nodeId >= 0
-        && evalMajor == 33 && evalMinor == 29
-        && elementMajor == 33 && elementMinor == 29;
+        && prefix.nodeId >= 0
+        && prefix.evalMajor == 33 && prefix.evalMinor == 29
+        && prefix.elementMajor == 33 && prefix.elementMinor == 29;
     if (completeBody) {
         DxfReadRetainedLeaseCheckpoint fieldCheckpoint(
             lease);
@@ -790,7 +621,7 @@ bool decodeLookupAction(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& ra
                 lease,
                 reader->retainedByteBudget(), value.size());
         };
-        bool retained = retainName(elementName);
+        bool retained = retainName(prefix.elementName);
         for (const std::string_view expression : expressions)
             retained = retained && retainName(expression);
         for (const auto& names : connectionNames) {
@@ -800,29 +631,29 @@ bool decodeLookupAction(DRW_DynamicBlockObject& data, const DRW_RawDxfObject& ra
         if (!retained)
             return false;
         try {
-            data.m_nodeId = static_cast<std::uint32_t>(nodeId);
-            data.m_major = static_cast<std::uint32_t>(evalMajor);
-            data.m_minor = static_cast<std::uint32_t>(evalMinor);
+            data.m_nodeId = static_cast<std::uint32_t>(prefix.nodeId);
+            data.m_major = static_cast<std::uint32_t>(prefix.evalMajor);
+            data.m_minor = static_cast<std::uint32_t>(prefix.evalMinor);
             data.m_parentId =
                 std::numeric_limits<std::uint32_t>::max();
             data.m_valueCode = -9999;
             data.m_evalExprParsed = true;
             data.m_elementParsed = true;
             data.m_elementName.assign(
-                elementName.data(), elementName.size());
+                prefix.elementName.data(), prefix.elementName.size());
             data.m_elementMajor =
-                static_cast<std::uint32_t>(elementMajor);
+                static_cast<std::uint32_t>(prefix.elementMajor);
             data.m_elementMinor =
-                static_cast<std::uint32_t>(elementMinor);
-            data.m_eed1071 = eed1071;
-            data.m_actionCount = actionCount;
-            data.m_actionIndexes = std::move(actionIndexes);
-            data.m_dependencyCount = dependencyCount;
+                static_cast<std::uint32_t>(prefix.elementMinor);
+            data.m_eed1071 = prefix.eed1071;
+            data.m_actionCount = prefix.actionCount;
+            data.m_actionIndexes = std::move(prefix.actionIndexes);
+            data.m_dependencyCount = prefix.dependencyCount;
             data.m_dependencyHandles =
-                std::move(dependencyHandles);
+                std::move(prefix.dependencyHandles);
             data.m_displayLocation = DRW_Coord(
-                displayLocation[0], displayLocation[1],
-                displayLocation[2]);
+                prefix.location[0], prefix.location[1],
+                prefix.location[2]);
             data.m_lookupRowCount = rowCount;
             data.m_lookupColumnCount = columnCount;
             data.m_lookupExpressions.reserve(expressions.size());
