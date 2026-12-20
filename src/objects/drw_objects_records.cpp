@@ -1282,380 +1282,168 @@ bool DRW_Dimstyle::syncStructToVarsImpl(dxfReader* reader) {
     return admitted;
 }
 
-bool DRW_Dimstyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    reset();
-    const auto fail = drw_detail::makeDwgObjectParseFailure(
-        buf, [this]() { reset(); });
-    if (buf == nullptr)
-        return fail();
-    try {
+namespace {
 
-    DRW_Dimstyle parsed;
-    parsed.reset();
-    dwgBuffer sBuff = *buf;
-    dwgBuffer *sBuf = buf;
-    if (version > DRW::AC1018)
-        sBuf = &sBuff;
-    if (!parsed.DRW_TableEntry::parseDwg(version, buf, sBuf, bs))
-        return fail();
-    DRW_DBG("\n***************************** parsing dimension style **************************************\n");
-    std::uint32_t bodyEnd = 0;
-    std::uint32_t stringEnd = 0;
-    if (!resolveR2007StreamBounds(version, sBuff, parsed.objSize, bodyEnd, stringEnd))
-        return fail();
-    const auto readText = [version, buf, sBuf, bodyEnd, stringEnd](UTF8STRING& value) {
-        return readVariableTextWithinBounds(buf, sBuf, version, bodyEnd,
-                                            stringEnd, value);
-    };
-    if (!readText(parsed.name))
-        return fail();
+// ODA §20.4.68. R13/R14 and R2000+ share field runs but place them
+// differently and use different widths for several of the integers.
+struct DimstyleBodyReader {
+    DRW::Version version;
+    dwgBuffer* body;
+    dwgBuffer* strings;
+    std::uint32_t bodyEnd;
+    std::uint32_t stringEnd;
 
-    // Pre-R13 DIMSTYLE records retain the established name-only import path;
-    // R13/R14 have a distinct, fully typed body layout.
-    if (version < DRW::AC1012) {
-        *this = std::move(parsed);
+    bool text(UTF8STRING& value) const {
+        return readVariableTextWithinBounds(body, strings, version, bodyEnd, stringEnd, value);
+    }
+    bool number(double& value) const {
+        return readBitDoubleWithinBody(body, version, bodyEnd, value) && std::isfinite(value);
+    }
+    bool flag(int& value) const {
+        bool bit = false;
+        if (!readBitWithinBody(body, version, bodyEnd, bit))
+            return false;
+        value = bit ? 1 : 0;
+        return true;
+    }
+    bool byte(int& value) const {
+        std::uint8_t raw = 0;
+        if (!readRawCharWithinBody(body, version, bodyEnd, raw))
+            return false;
+        value = raw;
+        return true;
+    }
+    bool integer(int& value) const {
+        std::int32_t raw = 0;
+        if (!readBitShortWithinBody(body, version, bodyEnd, raw))
+            return false;
+        value = raw;
+        return true;
+    }
+    bool lineWeight(int& value) const {
+        std::int32_t raw = 0;
+        if (!readSBitShortWithinBody(body, version, bodyEnd, raw))
+            return false;
+        value = raw;
         return true;
     }
 
-    dwgBuffer bodyBuff = *buf;
-    dwgBuffer bodyStringBuff = *sBuf;
-    dwgBuffer *bodyBuf = version > DRW::AC1018 ? &bodyBuff : buf;
-    dwgBuffer *bodySBuf = version > DRW::AC1018 ? &bodyStringBuff : buf;
+    bool color(int& index, DRW_DwgCmcColorMetadata& cmc) const {
+        std::uint32_t value = 0;
+        if (!readCmColorWithinBounds(body, strings, version, bodyEnd, stringEnd,
+                                     value, &cmc.rgb24, &cmc.colorName, &cmc.bookName,
+                                     &cmc.hasRgb, &cmc.method, &cmc.flags, &cmc.rawIndex))
+            return false;
+        index = static_cast<int>(value);
+        cmc.present = version >= DRW::AC1018;
+        if (!cmc.present)
+            cmc.rawIndex = 0;
+        return true;
+    }
 
-    const auto readBodyText = [version, bodyBuf, bodySBuf,
-                               bodyEnd, stringEnd](UTF8STRING& value) {
-        return readVariableTextWithinBounds(bodyBuf, bodySBuf, version,
-                                            bodyEnd, stringEnd, value);
-    };
-    const auto readBodyDouble = [bodyBuf, version, bodyEnd](double& value) {
-        return readBitDoubleWithinBody(bodyBuf, version, bodyEnd, value)
-            && std::isfinite(value);
-    };
-    const auto readBodyShort = [bodyBuf, version, bodyEnd](int& value) {
-        std::int32_t parsedValue = 0;
-        if (!readBitShortWithinBody(bodyBuf, version, bodyEnd, parsedValue))
-            return false;
-        value = parsedValue;
-        return true;
-    };
-    const auto readBodySignedShort = [bodyBuf, version, bodyEnd](int& value) {
-        std::int32_t parsedValue = 0;
-        if (!readSBitShortWithinBody(bodyBuf, version, bodyEnd, parsedValue))
-            return false;
-        value = parsedValue;
-        return true;
-    };
-    const auto readBodyFlag = [bodyBuf, version, bodyEnd](int& value) {
-        bool parsedValue = false;
-        if (!readBitWithinBody(bodyBuf, version, bodyEnd, parsedValue))
-            return false;
-        value = parsedValue ? 1 : 0;
-        return true;
-    };
-    const auto readBodyColor = [bodyBuf, bodySBuf, version, bodyEnd,
-                                stringEnd](int& value, std::int32_t& rgb,
-                                           UTF8STRING& name,
-                                           UTF8STRING& bookName,
-                                           std::uint8_t& method,
-                                           std::uint8_t& flags,
-                                           std::uint16_t& rawIndex) {
-        std::uint32_t parsedValue = 0;
-        bool hasRgb = false;
-        if (!readCmColorWithinBounds(bodyBuf, bodySBuf, version, bodyEnd,
-                                     stringEnd, parsedValue, &rgb, &name,
-                                     &bookName, &hasRgb, &method, &flags,
-                                     &rawIndex))
-            return false;
-        if (!hasRgb)
-            rgb = -1;
-        value = static_cast<int>(parsedValue);
-        return true;
-    };
-    const auto readBodyDimColor = [bodyBuf, bodySBuf, version, bodyEnd,
-                                   stringEnd](
-        int& value, DRW_DwgCmcColorMetadata& metadata) {
-        std::uint32_t parsedValue = 0;
-        std::int32_t rgb24 = -1;
-        bool hasRgb = false;
-        std::uint8_t method = 0;
-        std::uint8_t flags = 0;
-        std::uint16_t rawIndex = 0;
-        UTF8STRING colorName;
-        UTF8STRING bookName;
-        if (!readCmColorWithinBounds(
-                bodyBuf, bodySBuf, version, bodyEnd, stringEnd, parsedValue,
-                &rgb24, &colorName, &bookName, &hasRgb, &method, &flags,
-                &rawIndex))
-            return false;
-        value = static_cast<int>(parsedValue);
-        metadata = {};
-        metadata.present = version >= DRW::AC1018;
-        metadata.method = method;
-        metadata.flags = flags;
-        metadata.rawIndex = version >= DRW::AC1018 ? rawIndex : 0u;
-        metadata.rgb24 = hasRgb ? rgb24 : -1;
-        metadata.hasRgb = hasRgb;
-        metadata.colorName = std::move(colorName);
-        metadata.bookName = std::move(bookName);
-        return true;
-    };
+    bool dimensionColors(DRW_Dimstyle& d) const {
+        // R13/R14 keep only the index. R2000 also retains the color method.
+        DRW_DwgCmcColorMetadata ignored;
+        auto read = [&](int& index, std::size_t slot) {
+            return color(index, version < DRW::AC1015 ? ignored : d.dimColorCmc[slot]);
+        };
+        return read(d.dimclrd, 0) && read(d.dimclre, 1) && read(d.dimclrt, 2);
+    }
 
-    if (version < DRW::AC1015) {
-        const auto readLegacyFlag = [bodyBuf, version, bodyEnd](int& value) {
-            bool parsedValue = false;
-            if (!readBitWithinBody(bodyBuf, version, bodyEnd, parsedValue))
-                return false;
-            value = parsedValue ? 1 : 0;
-            return true;
-        };
-        const auto readLegacyByte = [bodyBuf, version, bodyEnd](int& value) {
-            std::uint8_t parsedValue = 0;
-            if (!readRawCharWithinBody(bodyBuf, version, bodyEnd,
-                                       parsedValue))
-                return false;
-            value = parsedValue;
-            return true;
-        };
-        const auto readLegacyShort = [bodyBuf, version, bodyEnd](int& value) {
-            std::int32_t parsedValue = 0;
-            if (!readBitShortWithinBody(bodyBuf, version, bodyEnd,
-                                        parsedValue))
-                return false;
-            value = parsedValue;
-            return true;
-        };
-        const auto readLegacyDouble = [bodyBuf, version, bodyEnd](double& value) {
-            return readBitDoubleWithinBody(bodyBuf, version, bodyEnd, value)
-                && std::isfinite(value);
-        };
-        const auto readLegacyText = [version, bodyBuf, bodySBuf,
-                                     bodyEnd, stringEnd](UTF8STRING& value) {
-            return readVariableTextWithinBounds(bodyBuf, bodySBuf, version,
-                                                bodyEnd, stringEnd, value);
-        };
-        const auto readLegacyColor = [bodyBuf, bodySBuf, version, bodyEnd,
-                                      stringEnd](int& value) {
-            std::uint32_t parsedValue = 0;
-            if (!readCmColorWithinBounds(bodyBuf, bodySBuf, version, bodyEnd,
-                                         stringEnd, parsedValue))
-                return false;
-            value = static_cast<int>(parsedValue);
-            return true;
-        };
+    bool extensionAndFill(DRW_Dimstyle& d) const {
+        DRW_DwgCmcColorMetadata fill;
+        if (!number(d.dimfxl) || !number(d.dimjogang)
+            || !integer(d.dimtfill) || !color(d.dimtfillclr, fill))
+            return false;
+        d.dimjogang *= kDimstyleRadiansToDegrees;
+        d.dimtfillclrRgb = fill.rgb24;
+        d.dimtfillclrName = std::move(fill.colorName);
+        d.dimtfillclrBookName = std::move(fill.bookName);
+        d.dimtfillclrMethod = fill.method;
+        d.dimtfillclrFlags = fill.flags;
+        d.dimtfillclrRawIndex = fill.rawIndex;
+        return true;
+    }
 
-        if (!readTableEntryXrefFlagsWithinBody(bodyBuf, version, bodyEnd,
-                                               parsed.flags)
-            || !readLegacyFlag(parsed.dimtol)
-            || !readLegacyFlag(parsed.dimlim)
-            || !readLegacyFlag(parsed.dimtih)
-            || !readLegacyFlag(parsed.dimtoh)
-            || !readLegacyFlag(parsed.dimse1)
-            || !readLegacyFlag(parsed.dimse2)
-            || !readLegacyFlag(parsed.dimalt)
-            || !readLegacyFlag(parsed.dimtofl)
-            || !readLegacyFlag(parsed.dimsah)
-            || !readLegacyFlag(parsed.dimtix)
-            || !readLegacyFlag(parsed.dimsoxd)
-            || !readLegacyByte(parsed.dimaltd)
-            || !readLegacyByte(parsed.dimzin)
-            || !readLegacyFlag(parsed.dimsd1)
-            || !readLegacyFlag(parsed.dimsd2)
-            || !readLegacyByte(parsed.dimtolj)
-            || !readLegacyByte(parsed.dimjust)
-            || !readLegacyByte(parsed.dimfit)
-            || !readLegacyFlag(parsed.dimupt)
-            || !readLegacyByte(parsed.dimtzin)
-            || !readLegacyByte(parsed.dimaltz)
-            || !readLegacyByte(parsed.dimaltttz)
-            || !readLegacyByte(parsed.dimtad)
-            || !readLegacyShort(parsed.dimunit)
-            || !readLegacyShort(parsed.dimaunit)
-            || !readLegacyShort(parsed.dimdec)
-            || !readLegacyShort(parsed.dimtdec)
-            || !readLegacyShort(parsed.dimaltu)
-            || !readLegacyShort(parsed.dimalttd)
-            || !readLegacyDouble(parsed.dimscale)
-            || !readLegacyDouble(parsed.dimasz)
-            || !readLegacyDouble(parsed.dimexo)
-            || !readLegacyDouble(parsed.dimdli)
-            || !readLegacyDouble(parsed.dimexe)
-            || !readLegacyDouble(parsed.dimrnd)
-            || !readLegacyDouble(parsed.dimdle)
-            || !readLegacyDouble(parsed.dimtp)
-            || !readLegacyDouble(parsed.dimtm)
-            || !readLegacyDouble(parsed.dimtxt)
-            || !readLegacyDouble(parsed.dimcen)
-            || !readLegacyDouble(parsed.dimtsz)
-            || !readLegacyDouble(parsed.dimaltf)
-            || !readLegacyDouble(parsed.dimlfac)
-            || !readLegacyDouble(parsed.dimtvp)
-            || !readLegacyDouble(parsed.dimtfac)
-            || !readLegacyDouble(parsed.dimgap)
-            || !readLegacyText(parsed.dimpost)
-            || !readLegacyText(parsed.dimapost)
-            || !readLegacyText(parsed.dimblk)
-            || !readLegacyText(parsed.dimblk1)
-            || !readLegacyText(parsed.dimblk2)
-            || !readLegacyColor(parsed.dimclrd)
-            || !readLegacyColor(parsed.dimclre)
-            || !readLegacyColor(parsed.dimclrt))
-            return fail();
+    bool dimensionSizes(DRW_Dimstyle& d) const {
+        return number(d.dimscale) && number(d.dimasz) && number(d.dimexo)
+            && number(d.dimdli) && number(d.dimexe) && number(d.dimrnd)
+            && number(d.dimdle) && number(d.dimtp) && number(d.dimtm);
+    }
+    bool textAndScale(DRW_Dimstyle& d) const {
+        return number(d.dimtxt) && number(d.dimcen) && number(d.dimtsz)
+            && number(d.dimaltf) && number(d.dimlfac) && number(d.dimtvp)
+            && number(d.dimtfac) && number(d.dimgap);
+    }
+    bool toleranceFlags(DRW_Dimstyle& d) const {
+        return flag(d.dimtol) && flag(d.dimlim) && flag(d.dimtih)
+            && flag(d.dimtoh) && flag(d.dimse1) && flag(d.dimse2);
+    }
+    bool placementFlags(DRW_Dimstyle& d) const {
+        return flag(d.dimtofl) && flag(d.dimsah) && flag(d.dimtix) && flag(d.dimsoxd);
+    }
 
+    bool readR13R14(DRW_Dimstyle& d) const {
+        return toleranceFlags(d) && flag(d.dimalt) && placementFlags(d)
+            && byte(d.dimaltd) && byte(d.dimzin) && flag(d.dimsd1) && flag(d.dimsd2)
+            && byte(d.dimtolj) && byte(d.dimjust) && byte(d.dimfit) && flag(d.dimupt)
+            && byte(d.dimtzin) && byte(d.dimaltz) && byte(d.dimaltttz) && byte(d.dimtad)
+            && integer(d.dimunit) && integer(d.dimaunit) && integer(d.dimdec)
+            && integer(d.dimtdec) && integer(d.dimaltu) && integer(d.dimalttd)
+            && dimensionSizes(d) && textAndScale(d) && text(d.dimpost) && text(d.dimapost)
+            && text(d.dimblk) && text(d.dimblk1) && text(d.dimblk2) && dimensionColors(d);
+    }
+
+    bool readR2000Plus(DRW_Dimstyle& d) const {
+        if (!text(d.dimpost) || !text(d.dimapost) || !dimensionSizes(d))
+            return false;
+        if (version >= DRW::AC1021 && !extensionAndFill(d))
+            return false;
+        if (!toleranceFlags(d) || !integer(d.dimtad) || !integer(d.dimzin)
+            || !integer(d.dimazin) || (version >= DRW::AC1021 && !integer(d.dimarcsym)))
+            return false;
+        if (!textAndScale(d) || !number(d.dimaltrnd) || !flag(d.dimalt)
+            || !integer(d.dimaltd) || !placementFlags(d) || !dimensionColors(d))
+            return false;
+        if (!integer(d.dimadec) || !integer(d.dimdec) || !integer(d.dimtdec)
+            || !integer(d.dimaltu) || !integer(d.dimalttd) || !integer(d.dimaunit)
+            || !integer(d.dimfrac) || !integer(d.dimlunit) || !integer(d.dimdsep)
+            || !integer(d.dimtmove) || !integer(d.dimjust) || !flag(d.dimsd1)
+            || !flag(d.dimsd2) || !integer(d.dimtolj) || !integer(d.dimtzin)
+            || !integer(d.dimaltz) || !integer(d.dimaltttz)
+            || !flag(d.dimupt) || !integer(d.dimatfit))
+            return false;
+        d.dimfit = d.dimatfit;
+        if (version >= DRW::AC1021 && !flag(d.dimfxlon))
+            return false;
+        if (version >= DRW::AC1024
+            && (!flag(d.dimtxtdirection) || !number(d.dimaltmzf) || !text(d.dimaltmzs)
+                || !number(d.dimmzf) || !text(d.dimmzs)))
+            return false;
+        return lineWeight(d.dimlwd) && lineWeight(d.dimlwe);
+    }
+
+    bool read(DRW_Dimstyle& d, std::uint32_t objectSize) const {
+        const bool legacy = version < DRW::AC1015;
         bool ignoredFinalFlag = false;
-        if (!readBitWithinBody(bodyBuf, version, bodyEnd,
-                               ignoredFinalFlag)
-            || !bodyBuf->isGood() || !bodySBuf->isGood()
-            || !objectBodyFitsSize(currentObjectDwgBit(bodyBuf), bodyEnd)
-            || !objectBodyFitsSize(currentObjectDwgBit(bodySBuf), stringEnd))
-            return fail();
-    } else {
-    if (!readTableEntryXrefFlagsWithinBody(bodyBuf, version, bodyEnd,
-                                           parsed.flags)
-        || !readBodyText(parsed.dimpost)
-        || !readBodyText(parsed.dimapost)
-        || !readBodyDouble(parsed.dimscale)
-        || !readBodyDouble(parsed.dimasz)
-        || !readBodyDouble(parsed.dimexo)
-        || !readBodyDouble(parsed.dimdli)
-        || !readBodyDouble(parsed.dimexe)
-        || !readBodyDouble(parsed.dimrnd)
-        || !readBodyDouble(parsed.dimdle)
-        || !readBodyDouble(parsed.dimtp)
-        || !readBodyDouble(parsed.dimtm))
-        return fail();
-    if (version > DRW::AC1018) {
-        if (!readBodyDouble(parsed.dimfxl)
-            || !readBodyDouble(parsed.dimjogang)
-            || !readBodyShort(parsed.dimtfill)
-            || !readBodyColor(parsed.dimtfillclr,
-                              parsed.dimtfillclrRgb,
-                              parsed.dimtfillclrName,
-                              parsed.dimtfillclrBookName,
-                              parsed.dimtfillclrMethod,
-                              parsed.dimtfillclrFlags,
-                              parsed.dimtfillclrRawIndex))
-            return fail();
-        parsed.dimjogang *= kDimstyleRadiansToDegrees;
+        return readTableEntryXrefFlagsWithinBody(body, version, bodyEnd, d.flags)
+            && (legacy ? readR13R14(d) : readR2000Plus(d))
+            && readBitWithinBody(body, version, bodyEnd, ignoredFinalFlag)
+            && body->isGood() && strings->isGood()
+            && objectBodyFitsSize(currentObjectDwgBit(body), legacy ? bodyEnd : objectSize)
+            && objectBodyFitsSize(currentObjectDwgBit(strings), legacy ? stringEnd : objectSize);
     }
+};
 
-    if (!readBodyFlag(parsed.dimtol)
-        || !readBodyFlag(parsed.dimlim)
-        || !readBodyFlag(parsed.dimtih)
-        || !readBodyFlag(parsed.dimtoh)
-        || !readBodyFlag(parsed.dimse1)
-        || !readBodyFlag(parsed.dimse2)
-        || !readBodyShort(parsed.dimtad)
-        || !readBodyShort(parsed.dimzin)
-        || !readBodyShort(parsed.dimazin))
-        return fail();
-    if (version > DRW::AC1018 && !readBodyShort(parsed.dimarcsym))
-        return fail();
-
-    if (!readBodyDouble(parsed.dimtxt)
-        || !readBodyDouble(parsed.dimcen)
-        || !readBodyDouble(parsed.dimtsz)
-        || !readBodyDouble(parsed.dimaltf)
-        || !readBodyDouble(parsed.dimlfac)
-        || !readBodyDouble(parsed.dimtvp)
-        || !readBodyDouble(parsed.dimtfac)
-        || !readBodyDouble(parsed.dimgap)
-        || !readBodyDouble(parsed.dimaltrnd))
-        return fail();
-
-    if (!readBodyFlag(parsed.dimalt)
-        || !readBodyShort(parsed.dimaltd)
-        || !readBodyFlag(parsed.dimtofl)
-        || !readBodyFlag(parsed.dimsah)
-        || !readBodyFlag(parsed.dimtix)
-        || !readBodyFlag(parsed.dimsoxd)
-        || !readBodyDimColor(parsed.dimclrd, parsed.dimColorCmc[0])
-        || !readBodyDimColor(parsed.dimclre, parsed.dimColorCmc[1])
-        || !readBodyDimColor(parsed.dimclrt, parsed.dimColorCmc[2])
-        || !readBodyShort(parsed.dimadec)
-        || !readBodyShort(parsed.dimdec)
-        || !readBodyShort(parsed.dimtdec)
-        || !readBodyShort(parsed.dimaltu)
-        || !readBodyShort(parsed.dimalttd)
-        || !readBodyShort(parsed.dimaunit)
-        || !readBodyShort(parsed.dimfrac)
-        || !readBodyShort(parsed.dimlunit)
-        || !readBodyShort(parsed.dimdsep)
-        || !readBodyShort(parsed.dimtmove)
-        || !readBodyShort(parsed.dimjust)
-        || !readBodyFlag(parsed.dimsd1)
-        || !readBodyFlag(parsed.dimsd2)
-        || !readBodyShort(parsed.dimtolj)
-        || !readBodyShort(parsed.dimtzin)
-        || !readBodyShort(parsed.dimaltz)
-        || !readBodyShort(parsed.dimaltttz)
-        || !readBodyFlag(parsed.dimupt)
-        || !readBodyShort(parsed.dimatfit))
-        return fail();
-    parsed.dimfit = parsed.dimatfit;
-
-    if (version > DRW::AC1018) {
-        if (!readBodyFlag(parsed.dimfxlon))
-            return fail();
-        if (version >= DRW::AC1024) {
-            if (!readBodyFlag(parsed.dimtxtdirection)
-                || !readBodyDouble(parsed.dimaltmzf)
-                || !readBodyText(parsed.dimaltmzs)
-                || !readBodyDouble(parsed.dimmzf)
-                || !readBodyText(parsed.dimmzs))
-                return fail();
-        }
-    }
-    if (!readBodySignedShort(parsed.dimlwd))
-        return fail();
-    if (!readBodySignedShort(parsed.dimlwe))
-        return fail();
-    bool ignoredFinalFlag = false;
-    if (!readBitWithinBody(bodyBuf, version, bodyEnd, ignoredFinalFlag))
-        return fail(); // final table-entry flag bit
-
-    const std::uint64_t bodyBitOffset =
-        bodyBuf->getPosition() * 8u + bodyBuf->getBitPos();
-    if (!bodyBuf->isGood() || !bodySBuf->isGood()
-        || !objectBodyFitsSize(bodyBitOffset, parsed.objSize)
-        || !objectBodyFitsSize(currentObjectDwgBit(bodySBuf), parsed.objSize))
-        return fail();
-    }
-
-    dwgBuffer handleBuff = *buf;
-    dwgBuffer *handleBuf = version > DRW::AC1018 ? &handleBuff : buf;
-    std::uint64_t handleEndBit = 0;
-    if (!objectHandleStreamEndBit(*handleBuf, version, parsed.objSize, bs,
-                                  handleEndBit))
-        return fail();
-    seekObjectHandleStream(version, handleBuf, parsed.objSize);
-    std::uint32_t parsedParentHandle = 0;
-    std::vector<std::uint32_t> parsedReactors;
-    std::uint32_t parsedXDictHandle = 0;
-    if (!handleBuf->isGood()
-        || !readObjectCommonHandles(handleBuf, version, parsed.handle,
-                                    parsed.numReactors, parsed.xDictFlag,
-                                    &parsedParentHandle, &parsedReactors,
-                                    &parsedXDictHandle, handleEndBit,
-                                    false, false, true))
-        return fail();
-
-    std::vector<DRW_DwgSubrecordRange> parsedHandleFieldSpans;
-    const auto readBodyHandle = [version, baseHandle = parsed.handle,
-                                 handleBuf, handleEndBit,
-                                 &parsedHandleFieldSpans](
-        const char *name, dwgHandle& value) {
-        std::uint64_t startBit = 0u;
-        if (!objectCurrentBit(*handleBuf, startBit))
+bool readDimstylePointers(DRW_Dimstyle& d, DRW::Version version, dwgBuffer& handles,
+                          std::uint64_t end, std::vector<DRW_DwgSubrecordRange>& spans) {
+    const auto read = [&](const char* name, dwgHandle& field) {
+        std::uint64_t startBit = 0, endBit = 0;
+        if (!objectCurrentBit(handles, startBit)
+            || !readBoundedObjectHandle(handles, d.handle, false, field, end)
+            || !objectCurrentBit(handles, endBit) || endBit < startBit)
             return false;
-        dwgHandle field;
-        if (!readBoundedObjectHandle(*handleBuf, baseHandle, false, field,
-                                     handleEndBit))
-            return false;
-        std::uint64_t endBit = 0u;
-        if (!objectCurrentBit(*handleBuf, endBit) || endBit < startBit)
-            return false;
-        const bool canonicalNull = field.ref == 0u
-            && field.rawCode == DRW::DwgNullReference;
+        const bool canonicalNull = field.ref == 0u && field.rawCode == DRW::DwgNullReference;
         if (field.rawCode != DRW::DwgHardPointer && !canonicalNull) {
             DRW_DBG("DIMSTYLE body hard-pointer role mismatch for ");
             DRW_DBG(name); DRW_DBG(": raw code ");
@@ -1670,59 +1458,73 @@ bool DRW_Dimstyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t 
         span.m_version = version;
         span.m_rawHandleCode = field.rawCode;
         span.m_parseComplete = true;
-        parsedHandleFieldSpans.push_back(std::move(span));
-        value = field;
+        spans.push_back(std::move(span));
         return true;
     };
-    dwgHandle parsedXrefBlock;
-    dwgHandle parsedDimTextStyle;
-    dwgHandle parsedDimLeaderBlock;
-    dwgHandle parsedDimBlock;
-    dwgHandle parsedDimBlock1;
-    dwgHandle parsedDimBlock2;
-    dwgHandle parsedDimLType;
-    dwgHandle parsedDimLTex1;
-    dwgHandle parsedDimLTex2;
-    if (!readBodyHandle("xrefBlock", parsedXrefBlock)
-        || !readBodyHandle("dimtxsty", parsedDimTextStyle))
-        return fail();
-    if (version >= DRW::AC1015) {
-        if (!readBodyHandle("leaderBlock", parsedDimLeaderBlock)
-            || !readBodyHandle("dimblk", parsedDimBlock)
-            || !readBodyHandle("dimblk1", parsedDimBlock1)
-            || !readBodyHandle("dimblk2", parsedDimBlock2))
-            return fail();
-    }
-    if (version >= DRW::AC1021) {
-        if (!readBodyHandle("dimltype", parsedDimLType)
-            || !readBodyHandle("dimltex1", parsedDimLTex1)
-            || !readBodyHandle("dimltex2", parsedDimLTex2))
-            return fail();
-    }
-    if (!buf->isGood() || !handleBuf->isGood())
-        return fail();
+    if (!read("xrefBlock", d.xrefBlockHandle) || !read("dimtxsty", d.dimtxstyH))
+        return false;
+    if (version >= DRW::AC1015
+        && (!read("leaderBlock", d.dimldrblkH) || !read("dimblk", d.dimblkH)
+            || !read("dimblk1", d.dimblk1H) || !read("dimblk2", d.dimblk2H)))
+        return false;
+    return version < DRW::AC1021
+        || (read("dimltype", d.dimltypeH) && read("dimltex1", d.dimltex1H)
+            && read("dimltex2", d.dimltex2H));
+}
 
-    parsed.parentHandle = parsedParentHandle;
-    parsed.reactorHandles = std::move(parsedReactors);
-    parsed.xDictHandle = parsedXDictHandle;
-    parsed.xrefBlockHandle = parsedXrefBlock;
-    parsed.dimtxstyH = parsedDimTextStyle;
-    parsed.dimldrblkH = parsedDimLeaderBlock;
-    parsed.dimblkH = parsedDimBlock;
-    parsed.dimblk1H = parsedDimBlock1;
-    parsed.dimblk2H = parsedDimBlock2;
-    parsed.dimltypeH = parsedDimLType;
-    parsed.dimltex1H = parsedDimLTex1;
-    parsed.dimltex2H = parsedDimLTex2;
-    parsed.m_dwgHandleFieldSpans = std::move(parsedHandleFieldSpans);
-    parsed.syncStructToVars();
-    *this = std::move(parsed);
-    return true;
+} // namespace
+
+bool DRW_Dimstyle::parseDwg(DRW::Version version, dwgBuffer* buf, std::uint32_t bs) {
+    reset();
+    const auto fail = drw_detail::makeDwgObjectParseFailure(buf, [this]() { reset(); });
+    if (!buf)
+        return fail();
+    try {
+        DRW_Dimstyle parsed;
+        parsed.reset();
+        const bool separate = version > DRW::AC1018;
+        dwgBuffer stringCopy = *buf;
+        dwgBuffer* strings = separate ? &stringCopy : buf;
+        if (!parsed.DRW_TableEntry::parseDwg(version, buf, strings, bs))
+            return fail();
+        DRW_DBG("\n***************************** parsing dimension style **************************************\n");
+        std::uint32_t bodyEnd = 0, stringEnd = 0;
+        if (!resolveR2007StreamBounds(version, stringCopy, parsed.objSize, bodyEnd, stringEnd)
+            || !readVariableTextWithinBounds(buf, strings, version, bodyEnd, stringEnd, parsed.name))
+            return fail();
+        // Pre-R13 import retains only the name and common header.
+        if (version < DRW::AC1012) {
+            *this = std::move(parsed);
+            return true;
+        }
+
+        dwgBuffer bodyCopy = *buf, bodyStrings = *strings;
+        DimstyleBodyReader reader{version, separate ? &bodyCopy : buf,
+                                  separate ? &bodyStrings : buf, bodyEnd, stringEnd};
+        if (!reader.read(parsed, parsed.objSize))
+            return fail();
+
+        dwgBuffer handleCopy = *buf;
+        dwgBuffer* handles = separate ? &handleCopy : buf;
+        std::uint64_t end = 0;
+        if (!objectHandleStreamEndBit(*handles, version, parsed.objSize, bs, end))
+            return fail();
+        seekObjectHandleStream(version, handles, parsed.objSize);
+        if (!handles->isGood()
+            || !readObjectCommonHandles(handles, version, parsed.handle,
+                                        parsed.numReactors, parsed.xDictFlag,
+                                        &parsed.parentHandle, &parsed.reactorHandles,
+                                        &parsed.xDictHandle, end, false, false, true)
+            || !readDimstylePointers(parsed, version, *handles, end, parsed.m_dwgHandleFieldSpans)
+            || !buf->isGood() || !handles->isGood())
+            return fail();
+        parsed.syncStructToVars();
+        *this = std::move(parsed);
+        return true;
     } catch (...) {
         return fail();
     }
 }
-
 
 //! Class to handle line type entries
 /*!
