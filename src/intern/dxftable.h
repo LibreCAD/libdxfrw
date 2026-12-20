@@ -26,6 +26,8 @@ struct SourceState {
 };
 static_assert(std::is_trivially_copyable<SourceState>::value,"TABLE state observation must not allocate");
 class Decoder {
+    friend class ::DRW_Table;
+    template<class Retained> struct Fields;
     DRW_Table& value;
 public:
     explicit Decoder(DRW_Table& v):value(v){}
