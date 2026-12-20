@@ -2151,22 +2151,26 @@ bool DRW_Viewport::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_
             dwgBufferW *handleOutput = handles != nullptr ? handles : body;
             if (version < DRW::AC1015)
                 putNullableDwgReference(handleOutput, 5, vpHeaderHandle);
+            // ODA §20.4.38. Detached handles retain each slot's role even
+            // when absent. Keep the standalone inline spelling unchanged.
+            const auto putLink = handleOutput == body
+                ? putNullableDwgReference : putDwgReference;
             if (version > DRW::AC1014) {
                 const std::uint8_t frozenCode =
                     version == DRW::AC1015 ? 5 : 4;
                 for (const std::uint32_t ref : frozenLayerHandles)
                     putNullableDwgReference(handleOutput, frozenCode, ref);
-                putNullableDwgReference(handleOutput, 4, clipBoundaryHandle);
+                putLink(handleOutput, 4, clipBoundaryHandle);
                 if (version == DRW::AC1015)
-                    putNullableDwgReference(handleOutput, 5, vpHeaderHandle);
-                putNullableDwgReference(handleOutput, 5, namedUcsHandle);
-                putNullableDwgReference(handleOutput, 5, baseUcsHandle);
+                    putLink(handleOutput, 5, vpHeaderHandle);
+                putLink(handleOutput, 5, namedUcsHandle);
+                putLink(handleOutput, 5, baseUcsHandle);
             }
             if (version > DRW::AC1018) {
-                putNullableDwgReference(handleOutput, 4, backgroundHandle);
-                putNullableDwgReference(handleOutput, 5, visualStyleHandle);
-                putNullableDwgReference(handleOutput, 4, shadePlotHandle);
-                putNullableDwgReference(handleOutput, 3, m_sunHandle);
+                putLink(handleOutput, 4, backgroundHandle);
+                putLink(handleOutput, 5, visualStyleHandle);
+                putLink(handleOutput, 4, shadePlotHandle);
+                putLink(handleOutput, 3, m_sunHandle);
             }
 
             return body->isGood() && stringOutput->isGood()
