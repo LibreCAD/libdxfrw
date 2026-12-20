@@ -1348,8 +1348,12 @@ public:
 
 void testLayerIndexReferenceDispatch(TestContext& t) {
     struct Item { std::uint8_t role, width; std::uint64_t value; bool representable; };
-    const std::array<Item, 12> items{{
-        {5u, 2u, 0x123u, true}, {3u, 2u, 0x123u, false},
+    // ODA §20.4.83.1 and resaved LAYER_INDEX records use hard ownership.
+    // Retain the exact raw frame for both supported hard reference roles.
+    const std::array<Item, 15> items{{
+        {5u, 2u, 0x123u, true}, {3u, 2u, 0x123u, true},
+        {2u, 2u, 0x123u, false}, {3u, 0u, 0u, false},
+        {3u, 5u, UINT64_C(0x100000123), false},
         {0u, 0u, 0u, true}, {4u, 0u, 0u, false},
         {6u, 0u, 0u, false}, {8u, 0u, 0u, false},
         {5u, 4u, UINT64_C(0xffffffff), true},

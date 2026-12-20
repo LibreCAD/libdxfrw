@@ -2050,7 +2050,10 @@ bool DRW_LayerIndex::parseDwgWithDisposition(DRW::Version version, dwgBuffer *bu
             return fail();
         const bool canonicalNull = value.rawCode == DRW::DwgNullReference
             && value.size == 0u && value.ref64 == 0u;
-        if ((value.rawCode != DRW::DwgHardPointer && !canonicalNull)
+        // ODA §20.4.83.1 and native resaves use hard owners for IDBUFFER
+        // members. Keep the raw frame alongside the typed handle projection.
+        const bool owned = value.rawCode == DRW::DwgHardOwnership && value.ref64 != 0;
+        if ((!owned && value.rawCode != DRW::DwgHardPointer && !canonicalNull)
             || value.ref64 > std::numeric_limits<std::uint32_t>::max())
             qualified = false;
         else

@@ -774,34 +774,24 @@ bool DRW_DictionaryWithDefault::isDwgPayloadValid(
            isDwgPayloadValidImpl(version, true);
 }
 
-// IDBUFFER (AcDbIdBuffer) encoder — ODA §20.4.79.  Body: class_version RC +
-// numIds BL.  Handle stream: common prefix + N object handles.
-bool DRW_IDBuffer::encodeDwg(DRW::Version version, dwgBufferW *buf,
-                              dwgBufferW *strBuf,
-                              dwgBufferW *handleBuf) const {
-    if (buf == nullptr || classVersion < 0 || classVersion > 0xff
-        || objIds.size() > kMaxObjectIds
-        || !dwgSafety::validReactorCount(numReactors)
-        || reactorHandles.size() > dwgSafety::MaxReactorCount
-        || xDictFlag > 1)
+namespace {
+// Both index objects place all member handles after the common prefix.
+template<class WriteBody, class WriteMembers>
+bool writeIndex(const DRW_TableEntry& index, DRW::Version version, dwgBufferW* body,
+                dwgBufferW* strings, dwgBufferW* handles, bool typedNullXdict,
+                WriteBody writeBody, WriteMembers writeMembers) {
+    if (!body || !dwgSafety::validReactorCount(index.reactorCount())
+        || index.reactorHandles.size() > dwgSafety::MaxReactorCount
+        || index.extensionDictionaryFlag() > 1)
         return false;
-    DRW_UNUSED(strBuf);
     try {
-        drw_detail::DwgOutputStreams streams(version, buf, nullptr, handleBuf);
-        buf = streams.body();
-        handleBuf = streams.handles();
-        dwgBufferW *hb = (handleBuf != nullptr && version > DRW::AC1014)
-            ? handleBuf : buf;
-
-        buf->putRawChar8(static_cast<std::uint8_t>(classVersion));
-        buf->putBitLong(static_cast<std::int32_t>(objIds.size()));
-
-        putCommonObjectHandlePrefix(
-            hb, static_cast<std::uint32_t>(parentHandle), numReactors,
-            xDictFlag, &reactorHandles, xDictHandle);
-        for (std::uint32_t ref : objIds)
-            hb->putHandle(makeRefW(ref, DRW::DwgSoftPointer));
-        if (!buf->isGood() || !hb->isGood())
+        drw_detail::DwgOutputStreams streams(version, body, strings, handles);
+        writeBody(*streams.body(), *streams.strings());
+        putCommonObjectHandlePrefix(streams.handles(), index.parentHandle, index.reactorCount(),
+            index.extensionDictionaryFlag(), &index.reactorHandles, index.xDictHandle,
+            DRW::DwgSoftPointer, false, typedNullXdict);
+        writeMembers(*streams.handles());
+        if (!streams.body()->isGood() || !streams.strings()->isGood() || !streams.handles()->isGood())
             return false;
         streams.commit();
         return true;
@@ -809,49 +799,52 @@ bool DRW_IDBuffer::encodeDwg(DRW::Version version, dwgBufferW *buf,
         return false;
     }
 }
+} // namespace
 
-// LAYER_INDEX (AcDbLayerIndex) encoder — ODA §20.4.83.  Body: timestamp1 BL +
-// timestamp2 BL + numEntries BL + N (indexLong BL + name TV).  Handle
-// stream: common prefix + N entry handles (one per entry, soft pointers to
-// the matching IDBUFFER).
-bool DRW_LayerIndex::encodeDwg(DRW::Version version, dwgBufferW *buf,
-                                dwgBufferW *strBuf,
-                                dwgBufferW *handleBuf) const {
-    if (buf == nullptr || entries.size() > kMaxEntries
-        || !dwgSafety::validReactorCount(numReactors)
-        || reactorHandles.size() > dwgSafety::MaxReactorCount
-        || xDictFlag > 1)
+// ODA §20.4.79 uses an RC class version and soft-pointer members.
+bool DRW_IDBuffer::encodeDwg(DRW::Version version, dwgBufferW* body,
+                             dwgBufferW*, dwgBufferW* handles) const {
+    return drw_detail::encodeIdBuffer(*this, version, body, handles, false);
+}
+
+bool drw_detail::encodeIdBuffer(const DRW_IDBuffer& ids, DRW::Version version,
+                                dwgBufferW* body, dwgBufferW* handles, bool typedNullXdict) {
+    if (ids.classVersion < 0 || ids.classVersion > 0xff || ids.objIds.size() > ids.kMaxObjectIds)
         return false;
-    try {
-        drw_detail::DwgOutputStreams streams(version, buf, strBuf, handleBuf);
-        buf = streams.body();
-        strBuf = streams.strings();
-        handleBuf = streams.handles();
-        dwgBufferW *sb = (strBuf != nullptr && version > DRW::AC1018)
-            ? strBuf : buf;
-        dwgBufferW *hb = (handleBuf != nullptr && version > DRW::AC1014)
-            ? handleBuf : buf;
+    return writeIndex(ids, version, body, nullptr, handles, typedNullXdict,
+        [&](dwgBufferW& out, dwgBufferW&) {
+            out.putRawChar8(static_cast<std::uint8_t>(ids.classVersion));
+            out.putBitLong(static_cast<std::int32_t>(ids.objIds.size()));
+        }, [&](dwgBufferW& out) {
+            for (auto ref : ids.objIds)
+                out.putHandle(makeRefW(ref, DRW::DwgSoftPointer));
+        });
+}
 
-        buf->putBitLong(static_cast<std::int32_t>(timestamp1));
-        buf->putBitLong(static_cast<std::int32_t>(timestamp2));
-        buf->putBitLong(static_cast<std::int32_t>(entries.size()));
-        for (const auto& e : entries) {
-            buf->putBitLong(e.indexLong);
-            sb->putVariableText(version, e.name);
-        }
+// ODA §20.4.83 stores each layer name beside its index value or in detached strings.
+bool DRW_LayerIndex::encodeDwg(DRW::Version version, dwgBufferW* body,
+                               dwgBufferW* strings, dwgBufferW* handles) const {
+    return drw_detail::encodeLayerIndex(*this, version, body, strings, handles, false);
+}
 
-        putCommonObjectHandlePrefix(
-            hb, static_cast<std::uint32_t>(parentHandle), numReactors,
-            xDictFlag, &reactorHandles, xDictHandle);
-        for (const auto& e : entries)
-            hb->putHandle(makeRefW(e.entryHandle, DRW::DwgHardPointer));
-        if (!buf->isGood() || !sb->isGood() || !hb->isGood())
-            return false;
-        streams.commit();
-        return true;
-    } catch (...) {
+bool drw_detail::encodeLayerIndex(const DRW_LayerIndex& index, DRW::Version version,
+                                  dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
+                                  bool typedNullXdict) {
+    if (index.entries.size() > index.kMaxEntries)
         return false;
-    }
+    return writeIndex(index, version, body, strings, handles, typedNullXdict,
+        [&](dwgBufferW& out, dwgBufferW& text) {
+            out.putBitLong(static_cast<std::int32_t>(index.timestamp1));
+            out.putBitLong(static_cast<std::int32_t>(index.timestamp2));
+            out.putBitLong(static_cast<std::int32_t>(index.entries.size()));
+            for (const auto& entry : index.entries) {
+                out.putBitLong(entry.indexLong);
+                text.putVariableText(version, entry.name);
+            }
+        }, [&](dwgBufferW& out) {
+            for (const auto& entry : index.entries)
+                out.putHandle(makeRefW(entry.entryHandle, DRW::DwgHardPointer));
+        });
 }
 
 // SPATIAL_INDEX (AcDbSpatialIndex) encoder — ODA §20.4.95.  Replay the

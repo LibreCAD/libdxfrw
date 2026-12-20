@@ -208,9 +208,7 @@ bool dwgWriter15::writeScale(const DRW_Scale& scale) {
                             &dwgWriter15::emitScaleObject);
 }
 
-// IDBUFFER (AcDbIdBuffer, custom class 509) — class registration required.
-// Standard preamble + DRW_IDBuffer::encodeDwg sandwich.  Encoder owns its
-// common-handle prefix + object-id handles in hb.  PR 8d.2a.
+// The IDBUFFER has no strings. Keep its member references after the common handles.
 bool dwgWriter15::emitIDBufferObject(
     std::uint32_t handle, const DRW_IDBuffer& idBuffer,
     const std::vector<DRW_Entity::PendingHandleRef>& appIdRefs,
@@ -228,7 +226,7 @@ bool dwgWriter15::emitIDBufferObject(
         return false;
     }
     DRW_UNUSED(sb);
-    if (!idBuffer.encodeDwg(m_version, &body, nullptr, hb))
+    if (!drw_detail::encodeIdBuffer(idBuffer, m_version, &body, hb, true))
         return false;
     if (m_writingExactIdBuffer)
         body.putBit(0u); // ODA §20.1: absent strings immediately precede the handle stream.
@@ -295,10 +293,7 @@ bool dwgWriter15::writeTableGeometry(const DRW_TableGeometry& geometry) {
                             &dwgWriter15::emitTableGeometryObject);
 }
 
-// LAYER_INDEX (AcDbLayerIndex, custom class 510) — class registration
-// required.  Standard preamble + DRW_LayerIndex::encodeDwg sandwich.  Encoder
-// writes entry names through sb (TV); per-entry handles + common prefix go
-// to hb.  PR 8d.2a.
+// LAYER_INDEX names follow the version-specific string stream.
 bool dwgWriter15::emitLayerIndexObject(
     std::uint32_t handle, const DRW_LayerIndex& layerIndex,
     const std::vector<DRW_Entity::PendingHandleRef>& appIdRefs,
@@ -315,16 +310,13 @@ bool dwgWriter15::emitLayerIndexObject(
             &appIdRefs, &layerRefs, fileCodePageId())) {
         return false;
     }
-    if (!layerIndex.encodeDwg(m_version, &body, sb, hb))
+    if (!drw_detail::encodeLayerIndex(layerIndex, m_version, &body, sb, hb, true))
         return false;
 
     finishObject();
     return !objectWriteFailed();
 }
 
-    // PR 13g — broaden gate from AC1021+ to AC1015+.  Encoder is
-    // version-clean (only the standard sb/hb = version > AC1018 split-
-    // buffer routing).
 bool dwgWriter15::writeLayerIndex(const DRW_LayerIndex& layerIndex) {
     return writeTypedObject(layerIndex, DRW::AC1015,
                             &dwgWriter::registerLayerIndexObjectClass,

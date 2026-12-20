@@ -160,6 +160,53 @@ struct LightReader final : LC3CompatCheck {
     bool ok = true;
 };
 
+struct IndexSource final : LC3CompatCheck {
+    IndexSource(dwgRW& output, bool missing) : writer(output) {
+        line.handle = 0x300u;
+        line.secPoint = {1, 2, 3};
+        ids.handle = 0x310u;
+        index.handle = 0x320u;
+        ids.parentHandle = index.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
+        ids.setDwgCommonObjectState(0, missing ? 1 : 0, false);
+        index.setDwgCommonObjectState(0, missing ? 1 : 0, false);
+        ids.objIds = {line.handle};
+        index.timestamp1 = 100;
+        index.timestamp2 = 200;
+        index.entries.push_back({1, "0", ids.handle});
+    }
+    void writeHeader(DRW_Header& h) override { h.vars.clear(); }
+    void writeDwgClasses() override {
+        ok = writer.registerDwgNamedObjectDictionaryEntry("Members", ids.handle)
+            && writer.registerIDBufferObjectClass(&ids)
+            && writer.registerDwgNamedObjectDictionaryEntry("Layers", index.handle)
+            && writer.registerLayerIndexObjectClass(&index);
+    }
+    void writeEntities() override { ok = ok && writer.writeLine(&line); }
+    void writeObjects() override { ok = ok && writer.writeIDBuffer(&ids) && writer.writeLayerIndex(&index); }
+    dwgRW& writer;
+    DRW_IDBuffer ids;
+    DRW_LayerIndex index;
+    DRW_Line line;
+    bool ok = false;
+};
+
+struct IndexReader final : LC3CompatCheck {
+    void addIDBuffer(const DRW_IDBuffer& data) override {
+        ++buffers;
+        ok = ok && data.handle == 0x310u && data.parentHandle == DRW::DwgNamedObjectsDictionaryHandle
+            && data.classVersion == 0 && data.objIds == std::vector<std::uint32_t>{0x300u};
+    }
+    void addLayerIndex(const DRW_LayerIndex& data) override {
+        ++indexes;
+        ok = ok && data.handle == 0x320u && data.parentHandle == DRW::DwgNamedObjectsDictionaryHandle
+            && data.timestamp1 == 100 && data.timestamp2 == 200 && data.entries.size() == 1
+            && data.entries[0].name == "0" && data.entries[0].indexLong == 1
+            && data.entries[0].entryHandle == 0x310u;
+    }
+    unsigned buffers = 0, indexes = 0;
+    bool ok = true;
+};
+
 struct EntryReader final : LC3CompatCheck {
     std::uint32_t owner = dictionaryHandle;
     void addRenderSettings(const DRW_RenderSettings& data) override {
@@ -501,7 +548,15 @@ bool checkRoles() {
         || !writer.writeRenderSettings(graph.render)
         || !writer.links(graph.render.handle, {{4, dictionaryHandle}, {3, 0}}))
         return false;
+    IndexSource indexes(source.writer, false);
+    const auto owner = DRW::DwgNamedObjectsDictionaryHandle;
+    if (!writer.writeIDBuffer(indexes.ids)
+        || !writer.links(indexes.ids.handle, {{4, owner}, {3, 0}, {4, indexes.line.handle}})
+        || !writer.writeLayerIndex(indexes.index)
+        || !writer.links(indexes.index.handle, {{4, owner}, {3, 0}, {5, indexes.ids.handle}}))
+        return false;
     LightSource lights(source.writer, false, false);
+    lights.list.handle = 0x330u;
     if (!writer.writeLightList(lights.list)
         || !writer.links(lights.list.handle, {{4, DRW::DwgNamedObjectsDictionaryHandle}, {3, 0}}))
         return false;
@@ -522,6 +577,8 @@ bool checkRoles() {
         && standaloneNull<DRW_RasterVariables>(graph.raster.parentHandle)
         && standaloneNull<DRW_WipeoutVariables>(graph.wipeout.parentHandle)
         && standaloneNull<DRW_VisualStyle>(dictionaryHandle)
+        && standaloneNull<DRW_IDBuffer>(dictionaryHandle)
+        && standaloneNull<DRW_LayerIndex>(dictionaryHandle)
         && standaloneNull<DRW_LightList>(dictionaryHandle)
         && standaloneNull<DRW_Material>(dictionaryHandle)
         && standaloneNull<DRW_RenderSettings>(dictionaryHandle);
@@ -538,7 +595,13 @@ int main(int argc, char** argv) {
         return reader.read(&data, false) && data.ok && data.lists == 1
             && data.links == expected && data.lights == expected ? 0 : 1;
     }
+    if (argc == 3 && std::string(argv[2]) == "--read-index") {
+        dwgRW reader(argv[1]);
+        IndexReader data;
+        return reader.read(&data, false) && data.ok && data.buffers == 1 && data.indexes == 1 ? 0 : 1;
+    }
     if (argc == 5 && (std::string(argv[2]) == "--write-entry"
+                      || std::string(argv[2]) == "--write-index"
                       || std::string(argv[2]) == "--write-lights"
                       || std::string(argv[2]) == "--write-material")) {
         for (const auto& version : DRW::dwgVersionStrings) {
@@ -550,6 +613,10 @@ int main(int argc, char** argv) {
                 return writer.reserveHandle(object.handle)
                     && writer.write(&source, version.second, true) && source.ok ? 0 : 1;
             };
+            if (std::string(argv[2]) == "--write-index") {
+                IndexSource source(writer, missing);
+                return write(source, source.index);
+            }
             if (std::string(argv[2]) == "--write-lights") {
                 LightSource source(writer, missing, version.second >= DRW::AC1021);
                 return write(source, source.list);

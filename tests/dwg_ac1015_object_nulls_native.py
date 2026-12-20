@@ -230,7 +230,9 @@ def main():
         cases = {}
         for version in ("AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"):
             for slot in (("present",) if version == "AC1015" else ("present", "missing")):
-                kinds = ("entry", "lights", "material") if version in ("AC1015", "AC1018") else ("entry", "lights")
+                kinds = ("entry", "lights", "index")
+                if version in ("AC1015", "AC1018"):
+                    kinds += ("material",)
                 for kind in kinds:
                     name = f"{kind}-{version}-{slot}.dwg"
                     cases[name] = (kind, version, slot)
@@ -255,7 +257,24 @@ def main():
                 objects = read_objects(path, args.dwgread, magic)
                 root, = [o for o in objects if o.get("object") == "DICTIONARY"
                          and o["handle"][-1] == 12]
-                if kind == "lights":
+                if kind == "index":
+                    ids, = [o for o in objects if o.get("object") == "IDBUFFER"]
+                    record, = [o for o in objects if o.get("object") == "LAYER_INDEX"]
+                    line, = [o for o in objects if o.get("entity") == "LINE"]
+                    member, = ids["obj_ids"]
+                    entry, = record["entries"]
+                    if (ids["handle"][-1] != 784 or root["items"]["Members"][-1] != 784
+                            or record["handle"][-1] != 800 or root["items"]["Layers"][-1] != 800
+                            or any(o["ownerhandle"][-1] != 12 for o in (ids, record))
+                            or ids["unknown"] != 0 or member[0] != 4 or member[-1] != 768
+                            or line["handle"][-1] != 768 or line["end"] != [1, 2, 3]
+                            or record["last_updated"] != [100, 200] or entry["name"] != "0"
+                            or entry["numlayers"] != 1 or entry["handle"][-1] != 784
+                            or entry["handle"][0] != (5 if folder == source else 3)
+                            or ids.get("is_xdic_missing") != record.get("is_xdic_missing")):
+                        raise ValueError(f"incorrect LAYER_INDEX or IDBUFFER graph in {name}")
+                    subprocess.run([args.writer, str(path), "--read-index"], check=True, timeout=30)
+                elif kind == "lights":
                     record, = [o for o in objects if o.get("object") == "LIGHTLIST"]
                     if (record["handle"][-1] != 784 or root["items"]["Lights"][-1] != 784
                             or record["ownerhandle"][-1] != 12 or record["class_version"] != 1):

@@ -354,6 +354,11 @@ bool encodeFieldList(const DRW_FieldList& list, DRW::Version version,
 bool encodeVisualStyle(const DRW_VisualStyle& style, DRW::Version version,
                        dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
                        bool typedNullXdict);
+bool encodeIdBuffer(const DRW_IDBuffer& ids, DRW::Version version,
+                    dwgBufferW* body, dwgBufferW* handles, bool typedNullXdict);
+bool encodeLayerIndex(const DRW_LayerIndex& index, DRW::Version version,
+                      dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
+                      bool typedNullXdict);
 bool encodeLightList(const DRW_LightList& list, DRW::Version version,
                      dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
                      bool typedNullXdict);
