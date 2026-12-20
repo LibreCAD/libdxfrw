@@ -1065,6 +1065,10 @@ void testHeaderAdapterRoundTrips(
     }
     const auto modernPath = legacyPath.parent_path()
         / (legacyPath.stem().string() + "-modern.dxf");
+    // The eight packed DWG flags have distinct group codes in DXF.
+    constexpr std::array<int, 8> flagValues{{0, 0, 1, 1, 0, 211, 2, 1}};
+    for (const auto target : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
+                              DRW::AC1024, DRW::AC1027, DRW::AC1032})
     for (const bool binary : {false, true}) {
         dx_data sourceData, importedData;
         dx_iface writer, reader;
@@ -1079,73 +1083,62 @@ void testHeaderAdapterRoundTrips(
         sourceData.headerC.addInt(binary ? "DIMATFIT" : "$DIMATFIT", 3, 70);
         sourceData.headerC.addInt(binary ? "DIMTMOVE" : "$DIMTMOVE", 1, 70);
         sourceData.headerC.addInt(binary ? "PELLIPSE" : "$PELLIPSE", 1, 70);
-        const bool saved = writer.fileExport(modernPath.string(), DRW::AC1015,
-                                             binary, &sourceData, false);
+        for (unsigned i = 0; i < flagValues.size(); ++i)
+            sourceData.headerC.addInt(legacyGuardedFields[i].first, flagValues[i],
+                                      legacyGuardedFields[i].second);
+        const bool saved = writer.fileExport(modernPath.string(), target, binary, &sourceData, false);
         const bool imported = saved && reader.fileImport(modernPath.string(), &importedData, false);
         const auto& vars = importedData.headerC.vars;
-        const auto hyperlink = vars.find("$HYPERLINKBASE");
-        const auto plotType = vars.find("$CEPSNTYPE");
-        const auto paperScale = vars.find("$PSVPSCALE");
-        const auto stylesheet = vars.find("$STYLESHEET");
-        const auto stackAlign = vars.find("$TSTACKALIGN");
-        const auto stackSize = vars.find("$TSTACKSIZE");
-        t.expect(imported && hyperlink != vars.end() && hyperlink->second != nullptr
-                     && hyperlink->second->type() == DRW_Variant::STRING
-                     && std::string(hyperlink->second->c_str()) == "assets"
-                     && plotType != vars.end() && plotType->second != nullptr
-                     && plotType->second->type() == DRW_Variant::INTEGER
-                     && plotType->second->i_val() == 2
-                     && paperScale != vars.end() && paperScale->second != nullptr
-                     && paperScale->second->type() == DRW_Variant::DOUBLE
-                     && paperScale->second->d_val() == 1.5
-                     && stylesheet != vars.end() && stylesheet->second != nullptr
-                     && stylesheet->second->type() == DRW_Variant::STRING
-                     && std::string(stylesheet->second->c_str()) == "drawing.ctb"
-                     && stackAlign != vars.end() && stackAlign->second != nullptr
-                     && stackAlign->second->type() == DRW_Variant::INTEGER
-                     && stackAlign->second->i_val() == 2
-                     && stackSize != vars.end() && stackSize->second != nullptr
-                     && stackSize->second->type() == DRW_Variant::INTEGER
-                     && stackSize->second->i_val() == 80,
-                 "R2000 scalar header values survive save and reimport");
+        const std::string label = (binary ? "binary" : "ASCII")
+            + std::string(" DXF target ") + std::to_string(target) + " ";
+        const auto get = [&](const char* key, int code) -> const DRW_Variant* {
+            const auto it = vars.find(key);
+            const auto* v = it == vars.end() ? nullptr : it->second;
+            return imported && v && v->code() == code ? v : nullptr;
+        };
+        const auto integer = [&](const char* key, int code, int expected) {
+            const auto* v = get(key, code);
+            t.expect(v && v->type() == DRW_Variant::INTEGER && v->i_val() == expected,
+                     label + key);
+        };
+        const auto text = [&](const char* key, int code, const char* expected) {
+            const auto* v = get(key, code);
+            t.expect(v && v->type() == DRW_Variant::STRING && std::string(v->c_str()) == expected,
+                     label + key);
+        };
+        const auto real = [&](const char* key, double expected) {
+            const auto* v = get(key, 40);
+            t.expect(v && v->type() == DRW_Variant::DOUBLE && v->d_val() == expected,
+                     label + key);
+        };
+        text("$HYPERLINKBASE", 1, "assets");
+        integer("$CEPSNTYPE", 380, 2);
+        real("$PSVPSCALE", 1.5);
+        text("$STYLESHEET", 1, "drawing.ctb");
+        integer("$TSTACKALIGN", 70, 2);
+        integer("$TSTACKSIZE", 70, 80);
+        for (unsigned i = 0; i < flagValues.size(); ++i)
+            integer(legacyGuardedFields[i].first, legacyGuardedFields[i].second, flagValues[i]);
         for (unsigned field = 0; field != modernOrthographicUcs.size(); ++field) {
-            const auto item = vars.find(modernOrthographicUcs[field]);
+            const char* key = modernOrthographicUcs[field];
             const auto slot = field % 9u;
-            bool valid = imported && item != vars.end() && item->second != nullptr;
-            if (valid && slot < 2u)
-                valid = item->second->type() == DRW_Variant::STRING
-                    && std::string(item->second->c_str()) == "WORLD";
-            else if (valid && slot == 2u)
-                valid = item->second->type() == DRW_Variant::INTEGER && item->second->i_val() == 2;
-            else if (valid)
-                valid = item->second->type() == DRW_Variant::COORD && item->second->coord() != nullptr
-                    && item->second->coord()->x == 1. && item->second->coord()->y == 2.
-                    && item->second->coord()->z == 3.;
-            t.expect(valid, "R2000 orthographic UCS header value survives save and reimport");
-        }
-        for (unsigned field = 0; field != modernDimensionFields.size(); ++field) {
-            const auto item = vars.find(modernDimensionFields[field]);
-            bool valid = imported && item != vars.end() && item->second != nullptr;
-            if (valid && field == 1u)
-                valid = item->second->type() == DRW_Variant::DOUBLE && item->second->d_val() == 0.25;
-            else if (valid && field == 4u)
-                valid = item->second->type() == DRW_Variant::STRING
-                    && std::string(item->second->c_str()) == "_CLOSED";
-            else if (valid) {
-                const int values[] = {3, 0, 3, 46, 0, 25, 50};
-                valid = item->second->type() == DRW_Variant::INTEGER
-                    && item->second->i_val() == values[field];
+            if (slot < 2u)
+                text(key, 2, "WORLD");
+            else if (slot == 2u)
+                integer(key, 70, 2);
+            else {
+                const auto* v = get(key, 10);
+                const auto* c = v && v->type() == DRW_Variant::COORD ? v->coord() : nullptr;
+                t.expect(c && c->x == 1. && c->y == 2. && c->z == 3., label + key);
             }
-            t.expect(valid, "R2000 dimension header value survives save and reimport");
         }
-        for (const auto& field : {std::pair<const char*, int>{"$DIMLUNIT", 4}, {"$DIMFRAC", 2},
-                                  {"$DIMATFIT", 3}, {"$DIMTMOVE", 1}, {"$PELLIPSE", 1}}) {
-            const auto item = vars.find(field.first);
-            const auto* value = item == vars.end() ? nullptr : item->second;
-            t.expect(imported && value != nullptr && value->type() == DRW_Variant::INTEGER
-                         && value->i_val() == field.second,
-                     "R2000 header field survives save and reimport");
-        }
+        real("$DIMALTRND", 0.25);
+        text("$DIMLDRBLK", 1, "_CLOSED");
+        for (const auto& field : {std::pair<const char*, int>{"$DIMADEC", 3}, {"$DIMAZIN", 3},
+                                  {"$DIMDSEP", 46}, {"$DIMLWD", 25}, {"$DIMLWE", 50},
+                                  {"$DIMLUNIT", 4}, {"$DIMFRAC", 2}, {"$DIMATFIT", 3},
+                                  {"$DIMTMOVE", 1}, {"$PELLIPSE", 1}})
+            integer(field.first, 70, field.second);
     }
     std::error_code legacyCleanupError;
     std::filesystem::remove(legacyPath, legacyCleanupError);
