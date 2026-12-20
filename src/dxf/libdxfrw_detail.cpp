@@ -417,31 +417,14 @@ bool isValidDxfEntityFields(const DRW_Entity& entity){
 
 bool isValidDxfAppData(const std::list<std::list<DRW_Variant>>& appData){
     for (const std::list<DRW_Variant>& group : appData) {
-        bool opened = false;
-        int depth = 0;
+        drw_detail::DxfAppGroupState state;
         for (const DRW_Variant& data : group) {
             if (data.code() == 102) {
-                if (data.type() != DRW_Variant::STRING
-                    || data.content.s == nullptr)
+                if (!state.marker(data))
                     return false;
-                const std::string& marker = *data.content.s;
-                if (!opened) {
-                    if (marker.empty() || marker == "}")
-                        return false;
-                    opened = true;
-                    depth = 1;
-                } else if (marker == "}") {
-                    if (--depth < 0)
-                        return false;
-                } else if (!marker.empty() && marker.front() == '{') {
-                    if (++depth > DRW::kMaxDxfApplicationGroupNesting)
-                        return false;
-                } else {
-                    return false;
-                }
                 continue;
             }
-            if (!opened || depth == 0)
+            if (!state.opened || state.depth == 0)
                 return false;
             switch (data.type()) {
             case DRW_Variant::STRING:
@@ -459,7 +442,7 @@ bool isValidDxfAppData(const std::list<std::list<DRW_Variant>>& appData){
                 return false;
             }
         }
-        if (!group.empty() && (!opened || depth != 0))
+        if (!group.empty() && (!state.opened || state.depth != 0))
             return false;
     }
     return true;

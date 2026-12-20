@@ -1595,28 +1595,10 @@ bool dxfRW::writeEntityReferenceGroups(const DRW_Entity *ent) {
     if (ent == nullptr || !preflightDxfWrite())
         return false;
 
-    const auto hasAppGroup = [ent](const char *name) {
-        for (const auto &group : ent->appData) {
-            if (group.empty())
-                continue;
-            const DRW_Variant &opener = group.front();
-            if (opener.code() != 102
-                || opener.type() != DRW_Variant::STRING)
-                continue;
-            const std::string_view marker = opener.content.s
-                ? std::string_view(*opener.content.s)
-                : std::string_view{};
-            const std::string_view normalized =
-                (!marker.empty() && marker.front() == '{')
-                    ? marker.substr(1)
-                    : marker;
-            if (normalized == name)
-                return true;
-        }
-        return false;
-    };
-    const bool hasReactorsAppGroup = hasAppGroup("ACAD_REACTORS");
-    const bool hasXDictionaryAppGroup = hasAppGroup("ACAD_XDICTIONARY");
+    const bool hasReactorsAppGroup =
+        drw_detail::hasDxfAppReferenceGroup(ent->appData, 330);
+    const bool hasXDictionaryAppGroup =
+        drw_detail::hasDxfAppReferenceGroup(ent->appData, 360);
 
     std::vector<std::uint32_t> reactors;
     if (!ent->reactorHandles.empty() && !hasReactorsAppGroup) {

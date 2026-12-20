@@ -66,6 +66,51 @@ bool matchesLightPreview(const DRW_Entity& entity, DRW::Version targetVersion,
                          const std::string& targetCodePage);
 bool isValidDxfEntityFields(const DRW_Entity& entity);
 bool isValidDxfAppData(const std::list<std::list<DRW_Variant>>& appData);
+// A top-level application group may arrive with or without its leading
+// brace. Nested openers must carry the brace. Keep this grammar identical
+// in the structural preflight, the typed preflight and actual emission.
+struct DxfAppGroupState {
+    bool opened = false;
+    int depth = 0;
+
+    bool marker(const DRW_Variant& data) {
+        if (data.type() != DRW_Variant::STRING || data.content.s == nullptr)
+            return false;
+        const std::string& text = *data.content.s;
+        if (!opened) {
+            if (text.empty() || text == "}")
+                return false;
+            opened = true;
+            depth = 1;
+            return true;
+        }
+        if (text == "}")
+            return --depth >= 0;
+        return !text.empty() && text.front() == '{'
+            && ++depth <= DRW::kMaxDxfApplicationGroupNesting;
+    }
+};
+
+static inline int dxfAppReferenceCode(const std::list<DRW_Variant>& group) {
+    if (group.empty())
+        return 0;
+    const auto& opener = group.front();
+    if (opener.code() != 102 || opener.type() != DRW_Variant::STRING
+        || opener.content.s == nullptr)
+        return 0;
+    std::string_view name(*opener.content.s);
+    if (!name.empty() && name.front() == '{')
+        name.remove_prefix(1);
+    return name == "ACAD_REACTORS" ? 330 : name == "ACAD_XDICTIONARY" ? 360 : 0;
+}
+
+static inline bool hasDxfAppReferenceGroup(
+        const std::list<std::list<DRW_Variant>>& appData, int code) {
+    return std::any_of(appData.begin(), appData.end(), [code](const auto& group) {
+        return dxfAppReferenceCode(group) == code;
+    });
+}
+
 bool dxfKeywordEquals(std::string_view value, const char* keyword);
 std::string dxfSymbolNameKey(std::string_view value);
 bool insertDxfXdataAppIdsAtomically(

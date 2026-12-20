@@ -735,90 +735,70 @@ bool dxfRW::writeSequenceEnd(const DRW_SeqEnd *footer,
     return !writer->hasWriteError();
 }
 
-bool dxfRW::writeAppData(const std::list<std::list<DRW_Variant>>& appData) {
-    if (!preflightDxfWrite())
-        return false;
-    // Validate every application-data group before writing its opener.  This
-    // keeps malformed nesting or union storage from producing a partial 102
-    // group in the containing record.
-    const DxfClassifierProfile profile = writer->classifierProfile();
-    const auto validGroup = [this, profile](const std::list<DRW_Variant>& group) {
-        bool opened = false;
-        int depth = 0;
-        for (const DRW_Variant& data : group) {
-            if (data.code() == 102) {
-                if (data.type() != DRW_Variant::STRING
-                    || data.content.s == nullptr)
-                    return false;
-                const std::string& marker = *data.content.s;
-                if (!opened) {
-                    if (marker.empty() || marker == "}")
-                        return false;
-                    opened = true;
-                    depth = 1;
-                } else if (marker == "}") {
-                    if (--depth < 0)
-                        return false;
-                } else if (!marker.empty() && marker.front() == '{') {
-                    if (++depth > DRW::kMaxDxfApplicationGroupNesting)
-                        return false;
-                } else {
-                    return false;
-                }
-                continue;
-            }
-            if (!opened || depth == 0 || data.code() <= 0 || data.code() > 1071)
+namespace {
+bool validDxfAppGroup(const std::list<DRW_Variant>& group,
+                      DxfClassifierProfile profile, bool binFile) {
+    drw_detail::DxfAppGroupState state;
+    for (const DRW_Variant& data : group) {
+        if (data.code() == 102) {
+            if (!state.marker(data))
                 return false;
-            const DxfValueKind kind = dxfValueKindForCode(data.code(), profile);
-            switch (data.type()) {
-            case DRW_Variant::STRING:
-                if (data.content.s == nullptr
-                    || (kind != DxfValueKind::Str && kind != DxfValueKind::Bin
-                        && !(kind == DxfValueKind::Unknown && !binFile)))
-                    return false;
-                break;
-            case DRW_Variant::INTEGER: {
-                const int value = data.i_val();
-                if (kind == DxfValueKind::I16) {
-                    // Preserve existing signed values and unsigned flag bits.
-                    if (value < std::numeric_limits<std::int16_t>::min()
-                        || value > std::numeric_limits<std::uint16_t>::max())
-                        return false;
-                } else if (kind == DxfValueKind::Bln) {
-                    if (value != 0 && value != 1)
-                        return false;
-                } else if (kind != DxfValueKind::I32) {
-                    return false;
-                }
-                break;
-            }
-            case DRW_Variant::INTEGER64:
-                if (kind != DxfValueKind::I64)
-                    return false;
-                break;
-            case DRW_Variant::DOUBLE:
-                if (kind != DxfValueKind::Dbl || !std::isfinite(data.content.d))
-                    return false;
-                break;
-            default:
-                return false;
-            }
+            continue;
         }
-        return group.empty() || (opened && depth == 0);
-    };
-
-    for (const auto& group : appData) {
-        if (!validGroup(group)) {
-            m_writeError = true;
+        if (!state.opened || state.depth == 0 || data.code() <= 0 || data.code() > 1071)
+            return false;
+        const DxfValueKind kind = dxfValueKindForCode(data.code(), profile);
+        switch (data.type()) {
+        case DRW_Variant::STRING:
+            if (data.content.s == nullptr
+                || (kind != DxfValueKind::Str && kind != DxfValueKind::Bin
+                    && !(kind == DxfValueKind::Unknown && !binFile)))
+                return false;
+            break;
+        case DRW_Variant::INTEGER: {
+            const int value = data.i_val();
+            if (kind == DxfValueKind::I16) {
+                // Preserve existing signed values and unsigned flag bits.
+                if (value < std::numeric_limits<std::int16_t>::min()
+                    || value > std::numeric_limits<std::uint16_t>::max())
+                    return false;
+            } else if (kind == DxfValueKind::Bln) {
+                if (value != 0 && value != 1)
+                    return false;
+            } else if (kind != DxfValueKind::I32) {
+                return false;
+            }
+            break;
+        }
+        case DRW_Variant::INTEGER64:
+            if (kind != DxfValueKind::I64)
+                return false;
+            break;
+        case DRW_Variant::DOUBLE:
+            if (kind != DxfValueKind::Dbl || !std::isfinite(data.content.d))
+                return false;
+            break;
+        default:
             return false;
         }
     }
+    return group.empty() || (state.opened && state.depth == 0);
+}
 
-    // Validate caller structure before invoking user code. Resolution may
-    // remove optional references/groups, but cannot repair malformed nesting.
-    // Keep only changed reference decisions: cloning every nested list and
-    // DRW_Variant here duplicates opaque application data just to rewrite a
-    // handful of owner handles.
+struct AppDataReferenceEmission {
+    enum class Kind { OmitGroup, OmitValue, ReplaceHandle };
+    std::size_t groupIndex;
+    std::size_t valueIndex;
+    Kind kind;
+    std::uint32_t emittedHandle;
+};
+
+// Retain decisions only for known references. Generic remapping of other
+// handles remains an emission step when no consumer resolver is installed.
+template <typename Resolve>
+bool planDxfAppReferences(const std::list<std::list<DRW_Variant>>& appData,
+                          bool useResolver, const Resolve& resolve,
+                          std::vector<AppDataReferenceEmission>& referenceEmissions) {
     const auto parseHandle = [](const DRW_Variant& value,
                                 std::uint32_t& handle) {
         if (value.type() == DRW_Variant::INTEGER) {
@@ -831,134 +811,135 @@ bool dxfRW::writeAppData(const std::list<std::list<DRW_Variant>>& appData) {
         return DxfHex::parse(text.data(), text.data() + text.size(), handle);
     };
 
-    if (!m_referenceResolver) {
-        for (const auto& group : appData) {
-            const DRW_Variant* opener = group.empty() ? nullptr : &group.front();
-            const std::string_view marker = opener != nullptr
-                    && opener->code() == 102
-                    && opener->type() == DRW_Variant::STRING
-                    && opener->content.s != nullptr
-                ? std::string_view(*opener->content.s) : std::string_view{};
-            const std::string_view name = !marker.empty()
-                    && marker.front() == '{'
-                ? marker.substr(1) : marker;
-            const int referenceCode = name == "ACAD_REACTORS" ? 330
-                                    : name == "ACAD_XDICTIONARY" ? 360 : 0;
-            if (referenceCode == 0)
-                continue;
-            int depth = 0;
-            for (const DRW_Variant& value : group) {
-                if (value.code() == 102
-                    && value.type() == DRW_Variant::STRING
-                    && value.content.s != nullptr) {
-                    const std::string& nested = *value.content.s;
-                    if (depth == 0)
-                        depth = 1;
-                    else if (nested == "}")
-                        --depth;
-                    else if (!nested.empty() && nested.front() == '{')
-                        ++depth;
-                    continue;
-                }
-                if (depth != 1 || value.code() != referenceCode)
-                    continue;
-                std::uint32_t sourceHandle = 0u;
-                if (!parseHandle(value, sourceHandle))
-                    continue; // Preserve the existing opaque malformed route.
-                if (sourceHandle == 0u) {
-                    m_writeError = true;
-                    return false;
-                }
-                const std::uint32_t emittedHandle =
-                    remapObjectHandle(sourceHandle);
-                if (emittedHandle == 0u) {
-                    m_writeError = true;
-                    return false;
-                }
-            }
+    std::size_t groupIndex = 0;
+    for (const auto& group : appData) {
+        const int referenceCode = drw_detail::dxfAppReferenceCode(group);
+        if (referenceCode == 0) {
+            ++groupIndex;
+            continue;
         }
-    }
 
-    struct AppDataReferenceEmission {
-        enum class Kind { OmitGroup, OmitValue, ReplaceHandle };
-        std::size_t groupIndex;
-        std::size_t valueIndex;
-        Kind kind;
-        std::uint32_t emittedHandle;
-    };
-    std::vector<AppDataReferenceEmission> referenceEmissions;
-    if (m_referenceResolver) {
-        std::size_t groupIndex = 0;
-        for (const auto& group : appData) {
-            const DRW_Variant* opener = group.empty() ? nullptr : &group.front();
-            const std::string_view marker = opener != nullptr && opener->code() == 102
-                    && opener->type() == DRW_Variant::STRING
-                    && opener->content.s != nullptr
-                ? std::string_view(*opener->content.s) : std::string_view{};
-            const std::string_view name = !marker.empty() && marker.front() == '{'
-                ? marker.substr(1) : marker;
-            const int referenceCode = name == "ACAD_REACTORS" ? 330
-                                    : name == "ACAD_XDICTIONARY" ? 360 : 0;
-            if (referenceCode == 0) {
-                ++groupIndex;
+        const std::size_t firstGroupEmission = referenceEmissions.size();
+        bool namesSomething = false;
+        int depth = 0;
+        std::size_t valueIndex = 0;
+        for (const DRW_Variant& value : group) {
+            const std::size_t currentValueIndex = valueIndex++;
+            if (value.code() == 102
+                && value.type() == DRW_Variant::STRING
+                && value.content.s != nullptr) {
+                const std::string& nested = *value.content.s;
+                if (depth == 0)
+                    depth = 1;
+                else if (nested == "}")
+                    --depth;
+                else if (!nested.empty() && nested.front() == '{')
+                    ++depth;
                 continue;
             }
+            if (depth != 1 || value.code() != referenceCode)
+                continue;
 
-            const std::size_t firstGroupEmission = referenceEmissions.size();
-            bool namesSomething = false;
-            int depth = 0;
-            std::size_t valueIndex = 0;
-            for (const DRW_Variant& value : group) {
-                const std::size_t currentValueIndex = valueIndex++;
-                if (value.code() == 102
-                    && value.type() == DRW_Variant::STRING
-                    && value.content.s != nullptr) {
-                    const std::string& nested = *value.content.s;
-                    if (depth == 0)
-                        depth = 1;
-                    else if (nested == "}")
-                        --depth;
-                    else if (!nested.empty() && nested.front() == '{')
-                        ++depth;
-                    continue;
-                }
-                if (depth != 1 || value.code() != referenceCode)
-                    continue;
-
-                std::uint32_t sourceHandle = 0;
-                if (!parseHandle(value, sourceHandle)) {
-                    namesSomething = true;
-                    continue;
-                }
-                if (sourceHandle == 0u) {
-                    m_writeError = true;
+            std::uint32_t sourceHandle = 0;
+            if (!parseHandle(value, sourceHandle)) {
+                namesSomething = true;
+                continue;
+            }
+            if (sourceHandle == 0u)
+                return false;
+            const std::uint32_t emittedHandle = resolve(sourceHandle);
+            if (!useResolver) {
+                if (emittedHandle == 0u)
                     return false;
-                }
-                const std::uint32_t emittedHandle =
-                    resolveReference(sourceHandle);
-                if (emittedHandle == 0) {
-                    referenceEmissions.push_back({
-                        groupIndex, currentValueIndex,
-                        AppDataReferenceEmission::Kind::OmitValue, 0u});
-                    continue;
-                }
+                continue;
+            }
+            if (emittedHandle == 0) {
                 referenceEmissions.push_back({
                     groupIndex, currentValueIndex,
-                    AppDataReferenceEmission::Kind::ReplaceHandle,
-                    emittedHandle});
-                namesSomething = true;
+                    AppDataReferenceEmission::Kind::OmitValue, 0u});
+                continue;
             }
-            // Preserve the existing rule: a known optional-reference group
-            // with no parseable or surviving target emits no empty wrapper.
-            if (!namesSomething) {
-                referenceEmissions.resize(firstGroupEmission);
-                referenceEmissions.push_back({
-                    groupIndex, 0u,
-                    AppDataReferenceEmission::Kind::OmitGroup, 0u});
-            }
-            ++groupIndex;
+            referenceEmissions.push_back({
+                groupIndex, currentValueIndex,
+                AppDataReferenceEmission::Kind::ReplaceHandle,
+                emittedHandle});
+            namesSomething = true;
         }
+        // Preserve the existing rule: a known optional-reference group
+        // with no parseable or surviving target emits no empty wrapper.
+        if (useResolver && !namesSomething) {
+            referenceEmissions.resize(firstGroupEmission);
+            referenceEmissions.push_back({
+                groupIndex, 0u,
+                AppDataReferenceEmission::Kind::OmitGroup, 0u});
+        }
+        ++groupIndex;
     }
+    return true;
+}
+
+bool writeDxfAppValue(dxfWriter& writer, const DRW_Variant& data,
+                      DxfClassifierProfile profile, bool binFile,
+                      const std::string* text) {
+    const int code = data.code();
+    switch (data.type()) {
+    case DRW_Variant::STRING: {
+        if (text == nullptr)
+            return false;
+        if (writer.requiresLosslessText()
+            && (code == 1000 || code == 1001 || code == 1003)) {
+            // getString() has already decoded these roles, even inside 102.
+            return writer.writeUtf8String(code, *text);
+        }
+        const auto kind = dxfValueKindForCode(code, profile);
+        return (kind == DxfValueKind::Bin || isDxfHandleCode(code)
+                || writer.preflightOpaqueText(*text))
+            && (kind == DxfValueKind::Unknown && !binFile
+                ? writer.writeRawString(code, *text)
+                : writer.writeString(code, *text));
+    }
+    case DRW_Variant::INTEGER:
+        switch (dxfValueKindForCode(code, profile)) {
+        case DxfValueKind::I16:
+            return writer.writeInt16(code, data.i_val());
+        case DxfValueKind::I32:
+            return writer.writeInt32(code, data.i_val());
+        case DxfValueKind::Bln:
+            return writer.writeBool(code, data.i_val() != 0);
+        default:
+            return false;
+        }
+    case DRW_Variant::INTEGER64:
+        return writer.writeInt64(code, data.content.i64);
+    case DRW_Variant::DOUBLE:
+        return std::isfinite(data.content.d) && writer.writeDouble(code, data.content.d);
+    default:
+        return false;
+    }
+}
+}
+
+bool dxfRW::writeAppData(const std::list<std::list<DRW_Variant>>& appData) {
+    if (!preflightDxfWrite())
+        return false;
+    // Validate every application-data group before writing its opener.  This
+    // keeps malformed nesting or union storage from producing a partial 102
+    // group in the containing record.
+    const DxfClassifierProfile profile = writer->classifierProfile();
+    for (const auto& group : appData) {
+        if (!validDxfAppGroup(group, profile, binFile))
+            return failDxfWrite();
+    }
+
+    // Invoke user code only after validating every group. A resolver can
+    // remove optional references but cannot repair malformed nesting.
+    std::vector<AppDataReferenceEmission> referenceEmissions;
+    const bool useResolver = static_cast<bool>(m_referenceResolver);
+    const auto resolve = [this, useResolver](std::uint32_t source) {
+        return useResolver ? resolveReference(source) : remapObjectHandle(source);
+    };
+    if (!planDxfAppReferences(appData, useResolver, resolve, referenceEmissions))
+        return failDxfWrite();
 
     std::size_t referenceEmissionIndex = 0;
     std::size_t groupIndex = 0;
@@ -972,8 +953,7 @@ bool dxfRW::writeAppData(const std::list<std::list<DRW_Variant>>& appData) {
             ++groupIndex;
             continue;
         }
-        bool opened = false;
-        int depth = 0;
+        drw_detail::DxfAppGroupState state;
         std::size_t valueIndex = 0;
 
         for (const auto &data : group) {
@@ -992,155 +972,58 @@ bool dxfRW::writeAppData(const std::list<std::list<DRW_Variant>>& appData) {
                 continue;
 
             if (data.code() == 102) {
-                if (data.type() != DRW_Variant::STRING
-                    || data.content.s == nullptr) {
-                    m_writeError = true;
-                    return false;
-                }
-                const std::string_view originalMarker(*data.content.s);
+                const bool opener = !state.opened;
+                if (!state.marker(data))
+                    return failDxfWrite();
+                std::string_view marker(*data.content.s);
                 std::string prefixedMarker;
-                std::string_view marker = originalMarker;
-                if (!opened) {
-                    if (marker.empty() || marker == "}") {
-                        m_writeError = true;
-                        return false;
-                    }
+                if (opener) {
                     if (marker.front() != '{') {
                         prefixedMarker.reserve(marker.size() + 1u);
                         prefixedMarker.push_back('{');
                         prefixedMarker.append(marker.data(), marker.size());
                         marker = prefixedMarker;
                     }
-                    if (marker.size() == 1) {
-                        m_writeError = true;
-                        return false;
-                    }
-                    opened = true;
-                    depth = 1;
-                } else if (marker == "}") {
-                    if (--depth < 0) {
-                        m_writeError = true;
-                        return false;
-                    }
-                } else if (!marker.empty() && marker.front() == '{') {
-                    if (++depth > DRW::kMaxDxfApplicationGroupNesting) {
-                        m_writeError = true;
-                        return false;
-                    }
-                } else {
-                    m_writeError = true;
-                    return false;
+                    if (marker.size() == 1)
+                        return failDxfWrite();
                 }
                 if (!writer->preflightOpaqueText(marker)
-                    || !writer->writeString(102, marker)) {
-                    m_writeError = true;
-                    return false;
-                }
+                    || !writer->writeString(102, marker))
+                    return failDxfWrite();
                 continue;
             }
-            if (!opened)
+            if (!state.opened)
                 continue;
-
-            if (depth == 0) {
-                m_writeError = true;
-                return false;
-            }
-
-            bool written = false;
+            if (state.depth == 0)
+                return failDxfWrite();
             if (emission != nullptr
-                && emission->kind
-                    == AppDataReferenceEmission::Kind::ReplaceHandle) {
-                written = writer->writeString(
-                    data.code(), toHexStr(emission->emittedHandle));
-            } else {
-                switch (data.type()) {
-                case DRW_Variant::STRING: {
-                    if (data.content.s == nullptr) {
-                        m_writeError = true;
-                        return false;
+                && emission->kind == AppDataReferenceEmission::Kind::ReplaceHandle) {
+                if (!writer->writeString(data.code(), toHexStr(emission->emittedHandle)))
+                    return failDxfWrite();
+                continue;
+            }
+
+            // A resolver handles known references above and leaves foreign
+            // groups opaque. Ordinary remaps preserve unchanged spellings.
+            const std::string* text = data.type() == DRW_Variant::STRING
+                ? data.content.s : nullptr;
+            std::string remappedValue;
+            if (text && !m_referenceResolver && isDxfTranslatedHandleCode(data.code())) {
+                std::uint32_t parsed = 0;
+                if (DxfHex::parse(text->data(), text->data() + text->size(), parsed)) {
+                    const auto remapped = remapObjectHandle(parsed);
+                    if (remapped != parsed) {
+                        remappedValue = toHexStr(remapped);
+                        text = &remappedValue;
                     }
-                    const std::string& originalValue = *data.content.s;
-                    std::string remappedValue;
-                    const std::string* value = &originalValue;
-                    // With a consumer resolver installed, recognized app-data
-                    // references are handled by the emission plan above, while
-                    // foreign groups remain opaque. Without a resolver, apply
-                    // the generic map only when it changes this value.
-                    const bool preserveApplicationReference =
-                        m_referenceResolver && depth > 0;
-                    if (!preserveApplicationReference
-                        && isDxfTranslatedHandleCode(data.code())) {
-                        std::uint32_t parsed = 0;
-                        const char* begin = originalValue.data();
-                        const char* end = begin + originalValue.size();
-                        if (DxfHex::parse(begin, end, parsed)) {
-                            const std::uint32_t remapped = remapObjectHandle(parsed);
-                            if (remapped != parsed) {
-                                remappedValue = toHexStr(remapped);
-                                value = &remappedValue;
-                            }
-                        }
-                    }
-                    if (writer->requiresLosslessText()
-                        && (data.code() == 1000 || data.code() == 1001
-                            || data.code() == 1003)) {
-                        // These roles are already decoded by getString(), even
-                        // inside102. Encode once; never decode a second time.
-                        written = writer->writeUtf8String(data.code(), *value);
-                    } else {
-                        const auto kind = dxfValueKindForCode(data.code(), profile);
-                        const bool rawUnknownAscii =
-                            kind == DxfValueKind::Unknown && !binFile;
-                        written = (kind == DxfValueKind::Bin
-                            || isDxfHandleCode(data.code())
-                            || writer->preflightOpaqueText(*value))
-                            && (rawUnknownAscii
-                                ? writer->writeRawString(data.code(), *value)
-                                : writer->writeString(data.code(), *value));
-                    }
-                    break;
-                }
-                case DRW_Variant::INTEGER:
-                    switch (dxfValueKindForCode(data.code(), profile)) {
-                    case DxfValueKind::I16:
-                        written = writer->writeInt16(data.code(), data.i_val());
-                        break;
-                    case DxfValueKind::I32:
-                        written = writer->writeInt32(data.code(), data.i_val());
-                        break;
-                    case DxfValueKind::Bln:
-                        written = writer->writeBool(data.code(), data.i_val() != 0);
-                        break;
-                    default:
-                        break; // Every group was validated before any output.
-                    }
-                    break;
-                case DRW_Variant::INTEGER64:
-                    written = writer->writeInt64(data.code(), data.content.i64);
-                    break;
-                case DRW_Variant::DOUBLE:
-                    written = std::isfinite(data.content.d)
-                        && writer->writeDouble(data.code(), data.content.d);
-                    break;
-                default:
-                    m_writeError = true;
-                    return false;
                 }
             }
-            if (!written) {
-                m_writeError = true;
-                return false;
-            }
+            if (!writeDxfAppValue(*writer, data, profile, binFile, text))
+                return failDxfWrite();
         }
 
-        if (opened && depth != 0) {
-            m_writeError = true;
-            return false;
-        }
-        if (!group.empty() && !opened) {
-            m_writeError = true;
-            return false;
-        }
+        if (!group.empty() && (!state.opened || state.depth != 0))
+            return failDxfWrite();
         ++groupIndex;
     }
     return true;
@@ -1161,30 +1044,9 @@ bool dxfRW::writeTableEntryAppData(const DRW_TableEntry& entry, bool emitReactor
         return true;
     }
 
-    const auto hasAppGroup = [&entry](const char *name) {
-        for (const auto &group : entry.appData) {
-            if (group.empty())
-                continue;
-            const DRW_Variant &opener = group.front();
-            if (opener.code() != 102
-                || opener.type() != DRW_Variant::STRING)
-                continue;
-            const std::string_view marker = opener.content.s
-                ? std::string_view(*opener.content.s)
-                : std::string_view{};
-            const std::string_view normalized =
-                (!marker.empty() && marker.front() == '{')
-                    ? marker.substr(1)
-                    : marker;
-            if (normalized == name)
-                return true;
-        }
-        return false;
-    };
-
     std::vector<std::uint32_t> reactors;
     if (emitReactors && !entry.reactorHandles.empty()
-        && !hasAppGroup("ACAD_REACTORS")) {
+        && !drw_detail::hasDxfAppReferenceGroup(entry.appData, 330)) {
         if (!DRW::reserve(reactors,
                           static_cast<int>(entry.reactorHandles.size()))) {
             m_writeError = true;
@@ -1206,7 +1068,7 @@ bool dxfRW::writeTableEntryAppData(const DRW_TableEntry& entry, bool emitReactor
         }
     }
     const bool writeXDictionary = entry.xDictHandle != 0u
-        && !hasAppGroup("ACAD_XDICTIONARY");
+        && !drw_detail::hasDxfAppReferenceGroup(entry.appData, 360);
     std::uint32_t emittedXDictionary = 0u;
     if (writeXDictionary) {
         emittedXDictionary = m_referenceResolver
