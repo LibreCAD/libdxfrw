@@ -847,39 +847,43 @@ bool drw_detail::encodeLayerIndex(const DRW_LayerIndex& index, DRW::Version vers
         });
 }
 
-// SPATIAL_INDEX (AcDbSpatialIndex) encoder — ODA §20.4.95.  Replay the
-// bounded opaque body when it came from the same DWG version, then emit the
-// common handle prefix in the version-appropriate handle stream.
-bool DRW_SpatialIndex::encodeDwg(DRW::Version version, dwgBufferW *buf,
-                                  dwgBufferW *strBuf,
-                                  dwgBufferW *handleBuf) const {
-    if (buf == nullptr || reactorHandles.size() > dwgSafety::MaxReactorCount
-        || xDictFlag > 1)
-        return false;
-    DRW_UNUSED(strBuf);
-    if (m_rawDataValid && m_rawDataVersion != DRW::UNKNOWNV
-        && version != m_rawDataVersion)
+bool DRW_SpatialIndex::encodeDwg(DRW::Version version, dwgBufferW* body,
+                                 dwgBufferW*, dwgBufferW* handles) const {
+    return drw_detail::encodeSpatialIndex(*this, version, body, handles, false,
+        m_rawDataValid ? &m_rawData : nullptr, m_rawDataBitSize, m_rawDataVersion);
+}
+
+// ODA §20.4.95 leaves the index after the two timestamps opaque. In §20.4.95.1
+// the six BD bounds precede the BL-sized tree, BL member count and RC-sized
+// binary tail. Only author the empty shape. Keep captured data version-bound.
+bool drw_detail::encodeSpatialIndex(const DRW_SpatialIndex& index, DRW::Version version,
+                                    dwgBufferW* body, dwgBufferW* handles, bool framed,
+                                    const std::vector<std::uint8_t>* raw, std::uint32_t bits,
+                                    DRW::Version source) {
+    if (!body || index.reactorHandles.size() > dwgSafety::MaxReactorCount
+        || index.extensionDictionaryFlag() > 1
+        || (raw && (!index.hasDwgCommonLinkTail() || version != source)))
         return false;
     try {
-        drw_detail::DwgOutputStreams streams(version, buf, nullptr, handleBuf);
-        buf = streams.body();
-        handleBuf = streams.handles();
-        dwgBufferW *hb = (handleBuf != nullptr && version > DRW::AC1014)
-            ? handleBuf : buf;
-
-        buf->putBitLong(static_cast<std::int32_t>(timestamp1));
-        buf->putBitLong(static_cast<std::int32_t>(timestamp2));
-        if (m_rawDataValid
-            && !appendRawBits(m_rawData, m_rawDataBitSize, buf))
-            return false;
-
-        const std::uint8_t effectiveXDictFlag = version > DRW::AC1015
-            ? extensionDictionaryFlag() : 0;
-        putCommonObjectHandlePrefix(
-            hb, static_cast<std::uint32_t>(parentHandle),
-            static_cast<std::int32_t>(reactorHandles.size()),
-            effectiveXDictFlag, &reactorHandles, xDictHandle);
-        if (!buf->isGood() || !hb->isGood())
+        DwgOutputStreams streams(version, body, nullptr, handles);
+        auto& out = *streams.body();
+        out.putBitLong(static_cast<std::int32_t>(index.timestamp1));
+        out.putBitLong(static_cast<std::int32_t>(index.timestamp2));
+        if (raw) {
+            if (!appendRawBits(*raw, bits, &out))
+                return false;
+        } else if (framed) {
+            for (int i = 0; i < 6; ++i)
+                out.putBitDouble(0.0);
+            out.putBitLong(0);
+            out.putBitLong(0);
+            out.putRawChar8(0);
+        }
+        putCommonObjectHandlePrefix(streams.handles(), index.parentHandle,
+            static_cast<std::int32_t>(index.reactorHandles.size()),
+            version > DRW::AC1015 ? index.extensionDictionaryFlag() : 0,
+            &index.reactorHandles, index.xDictHandle, DRW::DwgSoftPointer, false, framed);
+        if (!out.isGood() || !streams.handles()->isGood())
             return false;
         streams.commit();
         return true;

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// ODA §§20.4.44–45, 20.4.54, 20.4.72, 20.4.73, 20.4.74, 20.4.76–77, 20.4.84, 20.4.87, 20.4.91, 20.4.93 and 20.4.104.
+// ODA §§20.4.44–45, 20.4.54, 20.4.72, 20.4.73, 20.4.74, 20.4.76–77, 20.4.84, 20.4.87, 20.4.91, 20.4.93, 20.4.95 and 20.4.104.
 // R2000 keeps the XDic owner slot.
 #include "lc3_compat_check.cpp"
 #include "intern/dwgwriter15.h"
+#include "intern/dwgbuffer.h"
 
 #include <iostream>
 
@@ -166,6 +167,11 @@ struct IndexSource final : LC3CompatCheck {
         line.secPoint = {1, 2, 3};
         ids.handle = 0x310u;
         index.handle = 0x320u;
+        spatial.handle = 0x340u;
+        spatial.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
+        spatial.setDwgCommonObjectState(0, missing ? 1 : 0, false);
+        spatial.timestamp1 = 300;
+        spatial.timestamp2 = 400;
         ids.parentHandle = index.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
         ids.setDwgCommonObjectState(0, missing ? 1 : 0, false);
         index.setDwgCommonObjectState(0, missing ? 1 : 0, false);
@@ -179,13 +185,19 @@ struct IndexSource final : LC3CompatCheck {
         ok = writer.registerDwgNamedObjectDictionaryEntry("Members", ids.handle)
             && writer.registerIDBufferObjectClass(&ids)
             && writer.registerDwgNamedObjectDictionaryEntry("Layers", index.handle)
-            && writer.registerLayerIndexObjectClass(&index);
+            && writer.registerLayerIndexObjectClass(&index)
+            && writer.registerDwgNamedObjectDictionaryEntry("Location", spatial.handle)
+            && writer.registerSpatialIndexObjectClass(&spatial);
     }
     void writeEntities() override { ok = ok && writer.writeLine(&line); }
-    void writeObjects() override { ok = ok && writer.writeIDBuffer(&ids) && writer.writeLayerIndex(&index); }
+    void writeObjects() override {
+        ok = ok && writer.writeIDBuffer(&ids) && writer.writeLayerIndex(&index)
+            && writer.writeSpatialIndex(&spatial);
+    }
     dwgRW& writer;
     DRW_IDBuffer ids;
     DRW_LayerIndex index;
+    DRW_SpatialIndex spatial;
     DRW_Line line;
     bool ok = false;
 };
@@ -203,7 +215,24 @@ struct IndexReader final : LC3CompatCheck {
             && data.entries[0].name == "0" && data.entries[0].indexLong == 1
             && data.entries[0].entryHandle == 0x310u;
     }
-    unsigned buffers = 0, indexes = 0;
+    void addSpatialIndex(const DRW_SpatialIndex& data) override {
+        ++spatial;
+        struct Probe : DRW_SpatialIndex {
+            explicit Probe(const DRW_SpatialIndex& source) : DRW_SpatialIndex(source) {}
+            using DRW_SpatialIndex::encodeDwg;
+        } copy(data);
+        dwgBufferW body, handles;
+        const auto other = version == DRW::AC1015 ? DRW::AC1018 : DRW::AC1015;
+        // Two full-width BL timestamps, then six zero BDs, two zero BLs and one RC.
+        ok = ok && data.handle == 0x340u && data.parentHandle == DRW::DwgNamedObjectsDictionaryHandle
+            && data.timestamp1 == 300 && data.timestamp2 == 400
+            && !copy.encodeDwg(other, &body, nullptr, &handles) && !body.size() && !handles.size()
+            && copy.encodeDwg(version, &body, nullptr, &handles)
+            && body.bitPos() == 4 && body.data() == std::vector<std::uint8_t>{
+                0x0b, 0x00, 0x40, 0x00, 0x09, 0x00, 0x10, 0x00, 0x0a, 0xaa, 0xa0, 0x00};
+    }
+    DRW::Version version = DRW::UNKNOWNV;
+    unsigned buffers = 0, indexes = 0, spatial = 0;
     bool ok = true;
 };
 
@@ -411,6 +440,56 @@ bool standaloneNull(std::uint32_t owner) {
         && refs.back().code == 0u && refs.back().reference == 0u;
 }
 
+// §20.4.95.1 shows eight additional handles. Until the model can retain
+// these, a typed write must refuse the record rather than lose its members.
+bool checkSpatialReplay(const char* path = nullptr) {
+    struct Probe : DRW_SpatialIndex {
+        using DRW_SpatialIndex::parseDwg;
+        using DRW_SpatialIndex::encodeDwg;
+    } index;
+    dwgBufferW body, handles;
+    for (const bool member : {true, false}) {
+        dwgBufferW frame;
+        frame.putObjType(DRW::AC1015, DRW_SpatialIndex::kDwgClassNum);
+        const auto size = frame.bitCount();
+        frame.putRawLong32(0);
+        frame.putRawShort16(0x7101); // H(0,1,0x71)
+        frame.putBitShort(0);
+        frame.putBitLong(0);
+        frame.putBitLong(300);
+        frame.putBitLong(400);
+        for (int i = 0; i < 6; ++i) frame.putBitDouble(i);
+        frame.putBitLong(1);
+        frame.putRawChar8(0x7f);
+        frame.putBitLong(member ? 1 : 0);
+        frame.putRawChar8(0);
+        frame.patchRawLong32AtBit(size, static_cast<std::uint32_t>(frame.bitCount()));
+        frame.putRawShort16(0x0c41); // owner
+        frame.putRawChar8(0x30);
+        if (member) frame.putRawShort16(0x7241);
+        dwgBuffer input(frame.data().data(), frame.size());
+        if (!frame.isGood() || !index.parseDwg(DRW::AC1015, &input)
+            || index.handle != 0x71 || index.parentHandle != 12
+            || index.encodeDwg(DRW::AC1015, &body, nullptr, &handles) == member
+            || (member && (body.size() || handles.size())))
+            return false;
+        if (member && path) {
+            dwgRW writer(path);
+            struct Replay : LC3CompatCheck {
+                Replay(dwgRW& out, DRW_SpatialIndex& value) : out(out), value(value) {}
+                void writeDwgClasses() override { registered = out.registerSpatialIndexObjectClass(&value); }
+                void writeObjects() override { refused = !out.writeSpatialIndex(&value); }
+                dwgRW& out;
+                DRW_SpatialIndex& value;
+                bool registered = false, refused = false;
+            } src(writer, index);
+            if (writer.write(&src, DRW::AC1015, true) || !src.registered || !src.refused)
+                return false;
+        }
+    }
+    return body.size() && handles.size();
+}
+
 bool checkEntryTimeFields() {
     struct Raw : DRW_RenderSettings { using DRW_RenderSettings::encodeDwg; } entry;
     entry.m_kind = DRW_RenderSettings::Entry;
@@ -553,7 +632,9 @@ bool checkRoles() {
     if (!writer.writeIDBuffer(indexes.ids)
         || !writer.links(indexes.ids.handle, {{4, owner}, {3, 0}, {4, indexes.line.handle}})
         || !writer.writeLayerIndex(indexes.index)
-        || !writer.links(indexes.index.handle, {{4, owner}, {3, 0}, {5, indexes.ids.handle}}))
+        || !writer.links(indexes.index.handle, {{4, owner}, {3, 0}, {5, indexes.ids.handle}})
+        || !writer.writeSpatialIndex(indexes.spatial)
+        || !writer.links(indexes.spatial.handle, {{4, owner}, {3, 0}}))
         return false;
     LightSource lights(source.writer, false, false);
     lights.list.handle = 0x330u;
@@ -579,6 +660,7 @@ bool checkRoles() {
         && standaloneNull<DRW_VisualStyle>(dictionaryHandle)
         && standaloneNull<DRW_IDBuffer>(dictionaryHandle)
         && standaloneNull<DRW_LayerIndex>(dictionaryHandle)
+        && standaloneNull<DRW_SpatialIndex>(dictionaryHandle)
         && standaloneNull<DRW_LightList>(dictionaryHandle)
         && standaloneNull<DRW_Material>(dictionaryHandle)
         && standaloneNull<DRW_RenderSettings>(dictionaryHandle);
@@ -586,7 +668,9 @@ bool checkRoles() {
 }
 
 int main(int argc, char** argv) {
-    if (argc == 1) return checkRoles() && checkEntryTimeFields() ? 0 : 1;
+    if (argc == 3 && std::string(argv[2]) == "--check-spatial-refusal")
+        return checkSpatialReplay(argv[1]) ? 0 : 1;
+    if (argc == 1) return checkRoles() && checkEntryTimeFields() && checkSpatialReplay() ? 0 : 1;
     if (argc == 3 && (std::string(argv[2]) == "--read-empty-list"
                       || std::string(argv[2]) == "--read-light-list")) {
         dwgRW reader(argv[1]);
@@ -595,10 +679,14 @@ int main(int argc, char** argv) {
         return reader.read(&data, false) && data.ok && data.lists == 1
             && data.links == expected && data.lights == expected ? 0 : 1;
     }
-    if (argc == 3 && std::string(argv[2]) == "--read-index") {
+    if (argc == 5 && std::string(argv[2]) == "--read-index") {
         dwgRW reader(argv[1]);
         IndexReader data;
-        return reader.read(&data, false) && data.ok && data.buffers == 1 && data.indexes == 1 ? 0 : 1;
+        for (const auto& version : DRW::dwgVersionStrings)
+            if (version.first == std::string(argv[3]))
+                data.version = version.second;
+        return reader.read(&data, false) && data.ok && data.buffers == 1 && data.indexes == 1
+            && data.version != DRW::UNKNOWNV && std::to_string(data.spatial) == argv[4] ? 0 : 1;
     }
     if (argc == 5 && (std::string(argv[2]) == "--write-entry"
                       || std::string(argv[2]) == "--write-index"
@@ -615,7 +703,7 @@ int main(int argc, char** argv) {
             };
             if (std::string(argv[2]) == "--write-index") {
                 IndexSource source(writer, missing);
-                return write(source, source.index);
+                return write(source, source.spatial);
             }
             if (std::string(argv[2]) == "--write-lights") {
                 LightSource source(writer, missing, version.second >= DRW::AC1021);

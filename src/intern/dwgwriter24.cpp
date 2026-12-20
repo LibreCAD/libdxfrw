@@ -669,8 +669,8 @@ void dwgWriter24::finishObject() {
     bool exactPlanarLine = false;
     bool exactLtypeControl = false;
     bool exactBlockRecord = false;
-    bool mergedFrame = exactEmptyControl || exactStrings || m_writingExactIdBuffer;
-    bool protectedFrame = exactEmptyControl || exactLayer || m_writingExactIdBuffer;
+    bool mergedFrame = exactEmptyControl || exactStrings || m_writingExactIndex;
+    bool protectedFrame = exactEmptyControl || exactLayer || m_writingExactIndex;
     const auto exactFrameStart = m_buf.size();
     const auto exactObjectMapSize = m_objectMap.size();
     const auto exactGeneration = m_nextDwgObjectFrameGeneration;
@@ -859,7 +859,7 @@ void dwgWriter24::finishObject() {
         mergedHandleBaseBit = m_objectBody.bitCount();
         m_objectBody.putBytes(m_objectHandles.data().data(), m_objectHandles.size());
         m_objectBody.alignToByte();
-    } else if (exactEmptyControl || exactLtypeControl || m_writingExactIdBuffer) {
+    } else if (exactEmptyControl || exactLtypeControl || m_writingExactIndex) {
         mergedHandleBaseBit = m_objectBody.bitCount();
         m_objectBody.putBytes(m_objectHandles.data().data(), m_objectHandles.size());
         m_objectBody.alignToByte();

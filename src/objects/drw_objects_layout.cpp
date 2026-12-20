@@ -2111,6 +2111,11 @@ bool DRW_SpatialIndex::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint3
     if (!resolveR2007StreamBounds(version, bodyStringBuffer, objSize, bodyEnd, stringEnd))
         return fail();
 
+    // §20.1 puts the no-strings bit immediately before the handles.
+    // The common bounds helper leaves it in the data range when absent.
+    if (version >= DRW::AC1021 && objSize != 0 && bodyEnd == objSize)
+        --bodyEnd;
+
     std::int32_t parsedTimestamp1 = 0;
     std::int32_t parsedTimestamp2 = 0;
     if (!readBitLongWithinBody(bodyBuf, version, bodyEnd, parsedTimestamp1)
@@ -2142,7 +2147,14 @@ bool DRW_SpatialIndex::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint3
     parentHandle = parsedParentHandle;
     reactorHandles = std::move(parsedReactors);
     xDictHandle = parsedXDictHandle;
+    // The body is opaque. A member handle after the common prefix or
+    // a separate string stream cannot be reproduced by this typed model.
     if (hasBoundedBody) {
+        std::uint64_t end = 0;
+        const auto cursor = currentObjectDwgBit(&hBuff);
+        setDwgCommonLinkTailValidated(stringEnd == objSize
+            && getDwgHandleEndBit(version, hBuff, end)
+            && cursor <= end && end - cursor < 8u);
         m_rawData = std::move(parsedRawData);
         m_rawDataBitSize = static_cast<std::uint32_t>(bodyEnd - tailStart);
         m_rawDataValid = true;

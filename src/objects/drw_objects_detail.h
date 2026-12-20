@@ -359,6 +359,10 @@ bool encodeIdBuffer(const DRW_IDBuffer& ids, DRW::Version version,
 bool encodeLayerIndex(const DRW_LayerIndex& index, DRW::Version version,
                       dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
                       bool typedNullXdict);
+bool encodeSpatialIndex(const DRW_SpatialIndex& index, DRW::Version version,
+                        dwgBufferW* body, dwgBufferW* handles, bool framed,
+                        const std::vector<std::uint8_t>* raw, std::uint32_t bits,
+                        DRW::Version source);
 bool encodeLightList(const DRW_LightList& list, DRW::Version version,
                      dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
                      bool typedNullXdict);

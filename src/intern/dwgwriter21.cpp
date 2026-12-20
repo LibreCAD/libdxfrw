@@ -964,7 +964,7 @@ void dwgWriter21::finishObject() {
         return;
     }
     const bool exactStringBoundary = exactLayerBoundary || materialHandle || vertexGroup;
-    const bool exactNoStringBoundary = exactControlBoundary || m_writingExactIdBuffer;
+    const bool exactNoStringBoundary = exactControlBoundary || m_writingExactIndex;
     const bool mergedHandleBoundary = exactNoStringBoundary || exactStringBoundary;
     if (exactControlBoundary) {
         if (m_objectHandles.data().empty()

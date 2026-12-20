@@ -912,7 +912,7 @@ protected:
     // AC1021 POLYLINE facade. Its owner is the polyline, not the block.
     DRW_Entity* m_ac1021PolylineChildPermit {nullptr};
     bool m_writingAc1021PolylineVertexGroup {false};
-    bool m_writingExactIdBuffer {false};
+    bool m_writingExactIndex {false};
 
 private:
     /// Test-only fault injection used by the DWG transaction regressions.

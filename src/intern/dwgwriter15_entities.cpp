@@ -27,6 +27,13 @@ namespace reservedHandle = drw_detail::reservedHandle;
 
 namespace {
 
+struct ExactIndexScope {
+    bool& active;
+    const bool previous;
+    ExactIndexScope(bool& flag, bool exact) : active(flag), previous(flag) { flag = exact; }
+    ~ExactIndexScope() { active = previous; }
+};
+
 bool isCompoundEntityChild(const DRW_Entity& entity) {
     return dynamic_cast<const DRW_Attrib*>(&entity) != nullptr
         || dynamic_cast<const DRW_SeqEnd*>(&entity) != nullptr
@@ -228,7 +235,7 @@ bool dwgWriter15::emitIDBufferObject(
     DRW_UNUSED(sb);
     if (!drw_detail::encodeIdBuffer(idBuffer, m_version, &body, hb, true))
         return false;
-    if (m_writingExactIdBuffer)
+    if (m_writingExactIndex)
         body.putBit(0u); // ODA §20.1: absent strings immediately precede the handle stream.
 
     finishObject();
@@ -256,12 +263,7 @@ bool dwgWriter15::writeIDBuffer(const DRW_IDBuffer& idBuffer) {
             [](std::uint32_t handle) { return handle != 0u && handle != DRW::NoHandle; });
     if (!exact) return write(idBuffer);
 
-    struct ExactIdBufferScope {
-        bool& active;
-        bool previous;
-        ~ExactIdBufferScope() { active = previous; }
-    } scope{m_writingExactIdBuffer, m_writingExactIdBuffer};
-    m_writingExactIdBuffer = true;
+    ExactIndexScope scope(m_writingExactIndex, true);
     if (idBuffer.extensionDictionaryFlag() == 1u) return write(idBuffer);
     DRW_IDBuffer selected = idBuffer;
     selected.setDwgCommonObjectState(0, 1u, false);
@@ -323,10 +325,6 @@ bool dwgWriter15::writeLayerIndex(const DRW_LayerIndex& layerIndex) {
                             &dwgWriter15::emitLayerIndexObject);
 }
 
-// SPATIAL_INDEX (AcDbSpatialIndex, custom class 511) — class registration
-// required.  Standard preamble + DRW_SpatialIndex::encodeDwg sandwich.
-// Encoder writes timestamps to the body and the common-handle prefix to hb
-// (the latter only at R2007+; gated to AC1021+ anyway).  PR 8d.2a.
 bool dwgWriter15::emitSpatialIndexObject(
     std::uint32_t handle, const DRW_SpatialIndex& spatialIndex,
     const std::vector<DRW_Entity::PendingHandleRef>& appIdRefs,
@@ -344,17 +342,20 @@ bool dwgWriter15::emitSpatialIndexObject(
         return false;
     }
     DRW_UNUSED(sb);
-    if (!spatialIndex.encodeDwg(m_version, &body, nullptr, hb))
+    if (!drw_detail::encodeSpatialIndex(spatialIndex, m_version, &body, hb, true,
+            spatialIndex.m_rawDataValid ? &spatialIndex.m_rawData : nullptr,
+            spatialIndex.m_rawDataBitSize, spatialIndex.m_rawDataVersion))
         return false;
 
+    // The index owns every bit before the absent-string flag. A padded
+    // footer would become part of the opaque tree on every round trip.
+    ExactIndexScope scope(m_writingExactIndex, m_version >= DRW::AC1021);
+    if (m_writingExactIndex)
+        body.putBit(0u);
     finishObject();
     return !objectWriteFailed();
 }
 
-    // PR 13g — broaden gate from AC1021+ to AC1015+.  Encoder gates the
-    // common handle prefix on `version > AC1018` (parser does the same),
-    // so at AC1015/AC1018 the wrapper emits an opaque body and no handle
-    // tail — matching the parser's expectation.
 bool dwgWriter15::writeSpatialIndex(const DRW_SpatialIndex& spatialIndex) {
     return writeTypedObject(spatialIndex, DRW::AC1015,
                             &dwgWriter::registerSpatialIndexObjectClass,

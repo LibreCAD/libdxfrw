@@ -225,6 +225,11 @@ def main():
         target.mkdir()
         subprocess.run([args.writer, str(source / "objects.dwg")], check=True, timeout=30)
         subprocess.run([args.writer, str(source / "graph.dwg"), "--graph"], check=True, timeout=30)
+        graph = source / "graph.dwg"
+        before = graph.read_bytes()
+        subprocess.run([args.writer, str(graph), "--check-spatial-refusal"], check=True, timeout=30)
+        if graph.read_bytes() != before:
+            raise ValueError("unsupported spatial index replaced the destination")
         handles = {p.name: check(p, args.dwgread, b"AC1015") for p in
                    (source / "objects.dwg", source / "graph.dwg")}
         cases = {}
@@ -273,7 +278,23 @@ def main():
                             or entry["handle"][0] != (5 if folder == source else 3)
                             or ids.get("is_xdic_missing") != record.get("is_xdic_missing")):
                         raise ValueError(f"incorrect LAYER_INDEX or IDBUFFER graph in {name}")
-                    subprocess.run([args.writer, str(path), "--read-index"], check=True, timeout=30)
+                    # ODA consumes the spatial index but omits it on resave. Require
+                    # source fields, and validate any retained reference on output.
+                    indexes = [o for o in objects if o.get("object") == "SPATIAL_INDEX"]
+                    if folder == source or indexes or "Location" in root["items"]:
+                        spatial, = indexes
+                        if (spatial["handle"][-1] != 832 or root["items"]["Location"][-1] != 832
+                                or spatial["ownerhandle"][-1] != 12 or spatial["last_updated"] != [300, 400]
+                                or (folder == source and spatial.get("is_xdic_missing") != ids.get("is_xdic_missing"))):
+                            raise ValueError(f"incorrect SPATIAL_INDEX graph in {name}")
+                        if "maxx_minx" in spatial:
+                            if (any(spatial[f"max{axis}_min{axis}"] != [0, 0] for axis in "xyz")
+                                    or spatial.get("tree_data") or spatial.get("hdls") or spatial.get("binary_data")):
+                                raise ValueError(f"nonempty spatial index in {name}")
+                        elif any(spatial[f"num{i}"] for i in range(1, 7)) or spatial["bindata_size"]:
+                            raise ValueError(f"incorrect spatial index bounds or tree in {name}")
+                    subprocess.run([args.writer, str(path), "--read-index", magic.decode(),
+                                    str(len(indexes))], check=True, timeout=30)
                 elif kind == "lights":
                     record, = [o for o in objects if o.get("object") == "LIGHTLIST"]
                     if (record["handle"][-1] != 784 or root["items"]["Lights"][-1] != 784
