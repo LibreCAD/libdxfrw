@@ -1547,22 +1547,13 @@ bool DRW_Textstyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t
 
     bool parsedShapeFile = false;
     bool parsedVerticalText = false;
-    if (version > DRW::AC1018) {
-        if (!readBitWithinBody(buf, version, bodyEnd, parsedShapeFile)
-            || !readBitWithinBody(buf, version, bodyEnd, parsedVerticalText))
-            return fail();
-    } else {
-        if (!readBitWithinBody(buf, version, bodyEnd, parsedVerticalText)
-            || !readBitWithinBody(buf, version, bodyEnd, parsedShapeFile))
-            return fail();
-    }
-
-    int parsedHeightFlags = 0;
-    if (parsedShapeFile)
-        parsedHeightFlags |= 1;
-    if (parsedVerticalText)
-        parsedHeightFlags |= 4;
-    parsedFlags |= parsedHeightFlags;
+    // ODA §20.4.56 interchanges the labels. ODA-generated STYLE records
+    // from R13 through R2018 store group 70 bits 1 (shape), then 4 (vertical).
+    if (!readBitWithinBody(buf, version, bodyEnd, parsedShapeFile)
+        || !readBitWithinBody(buf, version, bodyEnd, parsedVerticalText))
+        return fail();
+    if (parsedShapeFile) parsedFlags |= 1;
+    if (parsedVerticalText) parsedFlags |= 4;
 
     double parsedHeight = 0.0;
     double parsedWidth = 0.0;

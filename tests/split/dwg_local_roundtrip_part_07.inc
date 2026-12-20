@@ -966,7 +966,7 @@ template<class T> bool makeObliqueTextLiteral(DRW::Version version, int type,
 }
 
 bool makeObliqueStyleLiteral(DRW::Version version, double radians,
-                             ObliqueLiteralFrame& result) {
+                             ObliqueLiteralFrame& result, int styleFlags = 0) {
     dwgBufferW body, strings, handles;
     body.putObjType(version, 53);
     std::uint64_t sizeBit = 0;
@@ -983,7 +983,7 @@ bool makeObliqueStyleLiteral(DRW::Version version, double radians,
     text.putVariableText(version, "OBLIQUE_STYLE");
     if (version > DRW::AC1018) body.putBitShort(0x40);
     else { body.putBit(0); body.putBitShort(0); body.putBit(0); }
-    body.putBit(0); body.putBit(0); // vertical/shape flags are both unset
+    body.putBit(styleFlags == 1); body.putBit(styleFlags == 4); // shape, vertical
     body.putBitDouble(2.5); body.putBitDouble(1.25);
     result.obliqueBit = body.bitCount();
     body.putBitDouble(radians); body.putRawChar8(6); body.putBitDouble(3.5);
@@ -1050,19 +1050,19 @@ template<class T> bool checkObliqueTextUnits(DRW::Version version, int type) {
     return okay;
 }
 
-bool checkObliqueStyleUnits(DRW::Version version) {
+bool checkObliqueStyleUnits(DRW::Version version, int styleFlags) {
     bool okay = true;
     DRW_TextCodec codec;
     codec.setVersion(version, false);
     for (double degrees : {-15.0, 0.0, 15.0}) {
         ObliqueLiteralFrame literal;
-        if (!makeObliqueStyleLiteral(version, degrees / ARAD, literal)) return false;
+        if (!makeObliqueStyleLiteral(version, degrees / ARAD, literal, styleFlags)) return false;
         dwgBuffer buffer(literal.bytes.data(), literal.bytes.size(), &codec);
         ObliqueStyleProbe parsed;
         const bool read = parsed.parseDwg(version, &buffer, literal.handleBits);
         okay = read && obliqueNear(parsed.oblique, degrees) && parsed.font == "txt.shx"
             && parsed.bigFont == "big.shx" && parsed.height == 2.5 && parsed.width == 1.25
-            && parsed.genFlag == 6 && parsed.lastHeight == 3.5 && okay;
+            && (parsed.flags & 5) == styleFlags && parsed.genFlag == 6 && parsed.lastHeight == 3.5 && okay;
         if (!read) {
             std::cerr << "Oblique STYLE literal read failed version=" << version << '\n';
             return false;
@@ -1077,12 +1077,16 @@ bool checkObliqueStyleUnits(DRW::Version version) {
         if (version >= DRW::AC1015) {
             DRW_Textstyle source;
             source.name = "OBLIQUE_STYLE"; source.height = 2.5; source.width = 1.25;
-            source.oblique = degrees;
+            source.oblique = degrees; source.flags = styleFlags;
             dwgBufferW body, strings, handles, prefix;
             if (!source.encodeDwg(version, &body, &strings, &handles)) return false;
             if (version <= DRW::AC1018) prefix.putVariableText(version, source.name);
             if (version > DRW::AC1018) prefix.putBitShort(0);
             else { prefix.putBit(0); prefix.putBitShort(0); prefix.putBit(0); }
+            IndependentBitReader bits(body.data(), prefix.bitCount());
+            std::uint8_t shape = 0, vertical = 0;
+            okay = bits.readBit(shape) && bits.readBit(vertical)
+                && shape + 4 * vertical == styleFlags && okay;
             prefix.putBit(0); prefix.putBit(0);
             prefix.putBitDouble(2.5); prefix.putBitDouble(1.25);
             IndependentBitReader wire(body.data(), prefix.bitCount());
@@ -1128,12 +1132,16 @@ bool checkObliqueDxfPublicUnits() {
 
 bool runObliqueUnitVectors() {
     bool okay = checkObliqueDxfPublicUnits();
+    for (int flags : {0, 1, 4})
+        okay = checkObliqueStyleUnits(DRW::AC1012, flags) && okay;
     for (DRW::Version version : {DRW::AC1014, DRW::AC1015, DRW::AC1018,
                                 DRW::AC1021, DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
         const bool text = checkObliqueTextUnits<DRW_Text>(version, 1);
         const bool attrib = checkObliqueTextUnits<DRW_Attrib>(version, 2);
         const bool attdef = checkObliqueTextUnits<DRW_Attdef>(version, 3);
-        const bool style = checkObliqueStyleUnits(version);
+        bool style = true;
+        for (int flags : {0, 1, 4})
+            style = checkObliqueStyleUnits(version, flags) && style;
         if (!text || !attrib || !attdef || !style)
             std::cerr << "Oblique units version " << version << " TEXT=" << text
                       << " ATTRIB=" << attrib << " ATTDEF=" << attdef << " STYLE=" << style << '\n';

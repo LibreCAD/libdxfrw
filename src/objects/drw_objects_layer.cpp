@@ -594,13 +594,8 @@ bool DRW_Textstyle::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
 
         sb->putVariableText(version, name);
         putTableEntryXrefFlags(version, *buf, flags);
-        if (version > DRW::AC1018) {
-            buf->putBit(static_cast<std::uint8_t>(flags & 1));
-            buf->putBit(static_cast<std::uint8_t>((flags >> 2) & 1));
-        } else {
-            buf->putBit(static_cast<std::uint8_t>((flags >> 2) & 1));
-            buf->putBit(static_cast<std::uint8_t>(flags & 1));
-        }
+        buf->putBit(static_cast<std::uint8_t>(flags & 1));
+        buf->putBit(static_cast<std::uint8_t>((flags >> 2) & 1));
         buf->putBitDouble(height);
         buf->putBitDouble(width);
         buf->putBitDouble(oblique / ARAD);
