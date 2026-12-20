@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// ODA §§20.4.44–45, 20.4.54, 20.4.72, 20.4.73, 20.4.74, 20.4.76–77, 20.4.84, 20.4.87, 20.4.93 and 20.4.104.
+// ODA §§20.4.44–45, 20.4.54, 20.4.72, 20.4.73, 20.4.74, 20.4.76–77, 20.4.84, 20.4.87, 20.4.91, 20.4.93 and 20.4.104.
 // R2000 keeps the XDic owner slot.
 #include "lc3_compat_check.cpp"
 #include "intern/dwgwriter15.h"
@@ -137,6 +137,15 @@ struct GraphSource final : Source {
         field.m_valueStringLength = 2;
         list.m_fieldHandles = {field.handle};
         dictionary.m_entries.push_back({"Width", field.handle});
+        raster.handle = 0x213u;
+        raster.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
+        raster.m_classVersion = 1;
+        raster.m_imageFrame = 1;
+        raster.m_imageQuality = 1;
+        raster.m_units = 4;
+        wipeout.handle = 0x214u;
+        wipeout.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
+        wipeout.m_displayFrame = 1;
     }
     void writeDwgClasses() override {
         Source::writeDwgClasses();
@@ -151,7 +160,11 @@ struct GraphSource final : Source {
             && writer.registerSortEntsTableObjectClass(&order)
             && writer.registerDwgNamedObjectDictionaryEntry("ACAD_FIELDLIST", list.handle)
             && writer.registerFieldListObjectClass(&list)
-            && writer.registerFieldObjectClass(&field);
+            && writer.registerFieldObjectClass(&field)
+            && writer.registerDwgNamedObjectDictionaryEntry("ACAD_IMAGE_VARS", raster.handle)
+            && writer.registerRasterVariablesObjectClass(&raster)
+            && writer.registerDwgNamedObjectDictionaryEntry("ACAD_WIPEOUT_VARS", wipeout.handle)
+            && writer.registerWipeoutVariablesObjectClass(&wipeout);
     }
     void writeEntities() override {
         DRW_Line line;
@@ -170,7 +183,8 @@ struct GraphSource final : Source {
             && writer.writeMLeaderStyle(&leader) && writer.writeDictionaryVar(&variable)
             && writer.writeDictionaryWithDefault(&defaults) && writer.writeDictionaryVar(&unit)
             && writer.writeSortEntsTable(&order)
-            && writer.writeFieldList(&list) && writer.writeField(&field);
+            && writer.writeFieldList(&list) && writer.writeField(&field)
+            && writer.writeRasterVariables(&raster) && writer.writeWipeoutVariables(&wipeout);
     }
     DRW_Dictionary layouts;
     DRW_Layout layout;
@@ -180,6 +194,8 @@ struct GraphSource final : Source {
     } order;
     struct List : DRW_FieldList { using DRW_FieldList::encodeDwg; } list;
     struct Field : DRW_Field { using DRW_Field::encodeDwg; } field;
+    DRW_RasterVariables raster;
+    DRW_WipeoutVariables wipeout;
     DRW_Dictionary styles;
     DRW_MLineStyle style;
     DRW_MLeaderStyle leader;
@@ -311,6 +327,11 @@ bool checkRoles() {
         std::cerr << "Unexpected R2000 FIELDLIST or FIELD references\n";
         return false;
     }
+    if (!writer.writeRasterVariables(graph.raster)
+        || !writer.links(graph.raster.handle, {{4, DRW::DwgNamedObjectsDictionaryHandle}, {3, 0}})
+        || !writer.writeWipeoutVariables(graph.wipeout)
+        || !writer.links(graph.wipeout.handle, {{4, DRW::DwgNamedObjectsDictionaryHandle}, {3, 0}}))
+        return false;
     // A present XDic must keep its actual reference, even after reactors.
     source.record.handle++;
     source.record.reactorHandles.push_back(0x200u);
@@ -320,7 +341,9 @@ bool checkRoles() {
         return false;
     return standaloneNull<DRW_XRecord>(dictionaryHandle)
         && standaloneNull<DRW_MLineStyle>(graph.styles.handle)
-        && standaloneNull<DRW_DictionaryVar>(dictionaryHandle);
+        && standaloneNull<DRW_DictionaryVar>(dictionaryHandle)
+        && standaloneNull<DRW_RasterVariables>(graph.raster.parentHandle)
+        && standaloneNull<DRW_WipeoutVariables>(graph.wipeout.parentHandle);
 }
 }
 
@@ -329,7 +352,7 @@ int main(int argc, char** argv) {
     if (argc == 3 && std::string(argv[2]) == "--graph") {
         dwgRW writer(argv[1]);
         GraphSource graph(writer);
-        return writer.reserveHandle(graph.field.handle)
+        return writer.reserveHandle(graph.wipeout.handle)
             && writer.write(&graph, DRW::AC1015, true) && graph.ok ? 0 : 1;
     }
     if (argc != 2) return 2;

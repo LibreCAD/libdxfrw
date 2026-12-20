@@ -130,6 +130,15 @@ def check_graph(objects, root, dictionary, version):
             or field["value_string_length"] != 2):
         raise ValueError("incorrect FIELDLIST member, FIELD owner, evaluator or stored value")
 
+    raster, wipeout = get("RASTERVARIABLES", 531), get("WIPEOUTVARIABLES", 532)
+    if (root["items"]["ACAD_IMAGE_VARS"] != [2, 2, 531, 531]
+            or root["items"]["ACAD_WIPEOUT_VARS"] != [2, 2, 532, 532]
+            or raster["ownerhandle"][-1] != 12 or wipeout["ownerhandle"][-1] != 12
+            or raster["class_version"] != 1 or raster["image_frame"] != 1
+            or raster["image_quality"] != 1 or raster["units"] != 4
+            or wipeout["display_frame"] != 1):
+        raise ValueError("incorrect raster or wipeout variables")
+
 
 def main():
     parser = argparse.ArgumentParser()

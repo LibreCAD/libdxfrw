@@ -308,43 +308,67 @@ bool DRW_Dictionary::encodeDwgImpl(DRW::Version version, dwgBufferW *buf,
     }
 }
 
-// RASTERVARIABLES (AcDbRasterVariables) encoder — ODA §20.4.91.  Inverts
-// parseDwg above.  Body: classVersion BL + frame BS + quality BS + units BS.
-// Handle stream: common prefix only (no type-specific handles).
-bool DRW_RasterVariables::encodeDwg(DRW::Version version, dwgBufferW *buf,
-                                     dwgBufferW *strBuf,
-                                     dwgBufferW *handleBuf) const {
-    if (buf == nullptr || !dwgSafety::validReactorCount(numReactors)
-        || reactorHandles.size() > dwgSafety::MaxReactorCount
-        || xDictFlag > 1
-        || m_classVersion < 0 || m_classVersion > 10
-        || (m_imageFrame != 0 && m_imageFrame != 1)
-        || (m_imageQuality != 0 && m_imageQuality != 1)
-        || m_units < 0 || m_units > 8)
+namespace {
+// Both settings objects have scalar fields and only the common handle prefix.
+template <typename WriteBody>
+bool encodeDisplaySettings(const DRW_TableEntry& settings, DRW::Version version,
+                           dwgBufferW* body, dwgBufferW* handles, bool typedNullXdict,
+                           WriteBody writeBody) {
+    if (!body || !dwgSafety::validReactorCount(settings.reactorCount())
+        || settings.reactorHandles.size() > dwgSafety::MaxReactorCount
+        || settings.extensionDictionaryFlag() > 1)
         return false;
-    DRW_UNUSED(strBuf);
     try {
-        drw_detail::DwgOutputStreams streams(version, buf, nullptr, handleBuf);
-        dwgBufferW& stagedBody = *streams.body();
-        dwgBufferW* const hb = streams.handles();
-
-        stagedBody.putBitLong(static_cast<std::int32_t>(m_classVersion));
-        stagedBody.putBitShort(static_cast<std::uint16_t>(m_imageFrame));
-        stagedBody.putBitShort(static_cast<std::uint16_t>(m_imageQuality));
-        stagedBody.putBitShort(static_cast<std::uint16_t>(m_units));
-
-        // Common handle prefix (parentHandle + reactors + xdic).
+        drw_detail::DwgOutputStreams streams(version, body, nullptr, handles);
+        writeBody(*streams.body());
         putCommonObjectHandlePrefix(
-            hb, static_cast<std::uint32_t>(parentHandle), numReactors,
-            xDictFlag, &reactorHandles, xDictHandle);
-        if (!stagedBody.isGood() || !hb->isGood())
+            streams.handles(), settings.parentHandle, settings.reactorCount(),
+            settings.extensionDictionaryFlag(), &settings.reactorHandles,
+            settings.xDictHandle, DRW::DwgSoftPointer, false, typedNullXdict);
+        if (!streams.body()->isGood() || !streams.handles()->isGood())
             return false;
-
         streams.commit();
         return true;
     } catch (...) {
         return false;
     }
+}
+} // namespace
+
+bool drw_detail::validRasterSettings(const DRW_RasterVariables& settings) noexcept {
+    return settings.m_classVersion >= 0 && settings.m_classVersion <= 10
+        && (settings.m_imageFrame == 0 || settings.m_imageFrame == 1)
+        && (settings.m_imageQuality == 0 || settings.m_imageQuality == 1)
+        && settings.m_units >= 0 && settings.m_units <= 8;
+}
+
+bool DRW_RasterVariables::encodeDwg(DRW::Version version, dwgBufferW* body,
+                                   dwgBufferW*, dwgBufferW* handles) const {
+    return drw_detail::encodeRasterVariables(*this, version, body, handles, false);
+}
+
+bool drw_detail::encodeRasterVariables(const DRW_RasterVariables& settings, DRW::Version version,
+                                       dwgBufferW* body, dwgBufferW* handles, bool typedNullXdict) {
+    // ODA §20.4.91 stores class version as BL and all three settings as BS.
+    return validRasterSettings(settings) && encodeDisplaySettings(
+        settings, version, body, handles, typedNullXdict, [&](dwgBufferW& out) {
+            out.putBitLong(settings.m_classVersion);
+            out.putBitShort(static_cast<std::uint16_t>(settings.m_imageFrame));
+            out.putBitShort(static_cast<std::uint16_t>(settings.m_imageQuality));
+            out.putBitShort(static_cast<std::uint16_t>(settings.m_units));
+        });
+}
+
+bool DRW_WipeoutVariables::encodeDwg(DRW::Version version, dwgBufferW* body,
+                                    dwgBufferW*, dwgBufferW* handles) const {
+    return drw_detail::encodeWipeoutVariables(*this, version, body, handles, false);
+}
+
+bool drw_detail::encodeWipeoutVariables(const DRW_WipeoutVariables& settings, DRW::Version version,
+                                        dwgBufferW* body, dwgBufferW* handles, bool typedNullXdict) {
+    return settings.m_displayFrame <= 1u && encodeDisplaySettings(
+        settings, version, body, handles, typedNullXdict,
+        [&](dwgBufferW& out) { out.putBitShort(settings.m_displayFrame); });
 }
 
 bool DRW_SortEntsTable::encodeDwg(DRW::Version version, dwgBufferW* buf,

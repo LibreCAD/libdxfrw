@@ -126,41 +126,6 @@ bool DRW_WipeoutVariables::parseDwg(DRW::Version version, dwgBuffer *buf, std::u
     }
 }
 
-bool DRW_WipeoutVariables::encodeDwg(DRW::Version version, dwgBufferW *buf,
-                                     dwgBufferW *strBuf,
-                                     dwgBufferW *handleBuf) const {
-    if (buf == nullptr || !dwgSafety::validReactorCount(numReactors)
-        || reactorHandles.size() > dwgSafety::MaxReactorCount
-        || xDictFlag > 1 || m_displayFrame > 1u)
-        return false;
-    DRW_UNUSED(strBuf);
-    try {
-        dwgBufferW stagedBody = *buf;
-        const bool separateHandles = handleBuf != nullptr
-            && handleBuf != buf && version > DRW::AC1014;
-        dwgBufferW stagedHandles;
-        if (separateHandles)
-            stagedHandles = *handleBuf;
-        dwgBufferW *hb = separateHandles ? &stagedHandles : &stagedBody;
-
-        stagedBody.putBitShort(m_displayFrame);
-        putCommonObjectHandlePrefix(
-            hb, static_cast<std::uint32_t>(parentHandle), numReactors,
-            xDictFlag, &reactorHandles, xDictHandle);
-        if (!stagedBody.isGood() || !hb->isGood())
-            return false;
-
-        buf->swap(stagedBody);
-        if (separateHandles)
-            handleBuf->swap(stagedHandles);
-        return true;
-    } catch (...) {
-        return false;
-    }
-}
-
-
-
 bool DRW_SortEntsTable::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
     bool captureFieldSpans =
         g_sortEntsSpanDiagnostic.load(std::memory_order_relaxed);

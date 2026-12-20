@@ -342,6 +342,11 @@ bool encodeDictionaryVar(const DRW_DictionaryVar& variable, DRW::Version version
                          bool typedNullXdict);
 bool encodeSortEntsTable(const DRW_SortEntsTable& order, DRW::Version version,
                          dwgBufferW* body, dwgBufferW* handles, bool typedNullXdict);
+bool validRasterSettings(const DRW_RasterVariables& settings) noexcept;
+bool encodeRasterVariables(const DRW_RasterVariables& settings, DRW::Version version,
+                           dwgBufferW* body, dwgBufferW* handles, bool typedNullXdict);
+bool encodeWipeoutVariables(const DRW_WipeoutVariables& settings, DRW::Version version,
+                            dwgBufferW* body, dwgBufferW* handles, bool typedNullXdict);
 bool encodeField(const DRW_Field& field, DRW::Version version, dwgBufferW* body,
                  dwgBufferW* strings, dwgBufferW* handles, bool typedNullXdict);
 bool encodeFieldList(const DRW_FieldList& list, DRW::Version version,

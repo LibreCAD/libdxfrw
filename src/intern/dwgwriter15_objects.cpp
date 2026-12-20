@@ -1661,7 +1661,8 @@ bool dwgWriter15::emitRasterVariablesObject(
         return false;
     }
     DRW_UNUSED(sb);
-    if (!rasterVariables.encodeDwg(m_version, &body, nullptr, hb))
+    if (!drw_detail::encodeRasterVariables(rasterVariables, m_version, &body, hb,
+                                           m_version == DRW::AC1015))
         return false;
 
     finishObject();
@@ -1670,19 +1671,7 @@ bool dwgWriter15::emitRasterVariablesObject(
 
 bool dwgWriter15::writeRasterVariables(
     const DRW_RasterVariables& rasterVariables) {
-    // PR 13f — broaden gate from AC1021+ to AC1015+.  Encoder is
-    // version-clean (only the standard hb = version > AC1018 split-buffer
-    // routing).  Parser mirrors the same shape.  The matching class
-    // registration in writeDwgClasses now gates on
-    // canRegisterCustomClassObjects (≥AC1015).
-    if (m_version < DRW::AC1015
-        || rasterVariables.m_classVersion < 0
-        || rasterVariables.m_classVersion > 10
-        || (rasterVariables.m_imageFrame != 0
-            && rasterVariables.m_imageFrame != 1)
-        || (rasterVariables.m_imageQuality != 0
-            && rasterVariables.m_imageQuality != 1)
-        || rasterVariables.m_units < 0 || rasterVariables.m_units > 8)
+    if (m_version < DRW::AC1015 || !drw_detail::validRasterSettings(rasterVariables))
         return false;
 
     return writeTypedObject(rasterVariables, DRW::AC1015,
@@ -1712,7 +1701,8 @@ bool dwgWriter15::emitWipeoutVariablesObject(
         return false;
     }
     DRW_UNUSED(sb);
-    if (!wipeoutVariables.encodeDwg(m_version, &body, nullptr, hb))
+    if (!drw_detail::encodeWipeoutVariables(wipeoutVariables, m_version, &body, hb,
+                                            m_version == DRW::AC1015))
         return false;
 
     finishObject();
