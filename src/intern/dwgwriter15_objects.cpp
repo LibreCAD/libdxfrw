@@ -1250,9 +1250,8 @@ bool dwgWriter15::completeDeferredDwgObjects() {
     return true;
 }
 
-// LAYOUT (ODA fixed type 82, §20.4.84) — no class registration required.
-// Encoder needs both string and handle buffers (AC1018+ split, inline
-// pre-AC1018).
+// LAYOUT (ODA §20.4.84). Every present handle slot keeps its reference
+// role, including null plot, viewport and UCS references.
 bool dwgWriter15::emitLayoutObject(std::uint32_t handle,
                                    const DRW_Layout& layout,
                                    const std::vector<DRW_Entity::PendingHandleRef>& appIdRefs,
@@ -1267,7 +1266,7 @@ bool dwgWriter15::emitLayoutObject(std::uint32_t handle,
             &layerRefs, fileCodePageId())) {
         return false;
     }
-    if (!drw_detail::encodeLayout(layout, m_version, &body, sb, hb, m_version == DRW::AC1015))
+    if (!drw_detail::encodeLayout(layout, m_version, &body, sb, hb, true))
         return false;
 
     finishObject();

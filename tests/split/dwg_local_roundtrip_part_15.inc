@@ -1409,6 +1409,46 @@ bool independentBlockRecordOwnedEntityHandlesMatch(DRW::Version version) {
     return true;
 }
 
+bool independentLayoutNullHandlesMatch(DRW::Version version, bool missing) {
+    DRW_Header header;
+    auto probe = makeBlockRecordWireProbe(version, header);
+    auto* writer = dynamic_cast<dwgWriter15*>(probe.get());
+    struct Layout : DRW_Layout { using DRW_Layout::encodeDwg; } layout;
+    layout.handle = 0xA700u;
+    layout.parentHandle = 0xA604u;
+    layout.name = "Sheet";
+    layout.paperSpaceBlockRecordHandle.ref = DRW::DwgPaperSpaceBlockRecordHandle;
+    layout.setDwgCommonObjectState(0, missing ? 1 : 0, false);
+    std::vector<std::uint8_t> bytes;
+    DRW::DwgObjectFrameReceipt frame;
+    dwgBufferW body, strings, handles;
+    if (!writer || !DwgBlockRecordXrefWireTestAccess::emitLayoutAndCapture(
+            *writer, layout, bytes, frame)
+        || !layout.encodeDwg(version, &body, &strings, &handles))
+        return false;
+
+    // The file frame also includes the object's own handle before its refs.
+    const auto& raw = handles.handleOccurrences();
+    std::size_t i = 0;
+    const auto match = [&](std::uint8_t role, std::uint32_t ref = 0u) {
+        if (i >= raw.size() || i + 1u >= frame.occurrences.size())
+            return false;
+        const auto& standalone = raw[i];
+        const auto& encoded = frame.occurrences[++i];
+        return standalone.reference == ref && standalone.code == (ref ? role : 0u)
+            && encoded.token.reference == ref && encoded.token.code == role
+            && independentSerializedHandleOccurrenceMatches(version, bytes, frame, encoded);
+    };
+    return match(DRW::DwgSoftPointer, layout.parentHandle)
+        && (missing || match(DRW::DwgHardOwnership))
+        && (version < DRW::AC1018 || match(DRW::DwgHardPointer))
+        && (version < DRW::AC1021 || match(DRW::DwgSoftPointer))
+        && match(DRW::DwgSoftPointer, DRW::DwgPaperSpaceBlockRecordHandle)
+        && match(DRW::DwgSoftPointer) && match(DRW::DwgHardPointer)
+        && match(DRW::DwgHardPointer) && i == raw.size()
+        && i + 1u == frame.occurrences.size();
+}
+
 bool independentLayoutViewportHandlesMatch(DRW::Version version) {
     DRW_Header header;
     std::unique_ptr<dwgWriter> probe =
@@ -2006,6 +2046,8 @@ bool runBlockRecordLayoutAssociationControls() {
                     acceptsBlockRecordLayoutAssociation(*writer)
                 && independentBlockRecordLayoutHandleMatches(version)
                 && independentBlockRecordOwnedEntityHandlesMatch(version)
+                && independentLayoutNullHandlesMatch(version, false)
+                && (version < DRW::AC1018 || independentLayoutNullHandlesMatch(version, true))
                 && independentLayoutViewportHandlesMatch(version)
                 && independentTwoLayoutViewportFramesMatch(version);
         });
