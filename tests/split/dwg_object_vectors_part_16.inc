@@ -1594,6 +1594,7 @@ struct R2018AttributeFrame {
     std::vector<std::uint8_t> bytes;
     std::uint32_t handleBits {0};
     std::uint64_t payloadBit {0};
+    std::uint64_t dataBits {0};
     std::uint64_t objectEndBit {0};
 };
 
@@ -1640,6 +1641,7 @@ bool makeR2018AttributeFrame(T& source, dwgBufferW& body,
                              R2018AttributeFrame& frame) {
     if (!source.encodeDwg(DRW::AC1032, &body, 0, &strings, &handles))
         return false;
+    frame.dataBits = body.bitCount();
     const std::size_t markerCount = [&]() {
         const auto& payload = source.m_r2018OuterAnnotativeData;
         if (payload.empty())
@@ -1758,22 +1760,19 @@ bool roundTripR2018Attribute(T& source, std::uint8_t expectedType,
     if (!encoded)
         return false;
 
-    const auto occurrences = handles.handleOccurrences();
+    constexpr bool definition = std::is_same<T, AttdefCodecProbe>::value;
+    const auto& occurrences = handles.handleOccurrences();
     const bool hasPayload = !source.m_r2018OuterAnnotativeData.empty();
-    t.expect(hasPayload
-                 ? (occurrences.size() >= 3u
-                    && occurrences[occurrences.size() - 3u].code
-                        == DRW::DwgHardPointer
-                    && occurrences[occurrences.size() - 3u].reference
-                        == source.m_r2018OuterAnnotativeAppHandle
-                    && occurrences[occurrences.size() - 2u].code
-                        == DRW::DwgHardPointer
-                    && occurrences[occurrences.size() - 2u].reference == 0x13u)
-                 : (occurrences.size() >= 2u
-                    && occurrences[occurrences.size() - 2u].code
-                        == DRW::DwgHardPointer
-                    && occurrences[occurrences.size() - 2u].reference == 0x13u),
-             label + " hard-pointer app/style order matches ODA conditional field");
+    if (occurrences.size() < (hasPayload ? 3u : 2u)) {
+        t.expect(false, label + " missing style or application handle");
+        return false;
+    }
+    const auto& style = occurrences[occurrences.size() - (definition && hasPayload ? 3u : 2u)];
+    const auto& app = occurrences[occurrences.size() - (definition || !hasPayload ? 2u : 3u)];
+    t.expect(style.code == DRW::DwgHardPointer && style.reference == 0x13u
+                 && (!hasPayload || (app.code == DRW::DwgHardPointer
+                     && app.reference == source.m_r2018OuterAnnotativeAppHandle)),
+             label + " hard-pointer app/style order matches native attribute class");
     t.expect(hasPayload
                  ? inspectR2018OuterPayload(body,
                        source.m_r2018OuterAnnotativeData,
@@ -1864,9 +1863,34 @@ bool roundTripR2018Attribute(T& source, std::uint8_t expectedType,
                  && parsed.styleH.ref == 0x13u
                  && input.isGood(),
              label + " bounded parse preserves separate outer and nested state");
-    if constexpr (std::is_same<T, AttdefCodecProbe>::value) {
-        t.expect(read && parsed.prompt == expectedPrompt,
-                 label + " ATTDEF prompt follows attribute tail");
+    if constexpr (definition) {
+        t.expect(read && parsed.prompt == expectedPrompt && parsed.lockPosition
+                     && parsed.mtext && parsed.mtext->styleH.ref == 0xFE42u,
+                 label + " ATTDEF prompt and distinct embedded style");
+        // Rebuild the old detached frame, without the final zero RC and
+        // with the inherited STYLE after the embedded handles and APPID.
+        auto legacy = frame.bytes;
+        auto first = legacy.begin() + frame.objectEndBit / 8u;
+        std::rotate(first + style.startBit / 8u, first + style.endBit / 8u,
+                    first + occurrences.back().startBit / 8u);
+        const auto last = (frame.dataBits - 1u) / 8u;
+        legacy.erase(legacy.begin() + last);
+        auto extra = frame.bytes;
+        extra.insert(extra.begin() + last, 0u);
+        dwgBuffer malformed(extra.data(), extra.size(), &codec);
+        T previous;
+        t.expect(!previous.parseDwg(DRW::AC1032, &malformed, frame.handleBits)
+                     && !malformed.isGood() && !previous.mtext && previous.prompt.empty(),
+                 label + " duplicate version byte rejected before historical retry");
+        dwgBuffer old(legacy.data(), legacy.size(), &codec);
+        t.expect(previous.parseDwg(DRW::AC1032, &old, frame.handleBits)
+                     && previous.prompt == expectedPrompt && previous.lockPosition
+                     && previous.styleH.ref == 0x13u && previous.mtext
+                     && previous.mtext->styleH.ref == 0xFE42u
+                     && previous.m_r2018OuterAnnotativeData == source.m_r2018OuterAnnotativeData
+                     && previous.m_r2018OuterAnnotativeAppHandle == source.m_r2018OuterAnnotativeAppHandle
+                     && old.getHandle().ref == 0xCAFEu && old.isGood(),
+                 label + " historical ATTDEF handles and payload stay aligned");
     }
     const dwgHandle sentinel = input.getHandle();
     t.expect(read && input.isGood() && sentinel.code == DRW::DwgHardPointer
@@ -1891,6 +1915,20 @@ bool roundTripR2018Attribute(T& source, std::uint8_t expectedType,
 }
 
 void testR2018AttributeOuterAnnotativeVectors(TestContext& t) {
+    for (const auto version : {DRW::AC1021, DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
+        DRW_TextCodec codec;
+        codec.setVersion(version, false);
+        AttdefCodecProbe source;
+        source.handle = 0x210u;
+        source.lockPosition = true;
+        dwgBufferW body(&codec), strings(&codec), handles(&codec);
+        const bool ok = source.encodeDwg(version, &body, 0, &strings, &handles);
+        dwgBuffer wire(body.data().data(), body.size(), &codec);
+        const auto bits = version >= DRW::AC1024 ? 9u : 1u;
+        t.expect(ok && body.bitCount() >= bits && setBitPosition(wire, body.bitCount() - bits)
+                     && wire.getBit() && (bits == 1u || wire.getRawChar8() == 0) && wire.isGood(),
+                 "ATTDEF lock bit precedes a separate version byte from R2010");
+    }
     const std::vector<std::uint8_t> payload {0xA5u, 0x5Au, 0x13u};
     for (const bool nonempty : {false, true}) {
         AttribCodecProbe attrib;
@@ -1943,6 +1981,8 @@ void testR2018AttributeOuterAnnotativeVectors(TestContext& t) {
         attdef.m_attributeType = 4;
         attdef.mtext = std::make_unique<DRW_MText>();
         attdef.mtext->text = "definition\\Pcontents";
+        attdef.lockPosition = true;
+        attdef.mtext->styleH.ref = 0xFE42u;
         attdef.mtext->m_backgroundFlags = 1;
         attdef.mtext->m_backgroundScale = 1.5;
         attdef.mtext->m_backgroundColor = 256;

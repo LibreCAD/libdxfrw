@@ -800,6 +800,16 @@ bool DRW_Attrib::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
             return fail();
     }
 
+    // ODA §20.4.5 adds a second RC after the inherited ATTRIB fields.
+    // Older libdxfrw records have just 0–7 alignment bits before the strings.
+    const bool nativeDefinition = definitionPrompt && version >= DRW::AC1024
+        && currentDwgBit(buf) + 8u <= bodyEndBit;
+    std::uint8_t definitionVersion = 0;
+    if (nativeDefinition
+        && (!readBoundedRawChar8(*buf, bodyEndBit, definitionVersion)
+            || bodyEndBit - currentDwgBit(buf) >= 8u))
+        return fail();
+
     UTF8STRING parsedPrompt;
     if (definitionPrompt
         && (version <= DRW::AC1018 || stringStartBit < stringEndBit)
@@ -823,6 +833,14 @@ bool DRW_Attrib::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
     if (!ret)
         return fail();
 
+    // Native ATTDEF places the inherited TEXT style before embedded MTEXT.
+    dwgHandle parsedStyleH;
+    auto readStyle = [&] {
+        return readBoundedDwgHandle(handleProbe, handleEndBit, 0, false, parsedStyleH);
+    };
+    if (nativeDefinition && !readStyle())
+        return fail();
+
     if (hasEmbeddedMText) {
         if (!consumeEmbeddedMTextHandles(version, &handleProbe,
                                             embeddedMTextHandles,
@@ -839,8 +857,7 @@ bool DRW_Attrib::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
             return fail();
     }
 
-    dwgHandle parsedStyleH;
-    if (!readBoundedDwgHandle(handleProbe, handleEndBit, 0, false, parsedStyleH)
+    if ((!nativeDefinition && !readStyle())
         || !handleProbe.isGood() || !sBuf->isGood()
         || currentDwgBit(buf) > bodyEndBit
         || currentDwgBit(sBuf) > stringEndBit)
@@ -938,8 +955,7 @@ bool DRW_Attrib::encodeDwg(DRW::Version version, dwgBufferW *buf,
     buf->putRawDouble(angle / ARAD);   // angle in radians RD
     buf->putRawDouble(height);         // text height RD
     buf->putRawDouble(widthscale);     // width factor RD
-    dwgBufferW *sb = strBuf ? strBuf : buf;
-    sb->putVariableText(version, text); // text string TV
+    stringStage->putVariableText(version, text); // text string TV
     buf->putBitShort(
         static_cast<std::uint16_t>(textgen));             // generation flags BS
     buf->putBitShort(static_cast<std::uint16_t>(alignH)); // horiz align BS
@@ -966,39 +982,33 @@ bool DRW_Attrib::encodeDwg(DRW::Version version, dwgBufferW *buf,
     }
 
     // ATTRIB-specific tail
-    sb->putVariableText(version, tag); // tag TV
+    stringStage->putVariableText(version, tag); // tag TV
     buf->putBitShort(static_cast<std::uint16_t>(m_fieldLength));
     buf->putRawChar8(attribFlags); // flags RC
     if (version >= DRW::AC1021) {
       buf->putBit(lockPosition ? 1 : 0); // lock position B (R2007a+)
     }
 
+    const bool nativeDefinition = definition && version >= DRW::AC1024
+        && stringStage != buf && handleStage != buf && stringStage != handleStage;
+    if (nativeDefinition)
+      buf->putRawChar8(0); // ATTDEF version (ODA §20.4.5)
     if (definition)
-      sb->putVariableText(version, definition->prompt);
+      stringStage->putVariableText(version, definition->prompt);
     if (!encodeDwgEntHandle(version, buf, handleBuf))
       return false;
 
-    dwgHandle sH;
-    std::uint32_t sref = (styleH.ref == 0) ? 0x13 : styleH.ref;
-    sH.code = 5;
-    sH.ref = sref;
-    sH.size = 0;
-    if (sref != 0) {
-      std::uint32_t t = sref;
-      while (t != 0) {
-        t >>= 8;
-        ++sH.size;
-      }
-    }
-    dwgBufferW *hb = handleBuf ? handleBuf : buf;
-    appendBitBuffer(hb, embeddedHandles);
+    const auto styleRef = styleH.ref ? styleH.ref : DRW::DwgStandardTextStyleHandle;
+    if (nativeDefinition)
+      putHardPointerHandle(handleStage, styleRef);
+    appendBitBuffer(handleStage, embeddedHandles);
     if (hasEmbeddedMText && !m_r2018OuterAnnotativeData.empty())
-      putHardPointerHandle(hb, m_r2018OuterAnnotativeAppHandle == 0
+      putHardPointerHandle(handleStage, m_r2018OuterAnnotativeAppHandle == 0
                                    ? DRW::DwgAcadAppIdHandle
                                    : m_r2018OuterAnnotativeAppHandle);
-    hb->putHandle(sH);
-    if (!buf->isGood() || !sb->isGood() || !hb->isGood() ||
-        !stringStage->isGood() || !handleStage->isGood())
+    if (!nativeDefinition)
+      putHardPointerHandle(handleStage, styleRef);
+    if (!buf->isGood() || !stringStage->isGood() || !handleStage->isGood())
       return false;
     return body.commit();
   } catch (const std::bad_alloc &) {
