@@ -123,6 +123,10 @@
     bool writeObjectsStyleRecords(const char*& objectWritePhase,
         std::uint32_t layoutDictionaryHandle,
         std::unordered_set<std::uint32_t>& emittedDictionaryHandles);
+    bool writeObjectsLayoutsAndXRecords(const char*& objectWritePhase,
+        std::uint32_t layoutDictionaryHandle,
+        std::unordered_set<std::uint32_t>& emittedDictionaryHandles);
+    bool writeObjectsDimensionAssociations();
     bool writeObjectsProxyAndAcdsRecords(const char*& objectWritePhase,
         std::unordered_set<std::uint32_t>& rawProxyHandles);
     bool writeObjectsFieldAndTableContentRecords(const char*& objectWritePhase,
