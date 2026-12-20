@@ -974,524 +974,593 @@ bool dxfRW::writeVport(DRW_Vport *ent){
     return true;
 }
 
-bool dxfRW::writeDimstyle(DRW_Dimstyle *ent){
-    if (!preflightTableEntry(ent))
-        return false;
-    if (!ent->canWriteDxfDimensionColors()) {
-        m_writeError = true;
-        return false;
-    }
-    int legacyDimunit = ent->dimunit;
-    int legacyDimfit = ent->dimfit;
-    if (version < DRW::AC1015
-        && !ent->resolveLegacyDxfDimensionVariables(
-            legacyDimunit, legacyDimfit)) {
-        m_writeError = true;
-        return false;
-    }
-    if (version > DRW::AC1018
-        && ent->dimfxlon != 0 && ent->dimfxlon != 1) {
-        m_writeError = true;
-        return false;
-    }
-    if (!std::isfinite(ent->dimjogang)
-        || (ent->dimjogang != 0.0
-            && (ent->dimjogang < 5.0 || ent->dimjogang > 90.0))) {
-        return failDxfWrite();
-    }
-    const auto dimstyleTextFillColorIsDefault = [&]() {
-        // DWG CMC spells the same default ACI 0 as an explicit BYBLOCK
-        // method. DXF's untagged index 0 and that method are equivalent;
-        // neither carries a nondefault fill color into an older target.
-        return ent->dimtfillclr == 0 && ent->dimtfillclrRgb == -1
-            && (ent->dimtfillclrMethod == 0
-                || ent->dimtfillclrMethod == dwgColor::BYBLOCK)
-            && ent->dimtfillclrFlags == 0
-            && ent->dimtfillclrRawIndex == 0
-            && ent->dimtfillclrName.empty()
-            && ent->dimtfillclrBookName.empty();
-    };
-    const auto dimstyleTextFillColorHasDxfProjection = [&]() {
-        if (ent->dimtfillclrRgb != -1 || ent->dimtfillclrFlags != 0
-            || ent->dimtfillclrRawIndex != 0
-            || !ent->dimtfillclrName.empty()
-            || !ent->dimtfillclrBookName.empty())
-            return false;
-        switch (ent->dimtfillclrMethod) {
-        case 0:
-            return ent->dimtfillclr >= 0 && ent->dimtfillclr <= 256;
-        case dwgColor::BYBLOCK:
-            return ent->dimtfillclr == 0;
-        case dwgColor::ACI:
-            return ent->dimtfillclr > 0 && ent->dimtfillclr < 256;
-        case dwgColor::BYLAYER:
-            return ent->dimtfillclr == 256;
-        default:
-            return false;
-        }
-    };
-    if (ent->dimtfill < 0 || ent->dimtfill > 2
-        || ent->dimarcsym < 0 || ent->dimarcsym > 2
-        || !dimstyleTextFillColorHasDxfProjection()) {
-        return failDxfWrite();
-    }
-    if (version < DRW::AC1021
-        && ((ent->dimtfill != 0 && !ent->get("$DIMTFILL"))
-            || (ent->dimarcsym != 0 && !ent->get("$DIMARCSYM"))
-            || (ent->dimjogang != 0.0 && !ent->get("$DIMJOGANG"))
-            || (!dimstyleTextFillColorIsDefault()
-                && !ent->get("$DIMTFILLCLR")))) {
-        return failDxfWrite();
+namespace {
+
+// A source handle, its name and the emitted row must all identify the same
+// record. Resolve STYLE and BLOCK_RECORD against their respective maps.
+struct DxfDimstyleRows {
+    const std::unordered_map<std::uint32_t, std::string>& names;
+    const std::map<std::uint32_t, std::uint32_t>& targets;
+    const std::unordered_map<std::string, std::uint32_t>& rows;
+
+    bool matches(std::uint32_t source, std::uint32_t emitted) const {
+        const auto target = targets.find(source);
+        return target != targets.end() && target->second == emitted;
     }
 
-    // Validate dynamic DIMSTYLE overrides before the record prefix is
-    // emitted.  Unknown codes are rejected rather than silently dropped;
-    // callers that need a new DIMSTYLE field must extend the descriptor table
-    // with its DXF type and version first.
-    const bool strictModernConversion = m_requireResolvedBlockOwners
-        && version > DRW::AC1009;
-    std::set<int> dimVarCodes;
-    std::map<int, const DRW_Variant*> resourceVars;
-    for (const auto& kv : ent->vars) {
-        const DRW_Variant* value = kv.second;
-        if (value == nullptr) {
-            m_writeError = true;
+    std::uint32_t lookup(std::uint32_t source, std::string& key) const {
+        const auto name = names.find(source);
+        if (name == names.end())
+            return 0;
+        const auto row = rows.find(name->second);
+        if (row == rows.end() || !matches(source, row->second))
+            return 0;
+        key = name->second;
+        return row->second;
+    }
+};
+
+bool validDimstyleJogAngle(double value) {
+    return std::isfinite(value) && (value == 0.0 || (value >= 5.0 && value <= 90.0));
+}
+
+bool validDimstyleOverride(const std::string& key, const DRW_Variant& value,
+                           const DxfDimstyleVariableSpec& spec, DRW::Version version) {
+    // For targets without these fields only the documented defaults may be
+    // omitted. Other inactive variables retain their legacy omission policy.
+    if (version < spec.minimumVersion) {
+        switch (value.code()) {
+        case 49: // DIMFXL
+        case 50: // DIMJOGANG
+        case 148: // DIMALTRND
+            return value.type() == DRW_Variant::DOUBLE && std::isfinite(value.d_val())
+                && value.d_val() == (value.code() == 49 ? 1.0 : 0.0);
+        case 70:
+            if (key != "$DIMTFILLCLR")
+                return false;
+            [[fallthrough]];
+        case 69: // DIMTFILL
+        case 90: // DIMARCSYM
+        case 290: // DIMFXLON
+        case 295: // DIMTXTDIRECTION
+            return value.type() == DRW_Variant::INTEGER && value.i_val() == 0;
+        default:
+            return true;
+        }
+    }
+    if (value.type() != spec.type)
+        return false;
+    switch (value.code()) {
+    case 50:
+        return validDimstyleJogAngle(value.d_val());
+    case 69:
+    case 90:
+        return value.i_val() >= 0 && value.i_val() <= 2;
+    case 70:
+        // The second group 70 is the fill ACI. Other aliases would overwrite flags.
+        return key == "$DIMTFILLCLR" && value.i_val() >= 0 && value.i_val() <= 256;
+    default:
+        if (dxfDimstyleVariableIsBoolean(value.code()))
+            return value.i_val() == 0 || value.i_val() == 1;
+        return (value.type() != DRW_Variant::STRING || value.content.s != nullptr)
+            && (value.type() != DRW_Variant::DOUBLE || std::isfinite(value.d_val()));
+    }
+}
+
+template<class LinetypeTargets, class Reject>
+struct DxfDimstyleOutput {
+    const DRW_Dimstyle& style;
+    const DRW::Version& version;
+    bool strict;
+    DxfDimstyleRows styles;
+    DxfDimstyleRows blocks;
+    const LinetypeTargets& linetypes;
+    const DRW_WritingContext& context;
+    const Reject& reject;
+
+    int legacyUnit = style.dimunit;
+    int legacyFit = style.dimfit;
+    std::set<int> codes{};
+    std::map<int, const DRW_Variant*> resources{};
+    std::uint32_t styleHandle = 0;
+    bool hasStyleHandle = false;
+    std::map<int, std::uint32_t> arrows{};
+    std::map<int, std::uint32_t> lines{};
+    std::map<int, std::string> compatibleArrowNames{};
+    std::vector<std::string> pendingArrows{};
+
+    bool hasFillMetadata() const {
+        return style.dimtfillclrRgb != -1 || style.dimtfillclrFlags != 0
+            || style.dimtfillclrRawIndex != 0 || !style.dimtfillclrName.empty()
+            || !style.dimtfillclrBookName.empty();
+    }
+
+    bool defaultFillColor() const {
+        // Both explicit BYBLOCK and untagged ACI 0 represent the default.
+        return style.dimtfillclr == 0 && !hasFillMetadata()
+            && (style.dimtfillclrMethod == 0 || style.dimtfillclrMethod == dwgColor::BYBLOCK);
+    }
+
+    bool fillColorHasProjection() const {
+        if (hasFillMetadata())
             return false;
+        switch (style.dimtfillclrMethod) {
+        case 0: return style.dimtfillclr >= 0 && style.dimtfillclr <= 256;
+        case dwgColor::BYBLOCK: return style.dimtfillclr == 0;
+        case dwgColor::ACI: return style.dimtfillclr > 0 && style.dimtfillclr < 256;
+        case dwgColor::BYLAYER: return style.dimtfillclr == 256;
+        default: return false;
         }
-        const DxfDimstyleVariableSpec* spec =
-            findDxfDimstyleVariableSpec(value->code());
-        if (spec == nullptr) {
-            m_writeError = true;
+    }
+
+    bool validate() {
+        if (!style.canWriteDxfDimensionColors()
+            || (version < DRW::AC1015 && !style.resolveLegacyDxfDimensionVariables(legacyUnit, legacyFit))
+            || (version > DRW::AC1018 && style.dimfxlon != 0 && style.dimfxlon != 1)
+            || !validDimstyleJogAngle(style.dimjogang)
+            || style.dimtfill < 0 || style.dimtfill > 2
+            || style.dimarcsym < 0 || style.dimarcsym > 2 || !fillColorHasProjection())
             return false;
-        }
-        if (value->code() == 70
-            && (kv.first != "$DIMTFILLCLR"
-                || value->type() != DRW_Variant::INTEGER
-                || value->i_val() < 0 || value->i_val() > 256)) {
-            // The second group 70 is the peer-documented DIMTFILLCLR ACI
-            // index; other dynamic aliases must not overwrite table flags.
-            return failDxfWrite();
-        }
-        if (version < DRW::AC1021 && value->code() == 70
-            && value->i_val() != 0) {
-            return failDxfWrite();
-        }
-        if (version < DRW::AC1021 && value->code() == 49
-            && (value->type() != DRW_Variant::DOUBLE
-                || !std::isfinite(value->content.d)
-                || value->content.d != 1.0)) {
-            // DIMFXL is available starting with AutoCAD 2007. Older targets
-            // can omit its documented default, but must not lose an override.
-            return failDxfWrite();
-        }
-        if (version < DRW::AC1015 && value->code() == 148
-            && (value->type() != DRW_Variant::DOUBLE
-                || !std::isfinite(value->content.d)
-                || value->content.d != 0.0)) {
-            // DIMALTRND was introduced with AutoCAD 2000; R14 has no
-            // equivalent DIMSTYLE field for a nonzero alternate-unit round.
-            return failDxfWrite();
-        }
-        if (version < DRW::AC1021 && value->code() == 290
-            && (value->type() != DRW_Variant::INTEGER
-                || value->content.i != 0)) {
-            // DIMFXLON is a 2007-era switch; pre-2007 output has no field
-            // that represents enabled fixed-length extension lines.
-            return failDxfWrite();
-        }
-        if (version < DRW::AC1024 && value->code() == 295
-            && (value->type() != DRW_Variant::INTEGER
-                || value->content.i != 0)) {
-            // DIMTXTDIRECTION first appears in AutoCAD 2010; older targets
-            // have no established equivalent direction field.
-            return failDxfWrite();
-        }
-        if ((value->code() == 69 || value->code() == 90)
-            && (value->type() != DRW_Variant::INTEGER
-                || value->i_val() < 0 || value->i_val() > 2)) {
-            m_writeError = true;
-            return false;
-        }
         if (version < DRW::AC1021
-            && ((value->code() == 69 || value->code() == 90)
-                && value->i_val() != 0)) {
-            // DIMTFILL and DIMARCSYM are R2007-era DIMSTYLE variables.
-            return failDxfWrite();
-        }
-        if (value->code() == 50
-            && (value->type() != DRW_Variant::DOUBLE
-                || !std::isfinite(value->d_val())
-                || (value->d_val() != 0.0
-                    && (value->d_val() < 5.0 || value->d_val() > 90.0)))) {
-            m_writeError = true;
+            && ((style.dimtfill != 0 && !style.get("$DIMTFILL"))
+                || (style.dimarcsym != 0 && !style.get("$DIMARCSYM"))
+                || (style.dimjogang != 0.0 && !style.get("$DIMJOGANG"))
+                || (!defaultFillColor() && !style.get("$DIMTFILLCLR"))))
             return false;
+
+        for (const auto& item : style.vars) {
+            const auto* value = item.second;
+            const auto* spec = value ? findDxfDimstyleVariableSpec(value->code()) : nullptr;
+            if (!spec || !validDimstyleOverride(item.first, *value, *spec, version))
+                return false;
+            if (version < spec->minimumVersion)
+                continue;
+            const int code = value->code();
+            codes.insert(code);
+            if (version > DRW::AC1009 && code >= 340 && code <= 347
+                && !resources.emplace(code, value).second)
+                return reject("duplicate-dimstyle-resource-reference",
+                    "DIMSTYLE contains duplicate resource handle fields");
         }
-        if (version < DRW::AC1021 && value->code() == 50
-            && value->d_val() != 0.0) {
-            return failDxfWrite();
+        return (version >= DRW::AC1021 || style.dimfxl == 1.0)
+            && (version >= DRW::AC1015 || style.dimaltrnd == 0.0)
+            && (version >= DRW::AC1021 || style.dimfxlon == 0)
+            && (version >= DRW::AC1024 || style.dimtxtdirection == 0);
+    }
+
+    static bool hasSource(std::uint32_t source) {
+        return source != 0 && source != DRW::NoHandle;
+    }
+
+    static bool matchesHandle(std::string_view value, std::uint32_t source) {
+        std::uint64_t parsed = 0;
+        return parseRawDxfHandleLexeme(value, parsed) && parsed == source;
+    }
+
+    std::string_view resourceName(int code, std::string_view fallback) const {
+        const auto field = resources.find(code);
+        if (field != resources.end() && field->second->c_str()[0] != '\0')
+            return field->second->c_str();
+        return fallback;
+    }
+
+    bool resolveStyle() {
+        auto name = resourceName(340, style.dimtxsty);
+        const auto source = style.dimtxstyH.ref;
+        if (hasSource(source)) {
+            const auto original = styles.names.find(source);
+            if (original == styles.names.end())
+                return reject("unresolved-dimstyle-text-style",
+                    "DIMSTYLE group-340 source handle has no emitted STYLE row");
+            const auto key = dxfSymbolNameKey(name);
+            if (!key.empty() && key != original->second && !matchesHandle(name, source))
+                return reject("dimstyle-text-style-identity-mismatch",
+                    "DIMSTYLE text-style name and source handle disagree");
+            name = original->second;
         }
-        if (version < spec->minimumVersion)
-            continue;
-        if (value->type() != spec->type
-            || (value->type() == DRW_Variant::STRING
-                && value->content.s == nullptr)
-            || (value->type() == DRW_Variant::DOUBLE
-                && !std::isfinite(value->content.d))) {
-            m_writeError = true;
-            return false;
+        const auto key = dxfSymbolNameKey(name);
+        const auto row = styles.rows.find(key);
+        if (key.empty() || row == styles.rows.end())
+            return reject("unresolved-dimstyle-text-style",
+                "DIMSTYLE group-340 name has no emitted STYLE table row");
+        if (hasSource(source) && !styles.matches(source, row->second))
+            return reject("dimstyle-text-style-identity-mismatch",
+                "DIMSTYLE group-340 does not resolve to the emitted STYLE row");
+        styleHandle = row->second;
+        hasStyleHandle = true;
+        return true;
+    }
+
+    bool resolveArrow(int code, std::string_view fallback, std::uint32_t source) {
+        const auto name = resourceName(code, fallback);
+        auto key = dxfSymbolNameKey(name);
+        if (hasSource(source)) {
+            const auto original = blocks.names.find(source);
+            if (original == blocks.names.end())
+                return reject("unresolved-dimstyle-arrow-block",
+                    "DIMSTYLE arrow handle has no source BLOCK_RECORD");
+            if (!key.empty() && key != original->second && !matchesHandle(name, source))
+                return reject("dimstyle-arrow-block-identity-mismatch",
+                    "DIMSTYLE arrow name and source handle disagree");
+            key = original->second;
         }
-        if (dxfDimstyleVariableIsBoolean(value->code())
-            && value->i_val() != 0 && value->i_val() != 1) {
-            m_writeError = true;
-            return false;
+        if (key == "0" || key == "_CLOSEDFILLED" || key == "CLOSEDFILLED") {
+            if (hasSource(source))
+                return reject("dimstyle-arrow-block-identity-mismatch",
+                    "closed-filled arrow sentinel has a nonzero BLOCK_RECORD handle");
+            arrows[code] = 0;
+            return true;
         }
-        if (version >= spec->minimumVersion) {
-            dimVarCodes.insert(value->code());
-            if (version > DRW::AC1009 && value->code() >= 340
-                && value->code() <= 347
-                && !resourceVars.emplace(value->code(), value).second) {
-                recordOperationDiagnostic(DRW::OperationPhase::Tables,
-                    DRW::OperationCause::ValidationFailure,
-                    "duplicate-dimstyle-resource-reference",
-                    "DIMSTYLE contains duplicate resource handle fields", 0,
-                    false, ent->handle,
-                    ent->handle != DRW::NoHandle);
-                return failDxfWrite();
+        if (key.empty())
+            return true; // An unset arrow uses the format default.
+        const auto block = blocks.rows.find(key);
+        if (block == blocks.rows.end())
+            return reject("unresolved-dimstyle-arrow-block",
+                "DIMSTYLE arrow name has no planned BLOCK_RECORD");
+        if (hasSource(source) && !blocks.matches(source, block->second))
+            return reject("dimstyle-arrow-block-identity-mismatch",
+                "DIMSTYLE arrow does not resolve to its emitted BLOCK_RECORD");
+        arrows[code] = block->second;
+        pendingArrows.push_back(std::move(key));
+        return true;
+    }
+
+    bool resolveLinetype(int code, const dwgHandle& source) {
+        const auto name = resourceName(code, {});
+        const auto key = dxfSymbolNameKey(name);
+        std::uint32_t emitted = 0;
+        if (hasSource(source.ref)) {
+            const auto row = linetypes.find(source.ref);
+            if (row == linetypes.end())
+                return reject("unresolved-dimstyle-linetype",
+                    "DIMSTYLE linetype handle has no emitted LTYPE row");
+            if (!key.empty() && key != row->second.name && !matchesHandle(name, source.ref))
+                return reject("dimstyle-linetype-identity-mismatch",
+                    "DIMSTYLE linetype name and source handle disagree");
+            emitted = row->second.emittedHandle;
+        } else if (key == "BYBLOCK") {
+            emitted = 0x14u;
+        } else if (key == "BYLAYER") {
+            emitted = 0x15u;
+        } else if (key == "CONTINUOUS") {
+            emitted = 0x16u;
+        } else if (!key.empty() && key != "0") {
+            bool found = false;
+            for (const auto& row : context.lineTypesMap) {
+                if (row.first != key)
+                    continue;
+                if (found && emitted != row.second)
+                    return reject("ambiguous-dimstyle-linetype",
+                        "DIMSTYLE linetype name maps to multiple emitted LTYPE rows");
+                emitted = row.second;
+                found = true;
+            }
+            if (!found)
+                return reject("unresolved-dimstyle-linetype",
+                    "DIMSTYLE linetype name has no emitted LTYPE row");
+        } else if (key != "0") {
+            // Preserve an explicit zero, distinct from an absent reference.
+            if (!style.hasDxfDimensionLinetypeReference(code))
+                return true;
+            if (source.code != 5)
+                return reject("invalid-dimstyle-linetype-reference",
+                    "DIMSTYLE linetype reference is present but malformed");
+        }
+        lines[code] = emitted;
+        return true;
+    }
+
+    bool resolveCompatible(int code, const dwgHandle& source, std::string_view fallback) {
+        const auto field = resources.find(code);
+        const std::string_view token = field == resources.end()
+            ? fallback : std::string_view(*field->second->content.s);
+        if (field != resources.end() && token.empty())
+            return true;
+        const bool literal = matchesHandle(token, source.ref);
+        auto& handles = code <= 344 ? arrows : lines;
+        if (source.ref == 0) {
+            // Even an over-wide hex token is a literal handle, never a STYLE
+            // name. Test its spelling separately from bounded handle parsing.
+            if (code == 340 && source.code == 0 && !token.empty()
+                && !std::all_of(token.begin(), token.end(), [](char c) {
+                    return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'F')
+                        || (c >= 'a' && c <= 'f');
+                })) {
+                const auto row = styles.rows.find(dxfSymbolNameKey(token));
+                if (row == styles.rows.end())
+                    return reject("unresolved-dimstyle-text-style",
+                        "DIMSTYLE group-340 name has no emitted STYLE row");
+                styleHandle = row->second;
+                hasStyleHandle = true;
+            }
+            if (code >= 341 && source.code == 5 && (token.empty() || literal))
+                handles[code] = 0;
+            return true;
+        }
+
+        std::uint32_t emitted = 0;
+        std::string key;
+        if (code <= 344) {
+            emitted = (code == 340 ? styles : blocks).lookup(source.ref, key);
+        } else {
+            const auto row = linetypes.find(source.ref);
+            if (row != linetypes.end()) {
+                key = row->second.name;
+                emitted = row->second.emittedHandle;
             }
         }
+        if (emitted && (token.empty() || literal || dxfSymbolNameKey(token) == key)) {
+            if (code == 340) {
+                styleHandle = emitted;
+                hasStyleHandle = true;
+            } else {
+                handles[code] = emitted;
+                if (code <= 344) {
+                    compatibleArrowNames[code] = key;
+                    pendingArrows.push_back(key);
+                }
+            }
+        } else if (code >= 341 && source.code == 5
+                   && (literal || (code >= 345 && field == resources.end()))) {
+            // Only compatible transport retains explicit unresolved references.
+            handles[code] = source.ref;
+        }
+        return true;
     }
-    if (version < DRW::AC1021 && ent->dimfxl != 1.0)
-        return failDxfWrite();
-    if (version < DRW::AC1015 && ent->dimaltrnd != 0.0)
-        return failDxfWrite();
-    if (version < DRW::AC1021 && ent->dimfxlon != 0)
-        return failDxfWrite();
-    if (version < DRW::AC1024 && ent->dimtxtdirection != 0)
-        return failDxfWrite();
 
-    std::uint32_t emittedDimTextStyleHandle = 0;
-    bool hasEmittedDimTextStyleHandle = false;
-    std::map<int, std::uint32_t> emittedArrowBlockHandles;
-    std::map<int, std::uint32_t> emittedLinetypeHandles;
-    std::map<int, std::string> compatibleArrowNames;
-    std::vector<std::string> pendingArrowBlockNames;
-    if (strictModernConversion) {
-        const auto rejectResource = [this, ent](const char *code,
-                                                const char *message) {
-            recordOperationDiagnostic(DRW::OperationPhase::Tables,
-                DRW::OperationCause::ValidationFailure, code, message, 0,
-                false, ent->handle, ent->handle != DRW::NoHandle);
-            return failDxfWrite();
-        };
-        const auto handleLexemeMatches = [](std::string_view value,
-                                            std::uint32_t sourceHandle) {
-            std::uint64_t parsed = 0;
-            return parseRawDxfHandleLexeme(value, parsed)
-                && parsed == sourceHandle;
-        };
-        const auto dynamicName = [&resourceVars](int code)
-                -> std::string_view {
-            const auto value = resourceVars.find(code);
-            if (value == resourceVars.end()
-                || value->second->c_str() == nullptr)
-                return {};
-            return value->second->c_str();
-        };
-
-        if (ent->xrefBlockHandle.ref != 0u
-            && ent->xrefBlockHandle.ref != DRW::NoHandle)
-            return rejectResource("unresolved-dimstyle-xref-block",
+    bool resolveResources() {
+        if (version <= DRW::AC1009)
+            return true;
+        if (strict && hasSource(style.xrefBlockHandle.ref))
+            return reject("unresolved-dimstyle-xref-block",
                 "DIMSTYLE external-reference block has no emitted target identity");
-
-        std::string_view textStyleName = ent->dimtxsty;
-        if (resourceVars.count(340) != 0) {
-            const std::string_view overrideName = dynamicName(340);
-            if (!overrideName.empty())
-                textStyleName = overrideName;
-        }
-        const std::uint32_t sourceTextStyleHandle = ent->dimtxstyH.ref;
-        if (sourceTextStyleHandle != 0
-            && sourceTextStyleHandle != DRW::NoHandle) {
-            const auto sourceName = m_sourceTextStyleNamesByHandle.find(
-                sourceTextStyleHandle);
-            if (sourceName == m_sourceTextStyleNamesByHandle.end())
-                return rejectResource("unresolved-dimstyle-text-style",
-                    "DIMSTYLE group-340 source handle has no emitted STYLE row");
-            const std::string requestedKey =
-                dxfSymbolNameKey(textStyleName);
-            if (!requestedKey.empty()
-                && requestedKey != sourceName->second
-                && !handleLexemeMatches(textStyleName,
-                                        sourceTextStyleHandle))
-                return rejectResource("dimstyle-text-style-identity-mismatch",
-                    "DIMSTYLE text-style name and source handle disagree");
-            textStyleName = sourceName->second;
-        }
-        const std::string textStyleKey = dxfSymbolNameKey(textStyleName);
-        const auto textStyle = textStyleMap.find(textStyleKey);
-        if (textStyleKey.empty() || textStyle == textStyleMap.end())
-            return rejectResource("unresolved-dimstyle-text-style",
-                "DIMSTYLE group-340 name has no emitted STYLE table row");
-        if (sourceTextStyleHandle != 0
-            && sourceTextStyleHandle != DRW::NoHandle) {
-            const auto remapped =
-                m_writingContext.sourceHandleToWrittenTableMap.find(
-                    sourceTextStyleHandle);
-            if (remapped == m_writingContext.sourceHandleToWrittenTableMap.end()
-                || remapped->second != textStyle->second)
-                return rejectResource("dimstyle-text-style-identity-mismatch",
-                    "DIMSTYLE group-340 does not resolve to the emitted STYLE row");
-        }
-        emittedDimTextStyleHandle = textStyle->second;
-        hasEmittedDimTextStyleHandle = true;
-
-        if (version > DRW::AC1014) {
-            const auto resolveArrowBlock = [&](int code,
-                    std::string_view podName,
-                    const dwgHandle& sourceHandle) -> bool {
-                const auto field = resourceVars.find(code);
-                std::string_view name = podName;
-                if (field != resourceVars.end()) {
-                    const std::string_view overrideName = dynamicName(code);
-                    if (!overrideName.empty())
-                        name = overrideName;
-                }
-
-                const std::uint32_t sourceRef = sourceHandle.ref;
-                std::string key = dxfSymbolNameKey(name);
-                if (sourceRef != 0 && sourceRef != DRW::NoHandle) {
-                    const auto sourceName =
-                        m_sourceBlockRecordNamesByHandle.find(sourceRef);
-                    if (sourceName
-                        == m_sourceBlockRecordNamesByHandle.end())
-                        return rejectResource(
-                            "unresolved-dimstyle-arrow-block",
-                            "DIMSTYLE arrow handle has no source BLOCK_RECORD");
-                    if (!key.empty() && key != sourceName->second
-                        && !handleLexemeMatches(name, sourceRef))
-                        return rejectResource(
-                            "dimstyle-arrow-block-identity-mismatch",
-                            "DIMSTYLE arrow name and source handle disagree");
-                    key = sourceName->second;
-                }
-
-                const bool closeFilled = key == "_CLOSEDFILLED"
-                    || key == "CLOSEDFILLED";
-                if (key == "0" || closeFilled) {
-                    if (sourceRef != 0 && sourceRef != DRW::NoHandle)
-                        return rejectResource(
-                            "dimstyle-arrow-block-identity-mismatch",
-                            "closed-filled arrow sentinel has a nonzero BLOCK_RECORD handle");
-                    emittedArrowBlockHandles[code] = 0;
-                    return true;
-                }
-                if (key.empty()) {
-                    // An unset DIMSTYLE arrow field means the format's default
-                    // arrow. It is not a missing named BLOCK reference.
-                    return true;
-                }
-                const auto block = blockMap.find(key);
-                if (block == blockMap.end())
-                    return rejectResource(
-                        "unresolved-dimstyle-arrow-block",
-                        "DIMSTYLE arrow name has no planned BLOCK_RECORD");
-                if (sourceRef != 0 && sourceRef != DRW::NoHandle) {
-                    const auto remapped =
-                        m_sourceBlockRecordHandles.find(sourceRef);
-                    if (remapped == m_sourceBlockRecordHandles.end()
-                        || remapped->second != block->second)
-                        return rejectResource(
-                            "dimstyle-arrow-block-identity-mismatch",
-                            "DIMSTYLE arrow does not resolve to its emitted BLOCK_RECORD");
-                }
-                emittedArrowBlockHandles[code] = block->second;
-                pendingArrowBlockNames.push_back(std::move(key));
-                return true;
-            };
-
-            if (!resolveArrowBlock(341, ent->dimldrblk,
-                                   ent->dimldrblkH)
-                || !resolveArrowBlock(342, ent->dimblk,
-                                      ent->dimblkH)
-                || !resolveArrowBlock(343, ent->dimblk1,
-                                      ent->dimblk1H)
-                || !resolveArrowBlock(344, ent->dimblk2,
-                                      ent->dimblk2H))
-                return false;
-        }
-
-        if (version >= DRW::AC1021) {
-            const auto resolveLinetype = [&](int code,
-                    const dwgHandle& sourceHandle) -> bool {
-                const std::string_view name = dynamicName(code);
-                const std::string key = dxfSymbolNameKey(name);
-                const std::uint32_t sourceRef = sourceHandle.ref;
-                std::uint32_t emittedHandle = 0;
-                if (sourceRef != 0 && sourceRef != DRW::NoHandle) {
-                    const auto source =
-                        m_sourceLinetypeTargetsByHandle.find(sourceRef);
-                    if (source == m_sourceLinetypeTargetsByHandle.end())
-                        return rejectResource(
-                            "unresolved-dimstyle-linetype",
-                            "DIMSTYLE linetype handle has no emitted LTYPE row");
-                    if (!key.empty() && key != source->second.name
-                        && !handleLexemeMatches(name, sourceRef))
-                        return rejectResource(
-                            "dimstyle-linetype-identity-mismatch",
-                            "DIMSTYLE linetype name and source handle disagree");
-                    emittedHandle = source->second.emittedHandle;
-                } else if (!key.empty() && key != "0") {
-                    if (key == "BYBLOCK")
-                        emittedHandle = 0x14u;
-                    else if (key == "BYLAYER")
-                        emittedHandle = 0x15u;
-                    else if (key == "CONTINUOUS")
-                        emittedHandle = 0x16u;
-                    else {
-                        bool found = false;
-                        for (const auto& outputLineType :
-                             m_writingContext.lineTypesMap) {
-                            if (outputLineType.first != key)
-                                continue;
-                            if (found
-                                && emittedHandle != outputLineType.second)
-                                return rejectResource(
-                                    "ambiguous-dimstyle-linetype",
-                                    "DIMSTYLE linetype name maps to multiple emitted LTYPE rows");
-                            emittedHandle = outputLineType.second;
-                            found = true;
-                        }
-                        if (!found)
-                            return rejectResource(
-                                "unresolved-dimstyle-linetype",
-                                "DIMSTYLE linetype name has no emitted LTYPE row");
-                    }
-                } else if (key == "0"
-                           || (ent->hasDxfDimensionLinetypeReference(code)
-                               && sourceHandle.code == 5)) {
-                    // Explicit zero is the DXF null/default reference. Keep it
-                    // distinct from a field that was not present at all.
-                    emittedHandle = 0;
-                } else if (ent->hasDxfDimensionLinetypeReference(code)) {
-                    return rejectResource(
-                        "invalid-dimstyle-linetype-reference",
-                        "DIMSTYLE linetype reference is present but malformed");
-                } else {
-                    return true;
-                }
-                emittedLinetypeHandles[code] = emittedHandle;
-                return true;
-            };
-
-            if (!resolveLinetype(345, ent->dimltypeH)
-                || !resolveLinetype(346, ent->dimltex1H)
-                || !resolveLinetype(347, ent->dimltex2H))
-                return false;
-        }
+        const auto resolve = [&](int code, const dwgHandle& source, std::string_view name = {}) {
+            if (!strict)
+                return resolveCompatible(code, source, name);
+            if (code == 340)
+                return resolveStyle();
+            if (code <= 344)
+                return resolveArrow(code, name, source.ref);
+            return resolveLinetype(code, source);
+        };
+        return resolve(340, style.dimtxstyH, style.dimtxsty)
+            && (version <= DRW::AC1014
+                || (resolve(341, style.dimldrblkH, style.dimldrblk)
+                    && resolve(342, style.dimblkH, style.dimblk)
+                    && resolve(343, style.dimblk1H, style.dimblk1)
+                    && resolve(344, style.dimblk2H, style.dimblk2)))
+            && (version < DRW::AC1021
+                || (resolve(345, style.dimltypeH) && resolve(346, style.dimltex1H)
+                    && resolve(347, style.dimltex2H)));
     }
 
-    if (!strictModernConversion && version > DRW::AC1009) {
-        const std::array<const dwgHandle*, 8> sources{{&ent->dimtxstyH,
-            &ent->dimldrblkH, &ent->dimblkH, &ent->dimblk1H, &ent->dimblk2H,
-            &ent->dimltypeH, &ent->dimltex1H, &ent->dimltex2H}};
-        const std::array<std::string_view, 5> names{{ent->dimtxsty, ent->dimldrblk,
-            ent->dimblk, ent->dimblk1, ent->dimblk2}};
-        for (int code = 340; code <= 347; ++code) {
-            if ((code >= 341 && version <= DRW::AC1014)
-                || (code >= 345 && version < DRW::AC1021)) continue;
-            const auto field = resourceVars.find(code);
-            const std::string_view token = field != resourceVars.end()
-                ? std::string_view(*field->second->content.s)
-                : code <= 344 ? names[code - 340] : std::string_view{};
-            if (field != resourceVars.end() && token.empty()) continue;
-            const auto& source = *sources[code - 340];
-            std::uint64_t lexicalHandle = 0u;
-            const bool matchingHandle = parseRawDxfHandleLexeme(token, lexicalHandle)
-                && lexicalHandle == source.ref;
-            if (source.ref == 0u) {
-                if (code == 340 && source.code == 0 && !token.empty()) {
-                    // Compatible DIMSTYLE input can contain a modeled STYLE
-                    // name, including the default synthesized by import. A
-                    // hexadecimal token remains a literal handle, even if a
-                    // STYLE with that spelling exists. Test the syntax rather
-                    // than the bounded handle parser so an over-wide hex
-                    // token cannot accidentally become a name.
-                    const bool hexToken = std::all_of(token.begin(), token.end(),
-                        [](char c) {
-                            return (c >= '0' && c <= '9')
-                                || (c >= 'A' && c <= 'F')
-                                || (c >= 'a' && c <= 'f');
-                        });
-                    if (!hexToken) {
-                        const auto row = textStyleMap.find(dxfSymbolNameKey(token));
-                        if (row == textStyleMap.end()) {
-                            recordOperationDiagnostic(DRW::OperationPhase::Tables,
-                                DRW::OperationCause::ValidationFailure,
-                                "unresolved-dimstyle-text-style",
-                                "DIMSTYLE group-340 name has no emitted STYLE row", 0,
-                                false, ent->handle, ent->handle != DRW::NoHandle);
-                            return failDxfWrite();
-                        }
-                        emittedDimTextStyleHandle = row->second;
-                        hasEmittedDimTextStyleHandle = true;
-                    }
+    void writeScalars(dxfWriter& writer) const {
+        const auto text = [&](int code, const UTF8STRING& value) {
+            if (version == DRW::AC1009 || !value.empty())
+                writer.writeUtf8String(code, value);
+        };
+        text(3, style.dimpost);
+        text(4, style.dimapost);
+        text(5, style.dimblk);
+        text(6, style.dimblk1);
+        text(7, style.dimblk2);
+
+        // LibreCAD supplies overrides in vars while the scalar members can
+        // retain reset defaults. Emit each overridden code only in writeVariables.
+        const auto real = [&](int code, double value) {
+            if (!codes.count(code))
+                writer.writeDouble(code, value);
+        };
+        const auto integer = [&](int code, int value) {
+            if (!codes.count(code))
+                writer.writeInt16(code, value);
+        };
+        real(40, style.dimscale);
+        real(41, style.dimasz);
+        real(42, style.dimexo);
+        real(43, style.dimdli);
+        real(44, style.dimexe);
+        real(45, style.dimrnd);
+        real(46, style.dimdle);
+        real(47, style.dimtp);
+        real(48, style.dimtm);
+        if (version >= DRW::AC1021)
+            real(49, style.dimfxl);
+        if (version >= DRW::AC1021 && style.dimjogang != 0.0)
+            real(50, style.dimjogang);
+        real(140, style.dimtxt);
+        real(141, style.dimcen);
+        real(142, style.dimtsz);
+        real(143, style.dimaltf);
+        real(144, style.dimlfac);
+        real(145, style.dimtvp);
+        real(146, style.dimtfac);
+        real(147, style.dimgap);
+        if (version > DRW::AC1014) {
+            real(148, style.dimaltrnd);
+        }
+        integer(71, style.dimtol);
+        integer(72, style.dimlim);
+        integer(73, style.dimtih);
+        integer(74, style.dimtoh);
+        integer(75, style.dimse1);
+        integer(76, style.dimse2);
+        integer(77, style.dimtad);
+        integer(78, style.dimzin);
+        if (version >= DRW::AC1021) {
+            integer(69, style.dimtfill);
+            if (!codes.count(90))
+                writer.writeInt32(90, style.dimarcsym);
+            if (!defaultFillColor() || style.hasDxfDimensionFillColor())
+                integer(70, style.dimtfillclr);
+        }
+        if (version > DRW::AC1014) {
+            integer(79, style.dimazin);
+        }
+        integer(170, style.dimalt);
+        integer(171, style.dimaltd);
+        integer(172, style.dimtofl);
+        integer(173, style.dimsah);
+        integer(174, style.dimtix);
+        integer(175, style.dimsoxd);
+        integer(176, style.dimclrd);
+        integer(177, style.dimclre);
+        integer(178, style.dimclrt);
+        if (version > DRW::AC1014) {
+            integer(179, style.dimadec);
+        }
+        if (version > DRW::AC1009) {
+            if (version < DRW::AC1015)
+                integer(270, legacyUnit);
+            integer(271, style.dimdec);
+            integer(272, style.dimtdec);
+            integer(273, style.dimaltu);
+            integer(274, style.dimalttd);
+            integer(275, style.dimaunit);
+        }
+        if (version > DRW::AC1014) {
+            integer(276, style.dimfrac);
+            integer(277, style.dimlunit);
+            integer(278, style.dimdsep);
+            integer(279, style.dimtmove);
+        }
+        if (version > DRW::AC1009) {
+            integer(280, style.dimjust);
+            integer(281, style.dimsd1);
+            integer(282, style.dimsd2);
+            integer(283, style.dimtolj);
+            integer(284, style.dimtzin);
+            integer(285, style.dimaltz);
+            integer(286, style.dimaltttz);
+            if (version < DRW::AC1015)
+                integer(287, legacyFit);
+            integer(288, style.dimupt);
+        }
+        if (version > DRW::AC1014) {
+            integer(289, style.dimatfit);
+        }
+        if (version > DRW::AC1018 && style.dimfxlon != 0
+            && !codes.count(290))
+            writer.writeBool(290, style.dimfxlon != 0);
+        if (version >= DRW::AC1024 && !codes.count(295))
+            writer.writeBool(295, style.dimtxtdirection != 0);
+    }
+
+    static void writeHandle(dxfWriter& writer, int code, std::uint32_t handle) {
+        writer.writeUtf8String(code, dxfFieldHandleText(handle));
+    }
+
+    void writeReferences(dxfWriter& writer) const {
+        if (version > DRW::AC1009 && !codes.count(340)) {
+            if (hasStyleHandle) {
+                writeHandle(writer, 340, styleHandle);
+            } else {
+                const auto row = styles.rows.find(dxfSymbolNameKey(style.dimtxsty));
+                if (row != styles.rows.end())
+                    writeHandle(writer, 340, row->second);
+            }
+        }
+        if (version > DRW::AC1014) {
+            const auto writeArrow = [&](int code, const UTF8STRING& name) {
+                if (codes.count(code))
+                    return;
+                const auto emitted = arrows.find(code);
+                if (emitted != arrows.end()) {
+                    writeHandle(writer, code, emitted->second);
+                } else if (!strict) {
+                    const auto block = blocks.rows.find(dxfSymbolNameKey(name));
+                    if (block != blocks.rows.end())
+                        writeHandle(writer, code, block->second);
                 }
-                if (code >= 341 && source.code == 5 && (token.empty() || matchingHandle)) {
-                    if (code <= 344) emittedArrowBlockHandles[code] = 0u;
-                    else emittedLinetypeHandles[code] = 0u;
-                }
+            };
+            writeArrow(341, style.dimldrblk);
+            writeArrow(342, style.dimblk);
+            writeArrow(343, style.dimblk1);
+            writeArrow(344, style.dimblk2);
+            if (!codes.count(371))
+                writer.writeInt16(371, style.dimlwd);
+            if (!codes.count(372))
+                writer.writeInt16(372, style.dimlwe);
+        }
+        for (const auto& line : lines)
+            writeHandle(writer, line.first, line.second);
+    }
+
+    void writeVariables(dxfWriter& writer) const {
+        for (const auto& item : style.vars) {
+            const DRW_Variant* value = item.second;
+            if (!value)
+                continue;
+            const int code = value->code();
+            if (code == 50 && value->type() == DRW_Variant::DOUBLE && value->d_val() == 0.0)
+                continue;
+            const auto* spec = findDxfDimstyleVariableSpec(code);
+            if (!spec || version < spec->minimumVersion)
+                continue;
+            if (code == 340 && hasStyleHandle) {
+                writeHandle(writer, code, styleHandle);
                 continue;
             }
-            std::uint32_t emitted = 0u;
-            std::string key;
-            if (code == 340) {
-                const auto named = m_sourceTextStyleNamesByHandle.find(source.ref);
-                const auto target = m_writingContext.sourceHandleToWrittenTableMap.find(source.ref);
-                if (named != m_sourceTextStyleNamesByHandle.end()
-                    && target != m_writingContext.sourceHandleToWrittenTableMap.end()) {
-                    const auto row = textStyleMap.find(named->second);
-                    if (row != textStyleMap.end() && row->second == target->second) {
-                        key = named->second; emitted = target->second;
-                    }
-                }
-            } else if (code <= 344) {
-                const auto named = m_sourceBlockRecordNamesByHandle.find(source.ref);
-                const auto target = m_sourceBlockRecordHandles.find(source.ref);
-                if (named != m_sourceBlockRecordNamesByHandle.end()
-                    && target != m_sourceBlockRecordHandles.end()) {
-                    const auto row = blockMap.find(named->second);
-                    if (row != blockMap.end() && row->second == target->second) {
-                        key = named->second; emitted = target->second;
-                    }
-                }
-            } else {
-                const auto row = m_sourceLinetypeTargetsByHandle.find(source.ref);
-                if (row != m_sourceLinetypeTargetsByHandle.end()) {
-                    key = row->second.name; emitted = row->second.emittedHandle;
+            if (code >= 341 && code <= 344) {
+                const auto emitted = arrows.find(code);
+                if (emitted != arrows.end()) {
+                    writeHandle(writer, code, emitted->second);
+                    continue;
                 }
             }
-            // A known source identity, its field role, and the emitted row
-            // must agree. Never reinterpret arbitrary legacy name text as a
-            // handle or bind it through an unrelated table's alias map.
-            if (emitted && (token.empty() || matchingHandle || dxfSymbolNameKey(token) == key)) {
-                if (code == 340) { emittedDimTextStyleHandle = emitted; hasEmittedDimTextStyleHandle = true; }
-                else if (code <= 344) {
-                    emittedArrowBlockHandles[code] = emitted;
-                    compatibleArrowNames[code] = key;
-                    pendingArrowBlockNames.push_back(key);
-                } else emittedLinetypeHandles[code] = emitted;
-            } else if (code >= 341 && source.code == 5
-                       && (matchingHandle || (code >= 345 && field == resourceVars.end()))) {
-                // Compatible transport retains explicit unresolved references;
-                // it does not qualify them. Strict conversion still refuses.
-                if (code <= 344) emittedArrowBlockHandles[code] = source.ref;
-                else emittedLinetypeHandles[code] = source.ref;
+            if (code >= 340 && code <= 347 && (strict || lines.count(code)))
+                continue;
+            if (!strict && version > DRW::AC1014 && code >= 5 && code <= 7) {
+                const auto name = compatibleArrowNames.find(code + 337);
+                if (name != compatibleArrowNames.end()) {
+                    writer.writeUtf8String(code, name->second);
+                    continue;
+                }
+            }
+            switch (value->type()) {
+            case DRW_Variant::STRING:
+                // syncStructToVars supplies empty optional references. Keep
+                // explicit "0" and nonempty source lexemes distinct from absence.
+                if (code < 341 || code > 347 || value->c_str()[0] != '\0')
+                    writer.writeUtf8String(code, value->c_str());
+                break;
+            case DRW_Variant::INTEGER:
+                if (dxfDimstyleVariableIsBoolean(code))
+                    writer.writeBool(code, value->i_val() != 0);
+                else if (code == 90)
+                    writer.writeInt32(code, value->i_val());
+                else
+                    writer.writeInt16(code, value->i_val());
+                break;
+            case DRW_Variant::INTEGER64: writer.writeInt64(code, value->i64_val()); break;
+            case DRW_Variant::DOUBLE: writer.writeDouble(code, value->d_val()); break;
+            default: break;
             }
         }
     }
+};
+
+} // namespace
+
+bool dxfRW::writeDimstyle(DRW_Dimstyle *ent) {
+    if (!preflightTableEntry(ent))
+        return false;
+    const auto reject = [this, ent](const char* code, const char* message) {
+        recordOperationDiagnostic(DRW::OperationPhase::Tables,
+            DRW::OperationCause::ValidationFailure, code, message, 0,
+            false, ent->handle, ent->handle != DRW::NoHandle);
+        return false;
+    };
+    DxfDimstyleOutput<decltype(m_sourceLinetypeTargetsByHandle), decltype(reject)> output{
+        *ent, version, m_requireResolvedBlockOwners && version > DRW::AC1009,
+        {m_sourceTextStyleNamesByHandle, m_writingContext.sourceHandleToWrittenTableMap, textStyleMap},
+        {m_sourceBlockRecordNamesByHandle, m_sourceBlockRecordHandles, blockMap},
+        m_sourceLinetypeTargetsByHandle, m_writingContext, reject};
+    if (!output.validate() || !output.resolveResources())
+        return failDxfWrite();
 
     RecordStateScope state(*this, ent);
-    for (const std::string& name : pendingArrowBlockNames) {
+    for (const auto& name : output.pendingArrows) {
         if (!recordPendingDxfDimstyleBlockResource(name, ent->handle))
             return false;
     }
@@ -1500,257 +1569,29 @@ bool dxfRW::writeDimstyle(DRW_Dimstyle *ent){
     if (version > DRW::AC1009 && !allocateDxfHandle(allocatedHandle))
         return false;
     writer->writeString(0, "DIMSTYLE");
-    if (!dimstyleStd) {
-        const std::string name = dxfSymbolNameKey(ent->name);
-        if (name == "STANDARD")
-            dimstyleStd = true;
-    }
-    if (version > DRW::AC1009) {
+    if (!dimstyleStd && dxfSymbolNameKey(ent->name) == "STANDARD")
+        dimstyleStd = true;
+    if (version > DRW::AC1009)
         writer->writeString(105, toHexStr(allocatedHandle));
-    }
     if (!writeTableEntryAppData(*ent))
         return false;
-    if (version > DRW::AC1012) {
+    if (version > DRW::AC1012)
         writer->writeString(330, "A");
-    }
     if (version > DRW::AC1009) {
         writer->writeString(100, "AcDbSymbolTableRecord");
         writer->writeString(100, "AcDbDimStyleTableRecord");
         writer->writeUtf8String(2, ent->name);
-    } else
+    } else {
         writer->writeUtf8Caps(2, ent->name);
+    }
     writer->writeInt16(70, ent->flags);
-    if ( version == DRW::AC1009 || !(ent->dimpost.empty()) )
-        writer->writeUtf8String(3, ent->dimpost);
-    if ( version == DRW::AC1009 || !(ent->dimapost.empty()) )
-        writer->writeUtf8String(4, ent->dimapost);
-    if ( version == DRW::AC1009 || !(ent->dimblk.empty()) )
-        writer->writeUtf8String(5, ent->dimblk);
-    if ( version == DRW::AC1009 || !(ent->dimblk1.empty()) )
-        writer->writeUtf8String(6, ent->dimblk1);
-    if ( version == DRW::AC1009 || !(ent->dimblk2.empty()) )
-        writer->writeUtf8String(7, ent->dimblk2);
-    // De-dup: the prepareDRWDimStyle* helpers populate ent->vars (via d.add)
-    // with the real modified values; the POD members below keep reset() defaults.
-    // Emitting both produced DUPLICATE DXF group codes (default + real) that ezdxf
-    // flags. Route the POD writes through guards that skip any code already in
-    // ent->vars, so the vars loop below emits the single real value. (P3 #6)
-    auto wD = [&](int code, double val) {
-        if (!dimVarCodes.count(code)) writer->writeDouble(code, val); };
-    auto wI = [&](int code, int val) {
-        if (!dimVarCodes.count(code)) writer->writeInt16(code, val); };
-    wD(40, ent->dimscale);
-    wD(41, ent->dimasz);
-    wD(42, ent->dimexo);
-    wD(43, ent->dimdli);
-    wD(44, ent->dimexe);
-    wD(45, ent->dimrnd);
-    wD(46, ent->dimdle);
-    wD(47, ent->dimtp);
-    wD(48, ent->dimtm);
-    if (version >= DRW::AC1021)
-        wD(49, ent->dimfxl);
-    if (version >= DRW::AC1021 && !dimVarCodes.count(50)
-        && ent->dimjogang != 0.0)
-        writer->writeDouble(50, ent->dimjogang);
-    wD(140, ent->dimtxt);
-    wD(141, ent->dimcen);
-    wD(142, ent->dimtsz);
-    wD(143, ent->dimaltf);
-    wD(144, ent->dimlfac);
-    wD(145, ent->dimtvp);
-    wD(146, ent->dimtfac);
-    wD(147, ent->dimgap);
-    if (version > DRW::AC1014) {
-        wD(148, ent->dimaltrnd);
-    }
-    wI(71, ent->dimtol);
-    wI(72, ent->dimlim);
-    wI(73, ent->dimtih);
-    wI(74, ent->dimtoh);
-    wI(75, ent->dimse1);
-    wI(76, ent->dimse2);
-    wI(77, ent->dimtad);
-    wI(78, ent->dimzin);
-    if (version >= DRW::AC1021) {
-        if (!dimVarCodes.count(69))
-            writer->writeInt16(69, ent->dimtfill);
-        if (!dimVarCodes.count(90))
-            writer->writeInt32(90, ent->dimarcsym);
-        if (!dimVarCodes.count(70)
-            && (!dimstyleTextFillColorIsDefault()
-                || ent->hasDxfDimensionFillColor()))
-            writer->writeInt16(70, ent->dimtfillclr);
-    }
-    if (version > DRW::AC1014) {
-        wI(79, ent->dimazin);
-    }
-    wI(170, ent->dimalt);
-    wI(171, ent->dimaltd);
-    wI(172, ent->dimtofl);
-    wI(173, ent->dimsah);
-    wI(174, ent->dimtix);
-    wI(175, ent->dimsoxd);
-    wI(176, ent->dimclrd);
-    wI(177, ent->dimclre);
-    wI(178, ent->dimclrt);
-    if (version > DRW::AC1014) {
-        wI(179, ent->dimadec);
-    }
-    if (version > DRW::AC1009) {
-        if (version < DRW::AC1015)
-            wI(270, legacyDimunit);
-        wI(271, ent->dimdec);
-        wI(272, ent->dimtdec);
-        wI(273, ent->dimaltu);
-        wI(274, ent->dimalttd);
-        wI(275, ent->dimaunit);
-    }
-    if (version > DRW::AC1014) {
-        wI(276, ent->dimfrac);
-        wI(277, ent->dimlunit);
-        wI(278, ent->dimdsep);
-        wI(279, ent->dimtmove);
-    }
-    if (version > DRW::AC1009) {
-        wI(280, ent->dimjust);
-        wI(281, ent->dimsd1);
-        wI(282, ent->dimsd2);
-        wI(283, ent->dimtolj);
-        wI(284, ent->dimtzin);
-        wI(285, ent->dimaltz);
-        wI(286, ent->dimaltttz);
-        if (version < DRW::AC1015)
-            wI(287, legacyDimfit);
-        wI(288, ent->dimupt);
-    }
-    if (version > DRW::AC1014) {
-        wI(289, ent->dimatfit);
-    }
-    if (version > DRW::AC1018 && ent->dimfxlon != 0
-        && !dimVarCodes.count(290))
-        writer->writeBool(290, ent->dimfxlon != 0);
-    if (version >= DRW::AC1024 && !dimVarCodes.count(295))
-        writer->writeBool(295, ent->dimtxtdirection != 0);
-    if (version > DRW::AC1009) {
-        if (!dimVarCodes.count(340)) {
-            if (hasEmittedDimTextStyleHandle) {
-                writer->writeUtf8String(
-                    340, toHexStr(emittedDimTextStyleHandle));
-            } else {
-                const std::string txstyname =
-                    dxfSymbolNameKey(ent->dimtxsty);
-                if (textStyleMap.count(txstyname) > 0) {
-                    const std::uint32_t txstyHandle =
-                        (*(textStyleMap.find(txstyname))).second;
-                    writer->writeUtf8String(340, toHexStr(txstyHandle));
-                }
-            }
-        }
-    }
-    if (version > DRW::AC1014) {
-        const auto writeBlockHandle = [this, &dimVarCodes,
-                                       &emittedArrowBlockHandles,
-                                       strictModernConversion](int code,
-                                                               const UTF8STRING& name) {
-            if (dimVarCodes.count(code))
-                return;
-            if (strictModernConversion || emittedArrowBlockHandles.count(code) != 0u) {
-                const auto emitted = emittedArrowBlockHandles.find(code);
-                if (emitted != emittedArrowBlockHandles.end())
-                    writer->writeUtf8String(code, toHexStr(emitted->second));
-                return;
-            }
-            const auto block = blockMap.find(dxfSymbolNameKey(name));
-            if (block != blockMap.end())
-                writer->writeUtf8String(code, toHexStr(block->second));
-        };
-        writeBlockHandle(341, ent->dimldrblk);
-        writeBlockHandle(342, ent->dimblk);
-        writeBlockHandle(343, ent->dimblk1);
-        writeBlockHandle(344, ent->dimblk2);
-        wI(371, ent->dimlwd);
-        wI(372, ent->dimlwe);
-    }
-    for (const auto& linetype : emittedLinetypeHandles) {
-        writer->writeUtf8String(linetype.first,
-                                toHexStr(linetype.second));
-    }
-    for (auto& kv : ent->vars) {
-        DRW_Variant* v = kv.second;
-        if (v == nullptr)
-            continue;
-        if (v->code() == 50 && v->type() == DRW_Variant::DOUBLE
-            && v->d_val() == 0.0)
-            continue;
-        const DxfDimstyleVariableSpec* spec =
-            findDxfDimstyleVariableSpec(v->code());
-        if (spec == nullptr || version < spec->minimumVersion)
-            continue;
-        if ((strictModernConversion || (v->code() == 340 && hasEmittedDimTextStyleHandle)
-                || emittedArrowBlockHandles.count(v->code()) != 0u)
-            && v->code() >= 340 && v->code() <= 344) {
-            if (v->code() == 340) {
-                if (hasEmittedDimTextStyleHandle)
-                    writer->writeUtf8String(
-                        340, toHexStr(emittedDimTextStyleHandle));
-            } else {
-                const auto emitted =
-                    emittedArrowBlockHandles.find(v->code());
-                if (emitted != emittedArrowBlockHandles.end())
-                    writer->writeUtf8String(v->code(),
-                                            toHexStr(emitted->second));
-            }
-            continue;
-        }
-        if ((strictModernConversion || emittedLinetypeHandles.count(v->code()) != 0u) && version >= DRW::AC1021
-            && v->code() >= 345 && v->code() <= 347)
-            continue;
-        if (!strictModernConversion && version > DRW::AC1014 && v->code() >= 5 && v->code() <= 7) {
-            const auto name = compatibleArrowNames.find(v->code() + 337);
-            if (name != compatibleArrowNames.end()) {
-                writer->writeUtf8String(v->code(), name->second);
-                continue;
-            }
-        }
-        switch (v->type()) {
-            case DRW_Variant::STRING:
-                // syncStructToVars() supplies empty optional references for
-                // unset fields. Match the POD path's omission policy instead
-                // of emitting an invalid empty handle. Explicit "0" and
-                // nonempty source lexemes keep their existing semantics;
-                // resource identity resolution is a separate concern.
-                if (v->code() >= 341 && v->code() <= 347
-                    && v->c_str()[0] == '\0')
-                    break;
-                writer->writeUtf8String(v->code(), v->c_str());
-                break;
-            case DRW_Variant::INTEGER:
-                if (dxfDimstyleVariableIsBoolean(v->code()))
-                    writer->writeBool(v->code(), v->i_val() != 0);
-                else if (v->code() == 90)
-                    writer->writeInt32(v->code(), v->i_val());
-                else
-                    writer->writeInt16(v->code(), v->i_val());
-                break;
-            case DRW_Variant::INTEGER64: writer->writeInt64(v->code(), v->i64_val()); break;
-            case DRW_Variant::DOUBLE:  writer->writeDouble(v->code(), v->d_val()); break;
-            default: break;
-        }
-    }
-    if (!ent->extData.empty() && !writeExtData(ent->extData)) {
-        m_writeError = true;
-        return false;
-    }
-    if (writer->hasWriteError()) {
-        m_writeError = true;
-        return false;
-    }
-    if (!recordEmittedDxfDimStyleName(ent->name)
-        || !preflightDxfWrite() || !recordDxfTableRow() || !record.commit()) {
-        m_writeError = true;
-        return false;
-    }
+    output.writeScalars(*writer);
+    output.writeReferences(*writer);
+    output.writeVariables(*writer);
+    if ((!ent->extData.empty() && !writeExtData(ent->extData))
+        || writer->hasWriteError() || !recordEmittedDxfDimStyleName(ent->name)
+        || !preflightDxfWrite() || !recordDxfTableRow() || !record.commit())
+        return failDxfWrite();
     if (version == DRW::AC1024) {
         for (DxfDimstyleHeaderHandleSink* sink =
                  activeDxfDimstyleHeaderHandleSink;
