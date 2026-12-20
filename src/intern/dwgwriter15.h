@@ -619,10 +619,14 @@ protected:
             return supplied;
         }
         const auto handle = m_handles.next();
-        if (m_version == DRW::AC1015 && !m_legacyModelChainActive
-            && !m_blockOwnedEntityHandles.empty()
-            && m_blockOwnedEntityHandles.rbegin()->second == handle - 1u)
-            return m_handles.next();
+        if (m_version == DRW::AC1015 && !m_legacyModelChainActive) {
+            // Tables are minted before reserved source entities are emitted.
+            const auto prior = handle - 1u;
+            if ((!m_blockOwnedEntityHandles.empty()
+                 && m_blockOwnedEntityHandles.rbegin()->second == prior)
+                || (m_handles.isExplicitlyReserved(prior) && !hasEmittedDwgObjectHandle(prior)))
+                return m_handles.next();
+        }
         return handle;
     }
 

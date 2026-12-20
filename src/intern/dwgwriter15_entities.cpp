@@ -1163,7 +1163,7 @@ std::uint32_t dwgWriter15::addLType(const DRW_LType& lt) {
         }
         return existing->second;
     }
-    std::uint32_t h = m_handles.next();
+    std::uint32_t h = claimObjectHandle();
     m_writingCtx.ltypeMap[upper] = h;
     m_pendingLTypes.emplace_back(h, lt);
     return h;
@@ -1235,7 +1235,7 @@ std::uint32_t dwgWriter15::addLayer(const DRW_Layer& lay) {
     if (const auto existing = m_writingCtx.layerMap.find(upper);
         existing != m_writingCtx.layerMap.end())
         return existing->second;
-    std::uint32_t h = m_handles.next();
+    std::uint32_t h = claimObjectHandle();
     m_writingCtx.layerMap[upper] = h;
     m_pendingLayers.emplace_back(h, lay);
     return h;
@@ -1283,7 +1283,7 @@ std::uint32_t dwgWriter15::addTextstyle(const DRW_Textstyle& ts) {
         // empty name. Keep each distinct; unnamed text styles remain invalid.
         if ((ts.flags & 1) == 0)
             return 0;
-        const std::uint32_t handle = m_handles.next();
+        const std::uint32_t handle = claimObjectHandle();
         m_pendingStyles.emplace_back(handle, ts);
         return handle;
     }
@@ -1299,7 +1299,7 @@ std::uint32_t dwgWriter15::addTextstyle(const DRW_Textstyle& ts) {
         }
         return existing->second;
     }
-    std::uint32_t h = m_handles.next();
+    std::uint32_t h = claimObjectHandle();
     m_writingCtx.styleMap[upper] = h;
     m_pendingStyles.emplace_back(h, ts);
     return h;
@@ -1316,7 +1316,7 @@ bool dwgWriter15::addUcs(DRW_UCS& ucs) {
         ucs.handle = existing->second;
         return true;
     }
-    std::uint32_t h = m_handles.next();
+    std::uint32_t h = claimObjectHandle();
     ucs.handle = h;
     m_writingCtx.ucsMap[upper] = h;
     m_pendingUcs.emplace_back(h, ucs);
@@ -1340,7 +1340,7 @@ bool dwgWriter15::addView(DRW_View& view) {
         markObjectWriteFailure();
         return false;
     }
-    std::uint32_t h = m_handles.next();
+    std::uint32_t h = claimObjectHandle();
     view.handle = h;
     m_writingCtx.viewMap[upper] = h;
     m_pendingViews.emplace_back(h, view);
@@ -1375,7 +1375,7 @@ bool dwgWriter15::addVport(DRW_Vport& vp) {
         }
         return true;
     }
-    std::uint32_t h = m_handles.next();
+    std::uint32_t h = claimObjectHandle();
     vp.handle = h;
     m_writingCtx.vportMap[upper] = h;
     m_pendingVports.emplace_back(h, vp);
@@ -1428,7 +1428,7 @@ std::uint32_t dwgWriter15::addDimstyle(const DRW_Dimstyle& ds) {
         }
         return existing->second;
     }
-    std::uint32_t h = m_handles.next();
+    std::uint32_t h = claimObjectHandle();
     m_writingCtx.dimstyleMap[upper] = h;
     m_pendingDimstyles.emplace_back(h, ds);
     return h;
@@ -1443,7 +1443,7 @@ std::uint32_t dwgWriter15::addAppId(const DRW_AppId& ai) {
     if (const auto existing = m_writingCtx.appidMap.find(upper);
         existing != m_writingCtx.appidMap.end())
         return existing->second;
-    std::uint32_t h = m_handles.next();
+    std::uint32_t h = claimObjectHandle();
     m_writingCtx.appidMap[upper] = h;
     m_pendingAppIds.emplace_back(h, ai);
     return h;

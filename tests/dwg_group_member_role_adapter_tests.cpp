@@ -176,7 +176,8 @@ int idbufferControl(const std::filesystem::path& dir) {
 constexpr std::uint32_t widthProbeId = 0x700u;
 constexpr std::uint32_t firstWidthLineId = 0x701u;
 constexpr std::uint32_t secondWidthLineId = 0x702u;
-constexpr std::uint32_t followingBufferId = 0x703u;
+// Keep the implicit R2000 successor of the second LINE vacant.
+constexpr std::uint32_t followingBufferId = 0x705u;
 constexpr std::uint32_t fallbackBufferId = 0x704u;
 constexpr std::uint8_t fallbackClassVersion = 7u;
 
@@ -189,13 +190,13 @@ class WidthAuthor final : public LC3CompatCheck {
 public:
     WidthAuthor(dwgRW& writer, DRW_UnsupportedObject* referenceFrame,
                 std::uint32_t secondMember, DRW_UnsupportedObject* followingFrame,
-                bool mixed = false)
+                bool mixed = false, std::uint32_t followingId = followingBufferId)
         : writer_(writer), referenceFrame_(referenceFrame), followingFrame_(followingFrame),
           mixed_(mixed) {
         probe_.handle = widthProbeId;
         probe_.parentHandle = DRW::DwgModelSpaceBlockRecordHandle;
         probe_.objIds = {firstWidthLineId, secondMember};
-        following_.handle = followingBufferId;
+        following_.handle = followingId;
         following_.parentHandle = DRW::DwgModelSpaceBlockRecordHandle;
         following_.objIds = {secondWidthLineId};
         if (mixed_) {
@@ -682,6 +683,15 @@ bool verifyMixedIdBufferWrites(const std::filesystem::path& path, DRW::Version v
 }
 
 int idbufferWidthControl(const std::filesystem::path& dir) {
+    // The original handle arrangement aliases a LINE successor with an
+    // IDBUFFER. Reject it at block closure even when both callbacks succeed.
+    const auto collision = dir / "adjacent.dwg";
+    dwgRW codec(collision.string().c_str());
+    WidthAuthor adjacent(codec, nullptr, secondWidthLineId, nullptr, false, 0x703u);
+    if (codec.write(&adjacent, DRW::AC1015, true) || !adjacent.ok
+        || codec.getLastDiagnostic().code != "dwg-block-control"
+        || std::filesystem::exists(collision))
+        return 21;
     const auto destination = dir / "width.dxf";
     for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
                                DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
