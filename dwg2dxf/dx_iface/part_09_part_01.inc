@@ -434,83 +434,48 @@ void dx_iface::retainAc1021DictionaryVarPublication(
     }
 }
 
-void dx_iface::addDwgFramePublication(const DRW_DwgFramePublication& data) {
-    if (cData == nullptr || !cData->dwgReadOutcome.attempted)
-        return;
-    if (m_ac1024LineLayerSelection != 0u && data.m_handle == m_ac1024LineLayerSelection) {
-        auto& proof = m_ac1024LineLayerObservation;
-        if (typeid(*this) != typeid(dx_iface)
-            || m_classEvidenceReadData != cData || !m_classEvidenceReadAttempt
-            || cData->m_classEvidenceOwner != this
-            || cData->m_classEvidenceAttempt != m_classEvidenceReadAttempt
-            || cData->m_classEvidenceGeneration != cData->importGeneration
-            || ++proof.publications != 1u) {
-            proof.matched = false; proof.failed = true;
-        } else {
-            try {
-                proof.owner = cData; proof.generation = cData->importGeneration;
-                proof.attempt = m_classEvidenceReadAttempt;
-                proof.selectedLine = data.m_handle; proof.publication = data;
-            } catch (...) { proof.publications = 2u; proof.matched = false; proof.failed = true; }
-        }
-    }
-    if (data.m_version == DRW::AC1012 || data.m_version == DRW::AC1014) {
-        const bool bound = typeid(*this) == typeid(dx_iface)
-            && m_classEvidenceReadData == cData && m_classEvidenceReadAttempt != 0u
-            && cData->m_classEvidenceOwner == this
-            && cData->m_classEvidenceAttempt == m_classEvidenceReadAttempt
-            && cData->m_classEvidenceGeneration == cData->importGeneration;
-        cData->m_legacyFrameTypeCensus.observe(
-            data, bound ? cData->importGeneration : 0u,
-            bound ? m_classEvidenceReadAttempt : 0u);
-    }
-    retainAerialMaterialAppIdPublication(data);
-    retainAerialDwgGlobalMaterialEedPublication(data);
-    retainAerialDwgOtherMaterialEedPublication(data);
-    retainAerialDwgMLeaderPublication(data);
-    retainAerialDwgTableStylePublication(data);
-    retainAerialDwgVisualStylePublication(data);
-    retainAerialDwgByBlockMaterialPublication(data);
-    retainAc1021DictionaryVarPublication(data);
-    if (typeid(*this) == typeid(dx_iface) && m_classEvidenceReadData == cData
-        && m_classEvidenceReadAttempt && cData->importGeneration == cData->m_classEvidenceGeneration
-        && data.m_version == DRW::AC1027 && data.m_encodedType == 51) {
-        auto& proof = cData->m_ac1027LayerPublication;
-        if (proof.valid) proof.duplicate = true;
-        else {
-            proof.handle = data.m_handle; proof.offset = data.m_sourceOffset;
-            proof.ordinal = data.m_sourceMapOrdinal; proof.space = data.m_sourceOffsetSpace;
+void dx_iface::retainDwgClassPublications(const DRW_DwgFramePublication& data) {
+    const bool active = typeid(*this) == typeid(dx_iface) && m_classEvidenceReadData == cData
+        && m_classEvidenceReadAttempt && cData->importGeneration == cData->m_classEvidenceGeneration;
+    if (active && data.m_encodedType == 51) {
+        const auto readLayer = [&](auto& proof) {
+            proof.handle = data.m_handle;
+            proof.offset = data.m_sourceOffset;
+            proof.ordinal = data.m_sourceMapOrdinal;
+            proof.space = data.m_sourceOffsetSpace;
             proof.generation = cData->importGeneration;
             proof.valid = data.m_hasSourceLocation && data.m_resolvedType == 51
                 && !data.m_isEntity && !data.m_isCustomClass && data.m_recordName == "layer"
                 && data.m_carrier == DRW_DwgFramePublication::Carrier::Typed;
-            if (!proof.valid) proof.duplicate = true;
-        }
-    }
-    if (typeid(*this) == typeid(dx_iface) && m_classEvidenceReadData == cData
-        && m_classEvidenceReadAttempt && cData->importGeneration == cData->m_classEvidenceGeneration
-        && data.m_version == DRW::AC1024 && data.m_encodedType == 51
-        && !cData->m_ac1024LayerEvidenceFailed) {
-        try {
-            dx_data::Ac1024LayerPublication proof;
-            proof.handle = data.m_handle; proof.offset = data.m_sourceOffset;
-            proof.ordinal = data.m_sourceMapOrdinal; proof.space = data.m_sourceOffsetSpace;
-            proof.generation = cData->importGeneration;
-            proof.valid = data.m_hasSourceLocation && data.m_resolvedType == 51
-                && !data.m_isEntity && !data.m_isCustomClass && data.m_recordName == "layer"
-                && data.m_carrier == DRW_DwgFramePublication::Carrier::Typed
-                && proof.handle != 0u && proof.handle != DRW::NoHandle
-                && proof.space != DRW_DwgFrameOffsetSpace::Unknown;
-            if (!proof.valid || cData->m_ac1024LayerPublications.size() >= DRW_DwgAc1024LayerSource::kMaxCapturedRecords
-                || !cData->m_ac1024LayerPublications.emplace(proof.handle, proof).second) {
-                cData->m_ac1024LayerEvidenceFailed = true;
-                cData->m_ac1024LayerPublications.clear();
+        };
+        if (data.m_version == DRW::AC1027) {
+            auto& proof = cData->m_ac1027LayerPublication;
+            if (proof.valid)
+                proof.duplicate = true;
+            else {
+                readLayer(proof);
+                if (!proof.valid)
+                    proof.duplicate = true;
             }
-        } catch (...) {
-            cData->m_ac1024LayerEvidenceFailed = true;
-            cData->m_ac1024LayerPublications.clear();
+        } else if (data.m_version == DRW::AC1024 && !cData->m_ac1024LayerEvidenceFailed) {
+            auto& layers = cData->m_ac1024LayerPublications;
+            try {
+                dx_data::Ac1024LayerPublication proof;
+                readLayer(proof);
+                if (!proof.valid || proof.handle == 0u || proof.handle == DRW::NoHandle
+                    || proof.space == DRW_DwgFrameOffsetSpace::Unknown
+                    || layers.size() >= DRW_DwgAc1024LayerSource::kMaxCapturedRecords
+                    || !layers.emplace(proof.handle, proof).second)
+                    cData->m_ac1024LayerEvidenceFailed = true;
+            } catch (...) {
+                cData->m_ac1024LayerEvidenceFailed = true;
+            }
+            if (cData->m_ac1024LayerEvidenceFailed)
+                layers.clear();
         }
     }
+    const bool bound = active && cData->m_classEvidenceOwner == this
+        && cData->m_classEvidenceAttempt == m_classEvidenceReadAttempt;
     // Keep SCALE's publication only when it was observed in the actual active
     // class-read attempt. A raw class name/generation alone cannot establish
     // which CLASSES row this frame used. This receipt never admits output.
@@ -520,12 +485,7 @@ void dx_iface::addDwgFramePublication(const DRW_DwgFramePublication& data) {
             m_dwgLayerStateScaleCaptureFailed = true;
             m_dwgLayerStateScalePublications.clear();
         };
-        if (m_dwgLayerStateScaleCaptureFailed
-            || typeid(*this) != typeid(dx_iface)
-            || m_classEvidenceReadData != cData || !m_classEvidenceReadAttempt
-            || cData->m_classEvidenceOwner != this
-            || cData->m_classEvidenceAttempt != m_classEvidenceReadAttempt
-            || cData->m_classEvidenceGeneration != cData->importGeneration
+        if (m_dwgLayerStateScaleCaptureFailed || !bound
             || (m_dwgLayerStateScaleSourceOwner != nullptr
                 && m_dwgLayerStateScaleSourceOwner != cData)
             || data.m_handle == 0u || !data.m_hasSourceLocation
@@ -568,11 +528,7 @@ void dx_iface::addDwgFramePublication(const DRW_DwgFramePublication& data) {
                 m_dwgRenderReadOwner = cData;
             receipt = {};
             receipt.generation = cData->importGeneration;
-            if (first && typeid(*this) == typeid(dx_iface)
-                && m_classEvidenceReadData == cData && m_classEvidenceReadAttempt != 0u
-                && cData->m_classEvidenceOwner == this
-                && cData->m_classEvidenceAttempt == m_classEvidenceReadAttempt
-                && cData->m_classEvidenceGeneration == cData->importGeneration
+            if (first && bound
                 && data.m_recordName == name && data.m_className == className
                 && data.m_reactorHandles.size() == 1u && data.m_controlHandles.empty()) {
                 try {
@@ -582,6 +538,107 @@ void dx_iface::addDwgFramePublication(const DRW_DwgFramePublication& data) {
             }
         }
     }
+}
+
+bool dx_iface::retainDwgControlPublication(const DRW_DwgFramePublication& data) {
+    // A name or either type claims the callback, even when the other fields
+    // conflict. Keep the block, layer, linetype precedence for malformed input.
+    const auto capture = [&](std::int16_t type, const char* name,
+                             DRW_DwgFramePublication& publication,
+                             std::uint64_t& generation, bool& seen, bool& failed) {
+        if (data.m_recordName != name && data.m_encodedType != type && data.m_resolvedType != type)
+            return false;
+        const bool block = type == DRW::DwgBlockControlObjectType;
+        std::size_t estimate = sizeof(DRW_DwgFramePublication);
+        if (seen || failed || data.m_carrier != DRW_DwgFramePublication::Carrier::Control
+            || cData->sourceFormat != dx_source_format::DWG
+            || data.m_version < DRW::AC1012 || data.m_version > DRW::AC1032
+            || data.m_handle == 0u || data.m_handle == DRW::NoHandle
+            || !data.m_hasSourceLocation
+            || (data.m_sourceOffsetSpace != DRW_DwgFrameOffsetSpace::PhysicalFile
+                && data.m_sourceOffsetSpace != DRW_DwgFrameOffsetSpace::DecodedBuffer)
+            || data.m_encodedType != type || data.m_resolvedType != type
+            || data.m_isEntity || data.m_isCustomClass || data.m_classStreamOrdinal.has_value()
+            || data.m_recordName != name || !data.m_className.empty()
+            || data.m_commonLinkEvidence != DRW_DwgCommonLinkEvidence::NotApplicable
+            || data.m_controlHandles.size() > kMaxAdapterBasicTableRecords
+            || (!block && data.m_xDictFlag > 1u)
+            || (block && (data.m_numReactors < 0
+                || static_cast<std::size_t>(data.m_numReactors) != data.m_reactorHandles.size()))
+            || !addVectorPayloadBytes(data.m_controlHandles, estimate)
+            || (block && !addVectorPayloadBytes(data.m_reactorHandles, estimate))
+            || !addStringPayloadBytes(data.m_recordName, estimate)
+            || estimate > kMaxDwgBlockControlPublicationBytes) {
+            failed = true;
+            return true;
+        }
+        try {
+            std::unordered_set<std::uint32_t> uniqueHandles;
+            uniqueHandles.reserve(data.m_controlHandles.size());
+            for (std::uint32_t handle : data.m_controlHandles) {
+                if (handle == 0u || handle == DRW::NoHandle || !uniqueHandles.insert(handle).second) {
+                    failed = true;
+                    return true;
+                }
+            }
+            publication = data;
+            generation = cData->importGeneration;
+            seen = true;
+        } catch (...) {
+            failed = true;
+        }
+        return true;
+    };
+    return capture(DRW::DwgBlockControlObjectType, "BLOCK_CONTROL",
+                   cData->m_dwgBlockControlPublication, cData->m_dwgBlockControlGeneration,
+                   cData->m_dwgBlockControlPublicationSeen, cData->m_dwgBlockControlCaptureFailed)
+        || capture(DRW::DwgLayerControlObjectType, "LAYER_CONTROL",
+                   cData->m_dwgLayerControlPublication, cData->m_dwgLayerControlGeneration,
+                   cData->m_dwgLayerControlPublicationSeen, cData->m_dwgLayerControlCaptureFailed)
+        || capture(DRW::DwgLTypeControlObjectType, "LTYPE_CONTROL",
+                   cData->m_dwgLtypeControlPublication, cData->m_dwgLtypeControlGeneration,
+                   cData->m_dwgLtypeControlPublicationSeen, cData->m_dwgLtypeControlCaptureFailed);
+}
+
+void dx_iface::addDwgFramePublication(const DRW_DwgFramePublication& data) {
+    if (cData == nullptr || !cData->dwgReadOutcome.attempted)
+        return;
+    if (m_ac1024LineLayerSelection != 0u && data.m_handle == m_ac1024LineLayerSelection) {
+        auto& proof = m_ac1024LineLayerObservation;
+        if (typeid(*this) != typeid(dx_iface)
+            || m_classEvidenceReadData != cData || !m_classEvidenceReadAttempt
+            || cData->m_classEvidenceOwner != this
+            || cData->m_classEvidenceAttempt != m_classEvidenceReadAttempt
+            || cData->m_classEvidenceGeneration != cData->importGeneration
+            || ++proof.publications != 1u) {
+            proof.matched = false; proof.failed = true;
+        } else {
+            try {
+                proof.owner = cData; proof.generation = cData->importGeneration;
+                proof.attempt = m_classEvidenceReadAttempt;
+                proof.selectedLine = data.m_handle; proof.publication = data;
+            } catch (...) { proof.publications = 2u; proof.matched = false; proof.failed = true; }
+        }
+    }
+    if (data.m_version == DRW::AC1012 || data.m_version == DRW::AC1014) {
+        const bool bound = typeid(*this) == typeid(dx_iface)
+            && m_classEvidenceReadData == cData && m_classEvidenceReadAttempt != 0u
+            && cData->m_classEvidenceOwner == this
+            && cData->m_classEvidenceAttempt == m_classEvidenceReadAttempt
+            && cData->m_classEvidenceGeneration == cData->importGeneration;
+        cData->m_legacyFrameTypeCensus.observe(
+            data, bound ? cData->importGeneration : 0u,
+            bound ? m_classEvidenceReadAttempt : 0u);
+    }
+    retainAerialMaterialAppIdPublication(data);
+    retainAerialDwgGlobalMaterialEedPublication(data);
+    retainAerialDwgOtherMaterialEedPublication(data);
+    retainAerialDwgMLeaderPublication(data);
+    retainAerialDwgTableStylePublication(data);
+    retainAerialDwgVisualStylePublication(data);
+    retainAerialDwgByBlockMaterialPublication(data);
+    retainAc1021DictionaryVarPublication(data);
+    retainDwgClassPublications(data);
     const auto index = static_cast<std::size_t>(data.m_carrier);
     if (index < cData->dwgReadOutcome.observedReceiptCarriers.size())
         countDwgReadCallback(cData->dwgReadOutcome.observedReceiptCarriers[index]);
@@ -594,174 +651,8 @@ void dx_iface::addDwgFramePublication(const DRW_DwgFramePublication& data) {
         (void)retainDwgPlotSettingsPublication(data);
         return;
     }
-    const bool blockControlCandidate =
-        data.m_recordName == "BLOCK_CONTROL"
-        || data.m_encodedType == DRW::DwgBlockControlObjectType
-        || data.m_resolvedType == DRW::DwgBlockControlObjectType;
-    if (blockControlCandidate) {
-        const auto reject = [this]() {
-            cData->m_dwgBlockControlCaptureFailed = true;
-        };
-        std::size_t estimate = sizeof(DRW_DwgFramePublication);
-        if (data.m_carrier != DRW_DwgFramePublication::Carrier::Control
-            || cData->sourceFormat != dx_source_format::DWG
-            || data.m_version < DRW::AC1012 || data.m_version > DRW::AC1032
-            || data.m_handle == 0u || data.m_handle == DRW::NoHandle
-            || !data.m_hasSourceLocation
-            || (data.m_sourceOffsetSpace
-                    != DRW_DwgFrameOffsetSpace::PhysicalFile
-                && data.m_sourceOffsetSpace
-                    != DRW_DwgFrameOffsetSpace::DecodedBuffer)
-            || data.m_encodedType != DRW::DwgBlockControlObjectType
-            || data.m_resolvedType != DRW::DwgBlockControlObjectType
-            || data.m_isEntity || data.m_isCustomClass
-            || data.m_classStreamOrdinal.has_value()
-            || data.m_recordName != "BLOCK_CONTROL"
-            || !data.m_className.empty()
-            || data.m_commonLinkEvidence
-                != DRW_DwgCommonLinkEvidence::NotApplicable
-            || data.m_numReactors < 0
-            || static_cast<std::size_t>(data.m_numReactors)
-                != data.m_reactorHandles.size()
-            || data.m_controlHandles.size()
-                > kMaxAdapterBasicTableRecords
-            || cData->m_dwgBlockControlPublicationSeen
-            || cData->m_dwgBlockControlCaptureFailed
-            || !addVectorPayloadBytes(data.m_controlHandles, estimate)
-            || !addVectorPayloadBytes(data.m_reactorHandles, estimate)
-            || !addStringPayloadBytes(data.m_recordName, estimate)
-            || estimate > kMaxDwgBlockControlPublicationBytes) {
-            reject();
-            return;
-        }
-        try {
-            std::unordered_set<std::uint32_t> uniqueHandles;
-            uniqueHandles.reserve(data.m_controlHandles.size());
-            for (std::uint32_t handle : data.m_controlHandles) {
-                if (handle == 0u || handle == DRW::NoHandle
-                    || !uniqueHandles.insert(handle).second) {
-                    reject();
-                    return;
-                }
-            }
-            cData->m_dwgBlockControlPublication = data;
-            cData->m_dwgBlockControlGeneration = cData->importGeneration;
-            cData->m_dwgBlockControlPublicationSeen = true;
-        } catch (...) {
-            reject();
-        }
+    if (retainDwgControlPublication(data))
         return;
-    }
-    const bool layerControlCandidate =
-        data.m_recordName == "LAYER_CONTROL"
-        || data.m_encodedType == DRW::DwgLayerControlObjectType
-        || data.m_resolvedType == DRW::DwgLayerControlObjectType;
-    if (layerControlCandidate) {
-        const auto reject = [this]() {
-            cData->m_dwgLayerControlCaptureFailed = true;
-        };
-        std::size_t estimate = sizeof(DRW_DwgFramePublication);
-        if (data.m_carrier != DRW_DwgFramePublication::Carrier::Control
-            || cData->sourceFormat != dx_source_format::DWG
-            || data.m_version < DRW::AC1012 || data.m_version > DRW::AC1032
-            || data.m_handle == 0u || data.m_handle == DRW::NoHandle
-            || !data.m_hasSourceLocation
-            || (data.m_sourceOffsetSpace
-                    != DRW_DwgFrameOffsetSpace::PhysicalFile
-                && data.m_sourceOffsetSpace
-                    != DRW_DwgFrameOffsetSpace::DecodedBuffer)
-            || data.m_encodedType != DRW::DwgLayerControlObjectType
-            || data.m_resolvedType != DRW::DwgLayerControlObjectType
-            || data.m_isEntity || data.m_isCustomClass
-            || data.m_classStreamOrdinal.has_value()
-            || data.m_recordName != "LAYER_CONTROL"
-            || !data.m_className.empty()
-            || data.m_commonLinkEvidence
-                != DRW_DwgCommonLinkEvidence::NotApplicable
-            || data.m_controlHandles.size()
-                > kMaxAdapterBasicTableRecords
-            || data.m_xDictFlag > 1u
-            || cData->m_dwgLayerControlPublicationSeen
-            || cData->m_dwgLayerControlCaptureFailed
-            || !addVectorPayloadBytes(data.m_controlHandles, estimate)
-            || !addStringPayloadBytes(data.m_recordName, estimate)
-            || estimate > kMaxDwgBlockControlPublicationBytes) {
-            reject();
-            return;
-        }
-        try {
-            std::unordered_set<std::uint32_t> uniqueHandles;
-            uniqueHandles.reserve(data.m_controlHandles.size());
-            for (std::uint32_t handle : data.m_controlHandles) {
-                if (handle == 0u || handle == DRW::NoHandle
-                    || !uniqueHandles.insert(handle).second) {
-                    reject();
-                    return;
-                }
-            }
-            cData->m_dwgLayerControlPublication = data;
-            cData->m_dwgLayerControlGeneration = cData->importGeneration;
-            cData->m_dwgLayerControlPublicationSeen = true;
-        } catch (...) {
-            reject();
-        }
-        return;
-    }
-    const bool ltypeControlCandidate =
-        data.m_recordName == "LTYPE_CONTROL"
-        || data.m_encodedType == DRW::DwgLTypeControlObjectType
-        || data.m_resolvedType == DRW::DwgLTypeControlObjectType;
-    if (ltypeControlCandidate) {
-        const auto reject = [this]() {
-            cData->m_dwgLtypeControlCaptureFailed = true;
-        };
-        std::size_t estimate = sizeof(DRW_DwgFramePublication);
-        if (data.m_carrier != DRW_DwgFramePublication::Carrier::Control
-            || cData->sourceFormat != dx_source_format::DWG
-            || data.m_version < DRW::AC1012 || data.m_version > DRW::AC1032
-            || data.m_handle == 0u || data.m_handle == DRW::NoHandle
-            || !data.m_hasSourceLocation
-            || (data.m_sourceOffsetSpace
-                    != DRW_DwgFrameOffsetSpace::PhysicalFile
-                && data.m_sourceOffsetSpace
-                    != DRW_DwgFrameOffsetSpace::DecodedBuffer)
-            || data.m_encodedType != DRW::DwgLTypeControlObjectType
-            || data.m_resolvedType != DRW::DwgLTypeControlObjectType
-            || data.m_isEntity || data.m_isCustomClass
-            || data.m_classStreamOrdinal.has_value()
-            || data.m_recordName != "LTYPE_CONTROL"
-            || !data.m_className.empty()
-            || data.m_commonLinkEvidence
-                != DRW_DwgCommonLinkEvidence::NotApplicable
-            || data.m_xDictFlag > 1u
-            || data.m_controlHandles.size()
-                > kMaxAdapterBasicTableRecords
-            || cData->m_dwgLtypeControlPublicationSeen
-            || cData->m_dwgLtypeControlCaptureFailed
-            || !addVectorPayloadBytes(data.m_controlHandles, estimate)
-            || !addStringPayloadBytes(data.m_recordName, estimate)
-            || estimate > kMaxDwgBlockControlPublicationBytes) {
-            reject();
-            return;
-        }
-        try {
-            std::unordered_set<std::uint32_t> uniqueHandles;
-            uniqueHandles.reserve(data.m_controlHandles.size());
-            for (std::uint32_t handle : data.m_controlHandles) {
-                if (handle == 0u || handle == DRW::NoHandle
-                    || !uniqueHandles.insert(handle).second) {
-                    reject();
-                    return;
-                }
-            }
-            cData->m_dwgLtypeControlPublication = data;
-            cData->m_dwgLtypeControlGeneration = cData->importGeneration;
-            cData->m_dwgLtypeControlPublicationSeen = true;
-        } catch (...) {
-            reject();
-        }
-        return;
-    }
     if (!isStandardDwgObjectType(data.m_resolvedType)
         || cData->m_standardDwgObjectCaptureFailed)
         return;

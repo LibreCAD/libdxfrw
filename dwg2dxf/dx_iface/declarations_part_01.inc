@@ -527,6 +527,8 @@
         const dx_data& data, std::uint32_t dictionaryHandle) noexcept;
     friend class DxIfaceTableSourceTestAccess;
     friend class DxIfaceMaterialReferenceTestAccess;
+    void retainDwgClassPublications(const DRW_DwgFramePublication& data);
+    bool retainDwgControlPublication(const DRW_DwgFramePublication& data);
     void rejectStandardDwgObjectCapture() noexcept;
     void retainStandardDwgObjectFrame(const DRW_UnsupportedObject& data);
     void finishStandardDwgObjectCapture(bool successfulRead) noexcept;
