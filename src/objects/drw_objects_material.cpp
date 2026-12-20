@@ -1008,432 +1008,276 @@ bool DRW_Background::encodeDwg(DRW::Version version, dwgBufferW *buf,
     }
 }
 
-bool DRW_Material::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    reset();
-    const auto fail = drw_detail::makeDwgObjectParseFailure(
-        buf, [this]() { reset(); });
-    if (buf == nullptr)
-        return fail();
+namespace {
 
-    try {
+// ODA §20.1 describes the common frame but v5.4.1 does not specify a
+// MATERIAL body. This fixed, nonprocedural order follows LibreDWG's
+// dwg2.spec profile and the physical AC1021 and AC1024 witnesses.
+struct MaterialBody {
+    struct Color {
+        std::uint8_t method = 0;
+        double factor = 1.0;
+        std::uint32_t value = 0;
+        bool hasValue = false;
 
-    dwgBuffer sBuff = *buf;
-    dwgBuffer *sBuf = buf;
-    if (version > DRW::AC1018)
-        sBuf = &sBuff;
-    bool ret = DRW_TableEntry::parseDwg(version, buf, sBuf, bs);
-    DRW_DBG("\n***************************** parsing Material *******************************\n");
-    if (!ret)
-        return fail();
-
-    std::uint32_t bodyEnd = objSize;
-    std::uint32_t stringEnd = objSize;
-    std::uint64_t stringStartBit = objSize;
-    if (version > DRW::AC1018 && objSize != 0) {
-        std::uint64_t stringEndBit = 0;
-        if (!sBuff.getR2007StringStreamBounds(
-                objSize, stringStartBit, stringEndBit)
-            || stringStartBit > objSize || stringEndBit > objSize
-            || stringEndBit < stringStartBit
-            || stringStartBit > std::numeric_limits<std::uint32_t>::max()
-            || stringEndBit > std::numeric_limits<std::uint32_t>::max()
-            || currentObjectDwgBit(&sBuff) != stringStartBit)
-            return fail();
-        bodyEnd = static_cast<std::uint32_t>(stringStartBit);
-        stringEnd = static_cast<std::uint32_t>(stringEndBit);
-        if (!vxObjectBodyDataEnd(version, &sBuff, objSize, bodyEnd))
-            return fail();
-    }
-
-    const auto readText = [version, buf, sBuf, bodyEnd, stringEnd](
-                               UTF8STRING& value) {
-        // A modern object may have no detached string stream. In that form
-        // the string cursor is placed at the object-data boundary by the
-        // common preamble and each optional text field is empty.
-        return readVariableTextWithinBounds(buf, sBuf, version, bodyEnd,
-                                            stringEnd, value);
+        bool valid() const {
+            return method <= 1u && std::isfinite(factor) && factor >= 0.0 && factor <= 1.0
+                && hasValue == (method == 1u);
+        }
+        bool inherited() const {
+            return method == 0u && factor == 1.0 && !hasValue;
+        }
     };
-    UTF8STRING parsedName;
-    UTF8STRING parsedDescription;
-    if (!readText(parsedName) || !readText(parsedDescription))
-        return fail();
 
-    struct ParsedColor {
-        std::uint8_t method{0u};
-        double factor{1.0};
-        std::uint32_t value{0u};
-        bool hasValue{false};
-    };
-    struct ParsedMap {
-        double blend{1.0};
-        std::uint8_t source{1u};
+    struct Map {
+        double blend = 1.0;
+        std::uint8_t source = 1, projection = 1, tiling = 1, autoTransform = 1;
         UTF8STRING fileName;
-        std::uint8_t projection{1u};
-        std::uint8_t tiling{1u};
-        std::uint8_t autoTransform{1u};
         std::array<double, 16> transform{};
-    };
-    ParsedColor ambientColor;
-    ParsedColor diffuseColor;
-    ParsedColor specularColor;
-    ParsedMap diffuseMap;
-    ParsedMap specularMap;
-    ParsedMap reflectionMap;
-    ParsedMap opacityMap;
-    ParsedMap bumpMap;
-    ParsedMap refractionMap;
-    double specularGlossFactor = 0.5;
-    double opacityPercent = 1.0;
-    double refractionIndex = 1.0;
-    double translucence = 0.0;
-    double selfIllumination = 0.0;
-    double reflectivity = 0.0;
-    std::int32_t illuminationModel = 0;
-    std::int32_t channelFlags = 0;
-    std::int32_t mode = 0;
-    bool parsedSemanticFields = false;
 
-    // ODA v5.4.1 does not publish a MATERIAL body schema. LibreDWG's
-    // dwg2.spec profile, corroborated against physical AC1021 and AC1024
-    // witnesses, defines the fixed nonprocedural field order. Decode on independent
-    // cursors so an unsupported procedural source or newer tail remains an
-    // opaque same-version body and cannot poison the publishing cursor.
-    if (version == DRW::AC1021 || version == DRW::AC1024
-        || version == DRW::AC1027) {
-        dwgBuffer bodyProbe = buf->forkIndependent();
-        dwgBuffer textProbe = sBuf->forkIndependent();
-        const auto inBounds = [&]() {
-            return bodyProbe.isGood() && textProbe.isGood()
-                && objectBodyFitsSize(currentObjectDwgBit(&bodyProbe), bodyEnd)
-                && objectBodyFitsSize(currentObjectDwgBit(&textProbe), stringEnd);
-        };
-        const auto readColor = [&](ParsedColor& color) {
-            color.method = bodyProbe.getRawChar8();
-            if (!inBounds())
-                return false;
-            color.factor = bodyProbe.getBitDouble();
-            if (!inBounds())
-                return false;
-            if (color.method == 1u) {
-                color.value = static_cast<std::uint32_t>(
-                    bodyProbe.getBitLong());
-                color.hasValue = true;
-            }
-            return inBounds();
-        };
-        const auto readMap = [&](ParsedMap& map) {
-            map.blend = bodyProbe.getBitDouble();
-            if (!inBounds())
-                return false;
-            map.projection = bodyProbe.getRawChar8();
-            if (!inBounds())
-                return false;
-            map.tiling = bodyProbe.getRawChar8();
-            if (!inBounds())
-                return false;
-            map.autoTransform = bodyProbe.getRawChar8();
-            if (!inBounds())
-                return false;
-            for (double& value : map.transform) {
-                value = bodyProbe.getBitDouble();
-                if (!inBounds())
-                    return false;
-            }
-            map.source = bodyProbe.getRawChar8();
-            if (!inBounds() || map.source > 1u)
-                return false;
-            if (map.source == 1u
-                && !readVariableTextWithinBounds(
-                    &bodyProbe, &textProbe, version, bodyEnd, stringEnd,
-                    map.fileName))
-                return false;
-            return inBounds();
-        };
-        const auto consumeZeroPadding = [](dwgBuffer& source,
-                                           std::uint32_t endBit) {
-            const std::uint64_t current = currentObjectDwgBit(&source);
-            if (current > endBit || endBit - current > 7u)
-                return false;
-            for (std::uint64_t bit = current; bit < endBit; ++bit) {
-                if (source.getBit() != 0u)
-                    return false;
-            }
-            return source.isGood()
-                && currentObjectDwgBit(&source) == endBit;
-        };
-        bool supported = readColor(ambientColor)
-            && readColor(diffuseColor)
-            && readMap(diffuseMap)
-            && readColor(specularColor)
-            && readMap(specularMap);
-        if (supported) {
-            specularGlossFactor = bodyProbe.getBitDouble();
-            supported = inBounds() && readMap(reflectionMap);
+        bool valid() const {
+            return std::isfinite(blend) && source <= 1u && projection >= 1u
+                && projection <= 4u && tiling >= 1u && tiling <= 3u
+                && (autoTransform & ~7u) == 0u
+                && std::all_of(transform.begin(), transform.end(),
+                               [](double value) { return std::isfinite(value); });
         }
-        if (supported) {
-            opacityPercent = bodyProbe.getBitDouble();
-            supported = inBounds() && readMap(opacityMap)
-                && readMap(bumpMap);
-        }
-        if (supported) {
-            refractionIndex = bodyProbe.getBitDouble();
-            supported = inBounds() && readMap(refractionMap);
-        }
-        if (supported) {
-            translucence = bodyProbe.getBitDouble();
-            supported = inBounds();
-        }
-        if (supported) {
-            selfIllumination = bodyProbe.getBitDouble();
-            supported = inBounds();
-        }
-        if (supported) {
-            reflectivity = bodyProbe.getBitDouble();
-            supported = inBounds();
-        }
-        if (supported) {
-            illuminationModel = bodyProbe.getBitLong();
-            supported = inBounds();
-        }
-        if (supported) {
-            channelFlags = bodyProbe.getBitLong();
-            supported = inBounds();
-        }
-        if (supported) {
-            mode = bodyProbe.getBitLong();
-            supported = inBounds()
-                && consumeZeroPadding(bodyProbe, bodyEnd)
-                && consumeZeroPadding(textProbe, stringEnd);
-        }
-
-        const auto validColor = [](const ParsedColor& color) {
-            return color.method <= 1u && std::isfinite(color.factor)
-                && color.factor >= 0.0 && color.factor <= 1.0
-                && color.hasValue == (color.method == 1u);
-        };
-        const auto validMap = [](const ParsedMap& map) {
-            return std::isfinite(map.blend)
-                && map.source <= 1u && map.projection >= 1u
-                && map.projection <= 4u && map.tiling >= 1u
-                && map.tiling <= 3u && (map.autoTransform & ~7u) == 0u
-                && std::all_of(map.transform.begin(), map.transform.end(),
-                    [](double value) { return std::isfinite(value); });
-        };
-        parsedSemanticFields = supported && mode == 0
-            && selfIllumination == 0.0
-            && validColor(ambientColor) && validColor(diffuseColor)
-            && validColor(specularColor)
-            && validMap(diffuseMap) && validMap(specularMap)
-            && validMap(reflectionMap) && validMap(opacityMap)
-            && validMap(bumpMap) && validMap(refractionMap)
-            && std::isfinite(specularGlossFactor)
-            && std::isfinite(opacityPercent)
-            && std::isfinite(refractionIndex)
-            && std::isfinite(translucence)
-            && std::isfinite(reflectivity);
-    }
-
-    if (version == DRW::AC1027 && parsedSemanticFields) {
-        // The source-matched LibreDWG profile for the three AC1027 defaults
-        // has inherited colors, six simple maps, scene-sourced refraction,
-        // channel flags 127, and no procedural material. Match decoded
-        // semantics rather than bytes from the AC1024 default encoder: the
-        // AC1027 wire defaults differ (notably diffuse color and refraction
-        // source), while the schema-defined fields remain independently
-        // decoded and bounded above.
-        const auto defaultColor = [](const ParsedColor& color) {
-            return color.method == 0u && color.factor == 1.0
-                && !color.hasValue;
-        };
-        const auto defaultMap = [](const ParsedMap& map,
-                                  std::uint8_t expectedSource) {
+        bool isDefault(std::uint8_t expectedSource) const {
             static constexpr std::array<double, 16> identity{{
                 1.0, 0.0, 0.0, 0.0,
                 0.0, 1.0, 0.0, 0.0,
                 0.0, 0.0, 1.0, 0.0,
                 0.0, 0.0, 0.0, 1.0}};
-            return map.blend == 1.0 && map.projection == 1u
-                && map.tiling == 1u && map.autoTransform == 1u
-                && map.transform == identity
-                && map.source == expectedSource && map.fileName.empty();
+            return blend == 1.0 && projection == 1u && tiling == 1u && autoTransform == 1u
+                && transform == identity && source == expectedSource && fileName.empty();
+        }
+
+        void publish(double& outBlend, std::uint8_t& outSource, UTF8STRING& outFile,
+                     std::uint8_t& outProjection, std::uint8_t& outTiling,
+                     std::uint8_t& outAutoTransform, std::array<double, 16>& outTransform,
+                     bool& hasBlend, bool& hasSource, bool& hasFile,
+                     bool& hasProjection, bool& hasTiling, bool& hasAutoTransform,
+                     bool& hasTransform, std::size_t& transformCount) const {
+            outBlend = blend;
+            outSource = source;
+            outFile = fileName;
+            outProjection = projection;
+            outTiling = tiling;
+            outAutoTransform = autoTransform;
+            outTransform = transform;
+            hasFile = source == 1u;
+            hasBlend = hasSource = hasProjection = hasTiling = hasAutoTransform = hasTransform = true;
+            transformCount = transform.size();
+        }
+    };
+
+    Color ambient, diffuse, specular;
+    Map diffuseMap, specularMap, reflectionMap, opacityMap, bumpMap, refractionMap;
+    double gloss = 0.5, opacity = 1.0, refraction = 1.0;
+    double translucence = 0.0, selfIllumination = 0.0, reflectivity = 0.0;
+    std::int32_t illuminationModel = 0, channelFlags = 0, mode = 0;
+
+    bool valid() const {
+        return mode == 0 && selfIllumination == 0.0
+            && ambient.valid() && diffuse.valid() && specular.valid()
+            && diffuseMap.valid() && specularMap.valid() && reflectionMap.valid()
+            && opacityMap.valid() && bumpMap.valid() && refractionMap.valid()
+            && std::isfinite(gloss) && std::isfinite(opacity) && std::isfinite(refraction)
+            && std::isfinite(translucence) && std::isfinite(reflectivity);
+    }
+
+    // Only the three source-matched AC1027 defaults are qualified. Their
+    // diffuse color and refraction source differ from the AC1024 defaults.
+    bool isAc1027Default(const UTF8STRING& name, const UTF8STRING& description) const {
+        return (name == "Global" || name == "ByBlock" || name == "ByLayer")
+            && description.empty() && ambient.inherited() && diffuse.inherited()
+            && specular.inherited() && diffuseMap.isDefault(1u) && specularMap.isDefault(1u)
+            && reflectionMap.isDefault(1u) && opacityMap.isDefault(1u)
+            && bumpMap.isDefault(1u) && refractionMap.isDefault(0u)
+            && gloss == 0.5 && opacity == 1.0 && refraction == 1.0 && translucence == 0.0
+            && reflectivity == 0.0 && illuminationModel == 0 && channelFlags == 127;
+    }
+
+    static bool zeroPadding(dwgBuffer& stream, std::uint32_t endBit) {
+        const auto current = currentObjectDwgBit(&stream);
+        if (current > endBit || endBit - current > 7u)
+            return false;
+        for (auto bit = current; bit < endBit; ++bit) {
+            if (stream.getBit() != 0u)
+                return false;
+        }
+        return stream.isGood() && currentObjectDwgBit(&stream) == endBit;
+    }
+
+    bool read(DRW::Version version, dwgBuffer& source, dwgBuffer& strings,
+              std::uint32_t bodyEnd, std::uint32_t stringEnd) {
+        if (version != DRW::AC1021 && version != DRW::AC1024 && version != DRW::AC1027)
+            return false;
+        // Unsupported procedural maps and newer tails stay opaque. Probe on
+        // independent cursors so that a failed decode cannot spoil raw capture.
+        dwgBuffer body = source.forkIndependent();
+        dwgBuffer text = strings.forkIndependent();
+        const auto inBounds = [&]() {
+            return body.isGood() && text.isGood()
+                && objectBodyFitsSize(currentObjectDwgBit(&body), bodyEnd)
+                && objectBodyFitsSize(currentObjectDwgBit(&text), stringEnd);
         };
-        const bool known = parsedName == "Global" || parsedName == "ByBlock"
-            || parsedName == "ByLayer";
-        parsedSemanticFields = known && parsedDescription.empty()
-            && defaultColor(ambientColor) && defaultColor(diffuseColor)
-            && defaultColor(specularColor)
-            && defaultMap(diffuseMap, 1u)
-            && defaultMap(specularMap, 1u)
-            && defaultMap(reflectionMap, 1u)
-            && defaultMap(opacityMap, 1u)
-            && defaultMap(bumpMap, 1u)
-            && defaultMap(refractionMap, 0u)
-            && specularGlossFactor == 0.5 && opacityPercent == 1.0
-            && refractionIndex == 1.0 && translucence == 0.0
-            && selfIllumination == 0.0 && reflectivity == 0.0
-            && illuminationModel == 0 && channelFlags == 127 && mode == 0;
-    }
-
-    if (!buf->isGood() || !sBuf->isGood()
-        || !objectBodyFitsSize(currentObjectDwgBit(buf), bodyEnd)
-        || !objectBodyFitsSize(currentObjectDwgBit(sBuf), stringEnd))
-        return fail();
-
-    const std::uint64_t tailStart = currentObjectDwgBit(buf);
-    std::vector<std::uint8_t> parsedRawData;
-    const bool hasOpaqueBodyTail = objSize != 0 && tailStart < bodyEnd;
-    if (hasOpaqueBodyTail
-        && !captureRawBits(buf, tailStart, bodyEnd, parsedRawData))
-        return fail();
-
-    dwgBuffer hBuff = *buf;
-    dwgBuffer *hBuf = (version > DRW::AC1018) ? &hBuff : buf;
-    seekObjectHandleStream(version, hBuf, objSize);
-    std::uint32_t parsedParentHandle = 0;
-    std::vector<std::uint32_t> parsedReactors;
-    std::uint32_t parsedXDictHandle = 0;
-    if (!hBuf->isGood()
-        || !this->readDwgObjectCommonHandles(version, hBuf, &parsedParentHandle, &parsedReactors, &parsedXDictHandle))
-        return fail();
-
-    if (!buf->isGood() || !sBuf->isGood() || !hBuf->isGood())
-        return fail();
-
-    m_name = std::move(parsedName);
-    m_description = std::move(parsedDescription);
-    if (parsedSemanticFields) {
-        m_ambientColorMethod = ambientColor.method;
-        m_ambientColorFactor = ambientColor.factor;
-        m_ambientColorValue = ambientColor.value;
-        m_hasAmbientColorMethod = true;
-        m_hasAmbientColorFactor = true;
-        m_hasAmbientColorValue = ambientColor.hasValue;
-        m_diffuseColorMethod = diffuseColor.method;
-        m_diffuseColorFactor = diffuseColor.factor;
-        m_diffuseColorValue = diffuseColor.value;
-        m_hasDiffuseColorMethod = true;
-        m_hasDiffuseColorFactor = true;
-        m_hasDiffuseColorValue = diffuseColor.hasValue;
-        const auto assignMap = [](const ParsedMap& source, double& blend,
-                                  std::uint8_t& mapSource,
-                                  UTF8STRING& fileName,
-                                  std::uint8_t& projection,
-                                  std::uint8_t& tiling,
-                                  std::uint8_t& autoTransform,
-                                  std::array<double, 16>& transform,
-                                  bool& hasFileName) {
-            blend = source.blend;
-            mapSource = source.source;
-            fileName = source.fileName;
-            projection = source.projection;
-            tiling = source.tiling;
-            autoTransform = source.autoTransform;
-            transform = source.transform;
-            hasFileName = source.source == 1u;
+        const auto byte = [&](std::uint8_t& value) {
+            value = body.getRawChar8();
+            return inBounds();
         };
-        assignMap(diffuseMap, m_diffuseMapBlendFactor, m_diffuseMapSource,
-                  m_diffuseMapFileName, m_diffuseMapProjection,
-                  m_diffuseMapTiling, m_diffuseMapAutoTransform,
-                  m_diffuseMapTransform, m_hasDiffuseMapFileName);
-        m_hasDiffuseMapBlendFactor = true;
-        m_hasDiffuseMapSource = true;
-        m_hasDiffuseMapProjection = true;
-        m_hasDiffuseMapTiling = true;
-        m_hasDiffuseMapAutoTransform = true;
-        m_hasDiffuseMapTransform = true;
-        m_dxfDiffuseMapTransformCount = m_diffuseMapTransform.size();
-        assignMap(specularMap, m_specularMapBlendFactor, m_specularMapSource,
-                  m_specularMapFileName, m_specularMapProjection,
-                  m_specularMapTiling, m_specularMapAutoTransform,
-                  m_specularMapTransform, m_hasSpecularMapFileName);
-        m_hasSpecularMapBlendFactor = true;
-        m_hasSpecularMapSource = true;
-        m_hasSpecularMapProjection = true;
-        m_hasSpecularMapTiling = true;
-        m_hasSpecularMapAutoTransform = true;
-        m_hasSpecularMapTransform = true;
-        m_dxfSpecularMapTransformCount = m_specularMapTransform.size();
-        m_specularGlossFactor = specularGlossFactor;
-        m_hasSpecularGlossFactor = true;
-        m_specularColorMethod = specularColor.method;
-        m_specularColorFactor = specularColor.factor;
-        m_specularColorValue = specularColor.value;
-        m_hasSpecularColorMethod = true;
-        m_hasSpecularColorFactor = true;
-        m_hasSpecularColorValue = specularColor.hasValue;
-        assignMap(reflectionMap, m_reflectionMapBlendFactor,
-                  m_reflectionMapSource, m_reflectionMapFileName,
-                  m_reflectionMapProjection, m_reflectionMapTiling,
-                  m_reflectionMapAutoTransform, m_reflectionMapTransform,
-                  m_hasReflectionMapFileName);
-        m_hasReflectionMapBlendFactor = true;
-        m_hasReflectionMapSource = true;
-        m_hasReflectionMapProjection = true;
-        m_hasReflectionMapTiling = true;
-        m_hasReflectionMapAutoTransform = true;
-        m_hasReflectionMapTransform = true;
-        m_dxfReflectionMapTransformCount = m_reflectionMapTransform.size();
-        m_opacityPercent = opacityPercent;
-        m_hasOpacityPercent = true;
-        assignMap(opacityMap, m_opacityMapBlendFactor, m_opacityMapSource,
-                  m_opacityMapFileName, m_opacityMapProjection,
-                  m_opacityMapTiling, m_opacityMapAutoTransform,
-                  m_opacityMapTransform, m_hasOpacityMapFileName);
-        m_hasOpacityMapBlendFactor = true;
-        m_hasOpacityMapSource = true;
-        m_hasOpacityMapProjection = true;
-        m_hasOpacityMapTiling = true;
-        m_hasOpacityMapAutoTransform = true;
-        m_hasOpacityMapTransform = true;
-        m_dxfOpacityMapTransformCount = m_opacityMapTransform.size();
-        assignMap(bumpMap, m_bumpMapBlendFactor, m_bumpMapSource,
-                  m_bumpMapFileName, m_bumpMapProjection, m_bumpMapTiling,
-                  m_bumpMapAutoTransform, m_bumpMapTransform,
-                  m_hasBumpMapFileName);
-        m_hasBumpMapBlendFactor = true;
-        m_hasBumpMapSource = true;
-        m_hasBumpMapProjection = true;
-        m_hasBumpMapTiling = true;
-        m_hasBumpMapAutoTransform = true;
-        m_hasBumpMapTransform = true;
-        m_dxfBumpMapTransformCount = m_bumpMapTransform.size();
-        m_refractionIndex = refractionIndex;
-        m_hasRefractionIndex = true;
-        assignMap(refractionMap, m_refractionMapBlendFactor,
-                  m_refractionMapSource, m_refractionMapFileName,
-                  m_refractionMapProjection, m_refractionMapTiling,
-                  m_refractionMapAutoTransform, m_refractionMapTransform,
-                  m_hasRefractionMapFileName);
-        m_hasRefractionMapBlendFactor = true;
-        m_hasRefractionMapSource = true;
-        m_hasRefractionMapProjection = true;
-        m_hasRefractionMapTiling = true;
-        m_hasRefractionMapAutoTransform = true;
-        m_hasRefractionMapTransform = true;
-        m_dxfRefractionMapTransformCount = m_refractionMapTransform.size();
-        m_translucence = translucence;
-        m_hasTranslucence = translucence != 0.0;
-        m_reflectivity = reflectivity;
-        m_hasReflectivity = reflectivity != 0.0;
-        m_illuminationModel = illuminationModel;
-        m_hasIlluminationModel = illuminationModel != 0;
-        m_channelFlags = channelFlags;
-        m_hasChannelFlags = channelFlags != 0;
-        m_dwgSemanticFieldsParsed = true;
+        const auto number = [&](double& value) {
+            value = body.getBitDouble();
+            return inBounds();
+        };
+        const auto integer = [&](std::int32_t& value) {
+            value = body.getBitLong();
+            return inBounds();
+        };
+        const auto color = [&](Color& c) {
+            if (!byte(c.method) || !number(c.factor))
+                return false;
+            if (c.method == 1u) {
+                c.value = static_cast<std::uint32_t>(body.getBitLong());
+                c.hasValue = true;
+            }
+            return inBounds();
+        };
+        const auto map = [&](Map& m) {
+            if (!number(m.blend) || !byte(m.projection) || !byte(m.tiling) || !byte(m.autoTransform))
+                return false;
+            for (auto& value : m.transform) {
+                if (!number(value))
+                    return false;
+            }
+            return byte(m.source) && m.source <= 1u
+                && (m.source != 1u || readVariableTextWithinBounds(
+                    &body, &text, version, bodyEnd, stringEnd, m.fileName))
+                && inBounds();
+        };
+        return color(ambient) && color(diffuse) && map(diffuseMap)
+            && color(specular) && map(specularMap) && number(gloss) && map(reflectionMap)
+            && number(opacity) && map(opacityMap) && map(bumpMap)
+            && number(refraction) && map(refractionMap) && number(translucence)
+            && number(selfIllumination) && number(reflectivity)
+            && integer(illuminationModel) && integer(channelFlags) && integer(mode)
+            && zeroPadding(body, bodyEnd) && zeroPadding(text, stringEnd) && valid();
     }
-    if (hasOpaqueBodyTail) {
-        m_rawData = std::move(parsedRawData);
-        m_rawDataBitSize = static_cast<std::uint32_t>(bodyEnd - tailStart);
-        m_rawDataValid = true;
-        m_rawDataVersion = version;
-    }
-    parentHandle = parsedParentHandle;
-    reactorHandles = std::move(parsedReactors);
-    xDictHandle = parsedXDictHandle;
+};
 
-    DRW_DBG("material name: "); DRW_DBG(m_name.c_str());
-    DRW_DBG(" description: "); DRW_DBG(m_description.c_str()); DRW_DBG("\n");
-    return true;
+} // namespace
+
+// Bind the public map fields and their retained transform count in one place.
+// Both typed publication and the default replay checks use this field order.
+#define DRW_MATERIAL_MAP_FIELDS(lower, upper) \
+    m_##lower##MapBlendFactor, m_##lower##MapSource, m_##lower##MapFileName, \
+    m_##lower##MapProjection, m_##lower##MapTiling, m_##lower##MapAutoTransform, \
+    m_##lower##MapTransform, m_has##upper##MapBlendFactor, m_has##upper##MapSource, \
+    m_has##upper##MapFileName, m_has##upper##MapProjection, m_has##upper##MapTiling, \
+    m_has##upper##MapAutoTransform, m_has##upper##MapTransform, \
+    m_dxf##upper##MapTransformCount
+
+bool DRW_Material::parseDwg(DRW::Version version, dwgBuffer* buf, std::uint32_t bs) {
+    reset();
+    const auto fail = drw_detail::makeDwgObjectParseFailure(buf, [this]() { reset(); });
+    if (!buf)
+        return fail();
+
+    try {
+        dwgBuffer stringCopy = *buf;
+        dwgBuffer* strings = version > DRW::AC1018 ? &stringCopy : buf;
+        const bool parsed = DRW_TableEntry::parseDwg(version, buf, strings, bs);
+        DRW_DBG("\n***************************** parsing Material *******************************\n");
+        if (!parsed)
+            return fail();
+        std::uint32_t bodyEnd = objSize, stringEnd = objSize;
+        if (version > DRW::AC1018 && objSize != 0
+            && (!resolveR2007StreamBounds(version, stringCopy, objSize, bodyEnd, stringEnd)
+                || !vxObjectBodyDataEnd(version, &stringCopy, objSize, bodyEnd)))
+            return fail();
+
+        // A missing modern string stream puts its cursor at the object-data
+        // boundary. The optional name and description are then both empty.
+        UTF8STRING parsedName, description;
+        if (!readVariableTextWithinBounds(buf, strings, version, bodyEnd, stringEnd, parsedName)
+            || !readVariableTextWithinBounds(buf, strings, version, bodyEnd, stringEnd, description))
+            return fail();
+        MaterialBody fields;
+        const bool semantic = fields.read(version, *buf, *strings, bodyEnd, stringEnd)
+            && (version != DRW::AC1027 || fields.isAc1027Default(parsedName, description));
+        if (!buf->isGood() || !strings->isGood()
+            || !objectBodyFitsSize(currentObjectDwgBit(buf), bodyEnd)
+            || !objectBodyFitsSize(currentObjectDwgBit(strings), stringEnd))
+            return fail();
+
+        const auto tailStart = currentObjectDwgBit(buf);
+        std::vector<std::uint8_t> rawData;
+        const bool hasTail = objSize != 0 && tailStart < bodyEnd;
+        if (hasTail && !captureRawBits(buf, tailStart, bodyEnd, rawData))
+            return fail();
+
+        dwgBuffer handleCopy = *buf;
+        dwgBuffer* handles = version > DRW::AC1018 ? &handleCopy : buf;
+        seekObjectHandleStream(version, handles, objSize);
+        std::uint32_t parent = 0, dictionary = 0;
+        std::vector<std::uint32_t> reactors;
+        if (!handles->isGood()
+            || !readDwgObjectCommonHandles(version, handles, &parent, &reactors, &dictionary)
+            || !buf->isGood() || !strings->isGood() || !handles->isGood())
+            return fail();
+
+        m_name = std::move(parsedName);
+        m_description = std::move(description);
+        if (semantic) {
+            m_ambientColorMethod = fields.ambient.method;
+            m_ambientColorFactor = fields.ambient.factor;
+            m_ambientColorValue = fields.ambient.value;
+            m_hasAmbientColorMethod = m_hasAmbientColorFactor = true;
+            m_hasAmbientColorValue = fields.ambient.hasValue;
+            m_diffuseColorMethod = fields.diffuse.method;
+            m_diffuseColorFactor = fields.diffuse.factor;
+            m_diffuseColorValue = fields.diffuse.value;
+            m_hasDiffuseColorMethod = m_hasDiffuseColorFactor = true;
+            m_hasDiffuseColorValue = fields.diffuse.hasValue;
+            fields.diffuseMap.publish(DRW_MATERIAL_MAP_FIELDS(diffuse, Diffuse));
+            fields.specularMap.publish(DRW_MATERIAL_MAP_FIELDS(specular, Specular));
+            m_specularGlossFactor = fields.gloss;
+            m_hasSpecularGlossFactor = true;
+            m_specularColorMethod = fields.specular.method;
+            m_specularColorFactor = fields.specular.factor;
+            m_specularColorValue = fields.specular.value;
+            m_hasSpecularColorMethod = m_hasSpecularColorFactor = true;
+            m_hasSpecularColorValue = fields.specular.hasValue;
+            fields.reflectionMap.publish(DRW_MATERIAL_MAP_FIELDS(reflection, Reflection));
+            m_opacityPercent = fields.opacity;
+            m_hasOpacityPercent = true;
+            fields.opacityMap.publish(DRW_MATERIAL_MAP_FIELDS(opacity, Opacity));
+            fields.bumpMap.publish(DRW_MATERIAL_MAP_FIELDS(bump, Bump));
+            m_refractionIndex = fields.refraction;
+            m_hasRefractionIndex = true;
+            fields.refractionMap.publish(DRW_MATERIAL_MAP_FIELDS(refraction, Refraction));
+            m_translucence = fields.translucence;
+            m_hasTranslucence = fields.translucence != 0.0;
+            m_reflectivity = fields.reflectivity;
+            m_hasReflectivity = fields.reflectivity != 0.0;
+            m_illuminationModel = fields.illuminationModel;
+            m_hasIlluminationModel = fields.illuminationModel != 0;
+            m_channelFlags = fields.channelFlags;
+            m_hasChannelFlags = fields.channelFlags != 0;
+            m_dwgSemanticFieldsParsed = true;
+        }
+        if (hasTail) {
+            m_rawData = std::move(rawData);
+            m_rawDataBitSize = static_cast<std::uint32_t>(bodyEnd - tailStart);
+            m_rawDataValid = true;
+            m_rawDataVersion = version;
+        }
+        parentHandle = parent;
+        reactorHandles = std::move(reactors);
+        xDictHandle = dictionary;
+        DRW_DBG("material name: "); DRW_DBG(m_name.c_str());
+        DRW_DBG(" description: "); DRW_DBG(m_description.c_str()); DRW_DBG("\n");
+        return true;
     } catch (...) {
         return fail();
     }
@@ -1498,16 +1342,6 @@ bool defaultMaterialMap(double blend, std::uint8_t source, const UTF8STRING& fil
 }
 
 } // namespace
-
-// Bind the public map fields and their retained transform count in one place.
-// These are field references only; the profile checks live in defaultMaterialMap.
-#define DRW_MATERIAL_MAP_FIELDS(lower, upper) \
-    m_##lower##MapBlendFactor, m_##lower##MapSource, m_##lower##MapFileName, \
-    m_##lower##MapProjection, m_##lower##MapTiling, m_##lower##MapAutoTransform, \
-    m_##lower##MapTransform, m_has##upper##MapBlendFactor, m_has##upper##MapSource, \
-    m_has##upper##MapFileName, m_has##upper##MapProjection, m_has##upper##MapTiling, \
-    m_has##upper##MapAutoTransform, m_has##upper##MapTransform, \
-    m_dxf##upper##MapTransformCount
 
 bool DRW_Material::hasDefaultDwgReplayTail() const noexcept {
     return !m_dxfMaterialGenProcTableStarted
