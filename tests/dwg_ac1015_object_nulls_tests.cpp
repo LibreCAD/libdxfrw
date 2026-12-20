@@ -71,13 +71,30 @@ DRW_RenderSettings renderEntry() {
     return entry;
 }
 
+struct EntrySource final : LC3CompatCheck {
+    EntrySource(dwgRW& output, bool missing) : writer(output) {
+        entry.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
+        entry.setDwgCommonObjectState(0, missing ? 1 : 0, false);
+    }
+    void writeHeader(DRW_Header& h) override { h.vars.clear(); }
+    void writeDwgClasses() override {
+        ok = writer.registerDwgNamedObjectDictionaryEntry("Image", entry.handle)
+            && writer.registerRenderSettingsObjectClass(&entry);
+    }
+    void writeObjects() override { ok = ok && writer.writeRenderSettings(&entry); }
+    dwgRW& writer;
+    DRW_RenderSettings entry = renderEntry();
+    bool ok = false;
+};
+
 struct EntryReader final : LC3CompatCheck {
+    std::uint32_t owner = dictionaryHandle;
     void addRenderSettings(const DRW_RenderSettings& data) override {
         if (data.m_kind != DRW_RenderSettings::Entry)
             return;
         const auto expected = renderEntry();
         ++count;
-        matched = data.handle == expected.handle && data.parentHandle == dictionaryHandle
+        matched = data.handle == expected.handle && data.parentHandle == owner
             && data.m_longs == expected.m_longs && data.m_strings == expected.m_strings
             && data.m_shorts == expected.m_shorts && data.m_doubles == expected.m_doubles
             && !data.hasDwgRawData();
@@ -430,9 +447,23 @@ bool checkRoles() {
 
 int main(int argc, char** argv) {
     if (argc == 1) return checkRoles() && checkEntryTimeFields() ? 0 : 1;
-    if (argc == 3 && std::string(argv[2]) == "--read-entry") {
+    if (argc == 5 && std::string(argv[2]) == "--write-entry") {
+        for (const auto& version : DRW::dwgVersionStrings) {
+            if (version.second < DRW::AC1015 || std::string(argv[3]) != version.first)
+                continue;
+            dwgRW writer(argv[1]);
+            EntrySource source(writer, std::string(argv[4]) == "missing");
+            return writer.reserveHandle(source.entry.handle)
+                && writer.write(&source, version.second, true) && source.ok ? 0 : 1;
+        }
+        return 2;
+    }
+    if (argc == 3 && (std::string(argv[2]) == "--read-entry"
+                      || std::string(argv[2]) == "--read-root-entry")) {
         dwgRW reader(argv[1]);
         EntryReader data;
+        if (std::string(argv[2]) == "--read-root-entry")
+            data.owner = DRW::DwgNamedObjectsDictionaryHandle;
         return reader.read(&data, false) && data.count == 1 && data.matched ? 0 : 1;
     }
     if (argc == 3 && std::string(argv[2]) == "--graph") {

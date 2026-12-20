@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Check R2000 user layers and nested object ownership before and after ODA resave."""
+"""Check R2000 object ownership and six versions of RENDERENTRY across ODA resave."""
 import argparse
 import json
 import math
@@ -9,13 +9,17 @@ import subprocess
 import tempfile
 
 
-def check(path, dwgread, version):
+def read_objects(path, dwgread, version):
     with path.open("rb") as stream:
         if stream.read(6) != version:
             raise ValueError(f"wrong DWG version in {path}")
     result = subprocess.run([dwgread, "-O", "JSON", str(path)], check=True,
                             capture_output=True, timeout=60)
-    objects = json.loads(result.stdout)["OBJECTS"]
+    return json.loads(result.stdout)["OBJECTS"]
+
+
+def check(path, dwgread, version):
+    objects = read_objects(path, dwgread, version)
     root, = [o for o in objects if o.get("object") == "DICTIONARY" and o["handle"][-1] == 12]
     dictionary, = [o for o in objects if o.get("object") == "DICTIONARY" and o["handle"][-1] == 256]
     record, = [o for o in objects if o.get("object") == "XRECORD" and o["handle"][-1] == 257]
@@ -156,11 +160,15 @@ def check_graph(objects, root, dictionary, version):
             or [preset[key] for key in flags] != [1, 0, 1, 0]):
         raise ValueError("incorrect RENDERSETTINGS preset")
 
-    entry = get("RENDERENTRY", 535)
+    check_entry(get("RENDERENTRY", 535), dictionary)
+
+
+def check_entry(entry, dictionary):
     times = [entry[f"{prefix}_{key}"] for prefix in ("start", "end")
              for key in ("year", "month", "day", "hour", "minute", "second", "msec")]
     counts = ("memory_amount", "material_count", "light_count", "triangle_count", "display_index")
-    if (dictionary["items"]["Image"][-1] != 535 or entry["ownerhandle"][-1] != 256
+    if (dictionary["items"]["Image"][-1] != 535 or entry["handle"][-1] != 535
+            or entry["ownerhandle"][-1] != dictionary["handle"][-1] or entry["class_version"] != 1
             or entry["image_file_name"] != "Bridge.png" or entry["preset_name"] != "Elevation"
             or entry["view_name"] != "Plan" or entry["dimension_x"] != 1920
             or entry["dimension_y"] != 1080 or entry["render_time"] != 1.5
@@ -183,14 +191,34 @@ def main():
         subprocess.run([args.writer, str(source / "graph.dwg"), "--graph"], check=True, timeout=30)
         handles = {p.name: check(p, args.dwgread, b"AC1015") for p in
                    (source / "objects.dwg", source / "graph.dwg")}
+        cases = {}
+        for version in ("AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"):
+            for slot in (("present",) if version == "AC1015" else ("present", "missing")):
+                name = f"{version}-{slot}.dwg"
+                cases[name] = (version, slot)
+                subprocess.run([args.writer, str(source / name), "--write-entry", version, slot],
+                               check=True, timeout=30)
         subprocess.run([args.oda_converter, str(source), str(target), "ACAD2018",
                         "DWG", "0", "0", "*.dwg"], check=True, capture_output=True, timeout=120)
-        for name, handle in handles.items():
+        for name in (*handles, *cases):
             if (target / (name + ".err")).exists() or not (target / name).is_file():
                 raise ValueError(f"ODA rejected {name}")
+        for name, handle in handles.items():
             if check(target / name, args.dwgread, b"AC1032") != handle:
                 raise ValueError(f"ODA changed the layer handle in {name}")
         for folder in (source, target):
+            for name, (version, slot) in cases.items():
+                path = folder / name
+                magic = version.encode("ascii") if folder == source else b"AC1032"
+                objects = read_objects(path, args.dwgread, magic)
+                root, = [o for o in objects if o.get("object") == "DICTIONARY"
+                         and o["handle"][-1] == 12]
+                entry, = [o for o in objects if o.get("object") == "RENDERENTRY"]
+                check_entry(entry, root)
+                if (folder == source and version != "AC1015"
+                        and entry["is_xdic_missing"] != int(slot == "missing")):
+                    raise ValueError(f"incorrect extension dictionary flag in {name}")
+                subprocess.run([args.writer, str(path), "--read-root-entry"], check=True, timeout=30)
             subprocess.run([args.writer, str(folder / "graph.dwg"), "--read-entry"],
                            check=True, timeout=30)
 
