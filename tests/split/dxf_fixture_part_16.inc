@@ -1742,11 +1742,34 @@ void models(dx_data& data,bool anonymous,bool coupled){
     if(coupled)raw.record.groups.emplace_back(348,hex(full));raw.record.groups.emplace_back(100,UTF8STRING("AuthoredMaterialCarrier"));raw.record.groups.emplace_back(1,UTF8STRING("authored body"));data.mBlock->rawEntities.push_back(std::move(raw));
 }
 struct Wire {int code;std::string text;std::size_t begin,value,end;};
+std::vector<Wire> binaryWire(std::istream& file) {
+    std::vector<Wire> fields;
+    file.seekg(22);
+    dxfReaderBinary reader(&file);
+    reader.setVersion("AC1027",true);
+    int code=0;
+    auto begin=static_cast<std::size_t>(file.tellg());
+    while(reader.readRec(&code)) {
+        const auto end=static_cast<std::size_t>(file.tellg());
+        fields.push_back({code,reader.getRawValue(),begin,begin+2u,end});
+        begin=end;
+    }
+    return fields;
+}
 std::vector<Wire> wire(const std::filesystem::path& path,bool binary){
-    std::vector<Wire> fields;std::ifstream file(path,std::ios::binary);
-    if(!binary){std::string code,text;for(;;){const auto begin=static_cast<std::size_t>(file.tellg());if(!std::getline(file,code))break;const auto value=static_cast<std::size_t>(file.tellg());if(!std::getline(file,text))break;if(!text.empty()&&text.back()=='\r')text.pop_back();fields.push_back({std::stoi(code),text,begin,value,static_cast<std::size_t>(file.tellg())});}return fields;}
-    file.seekg(22);dxfReaderBinary reader(&file);reader.setVersion("AC1027",true);int code=0;
-    for(;;){const auto begin=static_cast<std::size_t>(file.tellg());if(!reader.readRec(&code))break;fields.push_back({code,reader.getRawValue(),begin,begin+2u,static_cast<std::size_t>(file.tellg())});}return fields;
+    std::ifstream file(path,std::ios::binary);
+    if(binary)return binaryWire(file);
+    std::vector<Wire> fields;
+    std::string code,text;
+    for(;;) {
+        const auto begin=static_cast<std::size_t>(file.tellg());
+        if(!std::getline(file,code))break;
+        const auto value=static_cast<std::size_t>(file.tellg());
+        if(!std::getline(file,text))break;
+        if(!text.empty()&&text.back()=='\r')text.pop_back();
+        fields.push_back({std::stoi(code),text,begin,value,static_cast<std::size_t>(file.tellg())});
+    }
+    return fields;
 }
 struct Record {std::string name,id,owner,material,full,label;unsigned materialFields=0u;};
 std::vector<Record> records(const std::vector<Wire>& fields){std::vector<Record> result;std::string scope;unsigned depth=0;

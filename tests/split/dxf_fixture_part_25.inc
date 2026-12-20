@@ -1975,11 +1975,23 @@ bool sourceCountAppendOutputProof(const std::filesystem::path& path,bool binary,
     }
     return true;
 }
+// Only the imported model is edited. Keep a separate immutable source per
+// encoding, and import it anew for every mutation and transaction check.
+template<class SourceRecipe>
+bool writeConsumedSources(const std::filesystem::path& dir,const std::string& stem,
+        SourceRecipe sourceRecipe,std::array<std::string,2>& inputs) {
+    for(bool binary:{false,true}) {
+        const auto file=dir/(stem+(binary?"-binary-input.dxf":"-input.dxf"));
+        if(!write(file,sourceRecipe(binary),binary,"AC1027"))return false;
+        inputs[binary]=file.string();
+    }
+    return true;
+}
 template<class SourceRecipe>
 bool runConsumedSourceCountAppend(const std::filesystem::path& dir,unsigned sourceCount,SourceRecipe sourceRecipe,
         const std::vector<double>& offsets,const std::vector<int>& colors,const std::vector<std::string>& linetypes) {
-    const auto input=dir/("consumed-source-"+std::to_string(sourceCount)+"-append-input.dxf");
-    const auto output=dir/("consumed-source-"+std::to_string(sourceCount)+"-append-output.dxf");
+    const auto stem="consumed-source-"+std::to_string(sourceCount)+"-append";
+    const auto output=dir/(stem+"-output.dxf");
     std::size_t profiles=0u,readbacks=0u,refusals=0u,late=0u,retries=0u;
     const auto fail=[&](int line) {
         std::cerr<<"MLINE consumed source-count append line="<<line<<" sourceCount="<<sourceCount
@@ -1988,6 +2000,8 @@ bool runConsumedSourceCountAppend(const std::filesystem::path& dir,unsigned sour
     };
     if(sourceCount<2u||offsets.size()<=sourceCount
         ||colors.size()!=offsets.size()||linetypes.size()!=offsets.size())return fail(__LINE__);
+    std::array<std::string,2> inputs;
+    if(!writeConsumedSources(dir,stem,sourceRecipe,inputs))return fail(__LINE__);
     const auto append=[&](dx_data& data) {
         if(data.mLineStyles.size()!=1u||data.mLineStyles.front().elements.size()!=sourceCount)return false;
         for(std::size_t index=sourceCount;index<offsets.size();++index) {
@@ -1999,8 +2013,7 @@ bool runConsumedSourceCountAppend(const std::filesystem::path& dir,unsigned sour
     };
     for(bool sourceBinary:{false,true})for(bool outputBinary:{false,true}) {
         dx_iface adapter;dx_data data;
-        if(!write(input,sourceRecipe(sourceBinary),sourceBinary,"AC1027")
-            ||!adapter.fileImport(input.string(),&data,false)||!append(data))return fail(__LINE__);
+        if(!adapter.fileImport(inputs[sourceBinary],&data,false)||!append(data))return fail(__LINE__);
         const mlineRetargetControls::Snapshot caller(data);
         if(!adapter.fileExport(output.string(),DRW::AC1027,outputBinary,&data,false,true)) {
             std::cerr<<"source-count append export failed sourceBinary="<<sourceBinary<<" outputBinary="<<outputBinary<<'\n';return fail(__LINE__);
@@ -2013,8 +2026,7 @@ bool runConsumedSourceCountAppend(const std::filesystem::path& dir,unsigned sour
     }
     for(bool outputBinary:{false,true}) {
         dx_iface adapter;dx_data data;
-        if(!write(input,sourceRecipe(false),false,"AC1027")
-            ||!adapter.fileImport(input.string(),&data,false)||!append(data))return fail(__LINE__);
+        if(!adapter.fileImport(inputs[0],&data,false)||!append(data))return fail(__LINE__);
         data.mLineStyles.front().flags=4;const mlineRetargetControls::Snapshot caller(data);sentinel(output);
         if(adapter.fileExport(output.string(),DRW::AC1027,outputBinary,&data,false,true)
             ||!dictionaryVarTransactionControls::keptWithoutTemporary(output)||!caller.same(data))return fail(__LINE__);
@@ -2025,8 +2037,7 @@ bool runConsumedSourceCountAppend(const std::filesystem::path& dir,unsigned sour
     }
     for(bool outputBinary:{false,true}) {
         Editing adapter;dx_data data;
-        if(!write(input,sourceRecipe(false),false,"AC1027")
-            ||!adapter.fileImport(input.string(),&data,false)||!append(data))return fail(__LINE__);
+        if(!adapter.fileImport(inputs[0],&data,false)||!append(data))return fail(__LINE__);
         const mlineRetargetControls::Snapshot caller(data);const auto lines=mlineStyleAuthorityControls::consumers(data);
         if(lines.size()!=2u)return fail(__LINE__);
         adapter.change=[&]{lines.front()->vertlist.front().segParms.front().front()+=.25;};sentinel(output);

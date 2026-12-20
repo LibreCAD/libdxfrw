@@ -204,8 +204,10 @@ Tags fullRecipe(const std::filesystem::path& dir,const std::string& version) {
 Tags physicalTags(const std::filesystem::path& path,bool binary) {
     if(!binary)return tags(path);
     std::ifstream file(path,std::ios::binary);const std::string bytes((std::istreambuf_iterator<char>(file)),{});
+    // Decode the same captured bytes used to inspect the raw numeric fields.
+    std::istringstream input(bytes,std::ios::binary);
     Tags result;
-    for(const auto& field:wire(path,true)) {
+    for(const auto& field:binaryWire(input)) {
         const auto little=[&](unsigned width){std::uint64_t value=0u;for(unsigned i=0;i<width;++i)value|=static_cast<std::uint64_t>(static_cast<unsigned char>(bytes.at(field.value+i)))<<(i*8u);return value;};
         std::string text=field.text;
         switch(dxfValueKindForCode(field.code)) {

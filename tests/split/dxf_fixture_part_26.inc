@@ -1025,8 +1025,8 @@ bool runConsumedSurvivorSubsetRemoval(const std::filesystem::path& dir,unsigned 
         ||targetCount==0u||targetCount>=sourceCount
         ||sourceOffsets.size()!=sourceCount||sourceColors.size()!=sourceCount
         ||sourceLinetypes.size()!=sourceCount)return false;
-    const auto input=dir/("consumed-"+std::to_string(sourceCount)+"-to-"+std::to_string(targetCount)+"-input.dxf");
-    const auto output=dir/("consumed-"+std::to_string(sourceCount)+"-to-"+std::to_string(targetCount)+"-output.dxf");
+    const auto stem="consumed-"+std::to_string(sourceCount)+"-to-"+std::to_string(targetCount);
+    const auto output=dir/(stem+"-output.dxf");
     std::vector<std::vector<std::size_t>> survivorSets;
     std::vector<std::size_t> selection(targetCount);
     for(std::size_t i=0u;i<selection.size();++i)selection[i]=i;
@@ -1043,6 +1043,8 @@ bool runConsumedSurvivorSubsetRemoval(const std::filesystem::path& dir,unsigned 
         std::cerr<<"MLINE consumed "<<sourceCount<<"-to-"<<targetCount<<" removal line="<<line<<" profiles="<<profiles<<" readbacks="<<readbacks
             <<" refusals="<<refusals<<" late="<<late<<" retries="<<retries<<'\n';return false;
     };
+    std::array<std::string,2> inputs;
+    if(!writeConsumedSources(dir,stem,sourceRecipe,inputs))return fail(__LINE__);
     const auto retainSelection=[sourceCount,targetCount](dx_data& data,
             const std::vector<std::size_t>& survivors) {
         if(data.mLineStyles.size()!=1u||data.mLineStyles.front().elements.size()!=sourceCount
@@ -1056,8 +1058,7 @@ bool runConsumedSurvivorSubsetRemoval(const std::filesystem::path& dir,unsigned 
     for(const auto& survivors:survivorSets) {
         for(bool sourceBinary:{false,true}) {
             dx_iface adapter;dx_data data;
-            if(!write(input,sourceRecipe(sourceBinary),sourceBinary,"AC1027")
-                ||!adapter.fileImport(input.string(),&data,false)||!retainSelection(data,survivors))return fail(__LINE__);
+            if(!adapter.fileImport(inputs[sourceBinary],&data,false)||!retainSelection(data,survivors))return fail(__LINE__);
             const mlineRetargetControls::Snapshot caller(data);
             for(bool outputBinary:{false,true}) {
                 dx_iface outputAdapter;
@@ -1070,8 +1071,7 @@ bool runConsumedSurvivorSubsetRemoval(const std::filesystem::path& dir,unsigned 
     }
     for(bool outputBinary:{false,true}) {
         dx_iface adapter;dx_data data;const auto& survivors=survivorSets.front();
-        if(!write(input,sourceRecipe(false),false,"AC1027")
-            ||!adapter.fileImport(input.string(),&data,false)||!retainSelection(data,survivors))return fail(__LINE__);
+        if(!adapter.fileImport(inputs[0],&data,false)||!retainSelection(data,survivors))return fail(__LINE__);
         data.mLineStyles.front().flags=4;const mlineRetargetControls::Snapshot caller(data);sentinel(output);
         if(adapter.fileExport(output.string(),DRW::AC1027,outputBinary,&data,false,true)
             ||!dictionaryVarTransactionControls::keptWithoutTemporary(output)||!caller.same(data))return fail(__LINE__);
@@ -1083,8 +1083,7 @@ bool runConsumedSurvivorSubsetRemoval(const std::filesystem::path& dir,unsigned 
     }
     for(bool outputBinary:{false,true}) {
         Editing adapter;dx_data data;const auto& survivors=survivorSets.back();
-        if(!write(input,sourceRecipe(false),false,"AC1027")
-            ||!adapter.fileImport(input.string(),&data,false)||!retainSelection(data,survivors))return fail(__LINE__);
+        if(!adapter.fileImport(inputs[0],&data,false)||!retainSelection(data,survivors))return fail(__LINE__);
         const mlineRetargetControls::Snapshot caller(data);const auto lines=mlineStyleAuthorityControls::consumers(data);
         if(lines.size()!=2u)return fail(__LINE__);
         adapter.change=[&]{lines.front()->vertlist.front().segParms.front().front()+=.25;};sentinel(output);
@@ -1157,155 +1156,60 @@ bool runConsumedSourceCountRemovalMatrixTemporary(unsigned sourceCount) {
     else std::cerr<<"MLINE consumed source-count removal artifacts: "<<dir<<'\n';
     return passed;
 }
-bool runConsumedNineReductionTemporary(unsigned targetCount) {
-    if(targetCount==0u||targetCount>9u)return false;
+template<class SourceRecipe>
+bool runConsumedReductionTemporary(unsigned sourceCount,unsigned targetCount,
+        const std::string& label,SourceRecipe sourceRecipe) {
     const auto dir=std::filesystem::temp_directory_path()/
-        ("libdxfrw-mline-consumed-nine-to-"+std::to_string(targetCount)+"-removal-"+
+        ("libdxfrw-mline-consumed-"+label+"-removal-"+
          std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     std::filesystem::create_directory(dir);
     std::vector<double> offsets;
     std::vector<int> colors;
     std::vector<std::string> linetypes;
-    for(unsigned i=0u;i<9u;++i) {
+    for(unsigned i=0u;i<sourceCount;++i) {
         offsets.push_back(consumedAppendOffset(i));
         colors.push_back(consumedAppendColor(i));
         linetypes.emplace_back(i%2u==0u?"ByLayer":"Continuous");
     }
-    const bool passed=runConsumedSurvivorSubsetRemoval(dir,9u,targetCount,
-        nineElementRecipe,offsets,colors,linetypes);
+    const bool passed=runConsumedSurvivorSubsetRemoval(dir,sourceCount,targetCount,
+        sourceRecipe,offsets,colors,linetypes);
     if(passed) {
         std::error_code error;
         std::filesystem::remove_all(dir,error);
     } else {
-        std::cerr<<"MLINE consumed 9-to-"<<targetCount<<" removal artifacts: "<<dir<<'\n';
+        std::cerr<<"MLINE consumed "<<sourceCount<<"-to-"<<targetCount<<" removal artifacts: "<<dir<<'\n';
     }
     return passed;
+}
+bool runConsumedNineReductionTemporary(unsigned targetCount) {
+    if(targetCount==0u||targetCount>9u)return false;
+    return runConsumedReductionTemporary(9u,targetCount,"nine-to-"+std::to_string(targetCount),
+        nineElementRecipe);
 }
 bool runConsumedTenReductionTemporary(unsigned targetCount) {
     if(targetCount==0u||targetCount>9u)return false;
-    const auto dir=std::filesystem::temp_directory_path()/
-        ("libdxfrw-mline-consumed-ten-to-one-removal-"+
-         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
-    std::filesystem::create_directory(dir);
-    std::vector<double> offsets;
-    std::vector<int> colors;
-    std::vector<std::string> linetypes;
-    for(unsigned i=0u;i<10u;++i) {
-        offsets.push_back(consumedAppendOffset(i));
-        colors.push_back(consumedAppendColor(i));
-        linetypes.emplace_back(i%2u==0u?"ByLayer":"Continuous");
-    }
-    const bool passed=runConsumedSurvivorSubsetRemoval(dir,10u,targetCount,
-        tenElementRecipe,offsets,colors,linetypes);
-    if(passed) {
-        std::error_code error;
-        std::filesystem::remove_all(dir,error);
-    } else {
-        std::cerr<<"MLINE consumed 10-to-"<<targetCount<<" removal artifacts: "<<dir<<'\n';
-    }
-    return passed;
+    return runConsumedReductionTemporary(10u,targetCount,"ten-to-one",
+        tenElementRecipe);
 }
 bool runConsumedElevenReductionTemporary(unsigned targetCount) {
     if(targetCount==0u||targetCount>10u)return false;
-    const auto dir=std::filesystem::temp_directory_path()/
-        ("libdxfrw-mline-consumed-eleven-to-"+std::to_string(targetCount)+"-removal-"+
-         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
-    std::filesystem::create_directory(dir);
-    std::vector<double> offsets;
-    std::vector<int> colors;
-    std::vector<std::string> linetypes;
-    for(unsigned i=0u;i<11u;++i) {
-        offsets.push_back(consumedAppendOffset(i));
-        colors.push_back(consumedAppendColor(i));
-        linetypes.emplace_back(i%2u==0u?"ByLayer":"Continuous");
-    }
-    const bool passed=runConsumedSurvivorSubsetRemoval(dir,11u,targetCount,
-        elevenElementRecipe,offsets,colors,linetypes);
-    if(passed) {
-        std::error_code error;
-        std::filesystem::remove_all(dir,error);
-    } else {
-        std::cerr<<"MLINE consumed 11-to-"<<targetCount<<" removal artifacts: "<<dir<<'\n';
-    }
-    return passed;
+    return runConsumedReductionTemporary(11u,targetCount,"eleven-to-"+std::to_string(targetCount),
+        elevenElementRecipe);
 }
 bool runConsumedTwelveReductionTemporary(unsigned targetCount) {
     if(targetCount==0u||targetCount>11u)return false;
-    const auto dir=std::filesystem::temp_directory_path()/
-        ("libdxfrw-mline-consumed-twelve-to-"+std::to_string(targetCount)+"-removal-"+
-         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
-    std::filesystem::create_directory(dir);
-    std::vector<double> offsets;
-    std::vector<int> colors;
-    std::vector<std::string> linetypes;
-    for(unsigned i=0u;i<12u;++i) {
-        offsets.push_back(consumedAppendOffset(i));
-        colors.push_back(consumedAppendColor(i));
-        linetypes.emplace_back(i%2u==0u?"ByLayer":"Continuous");
-    }
-    const bool passed=runConsumedSurvivorSubsetRemoval(dir,12u,targetCount,
-        twelveElementRecipe,offsets,colors,linetypes);
-    if(passed) {
-        std::error_code error;
-        std::filesystem::remove_all(dir,error);
-    } else {
-        std::cerr<<"MLINE consumed 12-to-"<<targetCount<<" removal artifacts: "<<dir<<'\n';
-    }
-    return passed;
+    return runConsumedReductionTemporary(12u,targetCount,"twelve-to-"+std::to_string(targetCount),
+        twelveElementRecipe);
 }
 bool runConsumedThirteenReductionTemporary(unsigned targetCount) {
     if(targetCount==0u||targetCount>12u)return false;
-    const auto dir=std::filesystem::temp_directory_path()/
-        ("libdxfrw-mline-consumed-thirteen-to-"+std::to_string(targetCount)+"-removal-"+
-         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
-    std::filesystem::create_directory(dir);
-    std::vector<double> offsets;
-    std::vector<int> colors;
-    std::vector<std::string> linetypes;
-    for(unsigned i=0u;i<13u;++i) {
-        offsets.push_back(consumedAppendOffset(i));
-        colors.push_back(consumedAppendColor(i));
-        linetypes.emplace_back(i%2u==0u?"ByLayer":"Continuous");
-    }
-    const auto sourceRecipe=[](bool binary) {
-        return consumedSourceCountRecipe(binary,13u);
-    };
-    const bool passed=runConsumedSurvivorSubsetRemoval(dir,13u,targetCount,
-        sourceRecipe,offsets,colors,linetypes);
-    if(passed) {
-        std::error_code error;
-        std::filesystem::remove_all(dir,error);
-    } else {
-        std::cerr<<"MLINE consumed 13-to-"<<targetCount<<" removal artifacts: "<<dir<<'\n';
-    }
-    return passed;
+    return runConsumedReductionTemporary(13u,targetCount,"thirteen-to-"+std::to_string(targetCount),
+        [](bool binary){return consumedSourceCountRecipe(binary,13u);});
 }
 bool runConsumedFourteenReductionTemporary(unsigned targetCount) {
     if(targetCount==0u||targetCount>13u)return false;
-    const auto dir=std::filesystem::temp_directory_path()/
-        ("libdxfrw-mline-consumed-fourteen-to-"+std::to_string(targetCount)+"-removal-"+
-         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
-    std::filesystem::create_directory(dir);
-    std::vector<double> offsets;
-    std::vector<int> colors;
-    std::vector<std::string> linetypes;
-    for(unsigned i=0u;i<14u;++i) {
-        offsets.push_back(consumedAppendOffset(i));
-        colors.push_back(consumedAppendColor(i));
-        linetypes.emplace_back(i%2u==0u?"ByLayer":"Continuous");
-    }
-    const auto sourceRecipe=[](bool binary) {
-        return consumedSourceCountRecipe(binary,14u);
-    };
-    const bool passed=runConsumedSurvivorSubsetRemoval(dir,14u,targetCount,
-        sourceRecipe,offsets,colors,linetypes);
-    if(passed) {
-        std::error_code error;
-        std::filesystem::remove_all(dir,error);
-    } else {
-        std::cerr<<"MLINE consumed 14-to-"<<targetCount<<" removal artifacts: "<<dir<<'\n';
-    }
-    return passed;
+    return runConsumedReductionTemporary(14u,targetCount,"fourteen-to-"+std::to_string(targetCount),
+        [](bool binary){return consumedSourceCountRecipe(binary,14u);});
 }
 bool runConsumedThreeElementReduction(const std::filesystem::path& dir,unsigned targetCount) {
     if(targetCount!=1u&&targetCount!=2u)return false;
