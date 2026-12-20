@@ -765,6 +765,22 @@ bool DRW_Material::parseCode(int code, const std::unique_ptr<dxfReader>& reader)
         && m_dxfNormalMapTransformCount < m_normalMapTransform.size()
         && code != 43)
         return false;
+    // Some producers reuse 73 for the specular color method. Only
+    // disambiguate it after a complete diffuse matrix and specular gloss.
+    // Sparse records retain their existing raw-replay treatment.
+    const bool specularMethod73 = code == 73 && m_hasSpecularGlossFactor
+        && !m_hasSpecularColorMethod && !m_hasSpecularColorFactor
+        && !m_hasSpecularMapBlendFactor && !m_dxfPastPreNormalMapFields
+        && m_hasDiffuseMapTransform
+        && m_dxfDiffuseMapTransformCount == m_diffuseMapTransform.size();
+    if (specularMethod73) {
+        int value = 0;
+        if (!readDxfIntInRange(reader, 0, 1, value))
+            return false;
+        m_specularColorMethod = static_cast<std::uint8_t>(value);
+        m_hasSpecularColorMethod = true;
+        return true;
+    }
     // Only a unique preceding diffuse tuple can distinguish an inferred
     // normal-map tuple. Preserve existing explicit-marker profiles.
     if (!m_dxfPastPreNormalMapFields) {

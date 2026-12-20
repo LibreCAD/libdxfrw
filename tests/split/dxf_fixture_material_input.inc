@@ -110,6 +110,27 @@ void runMaterialGenericProcedureInputProfiles(
 void runMaterialInputProjectionFallbackProfiles(
     TestContext& t, const std::filesystem::path& directory,
     bool binary, const std::string& encoding) {
+    // Exercise the producer spelling after a complete diffuse transform.
+    // The documented 76 spelling remains the writer's canonical form.
+    for (const int fault : {0, 1}) {
+        const auto path = directory
+            / ("specular-73-" + std::to_string(fault) + "-" + encoding + ".dxf");
+        const bool written = writeMaterialRawCaptureControl(
+            path, binary, false, false, 16, fault, 0, 16, 0, 16,
+            0, 16, 0, 16, 0, 16, 0, 16, false, 73);
+        dx_iface importer;
+        dx_data data;
+        const bool imported = written && importer.fileImport(path.string(), &data, false);
+        const bool matches = imported && data.materials.size() == 1u
+            && data.materials.front().m_hasSpecularColorMethod
+            && data.materials.front().m_specularColorMethod == 1u
+            && data.materials.front().m_specularColorFactor == 0.8
+            && data.materials.front().m_specularColorValue == 0xFEDCBA98u
+            && data.materials.front().m_diffuseMapProjection == 2u;
+        t.expect(written && (fault == 0 ? matches
+                     : !imported && data.materials.empty() && data.rawMaterialObjects.empty()),
+                 "MATERIAL accepts a bounded specular 73 method and rejects invalid values");
+    }
     const auto invalidPath = directory
         / ("invalid-projection-" + encoding + ".dxf");
     t.expect(writeMaterialRawCaptureControl(

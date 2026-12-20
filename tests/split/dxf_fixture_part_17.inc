@@ -748,7 +748,7 @@ bool specularState(const DRW_Material& value) {
         &&value.m_diffuseMapTransform[15]==115.0 && value.m_specularMapTransform[15]==315.0
         &&value.m_hasNormalMapProjection && value.m_normalMapProjection==4u;
 }
-bool specularProof(const std::filesystem::path& path,bool binary) {
+bool specularProof(const std::filesystem::path& path,bool binary,bool alternate=false) {
     bool selected=false;std::map<int,std::vector<std::string>> groups;
     for(const auto& field:physicalTags(path,binary)) {
         if(field.first==0){if(selected)break;selected=field.second=="MATERIAL";continue;}
@@ -756,7 +756,9 @@ bool specularProof(const std::filesystem::path& path,bool binary) {
     }
     const auto integers=[&](int code){std::vector<int> values;for(const auto& text:groups[code])values.push_back(std::stoi(text));return values;};
     const auto number=[&](int code,double value){return groups[code].size()==1u&&std::stod(groups[code].front())==value;};
-    if(integers(73)!=std::vector<int>{3,4} || integers(76)!=std::vector<int>{0}
+    const auto projections=alternate?std::vector<int>{3,0,4}:std::vector<int>{3,4};
+    const auto methods=alternate?std::vector<int>{}:std::vector<int>{0};
+    if(integers(73)!=projections || integers(76)!=methods
         ||integers(74)!=std::vector<int>{3,2} || integers(75)!=std::vector<int>{3,4}
         ||!number(44,.65)||!number(45,.8)||!number(46,.45)
         ||groups[92].size()!=1u||static_cast<std::uint32_t>(std::stoll(groups[92].front()))!=0xFEDCBA98u
@@ -812,16 +814,30 @@ bool run(const std::filesystem::path& dir) {
     const auto input=dir/"input.dxf",output=dir/"output.dxf";std::size_t profiles=0u,readbacks=0u,refusals=0u,retries=0u,callbacks=0u,reorderedBase=0u;
     std::size_t specularSources=0u,specularReadbacks=0u,specularImportRefusals=0u,specularImportRetries=0u,specularOutputRefusals=0u,specularOutputRetries=0u,specularLegacyRefusals=0u;
     const auto fail=[&](int line){std::cerr<<"MATERIAL source-order line="<<line<<" profiles="<<profiles<<" readbacks="<<readbacks<<'\n';return false;};
-    // 73 stays diffuse projection even immediately after gloss44. Only76 owns
-    // the specular method; the negative changes that single field code to73.
+    // A complete diffuse matrix and gloss disambiguate a producer's 73 from
+    // diffuse projection. Raw replay preserves the producer's spelling.
+    for(const std::string version:{"AC1018","AC1021"})for(bool binary:{false,true}) {
+        const auto alternate=specularRecipe(dir,version,true);
+        dx_iface adapter;dx_data data;
+        if(!write(input,alternate,binary,version)||!adapter.fileImport(input.string(),&data,false)
+            ||data.materials.size()!=2u||!specularState(data.materials.front()))return fail(__LINE__);
+        if(version=="AC1021")for(bool outputBinary:{false,true}) {
+            if(!adapter.fileExport(output.string(),DRW::AC1021,outputBinary,&data,false)
+                ||!specularProof(output,outputBinary,true))return fail(__LINE__);
+            dx_iface reader;dx_data actual;
+            if(!reader.fileImport(output.string(),&actual,false)||actual.materials.size()!=2u
+                ||!specularState(actual.materials.front()))return fail(__LINE__);
+        }
+    }
     for(const std::string version:{"AC1018","AC1021"})for(bool sourceBinary:{false,true}) {
         const auto target=version=="AC1018"?DRW::AC1018:DRW::AC1021;
-        const auto canonical=specularRecipe(dir,version),malformed=specularRecipe(dir,version,true);
+        const auto canonical=specularRecipe(dir,version);auto malformed=specularRecipe(dir,version,true);
         std::size_t differences=0u;
         if(canonical.size()!=malformed.size())return fail(__LINE__);
         for(std::size_t i=0u;i<canonical.size();++i)if(canonical[i]!=malformed[i]) {
             if(canonical[i]!=std::make_pair(76,std::string("0"))
                 ||malformed[i]!=std::make_pair(73,std::string("0")))return fail(__LINE__);
+            malformed[i].second="2";
             ++differences;
         }
         if(differences!=1u||!write(input,canonical,sourceBinary,version)
@@ -848,7 +864,7 @@ bool run(const std::filesystem::path& dir) {
             auto& record=raw(data);const auto saved=record;
             const auto field=std::find_if(record.groups.begin(),record.groups.end(),[](const auto& item){return item.code()==76;});
             if(field==record.groups.end())return fail(__LINE__);
-            *field=DRW_Variant(73,0);sentinel(output);
+            *field=DRW_Variant(76,2);sentinel(output);
             if(adapter.fileExport(output.string(),target,binary,&data,false)||!kept(output))return fail(__LINE__);
             ++specularOutputRefusals;record=saved;
             if(!adapter.fileExport(output.string(),target,binary,&data,false)

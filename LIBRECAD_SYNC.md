@@ -91,11 +91,11 @@ For DWG to DXF output, the LibreCAD adapter must pass the source fixed
 linetype table metadata to `setCanonicalLineTypeMetadata` before writing.
 With that setup the AC1021 smoke output contains the expected three lines
 and two layers and passes an independent audit. An R12 line round trip also
-passes. Modern DXF material input remains a separate interoperability limit:
-the independent producer emits group 73 for a specular color method where
-the [Autodesk MATERIAL reference](https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-E540C5BB-E166-44FA-B36C-5C739878B272.htm)
-uses 76. The reader retains its strict group ordering pending a disambiguated
-compatibility rule.
+passes. For MATERIAL, the reader accepts the alternate specular color method
+code 73 after a complete diffuse matrix and gloss field. The
+[Autodesk MATERIAL reference](https://help.autodesk.com/cloudhelp/2024/ENU/AutoCAD-DXF/files/GUID-E540C5BB-E166-44FA-B36C-5C739878B272.htm)
+uses 76, which remains the typed output spelling. Sparse records without the
+matrix retain their existing raw-replay restrictions.
 
 ## Fixture and licensing boundary
 

@@ -1567,5 +1567,6 @@ bool writeMaterialRawCaptureControl(const std::filesystem::path& path,
                                     int refractionMapperValueCount,
                                     int normalFault,
                                     int normalMapperValueCount,
-                                    bool addGenProcTail);
+                                    bool addGenProcTail,
+                                    int specularMethodCode = 76);
 }

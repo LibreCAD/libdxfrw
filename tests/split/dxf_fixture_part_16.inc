@@ -1157,7 +1157,8 @@ bool writeMaterialRawCaptureControl(const std::filesystem::path& path,
                                     int refractionMapperValueCount = 16,
                                     int normalFault = 0,
                                     int normalMapperValueCount = 16,
-                                    bool addGenProcTail = false) {
+                                    bool addGenProcTail = false,
+                                    int specularMethodCode) {
     std::ofstream output(path, std::ios::binary | std::ios::trunc);
     if (!output)
         return false;
@@ -1212,7 +1213,7 @@ bool writeMaterialRawCaptureControl(const std::filesystem::path& path,
         written = writer->writeDouble(43, 100.0 + index);
     if (written) {
         written = writer->writeDouble(44, 0.65)
-            && writer->writeInt16(76, specularFault == 1 ? 2 : 1)
+            && writer->writeInt16(specularMethodCode, specularFault == 1 ? 2 : 1)
             && writer->writeDouble(45, specularFault == 2 ? 1.1 : 0.8);
         if (written)
             written = writeMaterialColorValue(*writer, 92, 0xFEDCBA98u,
