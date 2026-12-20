@@ -176,7 +176,7 @@ bool matchesAc1018MinimalDictionaryWire(const DRW_UnsupportedObject& raw,
 
 // ODA v5.4.1 §20.4.72 and the populated AC1018 source: one absolute
 // hard-pointer member, no EED or reactors, a soft parent, and a physical
-// canonical null XDictionary in the inline handle tail.
+// null XDictionary (legacy 00 or hard-owner 30) in the inline handle tail.
 bool matchesAc1018SingleMemberGroupWire(const DRW_UnsupportedObject& raw,
                                        const DRW_Group& group) noexcept {
     using namespace dx_raster_wire::detail;
@@ -205,7 +205,7 @@ bool matchesAc1018SingleMemberGroupWire(const DRW_UnsupportedObject& raw,
     const auto xdict = handles.take(8u);
     const auto member = handle(handles, DRW::DwgHardPointer, group.handle);
     if (!handles.good || parent.role != DRW::DwgSoftPointer || parent.value != group.parentHandle
-        || xdict != 0u || member.role != DRW::DwgHardPointer
+        || (xdict != 0u && xdict != 0x30u) || member.role != DRW::DwgHardPointer
         || member.value != group.m_entityHandles.front())
         return false;
     const auto remaining = handles.end - handles.pos;

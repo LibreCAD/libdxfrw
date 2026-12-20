@@ -1447,10 +1447,8 @@ bool dwgWriter15::validateDwgLayoutBlockAssociations(
     return true;
 }
 
-// GROUP (ODA fixed type 72) — no class registration required.  Standard
-// preamble + DRW_Group::encodeDwg sandwich.  description is the only
-// string field (carried in sb for AC1018+ split); entityHandles live in
-// the handle stream.  Mirrors the DICTIONARY / LAYOUT shape from PR 8b/8c.
+// ODA §20.4.72. A present null extension dictionary is a hard owner
+// between the GROUP parent and its hard-pointer members.
 bool dwgWriter15::emitGroupObject(std::uint32_t handle,
                                   const DRW_Group& group,
                                   const std::vector<DRW_Entity::PendingHandleRef>& appIdRefs,
@@ -1465,7 +1463,7 @@ bool dwgWriter15::emitGroupObject(std::uint32_t handle,
             &layerRefs, fileCodePageId())) {
         return false;
     }
-    if (!drw_detail::encodeGroup(group, m_version, &body, sb, hb, m_version == DRW::AC1015))
+    if (!drw_detail::encodeGroup(group, m_version, &body, sb, hb, true))
         return false;
 
     finishObject();

@@ -46,12 +46,25 @@ public:
     }
     void writeObjects() override {
         if (idbuffer_) { ok &= writer_.writeIDBuffer(&object_); return; }
-        DRW_Group group; group.handle = 0x700u;
+        struct Group : DRW_Group { using DRW_Group::encodeDwg; } group;
+        group.handle = 0x700u;
+        group.setDwgCommonObjectState(0, missing, false);
         group.parentHandle = DRW::DwgAcadGroupDictionaryHandle;
         group.name = "ROLE_PROBE"; group.m_description = "role test";
-        group.m_entityHandles = {0x701u}; ok &= writer_.writeGroup(&group);
+        group.m_entityHandles = {0x701u};
+        DRW::DwgObjectFrameReceipt frame;
+        dwgBufferW body, strings, handles;
+        const auto& refs = frame.occurrences;
+        ok &= writer_.writeGroup(&group) && writer_.getLastDwgObjectFrame(frame)
+            && refs.size() == (missing ? 3u : 4u)
+            && refs[1].token.code == DRW::DwgSoftPointer && refs[1].token.reference == group.parentHandle
+            && (missing || (refs[2].token.code == DRW::DwgHardOwnership && refs[2].token.reference == 0u))
+            && refs.back().token.code == DRW::DwgHardPointer && refs.back().token.reference == 0x701u
+            && group.encodeDwg(frame.version, &body, &strings, &handles)
+            && handles.handleOccurrences().size() + 1u == refs.size()
+            && (missing || handles.handleOccurrences()[1].code == DRW::DwgNullReference);
     }
-    bool ok = true;
+    bool ok = true, missing = false;
 private:
     dwgRW& writer_;
     bool idbuffer_;
@@ -837,20 +850,21 @@ bool verifyNamedGroupOutput(const std::filesystem::path& path) {
     return matchingLines == 1u;
 }
 
-bool flipAc1018GroupPadding(std::vector<std::uint8_t>& bytes) {
-    // Locally authored AC1018 GROUP, with 183 data bits, 48 handle bits
-    // and one zero alignment bit. Require the exact size, body and CRC.
+enum class GroupEdit { Padding, LegacyNull, WrongOwner };
+bool editAc1018Group(std::vector<std::uint8_t>& bytes, GroupEdit edit) {
+    // Locally authored AC1018 GROUP. Its 183 data bits precede handles
+    // 41 0D, 30, 52 07 01 and one zero alignment bit. Check size, body and CRC.
     constexpr std::array<std::uint8_t, 33> frame{{
         0x1d, 0x00, 0x52, 0x2d, 0xc0, 0x00, 0x00, 0x00, 0x81, 0xc0, 0x28,
         0x85, 0x39, 0x37, 0xb6, 0x32, 0x90, 0x3a, 0x32, 0xb9, 0xba, 0x00,
-        0x48, 0x0a, 0x02, 0x82, 0x1a, 0x00, 0xa4, 0x0e, 0x02, 0x18, 0x99
+        0x48, 0x0a, 0x02, 0x82, 0x1a, 0x60, 0xa4, 0x0e, 0x02, 0x06, 0x99
     }};
     const auto at = std::search(bytes.begin(), bytes.end(), frame.begin(), frame.end());
     if (at == bytes.end() || std::search(at + 1, bytes.end(), frame.begin(), frame.end()) != bytes.end())
         return false;
     const auto offset = static_cast<std::size_t>(at - bytes.begin());
     const std::size_t crcOffset = offset + frame.size() - 2u;
-    if (crc16(bytes.data() + offset, frame.size() - 2u) != 0x9918u)
+    if (crc16(bytes.data() + offset, frame.size() - 2u) != 0x9906u)
         return false;
 
     // This exact generated fixture stores the frame in an uncompressed
@@ -880,7 +894,10 @@ bool flipAc1018GroupPadding(std::vector<std::uint8_t>& bytes) {
         || dwgUtil::checksum18(priorData, header.data(), header.size()) != priorHeader)
         return false;
 
-    bytes[crcOffset - 1u] |= 1u;
+    if (edit == GroupEdit::Padding)
+        bytes[crcOffset - 1u] |= 1u;
+    else // The xdict starts at body bit 199. Its final seven bits occupy byte 27.
+        bytes[offset + 27u] = edit == GroupEdit::LegacyNull ? 0u : 0xa0u;
     const auto crc = crc16(bytes.data() + offset, frame.size() - 2u);
     bytes[crcOffset] = static_cast<std::uint8_t>(crc);
     bytes[crcOffset + 1u] = static_cast<std::uint8_t>(crc >> 8u);
@@ -893,36 +910,41 @@ bool flipAc1018GroupPadding(std::vector<std::uint8_t>& bytes) {
 }
 
 int ac1018GroupControl(const std::filesystem::path& dir) {
-    const auto source = dir / "group-ac1018.dwg", bad = dir / "group-ac1018-padding.dwg";
+    const auto source = dir / "group-ac1018.dwg", bad = dir / "group-ac1018-edit.dwg";
     const auto out = dir / "group-ac1018.dxf";
     dwgRW writer(source.string().c_str());
     Author author(writer);
     if (!writer.write(&author, DRW::AC1018, true) || !author.ok) return 25;
     const auto original = read(source);
-    auto altered = original;
-    if (!flipAc1018GroupPadding(altered) || !write(bad, altered)) return 26;
-    for (const bool binary : {false, true}) {
-        dx_iface adapter;
-        dx_data rejected, corrected;
-        const auto strict = [&](dx_data& drawing) {
-            return adapter.fileExport(out.string(), DRW::AC1021, binary, &drawing, false, true,
-                dx_dxfSourceTextPolicy::RequireValidSource, DRW::DxfTextWritePolicy::RequireLossless,
-                dx_dxfProxyGraphicsPolicy::FailIfNotPreserved, dx_dwgReadCompletenessPolicy::RequireComplete);
-        };
-        const std::vector<std::uint8_t> sentinel{'s','e','n','t','i','n','e','l'};
-        if (!adapter.fileImport(bad.string(), &rejected, false)
-            || rejected.groups.size() != 1u
-            || rejected.dwgReadOutcome.standardObjectCaptureFailed
-            || rejected.groups.front().m_entityHandles != std::vector<std::uint32_t>{0x701u}
-            || !write(out, sentinel) || strict(rejected) || read(out) != sentinel)
-            return 27;
-        if (!adapter.fileImport(source.string(), &corrected, false)
-            || !strict(corrected)
-            || corrected.dwgReadOutcome.opaqueFramesOutputQualified != 3u
-            || !verifyNamedGroupOutput(out))
-            return 28;
+    for (auto edit : {GroupEdit::Padding, GroupEdit::LegacyNull, GroupEdit::WrongOwner}) {
+        auto altered = original;
+        if (!editAc1018Group(altered, edit) || !write(bad, altered)) return 26;
+        for (const bool binary : {false, true}) {
+            dx_iface adapter;
+            dx_data sample, corrected;
+            const auto strict = [&](dx_data& drawing) {
+                return adapter.fileExport(out.string(), DRW::AC1021, binary, &drawing, false, true,
+                    dx_dxfSourceTextPolicy::RequireValidSource, DRW::DxfTextWritePolicy::RequireLossless,
+                    dx_dxfProxyGraphicsPolicy::FailIfNotPreserved, dx_dwgReadCompletenessPolicy::RequireComplete);
+            };
+            const std::vector<std::uint8_t> sentinel{'s','e','n','t','i','n','e','l'};
+            const bool wrongRole = edit == GroupEdit::WrongOwner;
+            if (!adapter.fileImport(bad.string(), &sample, false)
+                || sample.dwgReadOutcome.observations.objectParseFailures != (wrongRole ? 1u : 0u)
+                || sample.dwgReadOutcome.standardObjectCaptureFailed
+                || sample.groups.size() != (wrongRole ? 0u : 1u)
+                || (!wrongRole && sample.groups.front().m_entityHandles != std::vector<std::uint32_t>{0x701u})
+                || !write(out, sentinel)) return 27;
+            if (edit == GroupEdit::LegacyNull) {
+                if (!strict(sample) || sample.dwgReadOutcome.opaqueFramesOutputQualified != 3u
+                    || !verifyNamedGroupOutput(out)) return 30;
+            } else if (strict(sample) || read(out) != sentinel) return 27;
+            if (!adapter.fileImport(source.string(), &corrected, false) || !strict(corrected)
+                || corrected.dwgReadOutcome.opaqueFramesOutputQualified != 3u
+                || !verifyNamedGroupOutput(out)) return 28;
+        }
+        if (read(source) != original || read(bad) != altered) return 29;
     }
-    if (read(source) != original || read(bad) != altered) return 29;
     std::cout << "AC1018 populated GROUP source proof, padding refusal and corrected strict retry passed\n";
     return 0;
 }
@@ -938,6 +960,14 @@ int main(int argc, char** argv) {
         return role == 0 ? idbufferWidthControl(dir) : role;
     }
     if (argc != 1) return 1;
+    for (const auto version : {DRW::AC1018, DRW::AC1021, DRW::AC1024, DRW::AC1027, DRW::AC1032})
+        for (bool missing : {false, true}) {
+            const auto path = dir / (std::to_string(version) + (missing ? "-missing.dwg" : "-null.dwg"));
+            dwgRW output(path.string().c_str());
+            Author sample(output);
+            sample.missing = missing;
+            if (!output.write(&sample, version, true) || !sample.ok) return 31;
+        }
     const auto valid = dir / "valid.dwg", bad = dir / "bad.dwg", out = dir / "out.dxf";
     const auto badParent = dir / "bad-parent.dwg";
     dwgRW writer(valid.string().c_str()); Author author(writer);
