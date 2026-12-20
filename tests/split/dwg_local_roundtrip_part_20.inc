@@ -712,15 +712,18 @@ void LocalDwgInterface::writeMaterialAndIndexObjects(DRW_Dictionary& dictionary)
             && writer_->writeVisualStyle(&visualStyle)
             && visualStyle.handle != 0;
 
-        const auto writeRender = [this](DRW_RenderSettings& object, std::uint32_t handle) {
+        const auto ownerFrame = [this](const DRW_TableEntry& object, std::uint32_t handle) {
             DRW::DwgObjectFrameReceipt frame;
-            return writer_->writeRenderSettings(&object) && object.handle == handle
+            return object.handle == handle
                 && writer_->getLastDwgObjectFrame(frame) && frame.objectHandle == handle
                 && frame.occurrences.size() == 3u && frame.occurrences[1].token.code == 4u
                 && frame.occurrences[1].token.reference == object.parentHandle
                 && frame.occurrences[2].token.code == 3u && frame.occurrences[2].token.reference == 0u;
         };
 
+        const auto writeRender = [&](DRW_RenderSettings& object, std::uint32_t handle) {
+            return writer_->writeRenderSettings(&object) && ownerFrame(object, handle);
+        };
         const auto refusesRenderFlag = [this](DRW_RenderSettings object) {
             if (expectedVersion_ != DRW::AC1032) return true;
             object.m_hasPredefinedPresent = true;
@@ -829,7 +832,7 @@ void LocalDwgInterface::writeMaterialAndIndexObjects(DRW_Dictionary& dictionary)
             wroteMaterial_ = registeredMaterial_ && writer_->writeMaterial(&material)
                 && material.handle != 0;
 
-        DRW_DbColor dbColor;
+        DbColorBodyProbe dbColor;
         dbColor.handle = 0xC900u;
         dbColor.parentHandle = dictionary.handle;
         dbColor.rgb = 0x123456;
@@ -837,9 +840,11 @@ void LocalDwgInterface::writeMaterialAndIndexObjects(DRW_Dictionary& dictionary)
         dbColor.name = "LOCAL_COLOR";
         dbColor.bookName = "LOCAL_BOOK";
         const bool dbColorWrite = writer_->writeDbColor(&dbColor);
-        wroteDbColor_ = writer_->getVersion() < DRW::AC1018
-            ? false : registeredDbColor_ && dbColorWrite
-                && dbColor.handle != 0;
+        dwgBufferW colorBody, colorStrings, colorHandles;
+        wroteDbColor_ = expectedVersion_ >= DRW::AC1018 && registeredDbColor_ && dbColorWrite
+            && ownerFrame(dbColor, 0xC900u)
+            && dbColor.encodeDwg(expectedVersion_, &colorBody, &colorStrings, &colorHandles)
+            && colorHandles.data() == std::vector<std::uint8_t>({0x42u, 0xA6u, 0x01u, 0u});
         rejectedUnsupportedDbColor_ = writer_->getVersion() < DRW::AC1018
             && !dbColorWrite;
 

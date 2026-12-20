@@ -2012,6 +2012,7 @@ public:
 class DbColorBodyProbe final : public DRW_DbColor {
 public:
     using DRW_DbColor::parseDwg;
+    using DRW_DbColor::encodeDwg;
 };
 
 class XRecordBodyProbe final : public DRW_XRecord {

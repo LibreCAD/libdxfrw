@@ -388,6 +388,8 @@ bool encodeMaterial(const DRW_Material& material, DRW::Version version,
 bool encodeTableStyle(const DRW_TableStyle& table, DRW::Version version,
                       dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
                       bool typedNullXdict);
+bool encodeDbColor(const DRW_DbColor& color, DRW::Version version, dwgBufferW* body,
+                   dwgBufferW* strings, dwgBufferW* handles, bool typedNullXdict);
 bool encodeRenderSettings(const DRW_RenderSettings& settings, DRW::Version version,
                           dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
                           bool typedNullXdict);

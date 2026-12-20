@@ -133,7 +133,7 @@ bool dwgWriter15::writeDbColor(const DRW_DbColor& color) {
             m_objectHandles, sb, hb, object.reactorCount(),
             object.extensionDictionaryFlag(), object.hasDataStorageBinaryData(),
             &object.extData, &appIdRefs, &layerRefs, fileCodePageId())
-        || !object.encodeDwg(m_version, &body, sb, hb)) {
+        || !drw_detail::encodeDbColor(object, m_version, &body, sb, hb, true)) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }

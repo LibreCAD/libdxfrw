@@ -1526,20 +1526,25 @@ bool DRW_DbColor::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t b
 bool DRW_DbColor::encodeDwg(DRW::Version version, dwgBufferW *buf,
                             dwgBufferW *strBuf,
                             dwgBufferW *handleBuf) const {
+    return drw_detail::encodeDbColor(*this, version, buf, strBuf, handleBuf, false);
+}
+
+bool drw_detail::encodeDbColor(const DRW_DbColor& color, DRW::Version version, dwgBufferW* buf,
+                               dwgBufferW* strBuf, dwgBufferW* handleBuf, bool typedNullXdict) {
     if (buf == nullptr || version < DRW::AC1018
-        || !dwgSafety::validReactorCount(numReactors)
-        || xDictFlag > 1 || rgb < -1 || rgb > 0x00FFFFFF
-        || (!colorDwgMetadataPresent
-            && (colorDwgFlags != 0u || colorDwgIndex != 0u)))
+        || !dwgSafety::validReactorCount(color.reactorCount())
+        || color.extensionDictionaryFlag() > 1 || color.rgb < -1 || color.rgb > 0x00FFFFFF
+        || (!color.colorDwgMetadataPresent
+            && (color.colorDwgFlags != 0u || color.colorDwgIndex != 0u)))
         return false;
 
-    const bool hasRgb = rgb >= 0;
-    const std::uint8_t method = colorMethod != 0u ? colorMethod
+    const bool hasRgb = color.rgb >= 0;
+    const std::uint8_t method = color.colorMethod != 0u ? color.colorMethod
         : hasRgb ? static_cast<std::uint8_t>(dwgColor::RGB)
-        : colorIndex == 0u ? static_cast<std::uint8_t>(dwgColor::BYBLOCK)
-        : colorIndex == 256u ? static_cast<std::uint8_t>(dwgColor::BYLAYER)
+        : color.colorIndex == 0u ? static_cast<std::uint8_t>(dwgColor::BYBLOCK)
+        : color.colorIndex == 256u ? static_cast<std::uint8_t>(dwgColor::BYLAYER)
                              : static_cast<std::uint8_t>(dwgColor::ACIS);
-    std::uint16_t index = colorIndex;
+    std::uint16_t index = color.colorIndex;
     std::int32_t rgb24 = -1;
     switch (method) {
     case dwgColor::BYLAYER:
@@ -1552,7 +1557,7 @@ bool DRW_DbColor::encodeDwg(DRW::Version version, dwgBufferW *buf,
         if (!hasRgb)
             return false;
         index = 256u;
-        rgb24 = rgb;
+        rgb24 = color.rgb;
         break;
     case dwgColor::ACIS:
         if (index > 255)
@@ -1563,56 +1568,31 @@ bool DRW_DbColor::encodeDwg(DRW::Version version, dwgBufferW *buf,
     }
 
     std::uint8_t flags = 0u;
-    if (colorDwgMetadataPresent) {
-        if (colorDwgIndex != 0u || (colorDwgFlags & ~0x03u) != 0u
-            || ((colorDwgFlags & 0x01u) == 0u && !name.empty())
-            || ((colorDwgFlags & 0x02u) == 0u && !bookName.empty()))
+    if (color.colorDwgMetadataPresent) {
+        if (color.colorDwgIndex != 0u || (color.colorDwgFlags & ~0x03u) != 0u
+            || ((color.colorDwgFlags & 0x01u) == 0u && !color.name.empty())
+            || ((color.colorDwgFlags & 0x02u) == 0u && !color.bookName.empty()))
             return false;
-        flags = colorDwgFlags;
+        flags = color.colorDwgFlags;
     } else {
-        flags = static_cast<std::uint8_t>((name.empty() ? 0u : 1u)
-                                          | (bookName.empty() ? 0u : 2u));
+        flags = static_cast<std::uint8_t>((color.name.empty() ? 0u : 1u)
+                                          | (color.bookName.empty() ? 0u : 2u));
     }
 
     if (flags != 0u && version > DRW::AC1018
         && (strBuf == nullptr || strBuf == buf))
         return false;
 
-    dwgBufferW *const stringDest =
-        (strBuf != nullptr && version > DRW::AC1018) ? strBuf : buf;
-    dwgBufferW *const handleDest =
-        (handleBuf != nullptr && version > DRW::AC1014) ? handleBuf : buf;
-    const bool separateStrings = stringDest != buf;
-    const bool separateHandles = handleDest != buf && handleDest != stringDest;
-    dwgBufferW stagedBody;
-    dwgBufferW stagedStrings;
-    dwgBufferW stagedHandles;
     try {
-        stagedBody = *buf;
-        if (separateStrings)
-            stagedStrings = *stringDest;
-        if (separateHandles)
-            stagedHandles = *handleDest;
-
-        dwgBufferW *const bodyOut = &stagedBody;
-        dwgBufferW *const stringOut = separateStrings
-            ? &stagedStrings : bodyOut;
-        dwgBufferW *const handleOut = handleDest == buf ? bodyOut
-            : handleDest == stringDest ? stringOut : &stagedHandles;
-        bodyOut->putCmColorWithFlags(version, method, index, rgb24, name,
-                                     bookName, flags, stringOut);
+        DwgOutputStreams streams(version, buf, strBuf, handleBuf);
+        streams.body()->putCmColorWithFlags(version, method, index, rgb24, color.name,
+                                             color.bookName, flags, streams.strings());
         putCommonObjectHandlePrefix(
-            handleOut, static_cast<std::uint32_t>(parentHandle), numReactors,
-            xDictFlag, &reactorHandles, xDictHandle);
-        if (!bodyOut->isGood() || !stringOut->isGood()
-            || !handleOut->isGood())
+            streams.handles(), color.parentHandle, color.reactorCount(), color.extensionDictionaryFlag(),
+            &color.reactorHandles, color.xDictHandle, DRW::DwgSoftPointer, false, typedNullXdict);
+        if (!streams.body()->isGood() || !streams.strings()->isGood() || !streams.handles()->isGood())
             return false;
-
-        buf->swap(stagedBody);
-        if (separateStrings)
-            stringDest->swap(stagedStrings);
-        if (separateHandles)
-            handleDest->swap(stagedHandles);
+        streams.commit();
         return true;
     } catch (...) {
         return false;
