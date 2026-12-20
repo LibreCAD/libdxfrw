@@ -106,6 +106,60 @@ struct MaterialSource final : LC3CompatCheck {
     bool ok = false;
 };
 
+struct LightSource final : LC3CompatCheck {
+    LightSource(dwgRW& output, bool missing, bool withLight) : writer(output) {
+        list.handle = 0x310u;
+        list.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
+        list.m_classVersion = 1;
+        list.setDwgCommonObjectState(0, missing ? 1 : 0, false);
+        if (!withLight) return;
+        light.handle = 0x300u;
+        light.m_name = "Desk";
+        light.m_classVersion = light.m_type = 1;
+        light.m_status = true;
+        light.m_color = 3;
+        light.m_intensity = 2.5;
+        light.m_position = {1, 2, 3};
+        light.m_target = {4, 5, 6};
+        light.m_hotspotAngle = 0.25;
+        light.m_falloffAngle = 0.75;
+        light.m_shadowMapSize = 1024;
+        list.m_lightCount = 1;
+        list.m_lights.push_back({light.handle, light.m_name});
+    }
+    void writeHeader(DRW_Header& h) override { h.vars.clear(); }
+    void writeDwgClasses() override {
+        ok = writer.registerDwgNamedObjectDictionaryEntry("Lights", list.handle)
+            && writer.registerLightListObjectClass(&list)
+            && (!list.m_lightCount || writer.registerDwgEntityClassInstance(
+                    DRW_Light::kDwgClassNum, light.handle));
+    }
+    void writeEntities() override { if (list.m_lightCount) ok = ok && writer.writeLight(&light); }
+    void writeObjects() override { ok = ok && writer.writeLightList(&list); }
+    dwgRW& writer;
+    DRW_LightList list;
+    DRW_Light light;
+    bool ok = false;
+};
+
+struct LightReader final : LC3CompatCheck {
+    void addLight(const DRW_Light& data) override {
+        ++lights;
+        ok = ok && data.handle == 0x300u && data.m_name == "Desk" && data.m_intensity == 2.5;
+    }
+    void addLightList(const DRW_LightList& data) override {
+        ++lists;
+        ok = ok && data.handle == 0x310u && data.parentHandle == DRW::DwgNamedObjectsDictionaryHandle
+            && data.m_classVersion == 1 && data.m_lightCount == data.m_lights.size();
+        for (const auto& item : data.m_lights) {
+            ++links;
+            ok = ok && item.m_handle == 0x300u && item.m_name == "Desk";
+        }
+    }
+    unsigned lights = 0, lists = 0, links = 0;
+    bool ok = true;
+};
+
 struct EntryReader final : LC3CompatCheck {
     std::uint32_t owner = dictionaryHandle;
     void addRenderSettings(const DRW_RenderSettings& data) override {
@@ -447,6 +501,10 @@ bool checkRoles() {
         || !writer.writeRenderSettings(graph.render)
         || !writer.links(graph.render.handle, {{4, dictionaryHandle}, {3, 0}}))
         return false;
+    LightSource lights(source.writer, false, false);
+    if (!writer.writeLightList(lights.list)
+        || !writer.links(lights.list.handle, {{4, DRW::DwgNamedObjectsDictionaryHandle}, {3, 0}}))
+        return false;
     MaterialSource sample(source.writer, false);
     if (!writer.writeMaterial(sample.material)
         || !writer.links(sample.material.handle, {{4, DRW::DwgNamedObjectsDictionaryHandle}, {3, 0}}))
@@ -464,6 +522,7 @@ bool checkRoles() {
         && standaloneNull<DRW_RasterVariables>(graph.raster.parentHandle)
         && standaloneNull<DRW_WipeoutVariables>(graph.wipeout.parentHandle)
         && standaloneNull<DRW_VisualStyle>(dictionaryHandle)
+        && standaloneNull<DRW_LightList>(dictionaryHandle)
         && standaloneNull<DRW_Material>(dictionaryHandle)
         && standaloneNull<DRW_RenderSettings>(dictionaryHandle);
 }
@@ -471,21 +530,36 @@ bool checkRoles() {
 
 int main(int argc, char** argv) {
     if (argc == 1) return checkRoles() && checkEntryTimeFields() ? 0 : 1;
+    if (argc == 3 && (std::string(argv[2]) == "--read-empty-list"
+                      || std::string(argv[2]) == "--read-light-list")) {
+        dwgRW reader(argv[1]);
+        LightReader data;
+        const unsigned expected = std::string(argv[2]) == "--read-light-list" ? 1 : 0;
+        return reader.read(&data, false) && data.ok && data.lists == 1
+            && data.links == expected && data.lights == expected ? 0 : 1;
+    }
     if (argc == 5 && (std::string(argv[2]) == "--write-entry"
+                      || std::string(argv[2]) == "--write-lights"
                       || std::string(argv[2]) == "--write-material")) {
         for (const auto& version : DRW::dwgVersionStrings) {
             if (version.second < DRW::AC1015 || std::string(argv[3]) != version.first)
                 continue;
             dwgRW writer(argv[1]);
             const bool missing = std::string(argv[4]) == "missing";
+            const auto write = [&](auto& source, const auto& object) {
+                return writer.reserveHandle(object.handle)
+                    && writer.write(&source, version.second, true) && source.ok ? 0 : 1;
+            };
+            if (std::string(argv[2]) == "--write-lights") {
+                LightSource source(writer, missing, version.second >= DRW::AC1021);
+                return write(source, source.list);
+            }
             if (std::string(argv[2]) == "--write-material") {
                 MaterialSource source(writer, missing);
-                return writer.reserveHandle(source.material.handle)
-                    && writer.write(&source, version.second, true) && source.ok ? 0 : 1;
+                return write(source, source.material);
             }
             EntrySource source(writer, missing);
-            return writer.reserveHandle(source.entry.handle)
-                && writer.write(&source, version.second, true) && source.ok ? 0 : 1;
+            return write(source, source.entry);
         }
         return 2;
     }

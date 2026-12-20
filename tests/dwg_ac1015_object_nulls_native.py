@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Check Legacy ownership, MATERIAL and six versions of RENDERENTRY across ODA resave."""
+"""Check Legacy ownership, MATERIAL, LIGHTLIST and RENDERENTRY across ODA resave."""
 import argparse
 import json
 import math
@@ -196,6 +196,23 @@ def check_material(material, root):
             raise ValueError(f"incorrect {channel} map")
 
 
+def check_light_dxf(path, empty):
+    # Check ODA's rendering of the inline reference independently of both DWG readers.
+    lines = path.read_bytes().splitlines()
+    if len(lines) % 2:
+        raise ValueError(f"incomplete DXF group in {path}")
+    groups = [(int(code), value.strip()) for code, value in zip(lines[::2], lines[1::2])]
+    start, = [i for i, pair in enumerate(groups) if pair == (0, b"LIGHTLIST")]
+    stop = next(i for i in range(start + 1, len(groups)) if groups[i][0] == 0)
+    record = groups[start:stop]
+    body = record[record.index((100, b"AcDbLightList")) + 1:]
+    expected = [(90, b"1"), (90, b"0" if empty else b"1")]
+    if not empty:
+        expected.extend([(5, b"300"), (1, b"Desk")])
+    if (5, b"310") not in record or (330, b"C") not in record or body != expected:
+        raise ValueError(f"incorrect ODA light references in {path}")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--writer", required=True)
@@ -213,7 +230,7 @@ def main():
         cases = {}
         for version in ("AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"):
             for slot in (("present",) if version == "AC1015" else ("present", "missing")):
-                kinds = ("entry", "material") if version in ("AC1015", "AC1018") else ("entry",)
+                kinds = ("entry", "lights", "material") if version in ("AC1015", "AC1018") else ("entry", "lights")
                 for kind in kinds:
                     name = f"{kind}-{version}-{slot}.dwg"
                     cases[name] = (kind, version, slot)
@@ -221,6 +238,10 @@ def main():
                                    check=True, timeout=30)
         subprocess.run([args.oda_converter, str(source), str(target), "ACAD2018",
                         "DWG", "0", "0", "*.dwg"], check=True, capture_output=True, timeout=120)
+        dxf = Path(directory) / "dxf"
+        dxf.mkdir()
+        subprocess.run([args.oda_converter, str(source), str(dxf), "ACAD2018",
+                        "DXF", "0", "0", "lights-*.dwg"], check=True, capture_output=True, timeout=120)
         for name in (*handles, *cases):
             if (target / (name + ".err")).exists() or not (target / name).is_file():
                 raise ValueError(f"ODA rejected {name}")
@@ -234,7 +255,23 @@ def main():
                 objects = read_objects(path, args.dwgread, magic)
                 root, = [o for o in objects if o.get("object") == "DICTIONARY"
                          and o["handle"][-1] == 12]
-                if kind == "material":
+                if kind == "lights":
+                    record, = [o for o in objects if o.get("object") == "LIGHTLIST"]
+                    if (record["handle"][-1] != 784 or root["items"]["Lights"][-1] != 784
+                            or record["ownerhandle"][-1] != 12 or record["class_version"] != 1):
+                        raise ValueError(f"wrong LIGHTLIST identity or owner in {name}")
+                    empty = version in ("AC1015", "AC1018")
+                    if folder == source:
+                        check_light_dxf((dxf / name).with_suffix(".dxf"), empty)
+                    if not empty:
+                        light, = [o for o in objects if o.get("entity") == "LIGHT"]
+                        if (light["handle"][-1] != 768 or light["name"] != "Desk"
+                                or light["intensity"] != 2.5):
+                            raise ValueError(f"missing LIGHT target in {name}")
+                    # LibreDWG 0.15 reports null for the inline handle even on ODA files.
+                    mode = "--read-empty-list" if empty else "--read-light-list"
+                    subprocess.run([args.writer, str(path), mode], check=True, timeout=30)
+                elif kind == "material":
                     record, = [o for o in objects if o.get("object") == "MATERIAL"
                                and o["handle"][-1] == 536]
                     check_material(record, root)

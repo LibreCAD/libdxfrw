@@ -640,7 +640,7 @@ bool dwgWriter15::emitLightListObject(
             &appIdRefs, &layerRefs, fileCodePageId())) {
         return false;
     }
-    if (!lightList.encodeDwg(m_version, &body, sb, hb))
+    if (!drw_detail::encodeLightList(lightList, m_version, &body, sb, hb, true))
         return false;
     finishObject();
     return !objectWriteFailed();

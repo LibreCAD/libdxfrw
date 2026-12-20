@@ -1116,37 +1116,37 @@ bool DRW_LightList::parseDwg(DRW::Version version, dwgBuffer *buf,
 bool DRW_LightList::encodeDwg(DRW::Version version, dwgBufferW *buf,
                               dwgBufferW *strBuf,
                               dwgBufferW *handleBuf) const {
-    if (buf == nullptr || m_lightCount > kMaxLightCount
-        || m_lights.size() != static_cast<std::size_t>(m_lightCount)
-        || m_classVersion > static_cast<std::uint32_t>(
+    return drw_detail::encodeLightList(*this, version, buf, strBuf, handleBuf, false);
+}
+
+bool drw_detail::encodeLightList(const DRW_LightList& list, DRW::Version version,
+                                 dwgBufferW* buf, dwgBufferW* strBuf, dwgBufferW* handleBuf,
+                                 bool typedNullXdict) {
+    if (buf == nullptr || list.m_lightCount > DRW_LightList::kMaxLightCount
+        || list.m_lights.size() != static_cast<std::size_t>(list.m_lightCount)
+        || list.m_classVersion > static_cast<std::uint32_t>(
             std::numeric_limits<std::int32_t>::max())
-        || !dwgSafety::validReactorCount(reactorCount())
-        || extensionDictionaryFlag() > 1) {
+        || !dwgSafety::validReactorCount(list.reactorCount())
+        || list.extensionDictionaryFlag() > 1) {
         return false;
     }
 
     try {
-        drw_detail::DwgOutputStreams streams(version, buf, strBuf, handleBuf);
+        DwgOutputStreams streams(version, buf, strBuf, handleBuf);
         buf = streams.body();
         dwgBufferW *stringBuf = streams.strings();
         dwgBufferW *handles = streams.handles();
 
-        // AcDbLightList stores each type-specific light reference in the object
-        // body, followed by the common object handle stream.
-        buf->putBitLong(static_cast<std::int32_t>(m_classVersion));
-        buf->putBitLong(static_cast<std::int32_t>(m_lightCount));
-        for (const DRW_LightListEntry& light : m_lights) {
-            // libreDWG's AcDbLightList definition uses SUB_FIELD_HANDLE(..., 5,
-            // 5): each child LIGHT is a hard-pointer reference in the body, not
-            // part of the common object handle stream.
-            buf->putHandle(makeRefW(
-                light.m_handle, DRW::DwgHardPointer));
+        buf->putBitLong(static_cast<std::int32_t>(list.m_classVersion));
+        buf->putBitLong(static_cast<std::int32_t>(list.m_lightCount));
+        for (const auto& light : list.m_lights) {
+            // Keep the existing inline reference and its frame receipt.
+            buf->putHandle(makeRefW(light.m_handle, DRW::DwgHardPointer));
             stringBuf->putVariableText(version, light.m_name);
         }
-        putCommonObjectHandlePrefix(handles,
-                                    static_cast<std::uint32_t>(parentHandle),
-                                    reactorCount(), extensionDictionaryFlag(),
-                                    &reactorHandles, xDictHandle);
+        putCommonObjectHandlePrefix(handles, list.parentHandle, list.reactorCount(),
+            list.extensionDictionaryFlag(), &list.reactorHandles, list.xDictHandle,
+            DRW::DwgSoftPointer, false, typedNullXdict);
         if (!buf->isGood() || !stringBuf->isGood() || !handles->isGood())
             return false;
         streams.commit();
