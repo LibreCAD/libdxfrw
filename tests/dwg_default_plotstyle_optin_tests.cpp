@@ -31,9 +31,9 @@ public:
     static bool encodeDefaultDictionary(DRW_DictionaryWithDefault& dictionary,
                                         DRW::Version version, dwgBufferW& data,
                                         dwgBufferW& strings, dwgBufferW& handles,
-                                        bool typedLegacy) {
+                                        bool typedNulls) {
         return dictionary.encodeDwgForWriter(version, &data, &strings, &handles,
-                                            typedLegacy);
+                                            typedNulls);
     }
 };
 
@@ -63,7 +63,7 @@ public:
 bool defaultDictionaryNullRoles() {
     for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
                                DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
-        for (const bool synthetic : {false, true}) {
+        for (const bool typed : {false, true}) {
             DRW_DictionaryWithDefault child;
             child.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
             child.setDwgCommonObjectState(0, 0, false);
@@ -71,25 +71,25 @@ bool defaultDictionaryNullRoles() {
             child.m_defaultEntryHandle = 0x31u;
             dwgBufferW body, strings, handles;
             if (!DrwObjectEncodeTestAccess::encodeDefaultDictionary(
-                    child, version, body, strings, handles, synthetic))
+                    child, version, body, strings, handles, typed))
                 return false;
-            const bool typed = version == DRW::AC1015 && synthetic;
             const std::vector<std::uint8_t> expected{
                 0x41u, 0x0cu, static_cast<std::uint8_t>(typed ? 0x30u : 0x00u),
                 0x21u, 0x31u, 0x51u, 0x31u};
             if (handles.data() != expected) return false;
+            const bool typedPlaceholder = version == DRW::AC1015 && typed;
             DRW_AcDbPlaceholder placeholder;
             placeholder.parentHandle = 0x30u;
             dwgBufferW placeholderBody, placeholderHandles;
             if (!DrwObjectEncodeTestAccess::encodePlaceholder(
-                    placeholder, version, placeholderBody, placeholderHandles, synthetic)
+                    placeholder, version, placeholderBody, placeholderHandles, typed)
                 || placeholderHandles.data() != std::vector<std::uint8_t>(
-                    {0x41u, 0x30u, static_cast<std::uint8_t>(typed ? 0x30u : 0x00u)}))
+                    {0x41u, 0x30u, static_cast<std::uint8_t>(typedPlaceholder ? 0x30u : 0x00u)}))
                 return false;
             placeholder.xDictHandle = 0x71u;
             dwgBufferW nonNullBody, nonNullHandles;
             if (!DrwObjectEncodeTestAccess::encodePlaceholder(
-                    placeholder, version, nonNullBody, nonNullHandles, synthetic)
+                    placeholder, version, nonNullBody, nonNullHandles, typed)
                 || nonNullHandles.data() != std::vector<std::uint8_t>(
                     {0x41u, 0x30u, 0x31u, 0x71u}))
                 return false;
@@ -461,8 +461,11 @@ bool runVersion(const std::filesystem::path& path, DRW::Version version) {
 int main(int argc, char** argv) {
     const bool keep = argc == 2 && std::string(argv[1]) == "--keep";
     if (argc > 2 || (argc == 2 && !keep)) return 2;
-    if (!defaultDictionaryNullRoles()
-        || !directRollbackControls() || !classOrdinalCollisionControl()
+    if (!defaultDictionaryNullRoles()) {
+        std::cerr << "dictionary or placeholder handle roles failed\n";
+        return 1;
+    }
+    if (!directRollbackControls() || !classOrdinalCollisionControl()
         || !modernHeaderControl<dwgWriter21>(false)
         || !modernHeaderControl<dwgWriter24>(false)
         || !modernHeaderControl<dwgWriter27>(true)
