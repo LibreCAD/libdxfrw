@@ -70,6 +70,7 @@ private:
 
 struct dwgRW::DwgEntityWriteState {
     DRW_Entity *entity {nullptr};
+    bool scalarsOnly {false};
     std::uint32_t handle {DRW::NoHandle};
     std::uint32_t parentHandle {DRW::NoHandle};
     DRW::Space space {DRW::ModelSpace};

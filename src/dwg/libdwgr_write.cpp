@@ -133,7 +133,7 @@ void dwgRW::restoreEntityWriteState(const DwgEntityWriteState& state) {
     if (entity == nullptr)
         return;
 
-    if (state.imageSnapshot) {
+    if (!state.scalarsOnly && state.imageSnapshot) {
         if (auto *image = dynamic_cast<DRW_Image *>(entity)) {
             *image = *state.imageSnapshot;
             return;
@@ -164,6 +164,8 @@ void dwgRW::restoreEntityWriteState(const DwgEntityWriteState& state) {
     entity->objSize = state.objSize;
     entity->dwgDataEndBit = state.dwgDataEndBit;
     entity->oType = state.oType;
+    if (state.scalarsOnly)
+        return;
     entity->dwgEedAppIdWriteRefs = state.eedAppIdRefs;
     entity->dwgEedLayerWriteRefs = state.eedLayerRefs;
     entity->dwgEedCodePage = state.eedCodePage;
@@ -221,30 +223,9 @@ void dwgRW::restoreTableCallerWriteStatesNoAlloc() noexcept {
         if (entity == nullptr)
             continue;
 
-        entity->handle = state.handle;
-        entity->parentHandle = state.parentHandle;
-        entity->space = state.space;
-        entity->haveNextLinks = state.haveNextLinks;
-        entity->hasDsData = state.hasDsData;
-        entity->plotFlags = state.plotFlags;
-        entity->ltFlags = state.ltFlags;
-        entity->materialFlag = state.materialFlag;
-        entity->shadowFlag = state.shadowFlag;
-        entity->hasFullVisualStyle = state.hasFullVisualStyle;
-        entity->hasFaceVisualStyle = state.hasFaceVisualStyle;
-        entity->hasEdgeVisualStyle = state.hasEdgeVisualStyle;
-        entity->hasAcDbColorH = state.hasAcDbColorH;
-        entity->acDbColorHandle = state.acDbColorHandle;
-        entity->lTypeH = state.lTypeH;
-        entity->layerH = state.layerH;
-        entity->nextEntLink = state.nextEntLink;
-        entity->prevEntLink = state.prevEntLink;
-        entity->ownerHandle = state.ownerHandle;
-        entity->xDictFlag = state.xDictFlag;
-        entity->numReactors = state.numReactors;
-        entity->objSize = state.objSize;
-        entity->dwgDataEndBit = state.dwgDataEndBit;
-        entity->oType = state.oType;
+        // Restore the common fields without copying any owned vectors.
+        state.scalarsOnly = true;
+        restoreEntityWriteState(state);
         entity->dwgEedAppIdWriteRefs.swap(state.eedAppIdRefs);
         entity->dwgEedLayerWriteRefs.swap(state.eedLayerRefs);
         entity->dwgEedCodePage = state.eedCodePage;
