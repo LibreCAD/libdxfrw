@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Check R2000 user layer and nested XRECORD ownership before and after ODA resave."""
+"""Check R2000 user layers and nested object ownership before and after ODA resave."""
 import argparse
 import json
+import math
 from pathlib import Path
 import subprocess
 import tempfile
@@ -64,6 +65,21 @@ def check_graph(objects, root, dictionary, version):
             or group["name"] != "Member" or group["groups"] != [[5, 2, 768, 768]]
             or line["entmode"] != 2 or line["start"] != [0, 0, 0] or line["end"] != [1, 2, 3]):
         raise ValueError("incorrect group dictionary, member or geometry")
+    styles, style = get("DICTIONARY", 515), get("MLINESTYLE", 516)
+    if (root["items"]["ACAD_MLINESTYLE"][-1] != 515 or styles["ownerhandle"][-1] != 12
+            or styles["items"]["Rail"][-1] != 516 or style["ownerhandle"][-1] != 515
+            or style["name"] != "Rail" or style["description"] != "Twin offsets"
+            or not math.isclose(style["start_angle"], math.pi / 4)
+            or not math.isclose(style["end_angle"], math.pi / 2)
+            or [e["offset"] for e in style["lines"]] != [0.5, -0.5]):
+        raise ValueError("incorrect MLINESTYLE dictionary, angles or offsets")
+    for index, element in enumerate(style["lines"], start=1):
+        if version == b"AC1015":
+            if element["lt_index"] != 0 or element["color"] != index:
+                raise ValueError("incorrect R2000 MLINESTYLE linetype index or color")
+        elif (element["lt_ltype"] != [5, 1, 17, 17]
+              or int(element["color"]["rgb"], 16) != 0xC3000000 + index):
+            raise ValueError("incorrect resaved MLINESTYLE linetype handle or color")
 
 
 def main():

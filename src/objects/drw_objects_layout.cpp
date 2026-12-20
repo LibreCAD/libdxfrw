@@ -954,6 +954,12 @@ bool DRW_MLineStyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_
 // handles, then R2018+ per-element linetype handles.
 bool DRW_MLineStyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
                                dwgBufferW *strBuf, dwgBufferW *hdlBuf) const {
+    return drw_detail::encodeMLineStyle(*this, version, buf, strBuf, hdlBuf, false);
+}
+
+bool drw_detail::encodeMLineStyle(const DRW_MLineStyle& style, DRW::Version version,
+                                  dwgBufferW* buf, dwgBufferW* strBuf,
+                                  dwgBufferW* hdlBuf, bool typedNullXdict) {
     struct EncodedCmcColor {
         std::uint8_t method = 0u;
         std::uint8_t flags = 0u;
@@ -1006,17 +1012,16 @@ bool DRW_MLineStyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
         return true;
     };
     EncodedCmcColor encodedFillColor;
-    if (buf == nullptr || reactorHandles.size() > dwgSafety::MaxReactorCount
-        || extensionDictionaryFlag() > 1
-        || elements.size() > std::numeric_limits<std::uint8_t>::max()
-        || !validUnsignedBitShort(flags)
-        || !std::isfinite(startAngle) || !std::isfinite(endAngle)
-        || !prepareCmcColor(fillColor, fillColor24, fillColorMethod,
-                            fillColorFlags, fillColorName,
-                            fillColorBookName, fillColorDwgIndex,
-                            encodedFillColor))
+    if (buf == nullptr || style.reactorHandles.size() > dwgSafety::MaxReactorCount
+        || style.extensionDictionaryFlag() > 1
+        || style.elements.size() > std::numeric_limits<std::uint8_t>::max()
+        || !validUnsignedBitShort(style.flags)
+        || !std::isfinite(style.startAngle) || !std::isfinite(style.endAngle)
+        || !prepareCmcColor(style.fillColor, style.fillColor24, style.fillColorMethod,
+                            style.fillColorFlags, style.fillColorName, style.fillColorBookName,
+                            style.fillColorDwgIndex, encodedFillColor))
         return false;
-    for (const DRW_MLineElement& element : elements) {
+    for (const DRW_MLineElement& element : style.elements) {
         EncodedCmcColor elementColor;
         if (!std::isfinite(element.offset)
             || !prepareCmcColor(element.color, element.color24,
@@ -1031,7 +1036,7 @@ bool DRW_MLineStyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
             return element.linetypeIndex < std::numeric_limits<std::int16_t>::min()
                 || element.linetypeIndex > std::numeric_limits<std::int16_t>::max();
         };
-        if (std::any_of(elements.begin(), elements.end(), invalidLinetypeIndex))
+        if (std::any_of(style.elements.begin(), style.elements.end(), invalidLinetypeIndex))
             return false;
     }
     try {
@@ -1044,9 +1049,9 @@ bool DRW_MLineStyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
         dwgBufferW *hb = (hdlBuf != nullptr && version > DRW::AC1014)
             ? hdlBuf : buf;
 
-        sb->putVariableText(version, name);
-        sb->putVariableText(version, description);
-        buf->putBitShort(static_cast<std::uint16_t>(flags));
+        sb->putVariableText(version, style.name);
+        sb->putVariableText(version, style.description);
+        buf->putBitShort(static_cast<std::uint16_t>(style.flags));
         const auto writeColor = [version, buf, sb](
                 const EncodedCmcColor& color, int rgb24) {
             if (version >= DRW::AC1018) {
@@ -1057,14 +1062,14 @@ bool DRW_MLineStyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
                 buf->putCmColor(version, color.index);
             }
         };
-        writeColor(encodedFillColor, fillColor24);
-        buf->putBitDouble(startAngle * kMLineDegreesToRadians);
-        buf->putBitDouble(endAngle * kMLineDegreesToRadians);
+        writeColor(encodedFillColor, style.fillColor24);
+        buf->putBitDouble(style.startAngle * kMLineDegreesToRadians);
+        buf->putBitDouble(style.endAngle * kMLineDegreesToRadians);
 
-        const std::size_t numLines = elements.size();
+        const std::size_t numLines = style.elements.size();
         buf->putRawChar8(static_cast<std::uint8_t>(numLines));
         for (std::size_t i = 0; i < numLines; ++i) {
-            const DRW_MLineElement& e = elements[i];
+            const DRW_MLineElement& e = style.elements[i];
             buf->putBitDouble(e.offset);
             EncodedCmcColor elementColor;
             if (!prepareCmcColor(e.color, e.color24, e.colorMethod,
@@ -1076,15 +1081,16 @@ bool DRW_MLineStyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
                 buf->putSBitShort(static_cast<std::int16_t>(e.linetypeIndex));
         }
         const std::uint8_t effectiveXDictFlag = version > DRW::AC1015
-            ? extensionDictionaryFlag() : 0;
+            ? style.extensionDictionaryFlag() : 0;
         putCommonObjectHandlePrefix(
-            hb, static_cast<std::uint32_t>(parentHandle),
-            static_cast<std::int32_t>(reactorHandles.size()),
-            effectiveXDictFlag, &reactorHandles, xDictHandle);
+            hb, static_cast<std::uint32_t>(style.parentHandle),
+            static_cast<std::int32_t>(style.reactorHandles.size()),
+            effectiveXDictFlag, &style.reactorHandles, style.xDictHandle,
+            DRW::DwgSoftPointer, false, typedNullXdict);
         if (version >= DRW::AC1032) {
             for (std::size_t i = 0; i < numLines; ++i)
                 hb->putHandle(makeRefW(
-                    elements[i].linetypeHandle, DRW::DwgHardPointer));
+                    style.elements[i].linetypeHandle, DRW::DwgHardPointer));
         }
         if (!buf->isGood() || !sb->isGood() || !hb->isGood())
             return false;

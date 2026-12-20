@@ -328,6 +328,8 @@ bool encodeLayout(const DRW_Layout& layout, DRW::Version version, dwgBufferW* bo
                   dwgBufferW* strings, dwgBufferW* handles, bool typedNulls);
 bool encodeGroup(const DRW_Group& group, DRW::Version version, dwgBufferW* body,
                  dwgBufferW* strings, dwgBufferW* handles, bool typedNulls);
+bool encodeMLineStyle(const DRW_MLineStyle& style, DRW::Version version, dwgBufferW* body,
+                      dwgBufferW* strings, dwgBufferW* handles, bool typedNullXdict);
 bool encodeXRecord(const DRW_XRecord& record, DRW::Version version,
                    dwgBufferW* body, dwgBufferW* handles, bool typedNullXdict);
 
