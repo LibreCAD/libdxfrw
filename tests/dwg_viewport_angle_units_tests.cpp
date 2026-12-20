@@ -126,6 +126,33 @@ static bool viewportHandleRoles(){
 }
 struct LegacyWriterStub:dwgWriter15 {explicit LegacyWriterStub(DRW_Header* h):dwgWriter15(nullptr,h){}int calls=0;bool encodeEntity(DRW_Entity*) override{++calls;return false;}};
 class DwgBlockRecordXrefWireTestAccess {public:
+ static bool fixedViewportHeaders(){
+  DRW_Header header;
+  dwgWriter15 writer(nullptr,&header);
+  if(!writer.prepareDwgClassManifest()||!writer.writeFileHeaderStub()
+     ||!writer.writeDwgHeader()||!writer.writeDwgClasses()||!writer.writeDwgObjects())return false;
+  DRW_ViewportEntityHeader entry;
+  entry.parentHandle=entry.kDwgControlHandle;
+  for(bool linked:{false,true}){
+   entry.handle=linked?0xEC01u:0xEC00u;
+   entry.viewportEntityHandle=linked?0xEA00u:0u;
+   entry.isOn=linked;
+   entry.name=linked?"1":"";
+   DRW::DwgObjectFrameReceipt frame;
+   if(!writer.emitViewportEntityHeaderRecord(entry.handle,entry)
+      ||!writer.getLastDwgObjectFrame(frame)||frame.occurrences.size()!=6u)return false;
+   const std::array<unsigned,5> refs={entry.parentHandle,0,0,entry.viewportEntityHandle,entry.handle};
+   for(std::size_t i=0;i<refs.size();++i){
+    const auto& value=frame.occurrences[i+1].token;
+    if(value.code!="43525"[i]-'0'||value.reference!=refs[i])return false;
+   }
+   dwgBufferW body,handles;
+   if(!entry.encodeDwg(DRW::AC1015,&body,nullptr,&handles))return false;
+   const auto& links=handles.handleOccurrences();
+   if(links.size()!=5u||links[1].code||links[2].code||links[3].code!=(linked?2:0))return false;
+  }
+  return true;
+ }
  static bool legacyFacade(DRW::Version version){DRW_Header h;dwgRW out("");auto writer=std::make_unique<LegacyWriterStub>(&h);auto* observed=writer.get();out.version=version;out.writer=std::move(writer);DRW_Viewport v;v.snapAngle=30.*std::numeric_limits<double>::denorm_min();const bool result=out.writeViewport(&v);return !result&&observed->calls==1;}
  static bool frame(dwgWriter15& w,std::uint32_t id,std::vector<std::uint8_t>& b){auto i=std::find_if(w.m_objectMap.begin(),w.m_objectMap.end(),[id](const auto& x){return x.first==id;});if(i==w.m_objectMap.end())return false;const auto& d=w.buffer();dwgBuffer in(d.data()+i->second,d.size()-i->second);auto n=in.getModularShort();auto start=in.getPosition();if(!in.isGood()||n<=0||start+static_cast<std::size_t>(n)+2>d.size()-i->second)return false;b.assign(d.begin()+i->second+start,d.begin()+i->second+start+n);return true;}
 };
@@ -179,6 +206,7 @@ struct Adapter:LC3CompatCheck {dwgRW* out=nullptr;bool bad=false,tilt=false,badT
 };
 int main(){for(auto version:{DRW::AC1012,DRW::AC1014}){if(!DwgBlockRecordXrefWireTestAccess::legacyFacade(version))return 12;ViewportProbe zero,tiny;tiny.snapAngle=30.*std::numeric_limits<double>::denorm_min();dwgBufferW z,zs,zh,t,ts,th;const bool a=zero.encodeDwg(version,&z,0,&zs,&zh),b=tiny.encodeDwg(version,&t,0,&ts,&th);if(a!=b||z.data()!=t.data()||zs.data()!=ts.data()||zh.data()!=th.data()||z.bitCount()!=t.bitCount())return 13;}if(!wireAndOverflow()){std::cerr<<"wire/overflow failed\n";return 1;}if(!viewportHandleRoles()){std::cerr<<"handle role validation/retry failed\n";return 14;}if(!ac1021HardPointerClipBoundaryCompatibility()){std::cerr<<"AC1021 clip-boundary compatibility failed\n";return 15;}
  for(int which=0;which<2;++which)for(double value:{std::numeric_limits<double>::infinity(),std::numeric_limits<double>::quiet_NaN(),std::numeric_limits<double>::denorm_min(),30.*std::numeric_limits<double>::denorm_min()}){ViewportProbe v;(which?v.snapAngle:v.twistAngle)=value;dwgBufferW b,s,h;b.putRawChar8(0xa5);b.putBit(1);s.putRawChar8(0x5a);h.putRawChar8(0x3c);auto bb=b.data(),ss=s.data(),hh=h.data();auto n=b.bitCount();if(v.encodeDwg(DRW::AC1021,&b,0,&s,&h)||bb!=b.data()||ss!=s.data()||hh!=h.data()||n!=b.bitCount())return 2;(which?v.snapAngle:v.twistAngle)=30.;if(!v.encodeDwg(DRW::AC1021,&b,0,&s,&h))return 3;}
+ if(!DwgBlockRecordXrefWireTestAccess::fixedViewportHeaders())return 16;
  auto dir=std::filesystem::temp_directory_path()/("viewport-angles-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));std::filesystem::create_directory(dir);struct Cleanup{std::filesystem::path p;~Cleanup(){std::error_code e;std::filesystem::remove_all(p,e);}} cleanup{dir};
  for(auto version:{DRW::AC1015,DRW::AC1018,DRW::AC1021,DRW::AC1024,DRW::AC1027,DRW::AC1032})for(bool tilt:{false,true}) {auto p=dir/(std::to_string(int(version))+(tilt?"t":"p")+".dwg");dwgRW out(p.string().c_str());Adapter a;a.out=&out;a.tilt=tilt;if(!out.write(&a,version,true)||!a.nullRoles(version)){std::cerr<<"write "<<int(version)<<"\n";return 4;}dwgRW in(p.string().c_str());Adapter r;if(!in.read(&r,false)||r.count!=1||std::fabs(r.got.snapAngle-30.)>1e-10||std::fabs(r.got.twistAngle-45.)>1e-10||r.got.statusFlags!=16||r.got.renderMode!=2||(tilt&&(r.got.viewDir.x!=1||r.got.viewDir.y!=2||r.got.viewDir.z!=3||r.got.viewTarget.x!=4||r.got.viewTarget.y!=5||r.got.viewTarget.z!=6))){std::cerr<<"read "<<int(version)<<" count="<<r.count<<" flags="<<r.got.statusFlags<<" render="<<r.got.renderMode<<"\n";return 5;}}
  auto p=dir/"sentinel.dwg";{std::ofstream f(p);f<<"sentinel";}dwgRW out(p.string().c_str());for(bool via:{false,true})for(bool twist:{false,true}){Adapter bad;bad.out=&out;bad.bad=true;bad.badTwist=twist;bad.viaPoint=via;const auto oldHandle=bad.value.handle,oldOwner=bad.value.parentHandle;if(out.write(&bad,DRW::AC1021,true))return 6;if(bad.value.handle!=oldHandle||bad.value.parentHandle!=oldOwner)return 7;{std::ifstream f(p);std::string x((std::istreambuf_iterator<char>(f)),{});if(x!="sentinel")return 8;}}Adapter ok;ok.out=&out;if(!out.write(&ok,DRW::AC1021,true))return 9;Adapter custom;custom.out=&out;custom.bad=true;custom.derived=true;if(!out.write(&custom,DRW::AC1021,true))return 10;

@@ -1164,48 +1164,37 @@ bool DRW_ViewportEntityHeader::encodeDwg(DRW::Version version,
                                          dwgBufferW *buf,
                                          dwgBufferW *strBuf,
                                          dwgBufferW *hdlBuf) const {
-    if (buf == nullptr || version < DRW::AC1015
-        || reactorHandles.size() > dwgSafety::MaxReactorCount
-        || xDictFlag > 1)
+    return drw_detail::encodeViewportHeader(*this, version, buf, strBuf, hdlBuf, false);
+}
+
+bool drw_detail::encodeViewportHeader(const DRW_ViewportEntityHeader& header, DRW::Version version,
+                                      dwgBufferW* buf, dwgBufferW* strings,
+                                      dwgBufferW* handles, bool file) {
+    if (!buf || version < DRW::AC1015 || header.extensionDictionaryFlag() > 1
+        || header.reactorHandles.size() > dwgSafety::MaxReactorCount)
         return false;
-
-    // AC1015 has no on-disk xdictionary flag. The parser consequently
-    // always consumes the legacy xdictionary handle in that version, even
-    // when the record originated in a newer DWG.
-    const std::uint8_t effectiveXDictFlag = version > DRW::AC1015
-        ? xDictFlag : 0;
-
     try {
-        drw_detail::DwgOutputStreams streams(version, buf, strBuf, hdlBuf);
-        buf = streams.body();
-        strBuf = streams.strings();
-        hdlBuf = streams.handles();
-        dwgBufferW *sb = (strBuf != nullptr && version > DRW::AC1018)
-            ? strBuf : buf;
-        dwgBufferW *hb = (hdlBuf != nullptr && version > DRW::AC1014)
-            ? hdlBuf : buf;
+        DwgOutputStreams streams(version, buf, strings, handles);
+        auto* body = streams.body();
+        auto* tail = streams.handles();
+        streams.strings()->putVariableText(version, header.name);
+        putTableEntryXrefFlags(version, *body, header.flags);
+        body->putBit(header.isOn ? 1 : 0);
 
-        sb->putVariableText(version, name);
-        putTableEntryXrefFlags(version, *buf, flags);
-        buf->putBit(isOn ? 1 : 0);
-
-        const std::int32_t reactorCount =
-            static_cast<std::int32_t>(reactorHandles.size());
-        putCommonObjectHandlePrefix(
-            hb, static_cast<std::uint32_t>(parentHandle), reactorCount,
-            effectiveXDictFlag, &reactorHandles, xDictHandle);
-        hb->putHandle(makeRefW(xrefBlockHandle, DRW::DwgHardPointer));
-        hb->putHandle(makeRefW(viewportEntityHandle, DRW::DwgSoftOwnership));
-
-        // The parser represents the required self-link as zero so callers do
-        // not need to know the source handle. Recreate the on-disk self-link.
-        const std::uint32_t previousHandle =
-            previousViewportEntityHeaderHandle == 0
-                ? handle : previousViewportEntityHeaderHandle;
-        hb->putHandle(makeRefW(previousHandle, DRW::DwgHardPointer));
-        if (!buf->isGood() || !sb->isGood() || !hb->isGood())
+        // R2000 has an unconditional extension dictionary slot. Preserve
+        // the three reference roles in ODA §20.4.70 even when null.
+        const ObjectReferences pointer{file && version == DRW::AC1015};
+        putCommonObjectHandlePrefix(tail, header.parentHandle,
+            static_cast<std::int32_t>(header.reactorHandles.size()),
+            version > DRW::AC1015 ? header.extensionDictionaryFlag() : 0,
+            &header.reactorHandles, header.xDictHandle, DRW::DwgSoftPointer, false, pointer.typedNulls);
+        tail->putHandle(pointer(header.xrefBlockHandle));
+        tail->putHandle(pointer(header.viewportEntityHandle, DRW::DwgSoftOwnership));
+        // The parser maps a self-link to zero. Restore the source convention.
+        const auto previous = header.previousViewportEntityHeaderHandle;
+        tail->putHandle(pointer(previous ? previous : header.handle));
+        if (!body->isGood() || !streams.strings()->isGood() || !tail->isGood())
             return false;
-
         streams.commit();
         return true;
     } catch (...) {

@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "dwgwriter15_preamble.h"
+#include "../objects/drw_objects_detail.h"
 
 #include <type_traits>
 #line 53
@@ -1903,7 +1904,7 @@ bool dwgWriter15::emitViewportEntityHeaderRecord(
             effectiveXDictFlag, header.hasDataStorageBinaryData(),
             &header.extData, &appIdRefs, &layerRefs, fileCodePageId()))
         return false;
-    if (!header.encodeDwg(m_version, &body, sb, hb))
+    if (!drw_detail::encodeViewportHeader(header, m_version, &body, sb, hb, true))
         return false;
     return finishTableRecord(handle);
 }
