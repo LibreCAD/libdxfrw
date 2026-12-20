@@ -347,63 +347,40 @@ bool DRW_RasterVariables::encodeDwg(DRW::Version version, dwgBufferW *buf,
     }
 }
 
-// SORTENTSTABLE (AcDbSortentsTable) encoder — ODA §20.4.93.  Inverts
-// parseDwg above.  Layout: numEntries BL + N sort handles (INLINE in body
-// via getOffsetHandle in the parser), then common handle prefix
-// (parent + reactors + xdic), then block-owner handle, then N entity handles.
-//
-// The parser reads sort handles via `buf->getOffsetHandle` BEFORE the
-// common prefix — so we must mirror that by emitting them inline in the
-// body section, not in the handle stream tail.
-bool DRW_SortEntsTable::encodeDwg(DRW::Version version, dwgBufferW *buf,
-                                   dwgBufferW *strBuf,
-                                   dwgBufferW *handleBuf) const {
-    if (buf == nullptr || !dwgSafety::validReactorCount(numReactors)
-        || reactorHandles.size() > dwgSafety::MaxReactorCount
-        || xDictFlag > 1
-        || m_blockOwnerHandle == DRW::NoHandle
-        || m_sortHandles.size() != m_entityHandles.size()
-        || m_entityHandles.size() > kMaxEntries)
-        return false;
-    if (std::any_of(m_entityHandles.cbegin(), m_entityHandles.cend(),
-                    [](std::uint32_t handle) {
-                        return handle == DRW::NoHandle;
-                    }))
-        return false;
+bool DRW_SortEntsTable::encodeDwg(DRW::Version version, dwgBufferW* buf,
+                                 dwgBufferW* strBuf, dwgBufferW* handleBuf) const {
     DRW_UNUSED(strBuf);
+    return drw_detail::encodeSortEntsTable(*this, version, buf, handleBuf, false);
+}
+
+bool drw_detail::encodeSortEntsTable(const DRW_SortEntsTable& order, DRW::Version version,
+                                     dwgBufferW* buf, dwgBufferW* handleBuf,
+                                     bool typedNullXdict) {
+    const auto& entities = order.m_entityHandles;
+    if (!buf || !dwgSafety::validReactorCount(order.reactorCount())
+        || order.reactorHandles.size() > dwgSafety::MaxReactorCount
+        || order.extensionDictionaryFlag() > 1 || order.m_blockOwnerHandle == DRW::NoHandle
+        || order.m_sortHandles.size() != entities.size()
+        || entities.size() > DRW_SortEntsTable::kMaxEntries
+        || std::find(entities.begin(), entities.end(), DRW::NoHandle) != entities.end())
+        return false;
     try {
-        drw_detail::DwgOutputStreams streams(version, buf, nullptr, handleBuf);
-        dwgBufferW& stagedBody = *streams.body();
+        DwgOutputStreams streams(version, buf, nullptr, handleBuf);
+        dwgBufferW* const body = streams.body();
         dwgBufferW* const hb = streams.handles();
-
-        const std::size_t entryCount = m_entityHandles.size();
-        stagedBody.putBitLong(static_cast<std::int32_t>(entryCount));
-
-        // Sort handles — emitted inline in body to match parser's
-        // `buf->getOffsetHandle(handle)` reads (pre-common-prefix).
-        for (std::size_t i = 0; i < entryCount; ++i) {
-            stagedBody.putHandle(makeRefW(
-                m_sortHandles[i],
-                DRW::DwgNullReference));
-        }
-
-        // Common handle prefix.
+        // ODA §20.4.93 stores code-0 sort keys inline, then the corresponding
+        // entity references in the handle stream after the block owner.
+        body->putBitLong(static_cast<std::int32_t>(entities.size()));
+        for (const auto key : order.m_sortHandles)
+            body->putHandle(makeRefW(key, DRW::DwgNullReference));
         putCommonObjectHandlePrefix(
-            hb, static_cast<std::uint32_t>(parentHandle), numReactors,
-            xDictFlag, &reactorHandles, xDictHandle);
-
-        // Block-owner handle (soft pointer to the parent BlockRecord).
-        hb->putHandle(makeRefW(m_blockOwnerHandle, DRW::DwgSoftPointer));
-
-        // Entity handles have the same exact count as the inline sort handles.
-        for (std::size_t i = 0; i < entryCount; ++i) {
-            hb->putHandle(makeRefW(
-                m_entityHandles[i],
-                DRW::DwgSoftPointer));
-        }
-        if (!stagedBody.isGood() || !hb->isGood())
+            hb, order.parentHandle, order.reactorCount(), order.extensionDictionaryFlag(),
+            &order.reactorHandles, order.xDictHandle, DRW::DwgSoftPointer, false, typedNullXdict);
+        hb->putHandle(makeRefW(order.m_blockOwnerHandle, DRW::DwgSoftPointer));
+        for (const auto entity : entities)
+            hb->putHandle(makeRefW(entity, DRW::DwgSoftPointer));
+        if (!body->isGood() || !hb->isGood())
             return false;
-
         streams.commit();
         return true;
     } catch (...) {

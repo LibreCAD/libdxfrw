@@ -531,7 +531,8 @@ bool dwgWriter15::emitSortEntsTableObject(
         return false;
     }
     DRW_UNUSED(sb);
-    if (!sortEntsTable.encodeDwg(m_version, &body, nullptr, hb))
+    if (!drw_detail::encodeSortEntsTable(sortEntsTable, m_version, &body, hb,
+                                        m_version == DRW::AC1015))
         return false;
 
     finishObject();

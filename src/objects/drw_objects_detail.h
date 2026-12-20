@@ -340,6 +340,8 @@ bool encodeLayout(const DRW_Layout& layout, DRW::Version version, dwgBufferW* bo
 bool encodeDictionaryVar(const DRW_DictionaryVar& variable, DRW::Version version,
                          dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
                          bool typedNullXdict);
+bool encodeSortEntsTable(const DRW_SortEntsTable& order, DRW::Version version,
+                         dwgBufferW* body, dwgBufferW* handles, bool typedNullXdict);
 bool encodeGroup(const DRW_Group& group, DRW::Version version, dwgBufferW* body,
                  dwgBufferW* strings, dwgBufferW* handles, bool typedNulls);
 bool encodeMLeaderStyle(const DRW_MLeaderStyle& style, DRW::Version version,

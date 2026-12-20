@@ -108,6 +108,17 @@ def check_graph(objects, root, dictionary, version):
             or (version == b"AC1015" and defaults["items"]["Empty"] != [2, 0, 0, 0])):
         raise ValueError("incorrect DICTIONARYWDFLT items, default pointer or value")
 
+    order, model, second = get("SORTENTSTABLE", 528), get("BLOCK_HEADER", 23), get("LINE", 769)
+    members = ([model["first_entity"][-1], model["last_entity"][-1]] if version == b"AC1015"
+               else [h[-1] for h in model["entities"]])
+    if (dictionary["items"]["Order"] != [2, 2, 528, 528]
+            or order["ownerhandle"] != [4, 2, 256, 256] or order["block_owner"] != [4, 1, 23, 23]
+            or order["sort_ents"] != [[0, 2, 769, 769], [0, 2, 768, 768]]
+            or order["ents"] != [[4, 2, 768, 768], [4, 2, 769, 769]]
+            or members != [768, 769] or second["entmode"] != 2
+            or second["start"] != [0, 0, 0] or second["end"] != [3, 2, 1]):
+        raise ValueError("incorrect SORTENTSTABLE keys, entity order or model geometry")
+
 
 def main():
     parser = argparse.ArgumentParser()

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// ODA §§20.4.44–45, 20.4.54, 20.4.72, 20.4.73, 20.4.74, 20.4.84, 20.4.87 and 20.4.104.
+// ODA §§20.4.44–45, 20.4.54, 20.4.72, 20.4.73, 20.4.74, 20.4.84, 20.4.87, 20.4.93 and 20.4.104.
 // R2000 keeps the XDic owner slot.
 #include "lc3_compat_check.cpp"
 #include "intern/dwgwriter15.h"
@@ -14,15 +14,18 @@ struct Writer final : dwgWriter15 {
     using dwgWriter15::dwgWriter15;
     using dwgWriter15::emitLayerRecord;
 
-    bool links(std::uint32_t handle, std::initializer_list<Link> expected) const {
+    bool links(std::uint32_t handle, std::initializer_list<Link> expected,
+               std::size_t inlineCount = 0) const {
         DRW::DwgObjectFrameReceipt frame;
         if (!getLastDwgObjectFrame(frame) || !frame.valid || frame.version != DRW::AC1015
             || frame.objectHandle != handle || frame.occurrences.size() != expected.size() + 1)
             return false;
         std::size_t i = 1;
         for (const auto& link : expected) {
+            const auto stream = i <= inlineCount ? DRW::DwgObjectHandleStream::Data
+                                                : DRW::DwgObjectHandleStream::Handles;
             const auto& item = frame.occurrences[i++];
-            if (item.stream != DRW::DwgObjectHandleStream::Handles
+            if (item.stream != stream
                 || item.token.code != link.first || item.token.reference != link.second)
                 return false;
         }
@@ -116,6 +119,12 @@ struct GraphSource final : Source {
         unit.m_value = "Metric";
         defaults.m_entries = {{unit.name, unit.handle}, {"Empty", 0}};
         defaults.m_defaultEntryHandle = unit.handle;
+        order.handle = 0x210u;
+        order.parentHandle = dictionaryHandle;
+        order.m_blockOwnerHandle = DRW::DwgModelSpaceBlockRecordHandle;
+        order.m_sortHandles = {0x301u, 0x300u};
+        order.m_entityHandles = {0x300u, 0x301u};
+        dictionary.m_entries.push_back({"Order", order.handle});
     }
     void writeDwgClasses() override {
         Source::writeDwgClasses();
@@ -126,12 +135,16 @@ struct GraphSource final : Source {
             && writer.registerDictionaryVarObjectClass(&variable)
             && writer.registerDwgNamedObjectDictionaryEntry("Defaults", defaults.handle)
             && writer.registerDictionaryWithDefaultObjectClass(&defaults)
-            && writer.registerDictionaryVarObjectClass(&unit);
+            && writer.registerDictionaryVarObjectClass(&unit)
+            && writer.registerSortEntsTableObjectClass(&order);
     }
     void writeEntities() override {
         DRW_Line line;
         line.handle = group.m_entityHandles.front();
         line.secPoint = {1, 2, 3};
+        ok = ok && writer.writeLine(&line);
+        line.handle = 0x301u;
+        line.secPoint = {3, 2, 1};
         ok = ok && writer.writeLine(&line);
     }
     void writeObjects() override {
@@ -140,11 +153,15 @@ struct GraphSource final : Source {
             && writer.writeLayout(&layout) && writer.writeGroup(&group)
             && writer.writeDictionary(&styles) && writer.writeMLineStyle(&style)
             && writer.writeMLeaderStyle(&leader) && writer.writeDictionaryVar(&variable)
-            && writer.writeDictionaryWithDefault(&defaults) && writer.writeDictionaryVar(&unit);
+            && writer.writeDictionaryWithDefault(&defaults) && writer.writeDictionaryVar(&unit)
+            && writer.writeSortEntsTable(&order);
     }
     DRW_Dictionary layouts;
     DRW_Layout layout;
     DRW_Group group;
+    struct Order : DRW_SortEntsTable {
+        using DRW_SortEntsTable::encodeDwg;
+    } order;
     DRW_Dictionary styles;
     DRW_MLineStyle style;
     DRW_MLeaderStyle leader;
@@ -193,7 +210,8 @@ bool checkRoles() {
     if (!writer.writeDictionary(graph.dictionary)
         || !writer.links(0x104u, {{4, DRW::DwgNamedObjectsDictionaryHandle},
                                   {3, 0}, {2, 0}, {2, recordHandle}, {2, 0},
-                                  {2, graph.leader.handle}, {2, graph.variable.handle}})
+                                  {2, graph.leader.handle}, {2, graph.variable.handle},
+                                  {2, graph.order.handle}})
         || !writer.writeLayout(graph.layout)
         || !writer.links(graph.layout.handle, {{4, graph.layouts.handle}, {3, 0},
                  {4, DRW::DwgPaperSpaceBlockRecordHandle}, {4, 0}, {5, 0}, {5, 0}}))
@@ -250,6 +268,16 @@ bool checkRoles() {
         std::cerr << "Unexpected R2000 DICTIONARYWDFLT handles\n";
         return false;
     }
+    dwgBufferW sortBody, sortHandles;
+    const auto& orderRefs = sortHandles.handleOccurrences();
+    if (!graph.order.encodeDwg(DRW::AC1015, &sortBody, nullptr, &sortHandles)
+        || orderRefs.size() != 5u || orderRefs[1].code != 0u || orderRefs[1].reference != 0u
+        || !writer.writeSortEntsTable(graph.order)
+        || !writer.links(graph.order.handle, {{0, 0x301u}, {0, 0x300u}, {4, dictionaryHandle},
+                {3, 0}, {4, DRW::DwgModelSpaceBlockRecordHandle}, {4, 0x300u}, {4, 0x301u}}, 2)) {
+        std::cerr << "Unexpected R2000 SORTENTSTABLE handles\n";
+        return false;
+    }
     // A present XDic must keep its actual reference, even after reactors.
     source.record.handle++;
     source.record.reactorHandles.push_back(0x200u);
@@ -268,7 +296,7 @@ int main(int argc, char** argv) {
     if (argc == 3 && std::string(argv[2]) == "--graph") {
         dwgRW writer(argv[1]);
         GraphSource graph(writer);
-        return writer.reserveHandle(graph.unit.handle)
+        return writer.reserveHandle(graph.order.handle)
             && writer.write(&graph, DRW::AC1015, true) && graph.ok ? 0 : 1;
     }
     if (argc != 2) return 2;
