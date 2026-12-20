@@ -804,10 +804,12 @@ bool DRW_Attrib::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
     // Older libdxfrw records have just 0–7 alignment bits before the strings.
     const bool nativeDefinition = definitionPrompt && version >= DRW::AC1024
         && currentDwgBit(buf) + 8u <= bodyEndBit;
+    // ODA retains nonzero versions on resave. This class has no separate
+    // field for that byte, so do not present them as version zero.
     std::uint8_t definitionVersion = 0;
     if (nativeDefinition
         && (!readBoundedRawChar8(*buf, bodyEndBit, definitionVersion)
-            || bodyEndBit - currentDwgBit(buf) >= 8u))
+            || definitionVersion != 0 || bodyEndBit - currentDwgBit(buf) >= 8u))
         return fail();
 
     UTF8STRING parsedPrompt;

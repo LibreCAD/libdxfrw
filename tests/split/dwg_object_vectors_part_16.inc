@@ -1867,6 +1867,22 @@ bool roundTripR2018Attribute(T& source, std::uint8_t expectedType,
         t.expect(read && parsed.prompt == expectedPrompt && parsed.lockPosition
                      && parsed.mtext && parsed.mtext->styleH.ref == 0xFE42u,
                  label + " ATTDEF prompt and distinct embedded style");
+        for (const unsigned version : {1u, 2u, 255u}) {
+            auto bytes = frame.bytes;
+            for (unsigned i = 0; i < 8u; ++i)
+                setBit(bytes, frame.dataBits - 8u + i, (version >> (7u - i)) & 1u);
+            dwgBuffer unsupported(bytes.data(), bytes.size(), &codec);
+            dwgBuffer retry(frame.bytes.data(), frame.bytes.size(), &codec);
+            t.expect(!parsed.parseDwg(DRW::AC1032, &unsupported, frame.handleBits)
+                         && !unsupported.isGood() && parsed.tag.empty() && parsed.prompt.empty()
+                         && !parsed.mtext && parsed.m_r2018OuterAnnotativeData.empty()
+                         && parsed.m_r2018OuterAnnotativeAppHandle == 0
+                         && parsed.parseDwg(DRW::AC1032, &retry, frame.handleBits)
+                         && parsed.prompt == expectedPrompt && parsed.mtext
+                         && parsed.m_r2018OuterAnnotativeData == source.m_r2018OuterAnnotativeData
+                         && retry.getHandle().ref == 0xCAFEu && retry.isGood(),
+                     label + " unsupported ATTDEF version resets before version-zero retry");
+        }
         // Rebuild the old detached frame, without the final zero RC and
         // with the inherited STYLE after the embedded handles and APPID.
         auto legacy = frame.bytes;
