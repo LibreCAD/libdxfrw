@@ -166,70 +166,36 @@ bool dx_iface::hasUnchangedDwgDynamicBlockOutputGraphSet() const noexcept {
             || expectedBlocks.size() != m_dwgDynamicBlockOutputBlocks.size())
             return false;
 
-        for (const DRW_DynamicBlockObject& object :
-             cData->dynamicBlockObjects) {
-            const auto source = m_dwgDynamicBlockOutputSources.find(
-                object.handle);
+        const auto groupsUnchanged = [this](const auto& object, const auto& source) {
+            std::vector<DRW_Variant> groups;
+            return makeDwgDynamicOutputGroups(object, *dxfW, groups)
+                && std::equal(groups.begin(), groups.end(),
+                              source.groups.begin(), source.groups.end(), retainedVariantEqual);
+        };
+        for (const auto& object : cData->dynamicBlockObjects) {
+            const auto source = m_dwgDynamicBlockOutputSources.find(object.handle);
             if (source == m_dwgDynamicBlockOutputSources.end()
                 || source->second.recordName != object.m_recordName
                 || source->second.ownerHandle != object.parentHandle
-                || !expectedOutputObjects.insert(object.handle).second)
+                || !expectedOutputObjects.insert(object.handle).second
+                || !groupsUnchanged(object, source->second))
                 return false;
-            std::vector<DRW_Variant> currentGroups;
-            if (!makeDwgDynamicOutputGroups(object, *dxfW, currentGroups)
-                || currentGroups.size() != source->second.groups.size())
-                return false;
-            for (std::size_t index = 0u; index < currentGroups.size(); ++index)
-                if (!retainedVariantEqual(
-                        currentGroups[index], source->second.groups[index]))
-                    return false;
         }
-        for (const DRW_EvaluationGraph& graph : cData->evaluationGraphs) {
-            const auto source = m_dwgDynamicBlockOutputSources.find(
-                graph.handle);
-            if (source == m_dwgDynamicBlockOutputSources.end())
+        for (const auto& graph : cData->evaluationGraphs) {
+            const auto source = m_dwgDynamicBlockOutputSources.find(graph.handle);
+            if (source == m_dwgDynamicBlockOutputSources.end()
+                || !groupsUnchanged(graph, source->second))
                 return false;
-            std::vector<DRW_Variant> currentGroups;
-            if (!makeDwgDynamicOutputGroups(graph, *dxfW, currentGroups)
-                || currentGroups.size() != source->second.groups.size())
-                return false;
-            for (std::size_t index = 0u; index < currentGroups.size(); ++index)
-                if (!retainedVariantEqual(
-                        currentGroups[index], source->second.groups[index]))
-                    return false;
         }
         if (expectedOutputObjects.size()
             != m_dwgDynamicBlockOutputSources.size())
             return false;
 
-        for (const auto& snapshot : m_dwgDynamicBlockSourceFrameSnapshots) {
-            const dx_data::StandardDwgFrameKey key{
-                cData->importGeneration, snapshot.first};
-            if (snapshot.first == 0u || snapshot.first == DRW::NoHandle
-                || snapshot.second.m_handle != snapshot.first
-                || cData->m_opaqueDwgSourceFrameIdentities.count(key) != 1u)
-                return false;
-            const DRW_UnsupportedObject* current = nullptr;
-            std::size_t matches = 0u;
-            if (snapshot.second.m_recordName == "ACAD_EVALUATION_GRAPH") {
-                for (const DRW_UnsupportedObject& frame :
-                     cData->acdsHistoryDwgFrames) {
-                    if (frame.m_handle != snapshot.first)
-                        continue;
-                    current = &frame;
-                    ++matches;
-                }
-            } else {
-                const auto frame = cData->m_opaqueDwgSourceFrames.find(key);
-                if (frame != cData->m_opaqueDwgSourceFrames.end()) {
-                    current = &frame->second;
-                    matches = 1u;
-                }
-            }
-            if (matches != 1u || current == nullptr
-                || !sameOpaqueDwgSourceFrame(snapshot.second, *current))
-                return false;
-        }
+        if (!dynamicBlockFramesUnchanged(
+                *cData, m_dwgDynamicBlockSourceFrameSnapshots,
+                cData->m_opaqueDwgSourceFrameIdentities, cData->m_opaqueDwgSourceFrames,
+                DynamicBlockProfile::GraphSet))
+            return false;
 
         std::unordered_map<std::uint32_t,
             DwgDynamicBlockEntityOutputSource> expectedEntities;
@@ -311,6 +277,122 @@ bool dx_iface::hasUnchangedDwgDynamicBlockOutputGraphSet() const noexcept {
     }
 }
 
+namespace {
+class DynamicBlockOutputRecords {
+    struct Expected {
+        std::uint32_t source;
+        const std::string& recordName;
+        const std::vector<DRW_Variant>& groups;
+    };
+    // The prepared source records outlive this inspection.
+    std::map<std::uint32_t, Expected> byEmitted;
+
+    static void reportMismatch(const Expected& expected, std::uint32_t emitted,
+                               std::string_view body, const dxfRW::DxfObjectsWriteView& view,
+                               std::size_t mismatchIndex) {
+        std::string actualValue;
+        dx_standard_output::RecordCursor cursor(body, view);
+        dx_standard_output::RecordCursor::Token token;
+        for (std::size_t index = 0u;
+             index <= mismatchIndex && !cursor.done(); ++index) {
+            if (!cursor.next(token))
+                break;
+            if (index == mismatchIndex)
+                actualValue.assign(token.text.data(),
+                                   token.text.size());
+        }
+        std::string expectedValue;
+        if (mismatchIndex < expected.groups.size()) {
+            const auto& expectedGroup =
+                expected.groups[mismatchIndex];
+            if (expectedGroup.type() == DRW_Variant::STRING
+                && expectedGroup.c_str() != nullptr)
+                expectedValue = expectedGroup.c_str();
+        }
+        std::cerr << "dynamic-block staged field mismatch: source=0x"
+                  << std::hex << expected.source
+                  << " emitted=0x" << emitted << std::dec
+                  << " record=" << expected.recordName
+                  << " groups=" << expected.groups.size()
+                  << " mismatch-index=" << mismatchIndex
+                  << (mismatchIndex < expected.groups.size()
+                      ? " code=" + std::to_string(
+                            expected.groups[mismatchIndex].code())
+                      : std::string(" trailing-data"))
+                  << " expected-value=" << expectedValue
+                  << " actual-value=" << actualValue
+                  << " body-bytes=" << body.size() << '\n';
+    }
+
+public:
+    bool add(const dxfRW& writer, std::uint32_t source, std::uint32_t emitted,
+             std::uint32_t owner, const std::string& name,
+             const std::vector<DRW_Variant>& groups) {
+        return emitted != 0u && emitted != DRW::NoHandle
+            && owner != 0u && owner != DRW::NoHandle
+            && byEmitted.emplace(emitted, Expected{source, name, groups}).second
+            && writer.dxfWriteRecordHandleCount(emitted) == 1u
+            && writer.dxfWriteRecordHasIdentity(emitted, name, "OBJECTS")
+            && writer.dxfWriteRecordHasOwner(emitted, owner);
+    }
+
+    std::size_t size() const noexcept { return byEmitted.size(); }
+
+    const char* inspect(const dxfRW::DxfObjectsWriteView& view,
+                        const std::unordered_map<std::uint32_t, std::uint32_t>& handles,
+                        DynamicBlockProfile profile, bool debug) const {
+        const auto selected = [this](std::string_view name, std::uint32_t handle) {
+            const auto expected = byEmitted.find(handle);
+            if (expected != byEmitted.end())
+                return name == expected->second.recordName;
+            return std::any_of(byEmitted.begin(), byEmitted.end(),
+                [name](const auto& item) { return item.second.recordName == name; });
+        };
+        const auto mapHandle = [&handles](std::uint32_t source, std::uint32_t& emitted) {
+            const auto mapped = handles.find(source);
+            if (mapped == handles.end())
+                return false;
+            emitted = mapped->second;
+            return emitted != 0u && emitted != DRW::NoHandle;
+        };
+        const bool graphSet = profile == DynamicBlockProfile::GraphSet;
+        const char* failure = graphSet
+            ? "exact staged graph/object fields and references"
+            : "exact graph/dynamic-block field and reference transport";
+        std::set<std::uint32_t> seen;
+        const bool inspected = dx_standard_output::inspectSelected(view, selected,
+            [&](const auto& shape, std::string_view body) {
+                const auto found = byEmitted.find(shape.handle);
+                if (found == byEmitted.end() || found->second.recordName.empty()
+                    || !seen.insert(found->second.source).second) {
+                    if (!graphSet)
+                        failure = "duplicate or unbound dynamic output identity";
+                    return false;
+                }
+                const auto& expected = found->second;
+                std::size_t mismatchIndex = 0u;
+                const bool equal = dx_standard_output::rawScalarTransportEqual(
+                    expected.groups, body, view, mapHandle,
+                    false, DRW::kMaxDxfBinaryPayloadBytes, false,
+                    dx_standard_output::RawHandleTransport::Translate,
+                    false, graphSet ? &mismatchIndex : nullptr);
+                if (!equal && debug) {
+                    if (graphSet)
+                        reportMismatch(expected, shape.handle, body, view, mismatchIndex);
+                    else if (expected.source != 0u)
+                        std::cerr << "dynamic-block output mismatch: source=0x"
+                                  << std::hex << expected.source << std::dec
+                                  << " record=" << expected.recordName
+                                  << " expected-groups=" << expected.groups.size()
+                                  << " body-bytes=" << body.size() << '\n';
+                }
+                return equal;
+            });
+        return inspected && seen.size() == size() ? nullptr : failure;
+    }
+};
+} // namespace
+
 bool dx_iface::inspectDwgDynamicBlockOutput(
         const dxfRW::DxfObjectsWriteView& view, bool debug) noexcept {
     m_dwgDynamicBlockOutputInspected = false;
@@ -350,15 +432,7 @@ bool dx_iface::inspectDwgDynamicBlockOutput(
                 emittedBlock, "BLOCK_RECORD", "TABLES"))
             return reject("owner DICTIONARY/BLOCK_RECORD output roles");
 
-        struct Expected {
-            std::uint32_t source{0u};
-            std::uint32_t emitted{0u};
-            std::uint32_t owner{0u};
-            std::string recordName;
-            const std::vector<DRW_Variant>* groups{nullptr};
-        };
-        std::map<std::uint32_t, Expected> byEmitted;
-        std::set<std::uint32_t> identities;
+        DynamicBlockOutputRecords records;
         std::unordered_map<std::uint32_t, std::uint32_t>
             emittedHandleBySource;
         emittedHandleBySource.reserve(
@@ -369,29 +443,16 @@ bool dx_iface::inspectDwgDynamicBlockOutput(
         emittedHandleBySource.emplace(m_dwgDynamicBlockOutputBlock,
                                       emittedBlock);
         for (const auto& source : m_dwgDynamicBlockOutputSources) {
-            Expected expected;
-            expected.source = source.first;
-            if (!mapObjectHandle(source.first, expected.emitted)
-                || !mapObjectHandle(source.second.ownerHandle,
-                                    expected.owner))
+            std::uint32_t emitted = 0u, owner = 0u;
+            if (!mapObjectHandle(source.first, emitted)
+                || !mapObjectHandle(source.second.ownerHandle, owner))
                 return reject("dynamic object source handle mapping");
-            expected.recordName = source.second.recordName;
-            expected.groups = &source.second.groups;
-            if (expected.emitted == 0u
-                || expected.emitted == DRW::NoHandle
-                || expected.owner == 0u || expected.owner == DRW::NoHandle
-                || !identities.insert(expected.emitted).second
-                || !byEmitted.emplace(expected.emitted, expected).second
-                || dxfW->dxfWriteRecordHandleCount(expected.emitted) != 1u
-                || !dxfW->dxfWriteRecordHasIdentity(
-                    expected.emitted, expected.recordName, "OBJECTS")
-                || !dxfW->dxfWriteRecordHasOwner(
-                    expected.emitted, expected.owner)
-                || !emittedHandleBySource.emplace(
-                    source.first, expected.emitted).second)
+            if (!records.add(*dxfW, source.first, emitted, owner,
+                             source.second.recordName, source.second.groups)
+                || !emittedHandleBySource.emplace(source.first, emitted).second)
                 return reject("dynamic object identity/owner roles");
         }
-        if (byEmitted.size() != 6u)
+        if (records.size() != 6u)
             return reject("expected six source object identities");
 
         std::unordered_set<std::uint32_t> emittedEntityHandles;
@@ -423,68 +484,9 @@ bool dx_iface::inspectDwgDynamicBlockOutput(
         if (emittedEntityHandles.size() != 117u)
             return reject("visibility parameter flat target cardinality");
 
-        std::set<std::uint32_t> seen;
-        const auto sourceRecordNameMatches = [&byEmitted](
-                std::string_view name, std::uint32_t handle) {
-            const auto expected = byEmitted.find(handle);
-            if (expected != byEmitted.end())
-                return name == expected->second.recordName;
-            return std::any_of(
-                byEmitted.begin(), byEmitted.end(),
-                [name](const auto& item) {
-                    return std::string_view(
-                               item.second.recordName.data(),
-                               item.second.recordName.size()) == name;
-                });
-        };
-        const char* stagedFailure =
-            "exact graph/dynamic-block field and reference transport";
-        std::uint32_t failedSourceHandle = 0u;
-        std::size_t failedBodyBytes = 0u;
-        std::string failedRecordName;
-        const bool inspected = dx_standard_output::inspectSelected(
-            view,
-            sourceRecordNameMatches,
-            [&](const auto& shape, std::string_view body) {
-                const auto expected = byEmitted.find(shape.handle);
-                if (expected == byEmitted.end()
-                    || expected->second.recordName.empty()
-                    || !seen.insert(expected->second.source).second) {
-                    stagedFailure = "duplicate or unbound dynamic output identity";
-                    return false;
-                }
-                const bool equal = dx_standard_output::rawScalarTransportEqual(
-                    *expected->second.groups, body, view,
-                    [&emittedHandleBySource](
-                            std::uint32_t source,
-                            std::uint32_t& emitted) {
-                        const auto mapped =
-                            emittedHandleBySource.find(source);
-                        if (mapped == emittedHandleBySource.end())
-                            return false;
-                        emitted = mapped->second;
-                        return emitted != 0u && emitted != DRW::NoHandle;
-                    });
-                if (!equal) {
-                    failedSourceHandle = expected->second.source;
-                    failedBodyBytes = body.size();
-                    failedRecordName = expected->second.recordName;
-                    stagedFailure = "exact graph/dynamic-block field and reference transport";
-                }
-                return equal;
-            });
-        if (!inspected || seen.size() != m_dwgDynamicBlockOutputSources.size())
-        {
-            if (debug && failedSourceHandle != 0u)
-                std::cerr << "dynamic-block output mismatch: source=0x"
-                          << std::hex << failedSourceHandle << std::dec
-                          << " record=" << failedRecordName
-                          << " expected-groups="
-                          << m_dwgDynamicBlockOutputSources.at(
-                                 failedSourceHandle).groups.size()
-                          << " body-bytes=" << failedBodyBytes << '\n';
-            return reject(stagedFailure);
-        }
+        if (const char* failure = records.inspect(
+                view, emittedHandleBySource, DynamicBlockProfile::TitleBlock, debug))
+            return reject(failure);
 
         m_dwgDynamicBlockOutputInspected = true;
         return true;
@@ -917,38 +919,19 @@ bool dx_iface::inspectDwgDynamicBlockOutputGraphSet(
                 return reject("root/nested DICTIONARY output owner role");
         }
 
-        struct Expected {
-            std::uint32_t source{0u};
-            std::uint32_t emitted{0u};
-            std::uint32_t owner{0u};
-            std::string recordName;
-            const std::vector<DRW_Variant>* groups{nullptr};
-        };
-        std::map<std::uint32_t, Expected> byEmitted;
-        std::set<std::uint32_t> identities;
+        DynamicBlockOutputRecords records;
         for (const auto& source : m_dwgDynamicBlockOutputSources) {
-            Expected expected;
-            expected.source = source.first;
-            if (!mapObjectHandle(source.first, expected.emitted)
-                || !mapReference(source.second.ownerHandle, expected.owner))
+            std::uint32_t emitted = 0u, owner = 0u;
+            if (!mapObjectHandle(source.first, emitted)
+                || !mapReference(source.second.ownerHandle, owner))
                 return reject("dynamic object/owner source handle mapping");
-            expected.recordName = source.second.recordName;
-            expected.groups = &source.second.groups;
-            if (expected.emitted == 0u
-                || expected.emitted == DRW::NoHandle
-                || expected.owner == 0u || expected.owner == DRW::NoHandle
-                || !identities.insert(expected.emitted).second
-                || !byEmitted.emplace(expected.emitted, expected).second
-                || dxfW->dxfWriteRecordHandleCount(expected.emitted) != 1u
-                || !dxfW->dxfWriteRecordHasIdentity(
-                    expected.emitted, expected.recordName, "OBJECTS")
-                || !dxfW->dxfWriteRecordHasOwner(
-                    expected.emitted, expected.owner)
+            if (!records.add(*dxfW, source.first, emitted, owner,
+                             source.second.recordName, source.second.groups)
                 || !rememberHandle(source.first)
                 || !rememberHandle(source.second.ownerHandle))
                 return reject("dynamic object identity/owner roles");
         }
-        if (byEmitted.size() != m_dwgDynamicBlockOutputSources.size())
+        if (records.size() != m_dwgDynamicBlockOutputSources.size())
             return reject("dynamic source output identity cardinality");
 
         std::unordered_set<std::uint32_t> emittedEntityHandles;
@@ -1043,80 +1026,9 @@ bool dx_iface::inspectDwgDynamicBlockOutputGraphSet(
                 return reject("dynamic-block owner-route reference mapping");
         }
 
-        const auto sourceRecordNameMatches = [&byEmitted](
-                std::string_view name, std::uint32_t handle) {
-            const auto expected = byEmitted.find(handle);
-            if (expected != byEmitted.end())
-                return name == expected->second.recordName;
-            return std::any_of(byEmitted.begin(), byEmitted.end(),
-                [name](const auto& item) {
-                    return std::string_view(
-                        item.second.recordName.data(),
-                        item.second.recordName.size()) == name;
-                });
-        };
-        std::set<std::uint32_t> seen;
-        const bool inspected = dx_standard_output::inspectSelected(
-            view, sourceRecordNameMatches,
-            [&byEmitted, &seen, &emittedHandleBySource, &view, &debug](
-                    const auto& shape, std::string_view body) {
-                const auto expected = byEmitted.find(shape.handle);
-                if (expected == byEmitted.end()
-                    || expected->second.recordName.empty()
-                    || !seen.insert(expected->second.source).second)
-                    return false;
-                std::size_t mismatchIndex = 0u;
-                const bool equal = dx_standard_output::rawScalarTransportEqual(
-                    *expected->second.groups, body, view,
-                    [&emittedHandleBySource](
-                            std::uint32_t source,
-                            std::uint32_t& emitted) {
-                        const auto found = emittedHandleBySource.find(source);
-                        if (found == emittedHandleBySource.end())
-                            return false;
-                        emitted = found->second;
-                        return emitted != 0u && emitted != DRW::NoHandle;
-                    }, false, DRW::kMaxDxfBinaryPayloadBytes, false,
-                    dx_standard_output::RawHandleTransport::Translate,
-                    false, &mismatchIndex);
-                if (!equal && debug) {
-                    std::string actualValue;
-                    dx_standard_output::RecordCursor cursor(body, view);
-                    dx_standard_output::RecordCursor::Token token;
-                    for (std::size_t index = 0u;
-                         index <= mismatchIndex && !cursor.done(); ++index) {
-                        if (!cursor.next(token))
-                            break;
-                        if (index == mismatchIndex)
-                            actualValue.assign(token.text.data(),
-                                               token.text.size());
-                    }
-                    std::string expectedValue;
-                    if (mismatchIndex < expected->second.groups->size()) {
-                        const auto& expectedGroup =
-                            (*expected->second.groups)[mismatchIndex];
-                        if (expectedGroup.type() == DRW_Variant::STRING
-                            && expectedGroup.c_str() != nullptr)
-                            expectedValue = expectedGroup.c_str();
-                    }
-                    std::cerr << "dynamic-block staged field mismatch: source=0x"
-                              << std::hex << expected->second.source
-                              << " emitted=0x" << shape.handle << std::dec
-                              << " record=" << expected->second.recordName
-                              << " groups=" << expected->second.groups->size()
-                              << " mismatch-index=" << mismatchIndex
-                              << (mismatchIndex < expected->second.groups->size()
-                                  ? " code=" + std::to_string(
-                                        (*expected->second.groups)[mismatchIndex].code())
-                                  : std::string(" trailing-data"))
-                              << " expected-value=" << expectedValue
-                              << " actual-value=" << actualValue
-                              << " body-bytes=" << body.size() << '\n';
-                }
-                return equal;
-            });
-        if (!inspected || seen.size() != m_dwgDynamicBlockOutputSources.size())
-            return reject("exact staged graph/object fields and references");
+        if (const char* failure = records.inspect(
+                view, emittedHandleBySource, DynamicBlockProfile::GraphSet, debug))
+            return reject(failure);
         if (!inspectDwgDynamicAssociativeOutput(view, debug))
             return reject("ACDBASSOC dependency/group source and output binding");
         m_dwgDynamicBlockOutputInspected = true;

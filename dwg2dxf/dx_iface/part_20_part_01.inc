@@ -166,6 +166,44 @@ bool dx_iface::hasUnchangedDxfAssociativeReplaySources() const noexcept {
     return true;
 }
 
+namespace {
+template<class Source, class Select>
+const char* inspectDxfReplayRecords(
+        const dxfRW& writer, const dxfRW::DxfObjectsWriteView& view,
+        const std::vector<Source>& sources, Select select, const char* mismatch) noexcept {
+    try {
+        std::unordered_map<std::uint32_t, const DRW_RawDxfObject*> expected;
+        expected.reserve(sources.size());
+        for (const auto& source : sources)
+            if (!expected.emplace(source.raw.handle, &source.raw).second)
+                return "duplicate source identity";
+        const auto mapHandle = [&writer](std::uint32_t source, std::uint32_t& emitted) {
+            emitted = source == 0u || source == DRW::NoHandle
+                ? source : writer.remapHandle(source);
+            if (emitted == 0u || emitted == DRW::NoHandle)
+                return source == emitted;
+            return writer.dxfWriteRecordHandleCount(emitted) == 1u;
+        };
+        const bool inspected = dx_standard_output::inspectSelected(view,
+            [&](std::string_view name, std::uint32_t) { return select(name); },
+            [&](const dx_standard_output::Shape& shape, std::string_view body) {
+                const auto found = expected.find(shape.handle);
+                if (found == expected.end() || found->second->name != shape.name
+                    || !dx_standard_output::rawScalarTransportEqual(
+                        found->second->groups, body, view, mapHandle,
+                        false, DRW::kMaxDxfBinaryPayloadBytes, false,
+                        dx_standard_output::RawHandleTransport::ObjectScopes))
+                    return false;
+                expected.erase(found);
+                return true;
+            });
+        return inspected && expected.empty() ? nullptr : mismatch;
+    } catch (...) {
+        return "bounded staged inspection";
+    }
+}
+} // namespace
+
 bool dx_iface::inspectDxfDynamicBlockReplay(
         const dxfRW::DxfObjectsWriteView& view, bool debug) noexcept {
     m_dxfDynamicReplayInspected = false;
@@ -181,52 +219,16 @@ bool dx_iface::inspectDxfDynamicBlockReplay(
         || view.version != m_dxfDynamicReplayVersion
         || !hasUnchangedDxfDynamicBlockReplaySources())
         return reject("source snapshot/version");
-    try {
-        std::unordered_map<std::uint32_t,
-            const DxfDynamicBlockReplaySource*> expected;
-        expected.reserve(m_dxfDynamicBlockReplaySources.size());
-        for (const DxfDynamicBlockReplaySource& source :
-             m_dxfDynamicBlockReplaySources)
-            if (!expected.emplace(source.raw.handle, &source).second)
-                return reject("duplicate source identity");
-        std::unordered_set<std::uint32_t> seen;
-        seen.reserve(expected.size());
-        std::string_view selectedName;
-        const auto mapHandle = [this](std::uint32_t source,
-                                      std::uint32_t& emitted) {
-            emitted = source == 0u || source == DRW::NoHandle
-                ? source : dxfW->remapHandle(source);
-            if (emitted == 0u || emitted == DRW::NoHandle)
-                return source == emitted;
-            return dxfW->dxfWriteRecordHandleCount(emitted) == 1u;
-        };
-        const auto inspectRecord = [&](const dx_standard_output::Shape& shape,
-                                       std::string_view body) {
-            const auto found = expected.find(shape.handle);
-            if (found == expected.end()
-                || found->second->raw.name != selectedName
-                || !seen.insert(shape.handle).second
-                || !dx_standard_output::rawScalarTransportEqual(
-                    found->second->raw.groups, body, view, mapHandle,
-                    false, DRW::kMaxDxfBinaryPayloadBytes, false,
-                    dx_standard_output::RawHandleTransport::ObjectScopes))
-                return false;
-            return true;
-        };
-        if (!dx_standard_output::inspectSelected(view,
-                [&selectedName](std::string_view name, std::uint32_t) {
-                    selectedName = name;
-                    const UTF8STRING recordName(name.data(), name.size());
-                    return DRW_DynamicBlockObject::isDynamicBlockRecName(
-                        recordName);
-                }, inspectRecord)
-            || seen.size() != expected.size())
-            return reject("exact staged dynamic bodies and references");
-        m_dxfDynamicReplayInspected = true;
-        return true;
-    } catch (...) {
-        return reject("bounded staged inspection");
-    }
+    const auto dynamicName = [](std::string_view name) {
+        return DRW_DynamicBlockObject::isDynamicBlockRecName(
+            UTF8STRING(name.data(), name.size()));
+    };
+    if (const char* failure = inspectDxfReplayRecords(
+            *dxfW, view, m_dxfDynamicBlockReplaySources, dynamicName,
+            "exact staged dynamic bodies and references"))
+        return reject(failure);
+    m_dxfDynamicReplayInspected = true;
+    return true;
 }
 
 bool dx_iface::inspectDxfAssociativeReplay(
@@ -274,50 +276,12 @@ bool dx_iface::inspectDxfAssociativeReplay(
         }
         return reject("source snapshot state");
     }
-    try {
-        std::unordered_map<std::uint32_t,
-            const DxfAssociativeReplaySource*> expected;
-        expected.reserve(m_dxfAssociativeReplaySources.size());
-        for (const DxfAssociativeReplaySource& source :
-             m_dxfAssociativeReplaySources)
-            if (!expected.emplace(source.raw.handle, &source).second)
-                return reject("duplicate source identity");
-        std::unordered_set<std::uint32_t> seen;
-        seen.reserve(expected.size());
-        std::string_view selectedName;
-        const auto mapHandle = [this](std::uint32_t source,
-                                      std::uint32_t& emitted) {
-            emitted = source == 0u || source == DRW::NoHandle
-                ? source : dxfW->remapHandle(source);
-            if (emitted == 0u || emitted == DRW::NoHandle)
-                return source == emitted;
-            return dxfW->dxfWriteRecordHandleCount(emitted) == 1u;
-        };
-        const auto inspectRecord = [&](const dx_standard_output::Shape& shape,
-                                       std::string_view body) {
-            const auto found = expected.find(shape.handle);
-            if (found == expected.end()
-                || found->second->raw.name != selectedName
-                || !seen.insert(shape.handle).second
-                || !dx_standard_output::rawScalarTransportEqual(
-                    found->second->raw.groups, body, view, mapHandle,
-                    false, DRW::kMaxDxfBinaryPayloadBytes, false,
-                    dx_standard_output::RawHandleTransport::ObjectScopes))
-                return false;
-            return true;
-        };
-        if (!dx_standard_output::inspectSelected(view,
-                [&selectedName](std::string_view name, std::uint32_t) {
-                    selectedName = name;
-                    return isDxfDynamicReplayAssociativeName(name);
-                }, inspectRecord)
-            || seen.size() != expected.size())
-            return reject("exact staged associative bodies and references");
-        m_dxfAssociativeReplayInspected = true;
-        return true;
-    } catch (...) {
-        return reject("bounded staged inspection");
-    }
+    if (const char* failure = inspectDxfReplayRecords(
+            *dxfW, view, m_dxfAssociativeReplaySources, isDxfDynamicReplayAssociativeName,
+            "exact staged associative bodies and references"))
+        return reject(failure);
+    m_dxfAssociativeReplayInspected = true;
+    return true;
 }
 
 bool dx_iface::prepareDwgDynamicBlockOutputSources(bool debug) noexcept {
@@ -1152,6 +1116,45 @@ bool dx_iface::hasUnchangedDwgDynamicAssociativeSources() const noexcept {
     }
 }
 
+namespace {
+enum class DynamicBlockProfile { TitleBlock, GraphSet };
+
+template<class Identities, class Frames>
+bool dynamicBlockFramesUnchanged(
+        const dx_data& data,
+        const std::map<std::uint32_t, DRW_UnsupportedObject>& snapshots,
+        const Identities& identities, const Frames& frames, DynamicBlockProfile profile) {
+    for (const auto& snapshot : snapshots) {
+        const auto key = std::make_pair(data.importGeneration, snapshot.first);
+        const auto& expected = snapshot.second;
+        if (snapshot.first == 0u || snapshot.first == DRW::NoHandle
+            || expected.m_handle != snapshot.first || identities.count(key) != 1u)
+            return false;
+        // The title block pins its class number. Graph sets identify the class by name.
+        const bool graph = profile == DynamicBlockProfile::TitleBlock
+            ? expected.m_objectType == kAc1024TitleBlockEvaluationGraphObjectType
+            : expected.m_recordName == "ACAD_EVALUATION_GRAPH";
+        const DRW_UnsupportedObject* current = nullptr;
+        if (graph) {
+            for (const auto& frame : data.acdsHistoryDwgFrames) {
+                if (frame.m_handle != snapshot.first)
+                    continue;
+                if (current != nullptr)
+                    return false;
+                current = &frame;
+            }
+        } else {
+            const auto frame = frames.find(key);
+            if (frame != frames.end())
+                current = &frame->second;
+        }
+        if (current == nullptr || !sameOpaqueDwgSourceFrame(expected, *current))
+            return false;
+    }
+    return true;
+}
+} // namespace
+
 bool dx_iface::hasUnchangedDwgDynamicBlockOutputSources() const noexcept {
     if (!m_dwgDynamicBlockOutputOwners.empty())
         return hasUnchangedDwgDynamicBlockOutputGraphSet();
@@ -1191,27 +1194,15 @@ bool dx_iface::hasUnchangedDwgDynamicBlockOutputSources() const noexcept {
             || !hasAc1024TitleBlockVisibilityOwnerGraph(
                 *cData, m_dwgDynamicBlockOutputDictionary))
             return false;
-        const DRW_Block_Record* ownerBlock = nullptr;
-        std::size_t ownerBlockMatches = 0u;
-        for (const DRW_Block_Record& block : cData->blockRecords) {
-            if (block.handle != m_dwgDynamicBlockOutputBlock)
-                continue;
-            ownerBlock = &block;
-            ++ownerBlockMatches;
-        }
-        if (ownerBlockMatches != 1u || ownerBlock == nullptr
+        const auto* ownerBlock = uniqueDwgSourceRecord(
+            cData->blockRecords, m_dwgDynamicBlockOutputBlock);
+        if (ownerBlock == nullptr
             || ownerBlock->name != "Title_Block-ARCH"
             || ownerBlock->xDictHandle != owner->handle)
             return false;
-        const DRW_EvaluationGraph* graph = nullptr;
-        std::size_t graphMatches = 0u;
-        for (const DRW_EvaluationGraph& candidate : cData->evaluationGraphs) {
-            if (candidate.handle != owner->m_entries[0].m_handle)
-                continue;
-            graph = &candidate;
-            ++graphMatches;
-        }
-        if (graphMatches != 1u || graph == nullptr
+        const auto* graph = uniqueDwgSourceRecord(
+            cData->evaluationGraphs, owner->m_entries[0].m_handle);
+        if (graph == nullptr
             || graph->parentHandle != owner->handle)
             return false;
         std::set<std::uint32_t> sourceHandles;
@@ -1239,16 +1230,9 @@ bool dx_iface::hasUnchangedDwgDynamicBlockOutputSources() const noexcept {
                     return false;
                 continue;
             }
-            const DRW_DynamicBlockObject* object = nullptr;
-            std::size_t objectMatches = 0u;
-            for (const DRW_DynamicBlockObject& candidate :
-                 cData->dynamicBlockObjects) {
-                if (candidate.handle != source.first)
-                    continue;
-                object = &candidate;
-                ++objectMatches;
-            }
-            if (objectMatches != 1u || object == nullptr
+            const auto* object = uniqueDwgSourceRecord(
+                cData->dynamicBlockObjects, source.first);
+            if (object == nullptr
                 || object->m_recordName != source.second.recordName
                 || object->parentHandle != source.second.ownerHandle)
                 return false;
@@ -1267,35 +1251,11 @@ bool dx_iface::hasUnchangedDwgDynamicBlockOutputSources() const noexcept {
         if (genericDynamicFrames != 5u)
             return false;
 
-        for (const auto& snapshot : m_dwgDynamicBlockSourceFrameSnapshots) {
-            const dx_data::StandardDwgFrameKey key{
-                cData->importGeneration, snapshot.first};
-            if (snapshot.first == 0u || snapshot.first == DRW::NoHandle
-                || snapshot.second.m_handle != snapshot.first
-                || cData->m_opaqueDwgSourceFrameIdentities.count(key) != 1u)
-                return false;
-            const DRW_UnsupportedObject* current = nullptr;
-            std::size_t matches = 0u;
-            if (snapshot.second.m_objectType
-                == kAc1024TitleBlockEvaluationGraphObjectType) {
-                for (const DRW_UnsupportedObject& frame :
-                     cData->acdsHistoryDwgFrames) {
-                    if (frame.m_handle != snapshot.first)
-                        continue;
-                    current = &frame;
-                    ++matches;
-                }
-            } else {
-                const auto frame = cData->m_opaqueDwgSourceFrames.find(key);
-                if (frame != cData->m_opaqueDwgSourceFrames.end()) {
-                    current = &frame->second;
-                    matches = 1u;
-                }
-            }
-            if (matches != 1u || current == nullptr
-                || !sameOpaqueDwgSourceFrame(snapshot.second, *current))
-                return false;
-        }
+        if (!dynamicBlockFramesUnchanged(
+                *cData, m_dwgDynamicBlockSourceFrameSnapshots,
+                cData->m_opaqueDwgSourceFrameIdentities, cData->m_opaqueDwgSourceFrames,
+                DynamicBlockProfile::TitleBlock))
+            return false;
 
         const DRW_DynamicBlockObject* visibility = nullptr;
         for (const DRW_DynamicBlockObject& object : cData->dynamicBlockObjects) {
