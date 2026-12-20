@@ -14,6 +14,7 @@
 #include "drw_objects_detail.h"
 #include "drw_dwg_output_streams.h"
 #include "drw_object_parse_failure.h"
+#include <optional>
 
 using drw_detail::countFitsObjectBody;
 using drw_detail::currentObjectDwgBit;
@@ -188,6 +189,100 @@ struct ViewStyleDwgFrame {
     }
 };
 
+// Group 71 restarts each independent field sequence. Repeated values beyond
+// the known slots replace the last slot, except for the section hatch angles.
+template<class T, class... Rest>
+T& viewStyleSlot(int& index, T& first, Rest&... rest) {
+    T* slots[] = {&first, &rest...};
+    return *slots[std::min(static_cast<std::size_t>(index++), sizeof...(rest))];
+}
+
+struct ViewStyleDxfReader {
+    const std::unique_ptr<dxfReader>& reader;
+    int& group;
+    int& handles;
+    int& colors;
+    int& doubles;
+    int& longs;
+
+    void beginGroup(int id) const {
+        group = id;
+        handles = colors = doubles = longs = 0;
+    }
+
+    template<class Subclass>
+    Subclass beginSubclass(std::string_view name, Subclass kind) const {
+        const auto marker = reader->getStringView();
+        beginGroup(-1);
+        if (marker == "AcDbModelDocViewStyle")
+            return Subclass::ModelDocViewStyle;
+        return marker == name ? kind : Subclass::Unknown;
+    }
+
+    // Each overridden DXF color invalidates just its own DWG metadata.
+    template<class Style>
+    void readColor(Style& style, std::size_t slot, int& first, int* second = nullptr) const {
+        const int color = reader->getInt32();
+        if (second && colors++ != 0) {
+            *second = color;
+            ++slot;
+        } else {
+            first = color;
+        }
+        style.m_colorCmc[slot] = {};
+    }
+
+    // An unrecognized code falls through to the active subclass or table entry.
+    template<class Style, class Subclass, class Retain>
+    std::optional<bool> common(Style& style, Subclass active, int code,
+                               Retain retain) const {
+        if (active == Subclass::Unknown)
+            return std::nullopt;
+        if (active == Subclass::ModelDocViewStyle) {
+            auto& model = style.m_modelDoc;
+            switch (code) {
+            case 70: model.m_modelDocClassVersion = reader->getInt32(); break;
+            case 3: return retain(0, model.m_description);
+            case 290: model.m_modifiedForRecompute = reader->getBool(); break;
+            case 300: return retain(1, model.m_displayName);
+            case 90: model.m_viewStyleFlags = static_cast<std::uint32_t>(reader->getInt32()); break;
+            default: return std::nullopt;
+            }
+            return true;
+        }
+        if (code == 71)
+            beginGroup(reader->getInt32());
+        else if (code == 70)
+            style.m_classVersion = reader->getInt32();
+        else if (code == 90 && (group == -1 || group == 0))
+            style.m_flags = static_cast<std::uint32_t>(reader->getInt32());
+        else if (code == 62 && group == 1)
+            readColor(style, 0, style.m_identifierColor, &style.m_arrowSymbolColor);
+        else if (code == 300 && group == 1)
+            return retain(0, style.m_identifierExcludeCharacters);
+        else if (group == 3) {
+            switch (code) {
+            case 340:
+                style.m_viewLabelTextStyleHandle = static_cast<std::uint32_t>(reader->getHandleString());
+                break;
+            case 40:
+                viewStyleSlot(doubles, style.m_viewLabelTextHeight, style.m_viewLabelOffset)
+                    = reader->getDouble();
+                break;
+            case 90:
+                viewStyleSlot(longs, style.m_viewLabelAttachment, style.m_viewLabelAlignment)
+                    = static_cast<std::uint32_t>(reader->getInt32());
+                break;
+            case 300: return retain(1, style.m_viewLabelPattern);
+            default: return std::nullopt;
+            }
+        } else {
+            return std::nullopt;
+        }
+        return true;
+    }
+};
+
 } // namespace
 
 void DRW_DetailViewStyle::reset() {
@@ -233,139 +328,73 @@ void DRW_DetailViewStyle::reset() {
 }
 
 bool DRW_DetailViewStyle::parseCode(int code, const std::unique_ptr<dxfReader>& reader) {
+    const ViewStyleDxfReader input{reader, m_dxfGroup, m_dxfHandleCount,
+                                   m_dxfColorCount, m_dxfDoubleCount, m_dxfLongCount};
     if (code == 100) {
-        const std::string_view subclass = reader->getStringView();
-        if (subclass == "AcDbModelDocViewStyle")
-            m_dxfSubclass = DxfSubclass::ModelDocViewStyle;
-        else if (subclass == "AcDbDetailViewStyle")
-            m_dxfSubclass = DxfSubclass::DetailViewStyle;
-        else
-            m_dxfSubclass = DxfSubclass::Unknown;
-        m_dxfGroup = -1;
-        m_dxfHandleCount = m_dxfColorCount = m_dxfDoubleCount = m_dxfLongCount = 0;
+        m_dxfSubclass = input.beginSubclass("AcDbDetailViewStyle", DxfSubclass::DetailViewStyle);
         return true;
     }
-    if (m_dxfSubclass == DxfSubclass::ModelDocViewStyle) {
-        switch (code) {
-        case 70: m_modelDoc.m_modelDocClassVersion = reader->getInt32(); return true;
-        case 3:
-            return replaceDxfRetainedStringField(
-                reader, m_modelDoc.m_dxfRetainedTextBytes[0],
-                m_modelDoc.m_description, reader->getUtf8String());
-        case 290: m_modelDoc.m_modifiedForRecompute = reader->getBool(); return true;
-        case 300:
-            return replaceDxfRetainedStringField(
-                reader, m_modelDoc.m_dxfRetainedTextBytes[1],
-                m_modelDoc.m_displayName, reader->getUtf8String());
-        case 90: m_modelDoc.m_viewStyleFlags = static_cast<std::uint32_t>(reader->getInt32()); return true;
-        default: return DRW_TableEntry::parseCode(code, reader);
-        }
-    }
+    const auto retain = [&](std::size_t slot, std::string& field) {
+        auto& bytes = m_dxfSubclass == DxfSubclass::ModelDocViewStyle
+            ? m_modelDoc.m_dxfRetainedTextBytes[slot] : m_dxfRetainedTextBytes[slot];
+        return replaceDxfRetainedStringField(reader, bytes, field, reader->getUtf8String());
+    };
+    if (const auto result = input.common(*this, m_dxfSubclass, code, retain))
+        return *result;
     if (m_dxfSubclass != DxfSubclass::DetailViewStyle)
         return DRW_TableEntry::parseCode(code, reader);
 
-    if (code == 71) {
-        m_dxfGroup = reader->getInt32();
-        m_dxfHandleCount = m_dxfColorCount = m_dxfDoubleCount = m_dxfLongCount = 0;
-        return true;
-    }
     switch (code) {
-    case 70:
-        m_classVersion = reader->getInt32();
-        return true;
     case 340: {
-        const std::uint32_t ref = static_cast<std::uint32_t>(reader->getHandleString());
-        if (m_dxfGroup == 1) {
-            if (m_dxfHandleCount++ == 0) m_identifierStyleHandle = ref;
-            else m_arrowSymbolHandle = ref;
-        } else if (m_dxfGroup == 2) {
+        const auto ref = static_cast<std::uint32_t>(reader->getHandleString());
+        if (m_dxfGroup == 1)
+            viewStyleSlot(m_dxfHandleCount, m_identifierStyleHandle, m_arrowSymbolHandle) = ref;
+        else if (m_dxfGroup == 2)
             m_boundaryLineTypeHandle = ref;
-        } else if (m_dxfGroup == 3) {
-            m_viewLabelTextStyleHandle = ref;
-        } else if (m_dxfGroup == 4) {
-            if (m_dxfHandleCount++ == 0) m_connectionLineTypeHandle = ref;
-            else m_borderLineTypeHandle = ref;
-        }
-        return true;
+        else if (m_dxfGroup == 4)
+            viewStyleSlot(m_dxfHandleCount, m_connectionLineTypeHandle, m_borderLineTypeHandle) = ref;
+        break;
     }
-    case 62: {
-        const int color = reader->getInt32();
-        if (m_dxfGroup == 1) {
-            const bool identifier = m_dxfColorCount++ == 0;
-            if (identifier) m_identifierColor = color;
-            else m_arrowSymbolColor = color;
-            m_colorCmc[identifier ? 0u : 1u] = {};
-        } else if (m_dxfGroup == 2) {
-            m_boundaryLineColor = color;
-            m_colorCmc[2] = {};
-        } else if (m_dxfGroup == 3) {
-            m_viewLabelTextColor = color;
-            m_colorCmc[3] = {};
-        } else if (m_dxfGroup == 4) {
-            const bool connection = m_dxfColorCount++ == 0;
-            if (connection) m_connectionLineColor = color;
-            else m_borderLineColor = color;
-            m_colorCmc[connection ? 4u : 5u] = {};
-        }
-        return true;
-    }
+    case 62:
+        if (m_dxfGroup == 2)
+            input.readColor(*this, 2, m_boundaryLineColor);
+        else if (m_dxfGroup == 3)
+            input.readColor(*this, 3, m_viewLabelTextColor);
+        else if (m_dxfGroup == 4)
+            input.readColor(*this, 4, m_connectionLineColor, &m_borderLineColor);
+        else
+            reader->getInt32();
+        break;
     case 40: {
         const double value = reader->getDouble();
-        if (m_dxfGroup == 1) {
-            if (m_dxfDoubleCount == 0) m_identifierHeight = value;
-            else if (m_dxfDoubleCount == 1) m_arrowSymbolSize = value;
-            else m_identifierOffset = value;
-            ++m_dxfDoubleCount;
-        } else if (m_dxfGroup == 3) {
-            if (m_dxfDoubleCount++ == 0) m_viewLabelTextHeight = value;
-            else m_viewLabelOffset = value;
-        }
-        return true;
+        if (m_dxfGroup == 1)
+            viewStyleSlot(m_dxfDoubleCount, m_identifierHeight, m_arrowSymbolSize, m_identifierOffset) = value;
+        break;
     }
     case 90: {
         const std::int32_t value = reader->getInt32();
-        if (m_dxfGroup == 0 || m_dxfGroup == -1) m_flags = static_cast<std::uint32_t>(value);
-        else if (m_dxfGroup == 2) m_boundaryLineWeight = value;
-        else if (m_dxfGroup == 3) {
-            if (m_dxfLongCount++ == 0) m_viewLabelAttachment = static_cast<std::uint32_t>(value);
-            else m_viewLabelAlignment = static_cast<std::uint32_t>(value);
-        } else if (m_dxfGroup == 4) {
-            if (m_dxfLongCount++ == 0) m_connectionLineWeight = value;
-            else m_borderLineWeight = value;
-        }
-        return true;
+        if (m_dxfGroup == 2)
+            m_boundaryLineWeight = value;
+        else if (m_dxfGroup == 4)
+            viewStyleSlot(m_dxfLongCount, m_connectionLineWeight, m_borderLineWeight) = value;
+        break;
     }
-    case 280:
+    case 280: {
+        const int value = reader->getInt32();
         if (m_dxfGroup == 1 || m_dxfGroup == 4) {
-            const int value = reader->getInt32();
             if (value < 0 || value > std::numeric_limits<std::uint8_t>::max())
                 return false;
-            if (m_dxfGroup == 1)
-                m_identifierPlacement = static_cast<std::uint8_t>(value);
-            else
-                m_modelEdge = static_cast<std::uint8_t>(value);
-        } else {
-            reader->getInt32();
+            (m_dxfGroup == 1 ? m_identifierPlacement : m_modelEdge) = static_cast<std::uint8_t>(value);
         }
-        return true;
+        break;
+    }
     case 300:
-        if (m_dxfGroup == 1) {
-            if (!replaceDxfRetainedStringField(
-                    reader, m_dxfRetainedTextBytes[0],
-                    m_identifierExcludeCharacters, reader->getUtf8String()))
-                return false;
-        } else if (m_dxfGroup == 3) {
-            if (!replaceDxfRetainedStringField(
-                    reader, m_dxfRetainedTextBytes[1], m_viewLabelPattern,
-                    reader->getUtf8String()))
-                return false;
-        } else {
-            reader->getUtf8String();
-        }
-        return true;
+        reader->getUtf8String();
+        break;
     default:
         return DRW_TableEntry::parseCode(code, reader);
     }
+    return true;
 }
 
 bool DRW_DetailViewStyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs) {
@@ -493,123 +522,68 @@ void DRW_SectionViewStyle::reset() {
 }
 
 bool DRW_SectionViewStyle::parseCode(int code, const std::unique_ptr<dxfReader>& reader) {
+    const ViewStyleDxfReader input{reader, m_dxfGroup, m_dxfHandleCount,
+                                   m_dxfColorCount, m_dxfDoubleCount, m_dxfLongCount};
     if (code == 100) {
-        const std::string_view subclass = reader->getStringView();
-        if (subclass == "AcDbModelDocViewStyle")
-            m_dxfSubclass = DxfSubclass::ModelDocViewStyle;
-        else if (subclass == "AcDbSectionViewStyle")
-            m_dxfSubclass = DxfSubclass::SectionViewStyle;
-        else
-            m_dxfSubclass = DxfSubclass::Unknown;
-        m_dxfGroup = -1;
-        m_dxfHandleCount = m_dxfColorCount = m_dxfDoubleCount = m_dxfLongCount = 0;
+        m_dxfSubclass = input.beginSubclass("AcDbSectionViewStyle", DxfSubclass::SectionViewStyle);
         m_dxfBoolCount = 0;
         m_dxfExpectedHatchAngles = 0;
         m_dxfHasExpectedHatchAngles = false;
         return true;
     }
-    if (m_dxfSubclass == DxfSubclass::ModelDocViewStyle) {
-        switch (code) {
-        case 70: m_modelDoc.m_modelDocClassVersion = reader->getInt32(); return true;
-        case 3:
-            return replaceDxfRetainedStringField(
-                reader, m_modelDoc.m_dxfRetainedTextBytes[0],
-                m_modelDoc.m_description, reader->getUtf8String());
-        case 290: m_modelDoc.m_modifiedForRecompute = reader->getBool(); return true;
-        case 300:
-            return replaceDxfRetainedStringField(
-                reader, m_modelDoc.m_dxfRetainedTextBytes[1],
-                m_modelDoc.m_displayName, reader->getUtf8String());
-        case 90: m_modelDoc.m_viewStyleFlags = static_cast<std::uint32_t>(reader->getInt32()); return true;
-        default: return DRW_TableEntry::parseCode(code, reader);
-        }
+    const auto retain = [&](std::size_t slot, std::string& field) {
+        auto& bytes = m_dxfSubclass == DxfSubclass::ModelDocViewStyle
+            ? m_modelDoc.m_dxfRetainedTextBytes[slot] : m_dxfRetainedTextBytes[slot];
+        return replaceDxfRetainedStringField(reader, bytes, field, reader->getUtf8String());
+    };
+    if (const auto result = input.common(*this, m_dxfSubclass, code, retain)) {
+        if (code == 71)
+            m_dxfBoolCount = 0;
+        return *result;
     }
     if (m_dxfSubclass != DxfSubclass::SectionViewStyle)
         return DRW_TableEntry::parseCode(code, reader);
 
-    if (code == 71) {
-        m_dxfGroup = reader->getInt32();
-        m_dxfHandleCount = m_dxfColorCount = m_dxfDoubleCount = m_dxfLongCount = 0;
-        m_dxfBoolCount = 0;
-        return true;
-    }
     switch (code) {
-    case 70:
-        m_classVersion = reader->getInt32();
-        return true;
     case 340: {
-        const std::uint32_t ref = static_cast<std::uint32_t>(reader->getHandleString());
-        if (m_dxfGroup == 1) {
-            if (m_dxfHandleCount == 0) m_identifierStyleHandle = ref;
-            else if (m_dxfHandleCount == 1) m_arrowStartSymbolHandle = ref;
-            else m_arrowEndSymbolHandle = ref;
-            ++m_dxfHandleCount;
-        } else if (m_dxfGroup == 2) {
-            if (m_dxfHandleCount++ == 0) m_planeLineTypeHandle = ref;
-            else m_bendLineTypeHandle = ref;
-        } else if (m_dxfGroup == 3) {
-            m_viewLabelTextStyleHandle = ref;
-        }
-        return true;
+        const auto ref = static_cast<std::uint32_t>(reader->getHandleString());
+        if (m_dxfGroup == 1)
+            viewStyleSlot(m_dxfHandleCount, m_identifierStyleHandle,
+                          m_arrowStartSymbolHandle, m_arrowEndSymbolHandle) = ref;
+        else if (m_dxfGroup == 2)
+            viewStyleSlot(m_dxfHandleCount, m_planeLineTypeHandle, m_bendLineTypeHandle) = ref;
+        break;
     }
-    case 62: {
-        const int color = reader->getInt32();
-        if (m_dxfGroup == 1) {
-            const bool identifier = m_dxfColorCount++ == 0;
-            if (identifier) m_identifierColor = color;
-            else m_arrowSymbolColor = color;
-            m_colorCmc[identifier ? 0u : 1u] = {};
-        } else if (m_dxfGroup == 2) {
-            const bool plane = m_dxfColorCount++ == 0;
-            if (plane) m_planeLineColor = color;
-            else m_bendLineColor = color;
-            m_colorCmc[plane ? 2u : 3u] = {};
-        } else if (m_dxfGroup == 3) {
-            m_viewLabelTextColor = color;
-            m_colorCmc[4] = {};
-        } else if (m_dxfGroup == 4) {
-            const bool hatch = m_dxfColorCount++ == 0;
-            if (hatch) m_hatchColor = color;
-            else m_hatchBackgroundColor = color;
-            m_colorCmc[hatch ? 5u : 6u] = {};
-        }
-        return true;
-    }
+    case 62:
+        if (m_dxfGroup == 2)
+            input.readColor(*this, 2, m_planeLineColor, &m_bendLineColor);
+        else if (m_dxfGroup == 3)
+            input.readColor(*this, 4, m_viewLabelTextColor);
+        else if (m_dxfGroup == 4)
+            input.readColor(*this, 5, m_hatchColor, &m_hatchBackgroundColor);
+        else
+            reader->getInt32();
+        break;
     case 40: {
         const double value = reader->getDouble();
-        if (m_dxfGroup == 1) {
-            if (m_dxfDoubleCount == 0) m_identifierHeight = value;
-            else if (m_dxfDoubleCount == 1) m_arrowSymbolSize = value;
-            else if (m_dxfDoubleCount == 2) m_arrowSymbolExtensionLength = value;
-            else m_identifierOffset = value;
-            ++m_dxfDoubleCount;
-        } else if (m_dxfGroup == 2) {
-            if (m_dxfDoubleCount == 0) m_bendLineLength = value;
-            else if (m_dxfDoubleCount == 1) m_endLineOvershoot = value;
-            else m_endLineLength = value;
-            ++m_dxfDoubleCount;
-        } else if (m_dxfGroup == 3) {
-            if (m_dxfDoubleCount++ == 0) m_viewLabelTextHeight = value;
-            else m_viewLabelOffset = value;
-        } else if (m_dxfGroup == 4) {
+        if (m_dxfGroup == 1)
+            viewStyleSlot(m_dxfDoubleCount, m_identifierHeight, m_arrowSymbolSize,
+                          m_arrowSymbolExtensionLength, m_identifierOffset) = value;
+        else if (m_dxfGroup == 2)
+            viewStyleSlot(m_dxfDoubleCount, m_bendLineLength, m_endLineOvershoot, m_endLineLength) = value;
+        else if (m_dxfGroup == 4) {
             if (m_dxfDoubleCount++ == 0) m_hatchScale = value;
             else m_hatchAngles.push_back(value);
         }
-        return true;
+        break;
     }
     case 90: {
         const std::int32_t value = reader->getInt32();
-        if (m_dxfGroup == 0 || m_dxfGroup == -1) m_flags = static_cast<std::uint32_t>(value);
-        else if (m_dxfGroup == 1) {
-            if (m_dxfLongCount++ == 0) m_identifierPosition = value;
-            else m_arrowPosition = value;
-        } else if (m_dxfGroup == 2) {
-            if (m_dxfLongCount++ == 0) m_planeLineWeight = value;
-            else m_bendLineWeight = value;
-        } else if (m_dxfGroup == 3) {
-            if (m_dxfLongCount++ == 0) m_viewLabelAttachment = static_cast<std::uint32_t>(value);
-            else m_viewLabelAlignment = static_cast<std::uint32_t>(value);
-        } else if (m_dxfGroup == 4) {
+        if (m_dxfGroup == 1)
+            viewStyleSlot(m_dxfLongCount, m_identifierPosition, m_arrowPosition) = value;
+        else if (m_dxfGroup == 2)
+            viewStyleSlot(m_dxfLongCount, m_planeLineWeight, m_bendLineWeight) = value;
+        else if (m_dxfGroup == 4) {
             if (m_dxfLongCount++ == 0) m_hatchTransparency = value;
             else {
                 if (value < 0 || value > kMaxHatchAngles)
@@ -618,39 +592,23 @@ bool DRW_SectionViewStyle::parseCode(int code, const std::unique_ptr<dxfReader>&
                 m_dxfHasExpectedHatchAngles = true;
             }
         }
-        return true;
+        break;
     }
     case 290:
-        if (m_dxfGroup == 4) {
-            if (m_dxfBoolCount++ == 0) m_unknownB1 = reader->getBool();
-            else m_unknownB2 = reader->getBool();
-        } else {
+        if (m_dxfGroup == 4)
+            viewStyleSlot(m_dxfBoolCount, m_unknownB1, m_unknownB2) = reader->getBool();
+        else
             reader->getBool();
-        }
-        return true;
+        break;
     case 300:
-        if (m_dxfGroup == 1) {
-            if (!replaceDxfRetainedStringField(
-                    reader, m_dxfRetainedTextBytes[0],
-                    m_identifierExcludeCharacters, reader->getUtf8String()))
-                return false;
-        } else if (m_dxfGroup == 3) {
-            if (!replaceDxfRetainedStringField(
-                    reader, m_dxfRetainedTextBytes[1], m_viewLabelPattern,
-                    reader->getUtf8String()))
-                return false;
-        } else if (m_dxfGroup == 4) {
-            if (!replaceDxfRetainedStringField(
-                    reader, m_dxfRetainedTextBytes[2], m_hatchPattern,
-                    reader->getUtf8String()))
-                return false;
-        } else {
-            reader->getUtf8String();
-        }
-        return true;
+        if (m_dxfGroup == 4)
+            return retain(2, m_hatchPattern);
+        reader->getUtf8String();
+        break;
     default:
         return DRW_TableEntry::parseCode(code, reader);
     }
+    return true;
 }
 
 bool DRW_SectionViewStyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs) {
