@@ -776,10 +776,20 @@ void LocalDwgInterface::writeMaterialAndIndexObjects(DRW_Dictionary& dictionary)
         renderRapid.m_longs = {1, 9, 2, 3, 4, 5, 6, 7};
         renderRapid.m_bools = {true, false, true, false};
         renderRapid.m_doubles = {0.25, 0.75};
+        // Revision 2 has no predefined bit, including an explicit false.
+        renderRapid.m_hasPredefinedPresent = true;
+        const bool rejectedFalse = !writer_->writeRenderSettings(&renderRapid);
+        renderRapid.m_hasPredefinedPresent = false;
         renderRapid.m_hasPredefined = true;
-        wroteRenderRapid_ = registeredRenderRapid_
+        const bool rejectedTrue = !writer_->writeRenderSettings(&renderRapid);
+        renderRapid.m_longs[2] = 3;
+        DRW::DwgObjectFrameReceipt rapidFrame;
+        wroteRenderRapid_ = registeredRenderRapid_ && rejectedFalse && rejectedTrue
             && writer_->writeRenderSettings(&renderRapid)
-            && renderRapid.handle != 0;
+            && writer_->getLastDwgObjectFrame(rapidFrame)
+            && rapidFrame.objectHandle == 0xC600u && rapidFrame.occurrences.size() == 3u
+            && rapidFrame.occurrences.back().token.code == 3u
+            && rapidFrame.occurrences.back().token.reference == 0u;
 
         DRW_RenderSettings renderMental;
         renderMental.handle = 0xC700u;

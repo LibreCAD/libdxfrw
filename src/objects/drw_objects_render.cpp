@@ -1266,6 +1266,10 @@ namespace {
 // RENDERENTRY stores start and end times, each through milliseconds.
 // The following render duration and five counters start after both tuples.
 constexpr std::size_t renderEntryTimeFields = 2 * 7;
+
+// Native ODA round trips distinguish the RapidRT subclass revision from
+// the DWG release. Revision 2 omits the bit after the two filter dimensions.
+constexpr std::int32_t rapidRtVersionWithoutPredefined = 2;
 } // namespace
 
 bool DRW_RenderSettings::parseDwg(DRW::Version version, dwgBuffer *buf,
@@ -1472,7 +1476,7 @@ bool DRW_RenderSettings::parseDwg(DRW::Version version, dwgBuffer *buf,
                 return fail();
         if (!appendDouble() || !appendDouble())
             return fail();
-        if (version < DRW::AC1027) {
+        if (longs[2] != rapidRtVersionWithoutPredefined) {
             if (!readBool(hasPredefined))
                 return fail();
             hasPredefinedPresent = true;
@@ -1721,6 +1725,10 @@ bool drw_detail::encodeRenderSettings(const DRW_RenderSettings& settings, DRW::V
                 return false;
         }
     } else if (settings.m_kind == DRW_RenderSettings::RapidRT) {
+        if (longAt(2, 0) == rapidRtVersionWithoutPredefined
+            && (settings.m_hasPredefinedPresent || settings.m_hasPredefined
+                || settings.m_bools.size() > 4))
+            return false;
         for (std::size_t i = 0; i < 2; ++i) {
             if (!validFiniteDouble(i))
                 return false;
@@ -1816,7 +1824,7 @@ bool drw_detail::encodeRenderSettings(const DRW_RenderSettings& settings, DRW::V
         buf->putBitLong(longAt(7, 0)); // filter_type
         buf->putBitDouble(doubleAt(0));
         buf->putBitDouble(doubleAt(1));
-        if (version < DRW::AC1027)
+        if (longAt(2, 0) != rapidRtVersionWithoutPredefined)
             buf->putBit(settings.m_hasPredefined ? 1 : 0);
     } else if (settings.m_kind == DRW_RenderSettings::MentalRay) {
         buf->putBitLong(longAt(2, 0));

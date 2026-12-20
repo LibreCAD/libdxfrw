@@ -1920,8 +1920,10 @@ void LocalDwgInterface::addRenderSettings(const DRW_RenderSettings& data)  {
                 && data.m_classVersion == 1
                 && data.m_name == "LOCAL_RENDER_RAPIDRT"
                 && data.m_longs.size() >= 8
-                && data.m_longs[1] == 9
+                && data.m_longs[1] == 9 && data.m_longs[2] == 3
                 && data.m_longs[7] == 7
+                && data.m_hasPredefinedPresent && data.m_hasPredefined
+                && data.m_bools.size() == 5 && data.m_bools.back()
                 && data.m_doubles.size() == 2
                 && data.m_doubles[0] == 0.25
                 && data.m_doubles[1] == 0.75;

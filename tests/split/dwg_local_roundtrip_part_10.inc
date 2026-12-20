@@ -243,7 +243,6 @@ public:
                 renderSettings_.m_longs = {1, 9, 2, 3, 4, 5, 6, 7};
                 renderSettings_.m_bools = {true, false, true, false};
                 renderSettings_.m_doubles = {0.25, 0.75};
-                renderSettings_.m_hasPredefined = true;
                 break;
             case DRW_RenderSettings::MentalRay:
                 renderSettings_.m_name = "RECOVERY_RENDERMENTALRAY";
