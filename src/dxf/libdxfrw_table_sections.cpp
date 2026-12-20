@@ -18,27 +18,72 @@
 #include "intern/dxftablecapacity.h"
 
 #include <array>
+#include <algorithm>
 #include <map>
 #include <sstream>
 #include <string_view>
+#include <type_traits>
 
 namespace {
+struct FixedSpace {
+    std::uint32_t owner;
+    std::uint32_t begin;
+    std::uint32_t end;
+    const char* name;
+    const char* r12Name;
+};
+
+// Both BLOCK and ENDBLK belong to the corresponding BLOCK_RECORD.
+constexpr FixedSpace fixedSpaces[] = {
+    {DRW::DxfModelSpaceBlockRecordHandle, 0x20, 0x21, "*Model_Space", "$MODEL_SPACE"},
+    {DRW::DxfPaperSpaceBlockRecordHandle, 0x1C, 0x1D, "*Paper_Space", "$PAPER_SPACE"}
+};
+
+void writeFixedBlockBeginFields(dxfWriter& writer, DRW::Version version,
+                                const FixedSpace& space) {
+    const bool modern = version > DRW::AC1009;
+    const char* name = modern ? space.name : space.r12Name;
+    if (modern)
+        writer.writeString(100, "AcDbEntity");
+    writer.writeString(8, "0");
+    if (modern)
+        writer.writeString(100, "AcDbBlockBegin");
+    writer.writeString(2, name);
+    writer.writeInt16(70, 0);
+    writer.writeDouble(10, 0.0);
+    writer.writeDouble(20, 0.0);
+    writer.writeDouble(30, 0.0);
+    writer.writeString(3, name);
+    writer.writeString(1, "");
+}
+
+template <typename Row>
+bool writeDefaultTableRow(dxfRW& owner, bool present, const char* name,
+                          bool (dxfRW::*writeRow)(Row*)) {
+    if (present)
+        return true;
+    Row row;
+    row.name = name;
+    return (owner.*writeRow)(&row);
+}
+
 template <typename T>
-class PointerRestoreScope final {
+class ScalarRestoreScope final {
+    static_assert(std::is_scalar_v<T>);
 public:
-    PointerRestoreScope(T*& target, T* value) noexcept
+    ScalarRestoreScope(T& target, T value) noexcept
         : m_target(target), m_previous(target) {
         m_target = value;
     }
 
-    ~PointerRestoreScope() { m_target = m_previous; }
+    ~ScalarRestoreScope() { m_target = m_previous; }
 
-    PointerRestoreScope(const PointerRestoreScope&) = delete;
-    PointerRestoreScope& operator=(const PointerRestoreScope&) = delete;
+    ScalarRestoreScope(const ScalarRestoreScope&) = delete;
+    ScalarRestoreScope& operator=(const ScalarRestoreScope&) = delete;
 
 private:
-    T*& m_target;
-    T* m_previous;
+    T& m_target;
+    T m_previous;
 };
 }
 
@@ -138,10 +183,8 @@ bool dxfRW::writeTables(const char** outputStage) {
             *outputStage = stage;
     };
     setOutputStage("TABLES preflight");
-    if (!preflightDxfWrite()) {
-        m_writeError = true;
-        return false;
-    }
+    if (!preflightDxfWrite())
+        return failDxfWrite();
     RecordStateScope state(*this);
     DxfWriterRecordScope record(*writer);
     DxfTableRowCounterScope tableRows(m_dxfTableRowCount,
@@ -149,76 +192,76 @@ bool dxfRW::writeTables(const char** outputStage) {
     const auto hasWriteFailure = [this]() {
         return m_writeError || writer == nullptr || writer->hasWriteError();
     };
-    const auto writeCapacityPlaceholder = [this](std::streampos& offset) {
-        if (writer == nullptr
-            || !writeDxfNonnegativeGroup70Placeholder(*writer, offset)) {
-            m_writeError = true;
-            return false;
+    const auto writeTableHeader = [this](std::string_view name, const char* handle,
+                                         std::uint32_t layerDictionary) {
+        writer->writeString(0, "TABLE");
+        writer->writeString(2, name);
+        if (version <= DRW::AC1009)
+            return true;
+        writer->writeString(5, handle);
+        if (layerDictionary != 0u) {
+            const std::uint32_t emitted = m_referenceResolver
+                ? resolveReference(layerDictionary) : remapObjectHandle(layerDictionary);
+            if (emitted == DRW::NoHandle)
+                return failDxfWrite();
+            writer->writeString(102, "{ACAD_XDICTIONARY");
+            writer->writeString(360, toHexStr(emitted));
+            writer->writeString(102, "}");
         }
+        // LTYPE already carries an owner in R14.
+        if (version > DRW::AC1014 || (version == DRW::AC1014 && name == "LTYPE"))
+            writer->writeString(330, "0");
+        writer->writeString(100, "AcDbSymbolTable");
         return true;
     };
-    const auto patchCapacity = [this, &tableRows](std::streampos offset) {
-        if (writer == nullptr
-            || !backpatchDxfNonnegativeGroup70(
-                *writer, offset, tableRows.value(), binFile,
-                binFile && version <= DRW::AC1009)) {
-            m_writeError = true;
+    std::streampos countOffset;
+    const auto beginTable = [&](const char* name, const char* handle,
+                                std::uint32_t layerDictionary = 0u) {
+        if (!writeTableHeader(name, handle, layerDictionary))
             return false;
-        }
+        tableRows.reset();
+        if (writer == nullptr || !writeDxfNonnegativeGroup70Placeholder(*writer, countOffset))
+            return failDxfWrite();
         return true;
     };
-    const auto writeEndTable = [&]() {
+    const auto endTable = [&]() {
+        if (hasWriteFailure())
+            return false;
+        if (!backpatchDxfNonnegativeGroup70(*writer, countOffset, tableRows.value(),
+                                             binFile, binFile && version <= DRW::AC1009))
+            return failDxfWrite();
         writer->writeString(0, "ENDTAB");
         return !hasWriteFailure();
     };
 
     setOutputStage("VPORT table");
-    writer->writeString(0, "TABLE");
-    writer->writeString(2, "VPORT");
-    if (version > DRW::AC1009) {
-        writer->writeString(5, "8");
-        if (version > DRW::AC1014) {
-            writer->writeString(330, "0");
-        }
-        writer->writeString(100, "AcDbSymbolTable");
-    }
-    std::streampos vportCountOffset;
-    tableRows.reset();
-    if (!writeCapacityPlaceholder(vportCountOffset))
+    if (!beginTable("VPORT", "8") || hasWriteFailure())
         return false;
-/*** VPORT ***/
-    if (hasWriteFailure())
-        return false;
-    dimstyleStd =false;
+    dimstyleStd = false;
     iface->writeVports();
-    if (hasWriteFailure())
+    if (hasWriteFailure()
+        || !writeDefaultTableRow(*this, dimstyleStd, "*ACTIVE", &dxfRW::writeVport)
+        || !endTable())
         return false;
-    if (!dimstyleStd) {
-        DRW_Vport portact;
-        portact.name = "*ACTIVE";
-        if (!writeVport(&portact))
-            return false;
-    }
-    if (hasWriteFailure() || !patchCapacity(vportCountOffset))
-        return false;
-    if (!writeEndTable())
-        return false;
-/*** LTYPE ***/
+
     setOutputStage("LTYPE table");
-    std::map<std::string, const DRW_LType*> mandatoryLinetypes;
-    const auto mandatoryHandle = [](const std::string& name) {
-        const std::string key = dxfSymbolNameKey(name);
-        if (key == "BYBLOCK")
-            return 0x14u;
-        if (key == "BYLAYER")
-            return 0x15u;
-        if (key == "CONTINUOUS")
-            return 0x16u;
-        return 0u;
+    struct MandatoryLineType {
+        const char* key;
+        const char* displayName;
+        std::uint32_t handle;
+        const char* description;
     };
+    constexpr std::array<MandatoryLineType, 3> required{{
+        {"BYBLOCK", "ByBlock", 0x14u, ""},
+        {"BYLAYER", "ByLayer", 0x15u, ""},
+        {"CONTINUOUS", "Continuous", 0x16u, "Solid line"}
+    }};
+    std::map<std::string, const DRW_LType*> mandatoryLinetypes;
     for (const DRW_LType& lineType : m_canonicalLineTypeMetadata) {
-        const std::uint32_t fixedHandle = mandatoryHandle(lineType.name);
-        if (fixedHandle == 0)
+        const std::string key = dxfSymbolNameKey(lineType.name);
+        const auto match = std::find_if(required.begin(), required.end(),
+            [&key](const MandatoryLineType& item) { return key == item.key; });
+        if (match == required.end())
             continue;
         if (lineType.flags < 0 || (lineType.flags & ~0x70) != 0
             || ((lineType.flags & 0x20) != 0 && (lineType.flags & 0x10) == 0))
@@ -226,69 +269,19 @@ bool dxfRW::writeTables(const char** outputStage) {
         if (lineType.size != 0 || lineType.length != 0.0 || lineType.alignment != 'A'
             || !lineType.path.empty() || !lineType.segments.empty() || !lineType.shapeHandles.empty())
             return failDxfWrite();
-        const std::string key = dxfSymbolNameKey(lineType.name);
         if (!mandatoryLinetypes.emplace(key, &lineType).second
-            || (lineType.handle != 0
-                && !bindSourceEntityHandle(lineType.handle, fixedHandle))) {
-            m_writeError = true;
-            return false;
-        }
+            || (lineType.handle != 0 && !bindSourceEntityHandle(lineType.handle, match->handle)))
+            return failDxfWrite();
     }
-    const auto writeMandatoryMetadata = [this, &mandatoryLinetypes](
-        const char* name) {
-        const auto found = mandatoryLinetypes.find(name);
-        if (found == mandatoryLinetypes.end())
-            return true;
-        return writeTableEntryAppData(*found->second);
-    };
-    const auto writeMandatoryExtData = [this, &mandatoryLinetypes](
-        const char* name) {
-        const auto found = mandatoryLinetypes.find(name);
-        return found == mandatoryLinetypes.end()
-            || found->second->extData.empty()
-            || writeExtData(found->second->extData);
-    };
-    const auto mandatoryFlags = [&mandatoryLinetypes](const char* name) {
-        const auto found = mandatoryLinetypes.find(name);
-        return found == mandatoryLinetypes.end()
-            ? 0 : found->second->flags;
-    };
-    const auto writeMandatoryDescription = [this, &mandatoryLinetypes](
-        const char* name, const char* fallback) {
-        const auto found = mandatoryLinetypes.find(name);
-        return writer->writeUtf8String(3,
-            found != mandatoryLinetypes.end()
-                ? std::string_view(found->second->desc) : std::string_view(fallback));
-    };
-    writer->writeString(0, "TABLE");
-    writer->writeString(2, "LTYPE");
-    if (version > DRW::AC1009) {
-        writer->writeString(5, "5");
-        if (version >= DRW::AC1014) {
-            writer->writeString(330, "0");
-        }
-        writer->writeString(100, "AcDbSymbolTable");
-    }
-    std::streampos lineTypeCountOffset;
-    tableRows.reset();
-    if (!writeCapacityPlaceholder(lineTypeCountOffset))
+    if (!beginTable("LTYPE", "5"))
         return false;
-    struct MandatoryLineType {
-        const char* key;
-        const char* displayName;
-        const char* handle;
-        const char* description;
-    };
-    const MandatoryLineType required[] = {
-        {"BYBLOCK", "ByBlock", "14", ""},
-        {"BYLAYER", "ByLayer", "15", ""},
-        {"CONTINUOUS", "Continuous", "16", "Solid line"}
-    };
     for (const auto& lineType : required) {
+        const auto found = mandatoryLinetypes.find(lineType.key);
+        const DRW_LType* metadata = found == mandatoryLinetypes.end() ? nullptr : found->second;
         writer->writeString(0, "LTYPE");
         if (version > DRW::AC1009)
-            writer->writeString(5, lineType.handle);
-        if (!writeMandatoryMetadata(lineType.key))
+            writer->writeString(5, toHexStr(lineType.handle));
+        if (metadata && !writeTableEntryAppData(*metadata))
             return false;
         if (version > DRW::AC1009) {
             if (version >= DRW::AC1014)
@@ -299,25 +292,23 @@ bool dxfRW::writeTables(const char** outputStage) {
         } else {
             writer->writeString(2, lineType.key);
         }
-        writer->writeInt16(70, mandatoryFlags(lineType.key));
-        if (!writeMandatoryDescription(lineType.key, lineType.description))
+        writer->writeInt16(70, metadata ? metadata->flags : 0);
+        if (!writer->writeUtf8String(3, metadata ? std::string_view(metadata->desc)
+                                                 : std::string_view(lineType.description)))
             return false;
         writer->writeInt16(72, 65);
         writer->writeInt16(73, 0);
         writer->writeDouble(40, 0.0);
-        if (!writeMandatoryExtData(lineType.key) || !recordDxfTableRow())
+        if ((metadata && !metadata->extData.empty() && !writeExtData(metadata->extData))
+            || !recordDxfTableRow())
             return false;
     }
-
-//Application linetypes
     if (hasWriteFailure())
         return false;
     iface->writeLTypes();
-    if (hasWriteFailure() || !patchCapacity(lineTypeCountOffset))
+    if (!endTable())
         return false;
-    if (!writeEndTable())
-        return false;
-/*** LAYER ***/
+
     setOutputStage("LAYER table");
     std::uint32_t sourceLayerControlHandle = 0u;
     std::uint32_t sourceLayerControlDictionary = 0u;
@@ -333,83 +324,26 @@ bool dxfRW::writeTables(const char** outputStage) {
             || sourceLayerControlDictionary == 0u
             || sourceLayerControlDictionary == DRW::NoHandle
             || version <= DRW::AC1009
-            || !bindSourceEntityHandle(sourceLayerControlHandle, 2u)) {
-            m_writeError = true;
-            return false;
-        }
+            || !bindSourceEntityHandle(sourceLayerControlHandle, 2u))
+            return failDxfWrite();
     }
-    writer->writeString(0, "TABLE");
-    writer->writeString(2, "LAYER");
-    if (version > DRW::AC1009) {
-        writer->writeString(5, "2");
-        if (writeLayerControlExtension) {
-            const std::uint32_t emittedDictionary = m_referenceResolver
-                ? resolveReference(sourceLayerControlDictionary)
-                : remapObjectHandle(sourceLayerControlDictionary);
-            if (emittedDictionary == 0u
-                || emittedDictionary == DRW::NoHandle) {
-                m_writeError = true;
-                return false;
-            }
-            writer->writeString(102, "{ACAD_XDICTIONARY");
-            writer->writeString(360, toHexStr(emittedDictionary));
-            writer->writeString(102, "}");
-        }
-        if (version > DRW::AC1014) {
-            writer->writeString(330, "0");
-        }
-        writer->writeString(100, "AcDbSymbolTable");
-    }
-    std::streampos layerCountOffset;
-    tableRows.reset();
-    if (!writeCapacityPlaceholder(layerCountOffset))
-        return false;
-    if (hasWriteFailure())
+    if (!beginTable("LAYER", "2", sourceLayerControlDictionary) || hasWriteFailure())
         return false;
     wlayer0 = false;
     iface->writeLayers();
-    if (hasWriteFailure())
+    if (hasWriteFailure()
+        || !writeDefaultTableRow(*this, wlayer0, "0", &dxfRW::writeLayer)
+        || !endTable())
         return false;
-    if (!wlayer0) {
-        DRW_Layer lay0;
-        lay0.name = "0";
-        if (!writeLayer(&lay0))
-            return false;
-    }
-    if (hasWriteFailure() || !patchCapacity(layerCountOffset))
-        return false;
-    if (!writeEndTable())
-        return false;
-/*** STYLE ***/
+
     setOutputStage("STYLE table");
-    writer->writeString(0, "TABLE");
-    writer->writeString(2, "STYLE");
-    if (version > DRW::AC1009) {
-        writer->writeString(5, "3");
-        if (version > DRW::AC1014) {
-            writer->writeString(330, "0");
-}
-        writer->writeString(100, "AcDbSymbolTable");
-}
-    std::streampos styleCountOffset;
-    tableRows.reset();
-    if (!writeCapacityPlaceholder(styleCountOffset))
+    if (!beginTable("STYLE", "3") || hasWriteFailure())
         return false;
-    if (hasWriteFailure())
-        return false;
-    dimstyleStd =false;
+    dimstyleStd = false;
     iface->writeTextstyles();
-    if (hasWriteFailure())
-        return false;
-    if (!dimstyleStd) {
-        DRW_Textstyle tsty;
-        tsty.name = "Standard";
-        if (!writeTextstyle(&tsty))
-            return false;
-    }
-    if (hasWriteFailure() || !patchCapacity(styleCountOffset))
-        return false;
-    if (!writeEndTable())
+    if (hasWriteFailure()
+        || !writeDefaultTableRow(*this, dimstyleStd, "Standard", &dxfRW::writeTextstyle)
+        || !endTable())
         return false;
     for (const auto& reference : m_pendingLTypeStyleReferences) {
         const auto actual = m_writtenDxfSourceTableHandles.find(reference.first);
@@ -422,69 +356,27 @@ bool dxfRW::writeTables(const char** outputStage) {
     }
 
     setOutputStage("VIEW table");
-    writer->writeString(0, "TABLE");
-    writer->writeString(2, "VIEW");
-    if (version > DRW::AC1009) {
-        writer->writeString(5, "6");
-        if (version > DRW::AC1014) {
-            writer->writeString(330, "0");
-}
-        writer->writeString(100, "AcDbSymbolTable");
-    }
-    std::streampos viewCountOffset;
-    tableRows.reset();
-    if (!writeCapacityPlaceholder(viewCountOffset))
-        return false;
-    if (hasWriteFailure())
+    if (!beginTable("VIEW", "6") || hasWriteFailure())
         return false;
     iface->writeViews();
-    if (hasWriteFailure() || !patchCapacity(viewCountOffset))
-        return false;
-    if (!writeEndTable())
+    if (!endTable())
         return false;
 
     setOutputStage("UCS table");
-    writer->writeString(0, "TABLE");
-    writer->writeString(2, "UCS");
-    if (version > DRW::AC1009) {
-        writer->writeString(5, "7");
-        if (version > DRW::AC1014) {
-            writer->writeString(330, "0");
-        }
-        writer->writeString(100, "AcDbSymbolTable");
-    }
-    std::streampos ucsCountOffset;
-    tableRows.reset();
-    if (!writeCapacityPlaceholder(ucsCountOffset))
-        return false;
-    if (hasWriteFailure())
+    if (!beginTable("UCS", "7") || hasWriteFailure())
         return false;
     iface->writeUCSs();
-    if (hasWriteFailure() || !patchCapacity(ucsCountOffset))
-        return false;
-    if (!writeEndTable())
+    if (!endTable())
         return false;
 
     setOutputStage("APPID table");
-    writer->writeString(0, "TABLE");
-    writer->writeString(2, "APPID");
-    if (version > DRW::AC1009) {
-        writer->writeString(5, "9");
-        if (version > DRW::AC1014) {
-            writer->writeString(330, "0");
-        }
-        writer->writeString(100, "AcDbSymbolTable");
-        }
-    std::streampos appIdCountOffset;
-    tableRows.reset();
-    if (!writeCapacityPlaceholder(appIdCountOffset))
+    if (!beginTable("APPID", "9"))
         return false;
     writer->writeString(0, "APPID");
     if (version > DRW::AC1009) {
         writer->writeString(5, "12");
-        if (version > DRW::AC1014) {
+        if (version > DRW::AC1014)
             writer->writeString(330, "9");
-    }
         writer->writeString(100, "AcDbSymbolTableRecord");
         writer->writeString(100, "AcDbRegAppTableRecord");
     }
@@ -499,7 +391,7 @@ bool dxfRW::writeTables(const char** outputStage) {
         return false;
     DxfCanonicalAppIdFlagSink canonicalAppIdFlags{this, false, 0};
     {
-        PointerRestoreScope<DxfCanonicalAppIdFlagSink> scope(
+        ScalarRestoreScope<DxfCanonicalAppIdFlagSink*> scope(
             activeDxfCanonicalAppIdFlagSink, &canonicalAppIdFlags);
         iface->writeAppId();
     }
@@ -508,142 +400,80 @@ bool dxfRW::writeTables(const char** outputStage) {
             static_cast<std::size_t>(canonicalAppIdFlags.flags), binFile,
             binFile && version <= DRW::AC1009))
         return failDxfWrite();
-    if (hasWriteFailure() || !validateDxfXdataAppIdRegistrations()
-        || !patchCapacity(appIdCountOffset))
-        return false;
-    if (!writeEndTable())
+    if (hasWriteFailure() || !validateDxfXdataAppIdRegistrations() || !endTable())
         return false;
 
     setOutputStage("DIMSTYLE table");
-    writer->writeString(0, "TABLE");
-    writer->writeString(2, "DIMSTYLE");
-    if (version > DRW::AC1009) {
-        writer->writeString(5, "A");
-        if (version > DRW::AC1014) {
-            writer->writeString(330, "0");
-        }
-        writer->writeString(100, "AcDbSymbolTable");
-        }
-    std::streampos dimStyleCountOffset;
-    tableRows.reset();
-    if (!writeCapacityPlaceholder(dimStyleCountOffset))
+    if (!beginTable("DIMSTYLE", "A"))
         return false;
     if (version > DRW::AC1014) {
         writer->writeString(100, "AcDbDimStyleTable");
         if (version != DRW::AC1024)
             writer->writeInt16(71, 1); // legacy table-definition marker
-        }
+    }
     if (hasWriteFailure())
         return false;
-    dimstyleStd =false;
+    dimstyleStd = false;
+    const auto writeDimstyleRows = [&]() {
+        iface->writeDimstyles();
+        return !hasWriteFailure()
+            && writeDefaultTableRow(*this, dimstyleStd, "Standard", &dxfRW::writeDimstyle);
+    };
     if (version == DRW::AC1024) {
         std::vector<std::uint32_t> dimstyleHandles;
         std::string stagedDimstyleRows;
         {
             DxfWriterStreamCaptureScope rowCapture(*writer);
-            if (!rowCapture.valid()) {
-                m_writeError = true;
-                return false;
-            }
+            if (!rowCapture.valid())
+                return failDxfWrite();
             DxfDimstyleHeaderHandleSink sink{
                 this, &dimstyleHandles, activeDxfDimstyleHeaderHandleSink};
-            PointerRestoreScope<DxfDimstyleHeaderHandleSink> handleSink(
+            ScalarRestoreScope<DxfDimstyleHeaderHandleSink*> handleSink(
                 activeDxfDimstyleHeaderHandleSink, &sink);
-            iface->writeDimstyles();
-            if (hasWriteFailure())
+            if (!writeDimstyleRows())
                 return false;
-            if (!dimstyleStd) {
-                DRW_Dimstyle dsty;
-                dsty.name = "Standard";
-                if (!writeDimstyle(&dsty))
-                    return false;
-            }
             if (hasWriteFailure()
                 || dimstyleHandles.size() != tableRows.value()
                 || dimstyleHandles.size()
                     > static_cast<std::size_t>(
-                        std::numeric_limits<std::int16_t>::max())) {
-                m_writeError = true;
-                return false;
-            }
+                        std::numeric_limits<std::int16_t>::max()))
+                return failDxfWrite();
             stagedDimstyleRows = rowCapture.bytes();
         }
         writer->writeInt16(71, static_cast<int>(dimstyleHandles.size()));
         for (std::uint32_t handle : dimstyleHandles)
             writer->writeString(340, toHexStr(handle));
         if (hasWriteFailure()
-            || !appendDxfWriterBytes(*writer, stagedDimstyleRows)) {
-            m_writeError = true;
-            return false;
-        }
-    } else {
-        iface->writeDimstyles();
-        if (hasWriteFailure())
-            return false;
-        if (!dimstyleStd) {
-            DRW_Dimstyle dsty;
-            dsty.name = "Standard";
-            if (!writeDimstyle(&dsty))
-                return false;
-        }
-    }
-    if (hasWriteFailure() || !patchCapacity(dimStyleCountOffset))
+            || !appendDxfWriterBytes(*writer, stagedDimstyleRows))
+            return failDxfWrite();
+    } else if (!writeDimstyleRows()) {
         return false;
-    if (!writeEndTable())
+    }
+    if (!endTable())
         return false;
 
     setOutputStage("BLOCK_RECORD table");
     if (version > DRW::AC1009) {
-        writer->writeString(0, "TABLE");
-        writer->writeString(2, "BLOCK_RECORD");
-        writer->writeString(5, "1");
-        if (version > DRW::AC1014) {
-            writer->writeString(330, "0");
-        }
-        writer->writeString(100, "AcDbSymbolTable");
-        writer->writeInt16(
-            70, static_cast<int>(2 + m_pendingBlockRecords.size()));
-        writer->writeString(0, "BLOCK_RECORD");
-        writer->writeString(5, "1F");
-        if (!writeSourceBlockRecordExtensionDictionary(
-                DRW::DxfModelSpaceBlockRecordHandle))
+        if (!writeTableHeader("BLOCK_RECORD", "1", 0u))
             return false;
-        if (version > DRW::AC1014) {
-            writer->writeString(330, "1");
-        }
-        writer->writeString(100, "AcDbSymbolTableRecord");
-        writer->writeString(100, "AcDbBlockTableRecord");
-        writer->writeString(2, "*Model_Space");
-        if (version >= DRW::AC1015
-            && !writeSourceBlockRecordLayoutLink(
-                DRW::DxfModelSpaceBlockRecordHandle))
-            return false;
-        if (version > DRW::AC1018) {
-            //    writer->writeInt16(340, 22);
-            writer->writeInt16(70, 0);
-            writer->writeInt16(280, 1);
-            writer->writeInt16(281, 0);
-        }
-        writer->writeString(0, "BLOCK_RECORD");
-        writer->writeString(5, "1E");
-        if (!writeSourceBlockRecordExtensionDictionary(
-                DRW::DxfPaperSpaceBlockRecordHandle))
-            return false;
-        if (version > DRW::AC1014) {
-            writer->writeString(330, "1");
-        }
-        writer->writeString(100, "AcDbSymbolTableRecord");
-        writer->writeString(100, "AcDbBlockTableRecord");
-        writer->writeString(2, "*Paper_Space");
-        if (version >= DRW::AC1015
-            && !writeSourceBlockRecordLayoutLink(
-                DRW::DxfPaperSpaceBlockRecordHandle))
-            return false;
-        if (version > DRW::AC1018) {
-            //    writer->writeInt16(340, 22);
-            writer->writeInt16(70, 0);
-            writer->writeInt16(280, 1);
-            writer->writeInt16(281, 0);
+        writer->writeInt16(70, static_cast<int>(2 + m_pendingBlockRecords.size()));
+        for (const auto& space : fixedSpaces) {
+            writer->writeString(0, "BLOCK_RECORD");
+            writer->writeString(5, toHexStr(space.owner));
+            if (!writeSourceBlockRecordExtensionDictionary(space.owner))
+                return false;
+            if (version > DRW::AC1014)
+                writer->writeString(330, "1");
+            writer->writeString(100, "AcDbSymbolTableRecord");
+            writer->writeString(100, "AcDbBlockTableRecord");
+            writer->writeString(2, space.name);
+            if (version >= DRW::AC1015 && !writeSourceBlockRecordLayoutLink(space.owner))
+                return false;
+            if (version > DRW::AC1018) {
+                writer->writeInt16(70, 0);
+                writer->writeInt16(280, 1);
+                writer->writeInt16(281, 0);
+            }
         }
     }
     if (hasWriteFailure())
@@ -663,10 +493,8 @@ bool dxfRW::writeTables(const char** outputStage) {
     }
     if (hasWriteFailure() || !commitDxfWriteSection(record, [this](std::string_view bytes) {
             return inspectDxfWriteSection(m_dxfTablesWriteInspector, bytes);
-        })) {
-        m_writeError = true;
-        return false;
-    }
+        }))
+        return failDxfWrite();
     state.commit();
     return true;
 }
@@ -683,123 +511,11 @@ bool dxfRW::writeBlocks() {
             || !m_currentDxfBlockName.empty()
             || !m_emittedDxfBlockBodyNames.empty()
             || !m_pendingDxfDimensionPictureBlocks.empty()
-            || !m_pendingDxfInsertBodyTargets.empty())) {
-        m_writeError = true;
-        return false;
-    }
+            || !m_pendingDxfInsertBodyTargets.empty()))
+        return failDxfWrite();
     m_dxfBlockSectionActive = trackPictureBodies;
     m_dxfBlockSectionComplete = false;
-    writer->writeString(0, "BLOCK");
-    if (version > DRW::AC1009) {
-        if (m_fixedModelSpaceBlockBegin != nullptr
-            && !bindSourceBlockBeginHandle(
-                m_fixedModelSpaceBlockBegin.get(),
-                DRW::DxfModelSpaceBlockRecordHandle + 1u))
-            return false;
-        writer->writeString(5, "20");
-        if (version > DRW::AC1014) {
-            writer->writeString(330, "1F");
-        }
-        if (m_fixedModelSpaceBlockBegin != nullptr
-            && (!writeEntityReferenceGroups(
-                    m_fixedModelSpaceBlockBegin.get())
-                || (version >= DRW::AC1014
-                    && !writeAppData(
-                        m_fixedModelSpaceBlockBegin->appData)))) {
-            m_writeError = true;
-            return false;
-        }
-        writer->writeString(100, "AcDbEntity");
-    }
-    writer->writeString(8, "0");
-    if (version > DRW::AC1009) {
-        writer->writeString(100, "AcDbBlockBegin");
-        writer->writeString(2, "*Model_Space");
-    } else
-        writer->writeString(2, "$MODEL_SPACE");
-    writer->writeInt16(70, 0);
-    writer->writeDouble(10, 0.0);
-    writer->writeDouble(20, 0.0);
-    writer->writeDouble(30, 0.0);
-    if (version > DRW::AC1009)
-        writer->writeString(3, "*Model_Space");
-    else
-        writer->writeString(3, "$MODEL_SPACE");
-    writer->writeString(1, "");
-    if (m_fixedModelSpaceBlockEnd != nullptr) {
-        if (version > DRW::AC1009
-            && !bindSourceBlockEndHandle(
-                m_fixedModelSpaceBlockEnd.get(),
-                DRW::DxfModelSpaceBlockRecordHandle + 2u))
-            return false;
-        if (!validateSourceBlockEndOwner(
-                m_fixedModelSpaceBlockEnd.get(),
-                DRW::DxfModelSpaceBlockRecordHandle))
-            return false;
-        writer->writeString(0, "ENDBLK");
-        if (version > DRW::AC1009) {
-            writer->writeString(5, "21");
-            if (version > DRW::AC1014)
-                writer->writeString(330, "1F");
-        }
-        if (!writeBlockEndCommonFields(*m_fixedModelSpaceBlockEnd)) {
-            m_writeError = true;
-            return false;
-        }
-    } else {
-        writer->writeString(0, "ENDBLK");
-        if (version > DRW::AC1009) {
-            writer->writeString(5, "21");
-            if (version > DRW::AC1014) {
-                writer->writeString(330, "1F");
-            }
-            writer->writeString(100, "AcDbEntity");
-        }
-        writer->writeString(8, "0");
-        if (version > DRW::AC1009)
-            writer->writeString(100, "AcDbBlockEnd");
-    }
-
-    writer->writeString(0, "BLOCK");
-    if (version > DRW::AC1009) {
-        if (m_fixedPaperSpaceBlockBegin != nullptr
-            && !bindSourceBlockBeginHandle(
-                m_fixedPaperSpaceBlockBegin.get(),
-                DRW::DxfPaperSpaceBlockRecordHandle - 2u))
-            return false;
-        writer->writeString(5, "1C");
-        if (version > DRW::AC1014) {
-            // Paper_Space BLOCK (handle 1C) is owned by the Paper_Space
-            // BLOCK_RECORD (1E, reserved above), not the nonexistent handle 1B.
-            writer->writeString(330, "1E");
-        }
-        if (m_fixedPaperSpaceBlockBegin != nullptr
-            && (!writeEntityReferenceGroups(
-                    m_fixedPaperSpaceBlockBegin.get())
-                || (version >= DRW::AC1014
-                    && !writeAppData(
-                        m_fixedPaperSpaceBlockBegin->appData)))) {
-            m_writeError = true;
-            return false;
-        }
-        writer->writeString(100, "AcDbEntity");
-    }
-    writer->writeString(8, "0");
-    if (version > DRW::AC1009) {
-        writer->writeString(100, "AcDbBlockBegin");
-        writer->writeString(2, "*Paper_Space");
-    } else
-        writer->writeString(2, "$PAPER_SPACE");
-    writer->writeInt16(70, 0);
-    writer->writeDouble(10, 0.0);
-    writer->writeDouble(20, 0.0);
-    writer->writeDouble(30, 0.0);
-    if (version > DRW::AC1009)
-        writer->writeString(3, "*Paper_Space");
-    else
-        writer->writeString(3, "$PAPER_SPACE");
-    writer->writeString(1, "");
-    if (auto* paperWriter = dynamic_cast<DRW_DxfFixedPaperSpaceWriter*>(iface)) {
+    const auto writePaperContents = [this](DRW_DxfFixedPaperSpaceWriter& paperWriter) {
         struct PaperContentScope {
             dxfRW& owner;
             const bool previousWriting;
@@ -820,68 +536,66 @@ bool dxfRW::writeBlocks() {
                 owner.m_currentDxfBlockName.swap(previousName);
             }
         } scope(*this);
-        if (!paperWriter->writeDxfFixedPaperSpaceContents()
-            || m_writeError || writer->hasWriteError()) return failDxfWrite();
-    }
-    if (m_fixedPaperSpaceBlockEnd != nullptr) {
-        if (version > DRW::AC1009
-            && !bindSourceBlockEndHandle(
-                m_fixedPaperSpaceBlockEnd.get(),
-                DRW::DxfPaperSpaceBlockRecordHandle - 1u))
-            return false;
-        if (!validateSourceBlockEndOwner(
-                m_fixedPaperSpaceBlockEnd.get(),
-                DRW::DxfPaperSpaceBlockRecordHandle))
-            return false;
-        writer->writeString(0, "ENDBLK");
-        if (version > DRW::AC1009) {
-            writer->writeString(5, "1D");
-            if (version > DRW::AC1014) {
-                // Paper_Space ENDBLK belongs to BLOCK_RECORD 1E.
-                writer->writeString(330, "1E");
-            }
-        }
-        if (!writeBlockEndCommonFields(*m_fixedPaperSpaceBlockEnd)) {
-            m_writeError = true;
-            return false;
-        }
-    } else {
-        writer->writeString(0, "ENDBLK");
-        if (version > DRW::AC1009) {
-            writer->writeString(5, "1D");
-            if (version > DRW::AC1014) {
-                // Paper_Space ENDBLK (handle 1D) is owned by the Paper_Space
-                // BLOCK_RECORD (1E), not the Model_Space BLOCK_RECORD (1F).
-                writer->writeString(330, "1E");
-            }
-            writer->writeString(100, "AcDbEntity");
-        }
-        writer->writeString(8, "0");
+        if (!paperWriter.writeDxfFixedPaperSpaceContents()
+            || m_writeError || writer->hasWriteError())
+            return failDxfWrite();
+        return true;
+    };
+    const auto writeIdentity = [this](std::uint32_t handle, std::uint32_t owner) {
         if (version > DRW::AC1009)
-            writer->writeString(100, "AcDbBlockEnd");
+            writer->writeString(5, toHexStr(handle));
+        if (version > DRW::AC1014)
+            writer->writeString(330, toHexStr(owner));
+    };
+    for (const auto& space : fixedSpaces) {
+        const bool paper = space.owner == DRW::DxfPaperSpaceBlockRecordHandle;
+        const auto& begin = paper ? m_fixedPaperSpaceBlockBegin : m_fixedModelSpaceBlockBegin;
+        writer->writeString(0, "BLOCK");
+        if (version > DRW::AC1009) {
+            if (begin && !bindSourceBlockBeginHandle(begin.get(), space.begin))
+                return false;
+            writeIdentity(space.begin, space.owner);
+            if (begin && (!writeEntityReferenceGroups(begin.get())
+                || (version >= DRW::AC1014 && !writeAppData(begin->appData))))
+                return failDxfWrite();
+        }
+        writeFixedBlockBeginFields(*writer, version, space);
+        if (paper) {
+            auto* paperWriter = dynamic_cast<DRW_DxfFixedPaperSpaceWriter*>(iface);
+            if (paperWriter && !writePaperContents(*paperWriter))
+                return false;
+        }
+
+        const auto& end = paper ? m_fixedPaperSpaceBlockEnd : m_fixedModelSpaceBlockEnd;
+        if (end && version > DRW::AC1009 && !bindSourceBlockEndHandle(end.get(), space.end))
+            return false;
+        if (end && !validateSourceBlockEndOwner(end.get(), space.owner))
+            return false;
+        writer->writeString(0, "ENDBLK");
+        writeIdentity(space.end, space.owner);
+        if (end) {
+            if (!writeBlockEndCommonFields(*end))
+                return failDxfWrite();
+        } else {
+            if (version > DRW::AC1009)
+                writer->writeString(100, "AcDbEntity");
+            writer->writeString(8, "0");
+            if (version > DRW::AC1009)
+                writer->writeString(100, "AcDbBlockEnd");
+        }
     }
 
-    if (m_writeError || writer->hasWriteError()) {
-        m_writeError = true;
-        return false;
-    }
-    if (trackPictureBodies
-        && (!recordEmittedDxfBlockBody("*Model_Space")
-            || !recordEmittedDxfBlockBody("*Paper_Space"))) {
-        m_writeError = true;
-        return false;
+    if (m_writeError || writer->hasWriteError())
+        return failDxfWrite();
+    if (trackPictureBodies) {
+        for (const auto& space : fixedSpaces) {
+            if (!recordEmittedDxfBlockBody(space.name))
+                return failDxfWrite();
+        }
     }
     writingBlock = false;
     {
-        struct BlockRemapPhaseScope final {
-            explicit BlockRemapPhaseScope(bool& phase) noexcept
-                : active(phase), previous(phase) {
-                active = true;
-            }
-            ~BlockRemapPhaseScope() noexcept { active = previous; }
-            bool& active;
-            bool previous;
-        } remapPhase(m_dxfWriteBlockRemapPhase);
+        ScalarRestoreScope<bool> remapPhase(m_dxfWriteBlockRemapPhase, true);
         iface->writeBlocks();
     }
     if (m_writeError || writer->hasWriteError())
@@ -889,42 +603,28 @@ bool dxfRW::writeBlocks() {
     if (writingBlock && !writeBlockEnd(nullptr))
         return false;
     if (trackPictureBodies) {
-        for (const auto& pending : m_pendingDxfDimensionPictureBlocks) {
-            if (m_emittedDxfBlockBodyNames.count(pending.first) != 0)
-                continue;
-            recordOperationDiagnostic(DRW::OperationPhase::Blocks,
-                DRW::OperationCause::ValidationFailure,
+        const auto requireBodies = [this](const auto& references, const char* code,
+                                          const char* message) {
+            for (const auto& pending : references) {
+                if (m_emittedDxfBlockBodyNames.count(pending.first) != 0)
+                    continue;
+                recordOperationDiagnostic(DRW::OperationPhase::Blocks,
+                    DRW::OperationCause::ValidationFailure, code, message,
+                    0, false, pending.second, pending.second != DRW::NoHandle);
+                return failDxfWrite();
+            }
+            return true;
+        };
+        if (!requireBodies(m_pendingDxfDimensionPictureBlocks,
                 "incomplete-dimension-picture-block",
-                "DIMENSION picture BLOCK_RECORD has no emitted BLOCK body",
-                0, false, pending.second,
-                pending.second != DRW::NoHandle);
-            m_writeError = true;
-            return false;
-        }
-        for (const auto& pending : m_pendingDxfInsertBodyTargets) {
-            if (m_emittedDxfBlockBodyNames.count(pending.first) != 0)
-                continue;
-            recordOperationDiagnostic(DRW::OperationPhase::Blocks,
-                DRW::OperationCause::ValidationFailure,
+                "DIMENSION picture BLOCK_RECORD has no emitted BLOCK body")
+            || !requireBodies(m_pendingDxfInsertBodyTargets,
                 "incomplete-insert-target-block",
-                "nested INSERT BLOCK_RECORD has no emitted BLOCK body",
-                0, false, pending.second,
-                pending.second != DRW::NoHandle);
-            m_writeError = true;
-            return false;
-        }
-        for (const auto& pending : m_pendingDxfDimstyleBlockResources) {
-            if (m_emittedDxfBlockBodyNames.count(pending.first) != 0)
-                continue;
-            recordOperationDiagnostic(DRW::OperationPhase::Blocks,
-                DRW::OperationCause::ValidationFailure,
+                "nested INSERT BLOCK_RECORD has no emitted BLOCK body")
+            || !requireBodies(m_pendingDxfDimstyleBlockResources,
                 "incomplete-dimstyle-arrow-block",
-                "DIMSTYLE arrow BLOCK_RECORD has no emitted BLOCK body",
-                0, false, pending.second,
-                pending.second != DRW::NoHandle);
-            m_writeError = true;
+                "DIMSTYLE arrow BLOCK_RECORD has no emitted BLOCK body"))
             return false;
-        }
     }
     m_dxfBlockSectionActive = false;
     m_dxfBlockSectionComplete = trackPictureBodies;
@@ -935,10 +635,8 @@ bool dxfRW::writeBlocks() {
         }, bytes);
     };
     if (m_writeError || writer->hasWriteError()
-        || !commitDxfWriteSection(record, inspect)) {
-        m_writeError = true;
-        return false;
-    }
+        || !commitDxfWriteSection(record, inspect))
+        return failDxfWrite();
     state.commit();
     return true;
 }
