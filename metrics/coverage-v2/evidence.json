@@ -3371,7 +3371,7 @@
           "tests/dwg_ac1015_object_nulls_tests.cpp",
           "tests/dwg_ac1015_object_nulls_native.py"
         ],
-        "reason": "Generated six-version vectors check parent and item roles and hard-owner flags. AC1024 checks null references and invalid roles. An AC1015 nested dictionary retains its root entry, child XRECORD and owner links through ODA resave. Other graphs and producers remain open.",
+        "reason": "Generated six-version vectors check parent and item roles and hard-owner flags. AC1024 checks null references and invalid roles. An AC1015 nested dictionary retains its root entry, child XRECORD and owner links through ODA resave. AC1015 empty item slots retain their soft-owner role in the source. ODA drops these empty slots on resave. Other graphs and producers remain open.",
         "owner": "src/objects/drw_objects_object_output.cpp"
       },
       "dxf_read": {
@@ -3436,7 +3436,7 @@
           "tests/dwg_ac1015_object_nulls_tests.cpp",
           "tests/dwg_ac1015_object_nulls_native.py"
         ],
-        "reason": "Generated six-version vectors check parent and item roles and hard-owner flags. AC1024 checks null references and invalid roles. An AC1015 nested dictionary retains its root entry, child XRECORD and owner links through ODA resave. Other graphs and producers remain open.",
+        "reason": "Generated six-version vectors check parent and item roles and hard-owner flags. AC1024 checks null references and invalid roles. An AC1015 nested dictionary retains its root entry, child XRECORD and owner links through ODA resave. AC1015 empty item slots retain their soft-owner role in the source. ODA drops these empty slots on resave. Other graphs and producers remain open.",
         "owner": "src/objects/drw_objects_object_output.cpp"
       },
       "dxf_read": {
@@ -3738,6 +3738,19 @@
           "docs/research/pr106-tika-source-witness.md"
         ],
         "reason": "22 local AC1024 and 3/2/2 Tika AC1024/AC1027/AC1032 records match scoped layout and embedded plot fields and handles. Graph closure and native output remain unqualified."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/objects/drw_objects_object_output.cpp",
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
+        ],
+        "reason": "AC1015 paper-space output retains an A4 sheet, dimensions, extents, tab order, typed viewport and UCS nulls and the reciprocal block link after ODA resave. Populated viewports, plotting, other versions and general graphs remain open."
       }
     }
   },
@@ -4241,6 +4254,57 @@
           "tests/dxf_sparse_material_raw_tests.cpp"
         ],
         "reason": "Generated typed output and raw replay cover selected field profiles in ASCII/binary. Typed output uses group 76 and raw replay preserves source spelling. General graph closure remains open."
+      }
+    }
+  },
+  "core:OBJECT:GROUP": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/objects/drw_objects_layout.cpp",
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
+        ],
+        "reason": "AC1015 whole-file output retains the ACAD_GROUP dictionary key, group identity, description, hard-pointer member and LINE coordinates through ODA resave. Other member types, reciprocal reactors and broader graphs remain open."
+      }
+    }
+  },
+  "oda:20.4.72:GROUP": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/objects/drw_objects_layout.cpp",
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
+        ],
+        "reason": "AC1015 whole-file output retains the ACAD_GROUP dictionary key, group identity, description, hard-pointer member and LINE coordinates through ODA resave. Other member types, reciprocal reactors and broader graphs remain open."
+      }
+    }
+  },
+  "oda:20.4.84:LAYOUT": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/objects/drw_objects_object_output.cpp",
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
+        ],
+        "reason": "AC1015 paper-space output retains an A4 sheet, dimensions, extents, tab order, typed viewport and UCS nulls and the reciprocal block link after ODA resave. Populated viewports, plotting, other versions and general graphs remain open."
       }
     }
   }
