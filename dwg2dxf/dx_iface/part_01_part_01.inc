@@ -217,33 +217,22 @@ bool insertSectionHatchScalar(DRW_RawDxfObject& raw, const DRW_Variant& value,
 }
 
 bool insertSectionHatchGroups(
-        DRW_RawDxfObject& raw, const DRW_SectionViewStyle& style,
-        const std::array<bool, SectionFieldCount>& seen,
-        bool insertHatchColor, bool insertHatchBackgroundColor,
-        bool insertHatchScale, bool insertHatchTransparency,
-        bool insertUnknownB1, bool insertUnknownB2) {
-    const auto missing = [&seen](SectionField field) {
-        return !seen[static_cast<std::size_t>(field)];
-    };
-    const auto insertGroup4Color = [&raw, &style](
-            std::size_t index, int scalar) {
-        const int color = viewStyleDxfAciValue(style.m_colorCmc[index], scalar);
-        if (color < std::numeric_limits<std::int16_t>::min()
-            || color > std::numeric_limits<std::int16_t>::max())
-            return false;
-        const UTF8STRING lexeme = std::to_string(color);
-        return insertRawDxfGroup(raw, "AcDbSectionViewStyle", 4,
-            DRW_Variant(62, static_cast<std::int32_t>(color)), lexeme);
-    };
-    if (insertHatchColor && !insertGroup4Color(5u, style.m_hatchColor))
+        const ViewStyleOverlay& overlay, const DRW_SectionViewStyle& style,
+        const DRW_SectionViewStyle& defaults,
+        const std::array<bool, SectionFieldCount>& seen) {
+    auto& raw = overlay.raw;
+    if (!seen[HatchPattern] && style.m_hatchPattern != defaults.m_hatchPattern
+        && !insertRawDxfTextGroup(raw, overlay.subclass, 4, style.m_hatchPattern))
         return false;
-    if (insertHatchBackgroundColor) {
-        if (missing(HatchColor) && !insertHatchColor
-            && !insertGroup4Color(5u, style.m_hatchColor))
-            return false;
-        if (!insertGroup4Color(6u, style.m_hatchBackgroundColor))
-            return false;
-    }
+    if (!overlay.insertColors(4, style, 5, {
+            {seen[HatchColor], style.m_hatchColor, defaults.m_hatchColor},
+            {seen[HatchBackgroundColor], style.m_hatchBackgroundColor,
+                defaults.m_hatchBackgroundColor}}))
+        return false;
+    const bool insertHatchScale = !seen[HatchScale]
+        && (style.m_hatchScale != defaults.m_hatchScale || !style.m_hatchAngles.empty());
+    const bool insertHatchTransparency = !seen[HatchTransparency]
+        && (style.m_hatchTransparency != defaults.m_hatchTransparency || !style.m_hatchAngles.empty());
     if (insertHatchScale) {
         if (!std::isfinite(style.m_hatchScale))
             return false;
@@ -261,330 +250,59 @@ bool insertSectionHatchGroups(
         && !insertSectionHatchScalar(raw, DRW_Variant(90, style.m_hatchTransparency),
                 std::to_string(style.m_hatchTransparency)))
         return false;
-    const int lastMissingGroup4Boolean = insertUnknownB2 ? 1
-        : insertUnknownB1 ? 0 : -1;
-    for (int occurrence = 0; occurrence <= lastMissingGroup4Boolean;
-         ++occurrence) {
-        const SectionField field = occurrence == 0 ? UnknownB1 : UnknownB2;
-        if (missing(field)) {
-            const bool value = occurrence == 0
-                ? style.m_unknownB1 : style.m_unknownB2;
-            if (!insertRawDxfGroup(raw, "AcDbSectionViewStyle", 4,
-                    DRW_Variant(290, static_cast<std::int32_t>(value)),
-                    value ? "1" : "0"))
-                return false;
-        }
-    }
-    return true;
-}
-
-bool insertSectionPlaneAndBendGroups(
-        DRW_RawDxfObject& raw, const DRW_SectionViewStyle& style,
-        const DRW_SectionViewStyle& defaults,
-        const std::array<bool, SectionFieldCount>& seen,
-        bool insertBendLineType, bool insertPlaneLineType,
-        bool insertPlaneLineColor, bool insertBendLineColor,
-        bool insertPlaneLineWeight, bool insertBendLineWeight,
-        bool insertEndLineLength, bool insertEndLineOvershoot,
-        bool insertBendLineLength) {
-    const auto missing = [&seen](SectionField field) {
-        return !seen[static_cast<std::size_t>(field)];
-    };
-    const int lastMissingGroup2Handle = insertBendLineType ? 1
-        : insertPlaneLineType ? 0 : -1;
-    for (int occurrence = 0; occurrence <= lastMissingGroup2Handle;
-         ++occurrence) {
-        const SectionField field = occurrence == 0
-            ? PlaneLineType : BendLineType;
-        if (missing(field)) {
-            const std::uint32_t handle = occurrence == 0
-                ? style.m_planeLineTypeHandle : style.m_bendLineTypeHandle;
-            const bool defaultPlanePlaceholder = occurrence == 0
-                && !insertPlaneLineType && insertBendLineType
-                && handle == defaults.m_planeLineTypeHandle;
-            if (handle == DRW::NoHandle && !defaultPlanePlaceholder)
-                return false;
-            const UTF8STRING reference = viewStyleHandleText(handle);
-            if (reference.empty()
-                || !insertRawDxfGroup(raw, "AcDbSectionViewStyle", 2,
-                    DRW_Variant(340, reference), reference))
-                return false;
-        }
-    }
-    const auto insertGroup2Color = [&raw, &style](
-            std::size_t index, int scalar) {
-        const int color = viewStyleDxfAciValue(style.m_colorCmc[index], scalar);
-        if (color < std::numeric_limits<std::int16_t>::min()
-            || color > std::numeric_limits<std::int16_t>::max())
-            return false;
-        const UTF8STRING lexeme = std::to_string(color);
-        return insertRawDxfGroup(raw, "AcDbSectionViewStyle", 2,
-            DRW_Variant(62, static_cast<std::int32_t>(color)), lexeme);
-    };
-    if (insertPlaneLineColor
-        && !insertGroup2Color(2u, style.m_planeLineColor))
-        return false;
-    if (insertBendLineColor) {
-        if (missing(PlaneLineColor) && !insertPlaneLineColor
-            && !insertGroup2Color(2u, style.m_planeLineColor))
-            return false;
-        if (!insertGroup2Color(3u, style.m_bendLineColor))
-            return false;
-    }
-    const auto insertGroup2Long = [&raw](std::int32_t value) {
-        const UTF8STRING lexeme = std::to_string(value);
-        return insertRawDxfGroup(raw, "AcDbSectionViewStyle", 2,
-            DRW_Variant(90, value), lexeme);
-    };
-    if (insertPlaneLineWeight
-        && !insertGroup2Long(style.m_planeLineWeight))
-        return false;
-    if (insertBendLineWeight) {
-        if (missing(PlaneLineWeight) && !insertPlaneLineWeight
-            && !insertGroup2Long(style.m_planeLineWeight))
-            return false;
-        if (!insertGroup2Long(style.m_bendLineWeight))
-            return false;
-    }
-    const int lastMissingGroup2Double = insertEndLineLength ? 2
-        : insertEndLineOvershoot ? 1 : insertBendLineLength ? 0 : -1;
-    const auto insertGroup2Double = [&raw](double value) {
-        if (!std::isfinite(value))
-            return false;
-        std::array<char, 64> text{};
-        const auto encoded = std::to_chars(
-            text.data(), text.data() + text.size(), value,
-            std::chars_format::general,
-            std::numeric_limits<double>::max_digits10);
-        if (encoded.ec != std::errc{})
-            return false;
-        const UTF8STRING lexeme(text.data(),
-            static_cast<std::size_t>(encoded.ptr - text.data()));
-        return insertRawDxfGroup(raw, "AcDbSectionViewStyle", 2,
-            DRW_Variant(40, value), lexeme);
-    };
-    for (int occurrence = 0; occurrence <= lastMissingGroup2Double;
-         ++occurrence) {
-        const SectionField field = occurrence == 0 ? BendLineLength
-            : occurrence == 1 ? EndLineOvershoot : EndLineLength;
-        if (missing(field)) {
-            const double value = occurrence == 0 ? style.m_bendLineLength
-                : occurrence == 1 ? style.m_endLineOvershoot
-                                  : style.m_endLineLength;
-            if (!insertGroup2Double(value))
-                return false;
-        }
-    }
-    return true;
-}
-
-bool insertSectionIdentifierGeometryGroups(
-        DRW_RawDxfObject& raw, const DRW_SectionViewStyle& style,
-        const std::array<bool, SectionFieldCount>& seen,
-        bool insertIdentifierHeight, bool insertArrowSize,
-        bool insertArrowExtension, bool insertIdentifierOffset,
-        bool insertArrowPosition, bool insertIdentifierPosition) {
-    const auto missing = [&seen](SectionField field) {
-        return !seen[static_cast<std::size_t>(field)];
-    };
-    int lastMissingGroup1Double = -1;
-    if (insertIdentifierHeight)
-        lastMissingGroup1Double = 0;
-    if (insertArrowSize)
-        lastMissingGroup1Double = 1;
-    if (insertArrowExtension)
-        lastMissingGroup1Double = 2;
-    if (insertIdentifierOffset)
-        lastMissingGroup1Double = 3;
-    const auto insertGroup1Double = [&raw](double value) {
-        if (!std::isfinite(value))
-            return false;
-        std::array<char, 64> text{};
-        const auto encoded = std::to_chars(
-            text.data(), text.data() + text.size(), value,
-            std::chars_format::general,
-            std::numeric_limits<double>::max_digits10);
-        if (encoded.ec != std::errc{})
-            return false;
-        const UTF8STRING lexeme(text.data(),
-            static_cast<std::size_t>(encoded.ptr - text.data()));
-        return insertRawDxfGroup(raw, "AcDbSectionViewStyle", 1,
-            DRW_Variant(40, value), lexeme);
-    };
-    for (int occurrence = 0; occurrence <= lastMissingGroup1Double;
-         ++occurrence) {
-        const SectionField field = occurrence == 0 ? IdentifierHeight
-            : occurrence == 1 ? ArrowSize
-            : occurrence == 2 ? ArrowExtension : IdentifierOffset;
-        if (missing(field)) {
-            const double value = occurrence == 0
-                ? style.m_identifierHeight
-                : occurrence == 1 ? style.m_arrowSymbolSize
-                : occurrence == 2
-                    ? style.m_arrowSymbolExtensionLength
-                    : style.m_identifierOffset;
-            if (!insertGroup1Double(value))
-                return false;
-        }
-    }
-    const int lastMissingGroup1Long = insertArrowPosition ? 1
-        : insertIdentifierPosition ? 0 : -1;
-    const auto insertGroup1Long = [&raw](std::int32_t value) {
-        const UTF8STRING lexeme = std::to_string(value);
-        return insertRawDxfGroup(raw, "AcDbSectionViewStyle", 1,
-            DRW_Variant(90, value), lexeme);
-    };
-    for (int occurrence = 0; occurrence <= lastMissingGroup1Long;
-         ++occurrence) {
-        const SectionField field = occurrence == 0
-            ? IdentifierPosition : ArrowPosition;
-        if (missing(field)) {
-            const std::int32_t value = occurrence == 0
-                ? style.m_identifierPosition : style.m_arrowPosition;
-            if (!insertGroup1Long(value))
-                return false;
-        }
-    }
-    return true;
+    return overlay.insertIntegers(4, 290, {
+        {seen[UnknownB1], style.m_unknownB1, defaults.m_unknownB1},
+        {seen[UnknownB2], style.m_unknownB2, defaults.m_unknownB2}});
 }
 
 bool finishSectionViewStyleGroups(
-        const ViewStyleOverlay& overlay,
-        DRW_RawDxfObject& raw, const DRW_SectionViewStyle& style,
+        const ViewStyleOverlay& overlay, const DRW_SectionViewStyle& style,
         std::array<bool, SectionFieldCount>& seen, bool sawSectionSubclass,
         std::size_t hatchAngleCount,
         const std::vector<std::size_t>& hatchAngleGroupIndices,
         std::size_t hatchAngleTotalGroupIndex,
         std::int64_t sourceHatchAngleTotal, bool hasHatchAngleTotal) {
-    if (!updateSectionHatchAngleGroups(raw, style, seen,
+    if (!updateSectionHatchAngleGroups(overlay.raw, style, seen,
             sawSectionSubclass, hatchAngleCount, hatchAngleGroupIndices,
             hatchAngleTotalGroupIndex, sourceHatchAngleTotal,
             hasHatchAngleTotal))
         return false;
     const DRW_SectionViewStyle defaults;
-    const auto missing = [&seen](SectionField field) {
-        return !seen[static_cast<std::size_t>(field)];
-    };
-    const bool insertIdentifierStyle = missing(IdentifierStyle)
-        && style.m_identifierStyleHandle != defaults.m_identifierStyleHandle;
-    const bool insertArrowStart = missing(ArrowStart)
-        && style.m_arrowStartSymbolHandle != defaults.m_arrowStartSymbolHandle;
-    const bool insertArrowEnd = missing(ArrowEnd)
-        && style.m_arrowEndSymbolHandle != defaults.m_arrowEndSymbolHandle;
-    const bool insertPlaneLineType = missing(PlaneLineType)
-        && style.m_planeLineTypeHandle != defaults.m_planeLineTypeHandle;
-    const bool insertBendLineType = missing(BendLineType)
-        && style.m_bendLineTypeHandle != defaults.m_bendLineTypeHandle;
-    const bool insertIdentifierColor = missing(IdentifierColor)
-        && style.m_identifierColor != defaults.m_identifierColor;
-    const bool insertArrowColor = missing(ArrowColor)
-        && style.m_arrowSymbolColor != defaults.m_arrowSymbolColor;
-    const bool insertPlaneLineColor = missing(PlaneLineColor)
-        && style.m_planeLineColor != defaults.m_planeLineColor;
-    const bool insertBendLineColor = missing(BendLineColor)
-        && style.m_bendLineColor != defaults.m_bendLineColor;
-    const bool insertPlaneLineWeight = missing(PlaneLineWeight)
-        && style.m_planeLineWeight != defaults.m_planeLineWeight;
-    const bool insertBendLineWeight = missing(BendLineWeight)
-        && style.m_bendLineWeight != defaults.m_bendLineWeight;
-    const bool insertBendLineLength = missing(BendLineLength)
-        && style.m_bendLineLength != defaults.m_bendLineLength;
-    const bool insertEndLineOvershoot = missing(EndLineOvershoot)
-        && style.m_endLineOvershoot != defaults.m_endLineOvershoot;
-    const bool insertEndLineLength = missing(EndLineLength)
-        && style.m_endLineLength != defaults.m_endLineLength;
-    const bool insertIdentifierHeight = missing(IdentifierHeight)
-        && style.m_identifierHeight != defaults.m_identifierHeight;
-    const bool insertArrowSize = missing(ArrowSize)
-        && style.m_arrowSymbolSize != defaults.m_arrowSymbolSize;
-    const bool insertArrowExtension = missing(ArrowExtension)
-        && style.m_arrowSymbolExtensionLength
-            != defaults.m_arrowSymbolExtensionLength;
-    const bool insertIdentifierOffset = missing(IdentifierOffset)
-        && style.m_identifierOffset != defaults.m_identifierOffset;
-    const bool insertIdentifierPosition = missing(IdentifierPosition)
-        && style.m_identifierPosition != defaults.m_identifierPosition;
-    const bool insertArrowPosition = missing(ArrowPosition)
-        && style.m_arrowPosition != defaults.m_arrowPosition;
-    const bool insertHatchColor = missing(HatchColor)
-        && style.m_hatchColor != defaults.m_hatchColor;
-    const bool insertHatchBackgroundColor = missing(HatchBackgroundColor)
-        && style.m_hatchBackgroundColor != defaults.m_hatchBackgroundColor;
-    const bool insertHatchScale = missing(HatchScale)
-        && (style.m_hatchScale != defaults.m_hatchScale
-            || !style.m_hatchAngles.empty());
-    const bool insertHatchTransparency = missing(HatchTransparency)
-        && (style.m_hatchTransparency != defaults.m_hatchTransparency
-            || !style.m_hatchAngles.empty());
-    const bool insertUnknownB1 = missing(UnknownB1)
-        && style.m_unknownB1 != defaults.m_unknownB1;
-    const bool insertUnknownB2 = missing(UnknownB2)
-        && style.m_unknownB2 != defaults.m_unknownB2;
-    const bool insertHatchPattern = missing(HatchPattern)
-        && style.m_hatchPattern != defaults.m_hatchPattern;
-    if (missing(HatchAngles) && !style.m_hatchAngles.empty())
+    if (!seen[HatchAngles] && !style.m_hatchAngles.empty())
         return false;
-    if (!overlay.insertMissingHeader(style, defaults)
-        || (insertHatchPattern
-            && !insertRawDxfTextGroup(raw, "AcDbSectionViewStyle", 4,
-                                      style.m_hatchPattern)))
-        return false;
-    if (!insertSectionHatchGroups(raw, style, seen,
-            insertHatchColor, insertHatchBackgroundColor,
-            insertHatchScale, insertHatchTransparency,
-            insertUnknownB1, insertUnknownB2))
-        return false;
-    int lastMissingGroup1Handle = insertArrowEnd ? 2
-        : insertArrowStart ? 1 : insertIdentifierStyle ? 0 : -1;
-    for (int occurrence = 0; occurrence <= lastMissingGroup1Handle;
-         ++occurrence) {
-        const SectionField field = occurrence == 0 ? IdentifierStyle
-            : occurrence == 1 ? ArrowStart : ArrowEnd;
-        if (missing(field)) {
-            const std::uint32_t handle = occurrence == 0
-                ? style.m_identifierStyleHandle
-                : occurrence == 1 ? style.m_arrowStartSymbolHandle
-                                  : style.m_arrowEndSymbolHandle;
-            const UTF8STRING reference = viewStyleHandleText(handle);
-            if (reference.empty()
-                || !insertRawDxfGroup(raw, "AcDbSectionViewStyle", 1,
-                    DRW_Variant(340, reference), reference))
-                return false;
-        }
-    }
-    const auto insertGroup1Color = [&raw, &style](
-            std::size_t index, int scalar) {
-        const int color = viewStyleDxfAciValue(style.m_colorCmc[index], scalar);
-        if (color < std::numeric_limits<std::int16_t>::min()
-            || color > std::numeric_limits<std::int16_t>::max())
-            return false;
-        const UTF8STRING lexeme = std::to_string(color);
-        return insertRawDxfGroup(raw, "AcDbSectionViewStyle", 1,
-            DRW_Variant(62, static_cast<std::int32_t>(color)), lexeme);
-    };
-    if (insertIdentifierColor
-        && !insertGroup1Color(0u, style.m_identifierColor))
-        return false;
-    if (insertArrowColor) {
-        if (missing(IdentifierColor) && !insertIdentifierColor
-            && !insertGroup1Color(0u, style.m_identifierColor))
-            return false;
-        if (!insertGroup1Color(1u, style.m_arrowSymbolColor))
-            return false;
-    }
-    if (!insertSectionPlaneAndBendGroups(raw, style, defaults, seen,
-            insertBendLineType, insertPlaneLineType,
-            insertPlaneLineColor, insertBendLineColor,
-            insertPlaneLineWeight, insertBendLineWeight,
-            insertEndLineLength, insertEndLineOvershoot,
-            insertBendLineLength))
-        return false;
-    if (!insertSectionIdentifierGeometryGroups(raw, style, seen,
-            insertIdentifierHeight, insertArrowSize, insertArrowExtension,
-            insertIdentifierOffset, insertArrowPosition,
-            insertIdentifierPosition))
-        return false;
-    return overlay.insertLabelStyle(style, defaults, 4u)
+    return overlay.insertMissingHeader(style, defaults)
+        && insertSectionHatchGroups(overlay, style, defaults, seen)
+        && overlay.insertHandles(1, {
+            {seen[IdentifierStyle], style.m_identifierStyleHandle,
+                defaults.m_identifierStyleHandle},
+            {seen[ArrowStart], style.m_arrowStartSymbolHandle, defaults.m_arrowStartSymbolHandle},
+            {seen[ArrowEnd], style.m_arrowEndSymbolHandle, defaults.m_arrowEndSymbolHandle}})
+        && overlay.insertColors(1, style, 0, {
+            {seen[IdentifierColor], style.m_identifierColor, defaults.m_identifierColor},
+            {seen[ArrowColor], style.m_arrowSymbolColor, defaults.m_arrowSymbolColor}})
+        && overlay.insertHandles(2, {
+            {seen[PlaneLineType], style.m_planeLineTypeHandle, defaults.m_planeLineTypeHandle},
+            {seen[BendLineType], style.m_bendLineTypeHandle, defaults.m_bendLineTypeHandle}})
+        && overlay.insertColors(2, style, 2, {
+            {seen[PlaneLineColor], style.m_planeLineColor, defaults.m_planeLineColor},
+            {seen[BendLineColor], style.m_bendLineColor, defaults.m_bendLineColor}})
+        && overlay.insertIntegers(2, 90, {
+            {seen[PlaneLineWeight], style.m_planeLineWeight, defaults.m_planeLineWeight},
+            {seen[BendLineWeight], style.m_bendLineWeight, defaults.m_bendLineWeight}})
+        && overlay.insertDoubles(2, {
+            {seen[BendLineLength], style.m_bendLineLength, defaults.m_bendLineLength},
+            {seen[EndLineOvershoot], style.m_endLineOvershoot, defaults.m_endLineOvershoot},
+            {seen[EndLineLength], style.m_endLineLength, defaults.m_endLineLength}})
+        && overlay.insertDoubles(1, {
+            {seen[IdentifierHeight], style.m_identifierHeight, defaults.m_identifierHeight},
+            {seen[ArrowSize], style.m_arrowSymbolSize, defaults.m_arrowSymbolSize},
+            {seen[ArrowExtension], style.m_arrowSymbolExtensionLength,
+                defaults.m_arrowSymbolExtensionLength},
+            {seen[IdentifierOffset], style.m_identifierOffset, defaults.m_identifierOffset}})
+        && overlay.insertIntegers(1, 90, {
+            {seen[IdentifierPosition], style.m_identifierPosition, defaults.m_identifierPosition},
+            {seen[ArrowPosition], style.m_arrowPosition, defaults.m_arrowPosition}})
+        && overlay.insertLabelStyle(style, defaults, 4)
         && overlay.insertLabelMeasurements(style, defaults);
 }
 
@@ -811,7 +529,7 @@ bool overlaySectionViewStyleGroups(DRW_RawDxfObject& raw,
             break;
         }
     }
-    return finishSectionViewStyleGroups(overlay, raw, style, seen, sawSectionSubclass,
+    return finishSectionViewStyleGroups(overlay, style, seen, sawSectionSubclass,
         hatchAngleCount, hatchAngleGroupIndices, hatchAngleTotalGroupIndex,
         sourceHatchAngleTotal, hasHatchAngleTotal);
 }
