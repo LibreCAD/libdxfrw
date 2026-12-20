@@ -25,15 +25,15 @@ def main():
             path = source / (version + ".dwg")
             if path.read_bytes()[:6] != version.encode():
                 raise ValueError(f"{path}: wrong DWG version")
-            compare(path, args.reader, args.dwgread)
+            compare(path, args.reader, args.dwgread, named_reference=True)
         subprocess.run([args.oda_converter, str(source), str(target), "ACAD2018",
                         "DWG", "0", "1"], check=True, timeout=180, capture_output=True)
         for _, _, version in VERSIONS:
             path = target / (version + ".dwg")
             if not path.is_file() or path.with_suffix(".dwg.err").exists():
                 raise ValueError(f"ODA rejected {version}")
-            compare(path, args.reader, args.dwgread)
-    print("Six DWG versions: UCS fields and base references survive ODA resave")
+            compare(path, args.reader, args.dwgread, named_reference=True)
+    print("Six DWG versions: UCS fields and base/named references survive ODA resave")
 
 
 if __name__ == "__main__":

@@ -29,26 +29,33 @@ def ref(handle):
     return handle[-1] if handle else 0
 
 
-def compare(path, reader, dwgread):
+def compare(path, reader, dwgread, named_reference=False):
     rows = [shlex.split(line) for line in run([reader, "--ucs", str(path)]).splitlines()]
     objects = json.loads(run([dwgread, "-O", "JSON", str(path)]))["OBJECTS"]
     expected = {obj["name"]: obj for obj in objects if obj.get("object") == "UCS"}
     captured = {row[3]: row for row in rows if len(row) >= 4 and row[0] == "UCS"}
-    if len(rows) != 2 or set(expected) != {"BASE_UCS", "TEST_UCS"} or set(captured) != set(expected):
+    names = {"BASE_UCS", "TEST_UCS"}
+    if named_reference:
+        names.add("NAMED_UCS")
+    if len(rows) != len(names) or set(expected) != names or set(captured) != names:
         raise ValueError(f"{path}: unexpected UCS records")
 
+    named = ref(expected["NAMED_UCS"]["handle"]) if named_reference else 0
     profiles = {
         "BASE_UCS": ((-1.0, -2.0, -3.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0),
-                     0.0, 0, 0, []),
+                     0.0, 0, 0, 0, []),
         "TEST_UCS": (ORIGIN, X_AXIS, Y_AXIS, 4.5, 2, ref(expected["BASE_UCS"]["handle"]),
-                     [(1, (7.0, 8.0, 9.0)), (3, (10.0, 11.0, 12.0))]),
+                     named, [(1, (7.0, 8.0, 9.0)), (3, (10.0, 11.0, 12.0))]),
     }
-    for name, (origin, x_axis, y_axis, elevation, ortho, base, options) in profiles.items():
+    if named_reference:
+        profiles["NAMED_UCS"] = ((4.0, 5.0, 6.0), (1.0, 0.0, 0.0),
+                                 (0.0, 1.0, 0.0), 0.0, 0, 0, 0, [])
+    for name, (origin, x_axis, y_axis, elevation, ortho, base, named, options) in profiles.items():
         obj, row = expected[name], captured[name]
         _, handle, owner, _, *values = row
         if int(handle) != ref(obj["handle"]) or int(owner) != ref(obj["ownerhandle"]):
             raise ValueError(f"{path}: {name} identity mismatch")
-        wanted = [*origin, *x_axis, *y_axis, elevation, ortho, 0, base, 0, len(options)]
+        wanted = [*origin, *x_axis, *y_axis, elevation, ortho, 0, base, named, len(options)]
         for kind, point in options:
             wanted.extend([kind, *point])
         reference = [*obj["ucsorg"], *obj["ucsxdir"], *obj["ucsydir"],

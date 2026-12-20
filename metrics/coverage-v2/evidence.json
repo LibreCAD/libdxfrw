@@ -4015,9 +4015,11 @@
         "witnesses": [
           "tests/dwg_ucs_oda_witness.py",
           "tests/dwg_class_witness.cpp",
-          "docs/research/pr106-ucs-oda-witness.md"
+          "docs/research/pr106-ucs-oda-witness.md",
+          "tests/dwg_ucs_native_witness.py",
+          "tests/dwg_ucs_native_writer.cpp"
         ],
-        "reason": "Six ODA-converted DXF files match source and LibreDWG for UCS identity, origin, axes, elevation, two orthographic options and a base UCS reference. Named references, all option types, graph closure and native output remain open."
+        "reason": "Six ODA-converted DXF pairs and native resaves match source and LibreDWG for UCS identity, axes, elevation, two orthographic options and base/named references. Other option types and graph closure remain open."
       },
       "dwg_encode": {
         "state": "partial",
@@ -4036,7 +4038,7 @@
           "tests/dwg_ucs_native_witness.py",
           "docs/research/pr106-ucs-oda-witness.md"
         ],
-        "reason": "Two named UCS records survive native ODA resave in six versions with source and LibreDWG field checks, including two orthographic options and a base reference. Named references, all option types and graph closure remain open."
+        "reason": "Three named UCS records survive native ODA resave in six versions with source and LibreDWG checks, including distinct base and named references and two orthographic options. Other option types and graph closure remain open."
       }
     }
   },
@@ -4057,9 +4059,11 @@
         "witnesses": [
           "tests/dwg_ucs_oda_witness.py",
           "tests/dwg_class_witness.cpp",
-          "docs/research/pr106-ucs-oda-witness.md"
+          "docs/research/pr106-ucs-oda-witness.md",
+          "tests/dwg_ucs_native_witness.py",
+          "tests/dwg_ucs_native_writer.cpp"
         ],
-        "reason": "Six ODA-converted DXF files match source and LibreDWG for UCS identity, origin, axes, elevation, two orthographic options and a base UCS reference. Named references, all option types, graph closure and native output remain open."
+        "reason": "Six ODA-converted DXF pairs and native resaves match source and LibreDWG for UCS identity, axes, elevation, two orthographic options and base/named references. Other option types and graph closure remain open."
       },
       "dwg_encode": {
         "state": "partial",
@@ -4078,7 +4082,7 @@
           "tests/dwg_ucs_native_witness.py",
           "docs/research/pr106-ucs-oda-witness.md"
         ],
-        "reason": "Two named UCS records survive native ODA resave in six versions with source and LibreDWG field checks, including two orthographic options and a base reference. Named references, all option types and graph closure remain open."
+        "reason": "Three named UCS records survive native ODA resave in six versions with source and LibreDWG checks, including distinct base and named references and two orthographic options. Other option types and graph closure remain open."
       }
     }
   }

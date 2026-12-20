@@ -17,6 +17,13 @@ struct UcsSource final : LC3CompatCheck {
         base.yAxisDirection = {0, 1, 0};
         accepted = writer.addUCS(&base);
 
+        DRW_UCS named;
+        named.name = "NAMED_UCS";
+        named.origin = {4, 5, 6};
+        named.xAxisDirection = {1, 0, 0};
+        named.yAxisDirection = {0, 1, 0};
+        accepted = writer.addUCS(&named) && accepted;
+
         DRW_UCS test;
         test.name = "TEST_UCS";
         test.origin = {1, 2, 3};
@@ -27,6 +34,7 @@ struct UcsSource final : LC3CompatCheck {
         test.orthographicOptions.push_back({1, {7, 8, 9}});
         test.orthographicOptions.push_back({3, {10, 11, 12}});
         test.baseUcsHandle.ref = base.handle;
+        test.namedUcsHandle.ref = named.handle;
         accepted = writer.addUCS(&test) && accepted;
     }
 
