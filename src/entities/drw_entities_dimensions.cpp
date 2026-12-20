@@ -13,10 +13,47 @@
 ******************************************************************************/
 
 #include "drw_entities_preamble.h"
+#include "objects/drw_object_parse_failure.h"
 #line 53
 
 namespace {
 constexpr std::int32_t kMaxLeaderVertices = 5000;
+
+bool finiteDimensionPoint(const DRW_Coord& point) {
+    return std::isfinite(point.x) && std::isfinite(point.y) && std::isfinite(point.z);
+}
+
+// ODA §§20.4.19, 20.4.22–30. Decode the common prefix and subclass fields
+// on one cursor. The object size becomes available only after the prefix.
+template<class Reset, class ReadFields, class ReadHandles>
+bool readDimension(dwgBuffer* source, DRW::Version version, std::uint32_t bs,
+                   const std::uint32_t& objectSize, const char* handleError,
+                   Reset reset, ReadFields fields, ReadHandles handles) {
+    reset();
+    const auto fail = drw_detail::makeDwgObjectParseFailure(source, reset);
+    if (source == nullptr)
+        return fail();
+    dwgBuffer probe = source->forkIndependent();
+    if (!fields(&probe))
+        return fail();
+    std::uint64_t end = 0;
+    if (!dwgHandleStreamEndBit(*source, version, objectSize, bs, end)
+        || !handles(&probe, end)) {
+        if (handleError)
+            DRW_DBG(handleError);
+        return fail();
+    }
+    if (handleError) {
+        // Preserve both legacy trace lines for the standard dimensions.
+        for (int i = 0; i < 2; ++i) {
+            DRW_DBG("Remaining bytes: "); DRW_DBG(probe.numRemainingBytes()); DRW_DBG("\n");
+        }
+        if (!probe.isGood())
+            return fail();
+    }
+    *source = probe;
+    return true;
+}
 }
 
 static void putDimHandles(dwgBufferW *buf, const dwgHandle& dimStyleH, const dwgHandle& blockH,
@@ -41,136 +78,90 @@ bool DRW_Dimension::parseDwgDimensionHandles(DRW::Version version,
     return true;
 }
 
-bool DRW_DimAligned::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    DRW_Dimension::resetDwgState();
-    dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        DRW_Dimension::resetDwgState();
-        return false;
+bool DRW_DimAligned::parseDwg(DRW::Version version, dwgBuffer *source, std::uint32_t bs) {
+    const auto clear = [this]() { DRW_Dimension::resetDwgState(); };
+    const auto fields = [&](dwgBuffer *buf) {
+        if (!DRW_Dimension::parseDwg(version, buf, nullptr, bs))
+            return false;
+
+        if (oType == 0x15)
+            DRW_DBG("\n***************************** parsing dim linear *********************************************\n");
+        else
+            DRW_DBG("\n***************************** parsing dim aligned *********************************************\n");
+        const std::uint64_t bodyEndBit = dwgDataEndBit;
+        DRW_Coord parsedDef1;
+        DRW_Coord parsedDef2;
+        DRW_Coord parsedDimPoint;
+        double parsedOblique = 0.0;
+        double parsedAngle = 0.0;
+        if (!readBoundedBitCoord(*buf, bodyEndBit, parsedDef1)
+            || !readBoundedBitCoord(*buf, bodyEndBit, parsedDef2)
+            || !readBoundedBitCoord(*buf, bodyEndBit, parsedDimPoint)
+            || !readBoundedBitDouble(*buf, bodyEndBit, parsedOblique))
+            return false;
+        if (oType == 0x15
+            && !readBoundedBitDouble(*buf, bodyEndBit, parsedAngle))
+            return false;
+        if (!std::isfinite(parsedOblique) || !std::isfinite(parsedAngle)
+            || !finiteDimensionPoint(parsedDef1) || !finiteDimensionPoint(parsedDef2)
+            || !finiteDimensionPoint(parsedDimPoint)) {
+            return false;
+        }
+        setPt3(parsedDef1); //def1
+        setPt4(parsedDef2);
+        setDefPoint(parsedDimPoint);
+        setOb52(parsedOblique * ARAD);  // radians → degrees
+        if (oType == 0x15)
+            setAn50(parsedAngle * ARAD);
+        else
+            type |= 1;
+        DRW_DBG("\n  type (70) final: "); DRW_DBG(type); DRW_DBG("\n");
+        return true;
     };
-    if (sourceBuf == nullptr)
-        return fail();
-
-    dwgBuffer probe = sourceBuf->forkIndependent();
-    if (!DRW_Dimension::parseDwg(version, &probe, nullptr, bs))
-        return fail();
-    buf = &probe;
-
-    if (oType == 0x15)
-        DRW_DBG("\n***************************** parsing dim linear *********************************************\n");
-    else
-        DRW_DBG("\n***************************** parsing dim aligned *********************************************\n");
-    const std::uint64_t bodyEndBit = dwgDataEndBit;
-    DRW_Coord parsedDef1;
-    DRW_Coord parsedDef2;
-    DRW_Coord parsedDimPoint;
-    double parsedOblique = 0.0;
-    double parsedAngle = 0.0;
-    if (!readBoundedBitCoord(*buf, bodyEndBit, parsedDef1)
-        || !readBoundedBitCoord(*buf, bodyEndBit, parsedDef2)
-        || !readBoundedBitCoord(*buf, bodyEndBit, parsedDimPoint)
-        || !readBoundedBitDouble(*buf, bodyEndBit, parsedOblique))
-        return fail();
-    if (oType == 0x15
-        && !readBoundedBitDouble(*buf, bodyEndBit, parsedAngle))
-        return fail();
-    const auto finite = [](const DRW_Coord& point) {
-        return std::isfinite(point.x) && std::isfinite(point.y)
-            && std::isfinite(point.z);
+    const auto handles = [&](dwgBuffer *buf, std::uint64_t end) {
+        return parseDwgDimensionHandles(version, buf, end);
     };
-    if (!std::isfinite(parsedOblique) || !std::isfinite(parsedAngle)
-        || !finite(parsedDef1) || !finite(parsedDef2)
-        || !finite(parsedDimPoint)) {
-        return fail();
-    }
-    setPt3(parsedDef1); //def1
-    setPt4(parsedDef2);
-    setDefPoint(parsedDimPoint);
-    setOb52(parsedOblique * ARAD);  // radians → degrees
-    if (oType == 0x15)
-        setAn50(parsedAngle * ARAD);
-    else
-        type |= 1;
-    DRW_DBG("\n  type (70) final: "); DRW_DBG(type); DRW_DBG("\n");
+    return readDimension(source, version, bs, objSize,
+                         "Failed: parseDwgEntHandle() in DRW_DimAligned::parseDwg()\n",
+                         clear, fields, handles);
+}
 
-    std::uint64_t handleEndBit = 0;
-    if (!dwgHandleStreamEndBit(*sourceBuf, version, objSize, bs, handleEndBit)
-        || !parseDwgDimensionHandles(version, buf, handleEndBit)) {
-        DRW_DBG("Failed: parseDwgEntHandle() in DRW_DimAligned::parseDwg()\n");
-        return fail();
-    }
-    DRW_DBG("Remaining bytes: "); DRW_DBG(buf->numRemainingBytes()); DRW_DBG("\n");
-    DRW_DBG("Remaining bytes: "); DRW_DBG(buf->numRemainingBytes()); DRW_DBG("\n");
+bool DRW_DimRadial::parseDwg(DRW::Version version, dwgBuffer *source, std::uint32_t bs) {
+    const auto clear = [this]() { DRW_Dimension::resetDwgState(); };
+    const auto fields = [&](dwgBuffer *buf) {
+        if (!DRW_Dimension::parseDwg(version, buf, nullptr, bs))
+            return false;
 
-    //    RS crc;   //RS */
-    if (!buf->isGood())
-        return fail();
-    *sourceBuf = probe;
-    return true;
- }
-
-bool DRW_DimRadial::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    DRW_Dimension::resetDwgState();
-    dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        DRW_Dimension::resetDwgState();
-        return false;
+        DRW_DBG("\n***************************** parsing dim radial *********************************************\n");
+        const std::uint64_t bodyEndBit = dwgDataEndBit;
+        DRW_Coord parsedDefPoint;
+        DRW_Coord parsedCenter;
+        double parsedLength = 0.0;
+        if (!readBoundedBitCoord(*buf, bodyEndBit, parsedDefPoint)
+            || !readBoundedBitCoord(*buf, bodyEndBit, parsedCenter)
+            || !readBoundedBitDouble(*buf, bodyEndBit, parsedLength)
+            || !finiteDimensionPoint(parsedDefPoint)
+            || !finiteDimensionPoint(parsedCenter)
+            || !std::isfinite(parsedLength))
+            return false;
+        setDefPoint(parsedDefPoint); //code 10
+        DRW_DBG("defPoint: "); DRW_DBGPT(parsedDefPoint.x, parsedDefPoint.y,
+                                          parsedDefPoint.z);
+        setPt5(parsedCenter); //center pt  code 15
+        DRW_DBG("\ncenter point: "); DRW_DBGPT(parsedCenter.x, parsedCenter.y,
+                                               parsedCenter.z);
+        setRa40(parsedLength); //leader length code 40
+        DRW_DBG("\nleader length: "); DRW_DBG(getRa40());
+        type |= 4;
+        DRW_DBG("\n  type (70) final: "); DRW_DBG(type); DRW_DBG("\n");
+        return buf->isGood();
     };
-    if (sourceBuf == nullptr)
-        return fail();
-
-    dwgBuffer probe = sourceBuf->forkIndependent();
-    if (!DRW_Dimension::parseDwg(version, &probe, nullptr, bs))
-        return fail();
-    buf = &probe;
-
-    DRW_DBG("\n***************************** parsing dim radial *********************************************\n");
-    const std::uint64_t bodyEndBit = dwgDataEndBit;
-    DRW_Coord parsedDefPoint;
-    DRW_Coord parsedCenter;
-    double parsedLength = 0.0;
-    if (!readBoundedBitCoord(*buf, bodyEndBit, parsedDefPoint)
-        || !readBoundedBitCoord(*buf, bodyEndBit, parsedCenter)
-        || !readBoundedBitDouble(*buf, bodyEndBit, parsedLength)
-        || !std::isfinite(parsedDefPoint.x)
-        || !std::isfinite(parsedDefPoint.y)
-        || !std::isfinite(parsedDefPoint.z)
-        || !std::isfinite(parsedCenter.x)
-        || !std::isfinite(parsedCenter.y)
-        || !std::isfinite(parsedCenter.z)
-        || !std::isfinite(parsedLength))
-        return fail();
-    setDefPoint(parsedDefPoint); //code 10
-    DRW_DBG("defPoint: "); DRW_DBGPT(parsedDefPoint.x, parsedDefPoint.y,
-                                      parsedDefPoint.z);
-    setPt5(parsedCenter); //center pt  code 15
-    DRW_DBG("\ncenter point: "); DRW_DBGPT(parsedCenter.x, parsedCenter.y,
-                                           parsedCenter.z);
-    setRa40(parsedLength); //leader length code 40
-    DRW_DBG("\nleader length: "); DRW_DBG(getRa40());
-    type |= 4;
-    DRW_DBG("\n  type (70) final: "); DRW_DBG(type); DRW_DBG("\n");
-    if (!buf->isGood())
-        return fail();
-
-    std::uint64_t handleEndBit = 0;
-    if (!dwgHandleStreamEndBit(*sourceBuf, version, objSize, bs, handleEndBit)
-        || !parseDwgDimensionHandles(version, buf, handleEndBit)) {
-        DRW_DBG("Failed: parseDwgEntHandle() in DRW_DimRadial::parseDwg()\n");
-        return fail();
-    }
-    DRW_DBG("Remaining bytes: "); DRW_DBG(buf->numRemainingBytes()); DRW_DBG("\n");
-    DRW_DBG("Remaining bytes: "); DRW_DBG(buf->numRemainingBytes()); DRW_DBG("\n");
-
-    //    RS crc;   //RS */
-    if (!buf->isGood())
-        return fail();
-    *sourceBuf = probe;
-    return true;
+    const auto handles = [&](dwgBuffer *buf, std::uint64_t end) {
+        return parseDwgDimensionHandles(version, buf, end);
+    };
+    return readDimension(source, version, bs, objSize,
+                         "Failed: parseDwgEntHandle() in DRW_DimRadial::parseDwg()\n",
+                         clear, fields, handles);
 }
 
 DRW_DimLargeRadial::DRW_DimLargeRadial(const DRW_DimLargeRadial& o)
@@ -241,341 +232,228 @@ bool DRW_DimLargeRadial::parseCode(int code, const std::unique_ptr<dxfReader>& r
     return DRW_Dimension::parseCode(code, reader);
 }
 
-bool DRW_DimLargeRadial::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    DRW_Dimension::resetDwgState();
-    overrideCenterPoint = DRW_Coord{0.0, 0.0, 0.0};
-    jogPoint = DRW_Coord{0.0, 0.0, 0.0};
-    jogAngle = 0.0;
-    m_largeRadialSubclassSeen = false;
-    dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
+bool DRW_DimLargeRadial::parseDwg(DRW::Version version, dwgBuffer *source, std::uint32_t bs) {
+    const auto clear = [this]() {
         DRW_Dimension::resetDwgState();
         overrideCenterPoint = DRW_Coord{0.0, 0.0, 0.0};
         jogPoint = DRW_Coord{0.0, 0.0, 0.0};
         jogAngle = 0.0;
         m_largeRadialSubclassSeen = false;
-        return false;
     };
-    if (sourceBuf == nullptr)
-        return fail();
-
-    dwgBuffer probe = sourceBuf->forkIndependent();
-    if (!DRW_Dimension::parseDwg(version, &probe, nullptr, bs))
-        return fail();
-    buf = &probe;
-    const std::uint64_t bodyEndBit = dwgDataEndBit;
-    DRW_Coord parsedDefPoint;
-    DRW_Coord parsedJogPoint;
-    DRW_Coord parsedChordPoint;
-    DRW_Coord parsedOverrideCenter;
-    double parsedJogAngle = 0.0;
-    if (!readBoundedBitCoord(*buf, bodyEndBit, parsedDefPoint)
-        || !readBoundedBitCoord(*buf, bodyEndBit, parsedJogPoint)
-        || !readBoundedBitDouble(*buf, bodyEndBit, parsedJogAngle)
-        || !readBoundedBitCoord(*buf, bodyEndBit, parsedChordPoint)
-        || !readBoundedBitCoord(*buf, bodyEndBit, parsedOverrideCenter)
-        || !std::isfinite(parsedDefPoint.x)
-        || !std::isfinite(parsedDefPoint.y)
-        || !std::isfinite(parsedDefPoint.z)
-        || !std::isfinite(parsedJogPoint.x)
-        || !std::isfinite(parsedJogPoint.y)
-        || !std::isfinite(parsedJogPoint.z)
-        || !std::isfinite(parsedChordPoint.x)
-        || !std::isfinite(parsedChordPoint.y)
-        || !std::isfinite(parsedChordPoint.z)
-        || !std::isfinite(parsedOverrideCenter.x)
-        || !std::isfinite(parsedOverrideCenter.y)
-        || !std::isfinite(parsedOverrideCenter.z)
-        || !std::isfinite(parsedJogAngle))
-        return fail();
-    setDefPoint(parsedDefPoint);          // definition point (code 10)
-    jogPoint = parsedJogPoint;            // jog vertex (code 15)
-    jogAngle = parsedJogAngle;            // jog transverse angle (code 40)
-    setPt5(parsedChordPoint);             // chord point (code 13)
-    overrideCenterPoint = parsedOverrideCenter; // overridden center (code 14)
-    type |= 4;                                  // radial dimension type bit
-    if (!buf->isGood())
-        return fail();
-    std::uint64_t handleEndBit = 0;
-    if (!dwgHandleStreamEndBit(*sourceBuf, version, objSize, bs, handleEndBit)
-        || !parseDwgDimensionHandles(version, buf, handleEndBit)) {
-        return fail();
-    }
-    *sourceBuf = probe;
-    return true;
+    const auto fields = [&](dwgBuffer *buf) {
+        if (!DRW_Dimension::parseDwg(version, buf, nullptr, bs))
+            return false;
+        const std::uint64_t bodyEndBit = dwgDataEndBit;
+        DRW_Coord parsedDefPoint;
+        DRW_Coord parsedJogPoint;
+        DRW_Coord parsedChordPoint;
+        DRW_Coord parsedOverrideCenter;
+        double parsedJogAngle = 0.0;
+        if (!readBoundedBitCoord(*buf, bodyEndBit, parsedDefPoint)
+            || !readBoundedBitCoord(*buf, bodyEndBit, parsedJogPoint)
+            || !readBoundedBitDouble(*buf, bodyEndBit, parsedJogAngle)
+            || !readBoundedBitCoord(*buf, bodyEndBit, parsedChordPoint)
+            || !readBoundedBitCoord(*buf, bodyEndBit, parsedOverrideCenter)
+            || !finiteDimensionPoint(parsedDefPoint)
+            || !finiteDimensionPoint(parsedJogPoint)
+            || !finiteDimensionPoint(parsedChordPoint)
+            || !finiteDimensionPoint(parsedOverrideCenter)
+            || !std::isfinite(parsedJogAngle))
+            return false;
+        setDefPoint(parsedDefPoint);          // definition point (code 10)
+        jogPoint = parsedJogPoint;            // jog vertex (code 15)
+        jogAngle = parsedJogAngle;            // jog transverse angle (code 40)
+        setPt5(parsedChordPoint);             // chord point (code 13)
+        overrideCenterPoint = parsedOverrideCenter; // overridden center (code 14)
+        type |= 4;                                  // radial dimension type bit
+        return buf->isGood();
+    };
+    const auto handles = [&](dwgBuffer *buf, std::uint64_t end) {
+        return parseDwgDimensionHandles(version, buf, end);
+    };
+    return readDimension(source, version, bs, objSize,
+                         nullptr,
+                         clear, fields, handles);
 }
 
-bool DRW_DimDiametric::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    DRW_Dimension::resetDwgState();
-    dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        DRW_Dimension::resetDwgState();
-        return false;
+bool DRW_DimDiametric::parseDwg(DRW::Version version, dwgBuffer *source, std::uint32_t bs) {
+    const auto clear = [this]() { DRW_Dimension::resetDwgState(); };
+    const auto fields = [&](dwgBuffer *buf) {
+        if (!DRW_Dimension::parseDwg(version, buf, nullptr, bs))
+            return false;
+
+        DRW_DBG("\n***************************** parsing dim diametric *********************************************\n");
+        const std::uint64_t bodyEndBit = dwgDataEndBit;
+        DRW_Coord parsedCenter;
+        DRW_Coord parsedDefPoint;
+        double parsedLength = 0.0;
+        if (!readBoundedBitCoord(*buf, bodyEndBit, parsedCenter)
+            || !readBoundedBitCoord(*buf, bodyEndBit, parsedDefPoint)
+            || !readBoundedBitDouble(*buf, bodyEndBit, parsedLength)
+            || !finiteDimensionPoint(parsedCenter)
+            || !finiteDimensionPoint(parsedDefPoint)
+            || !std::isfinite(parsedLength))
+            return false;
+        setPt5(parsedCenter); //center pt  code 15
+        DRW_DBG("center point: "); DRW_DBGPT(parsedCenter.x, parsedCenter.y,
+                                              parsedCenter.z);
+        setDefPoint(parsedDefPoint); //code 10
+        DRW_DBG("\ndefPoint: "); DRW_DBGPT(parsedDefPoint.x, parsedDefPoint.y,
+                                           parsedDefPoint.z);
+        setRa40(parsedLength); //leader length code 40
+        DRW_DBG("\nleader length: "); DRW_DBG(getRa40());
+        type |= 3;
+        DRW_DBG("\n  type (70) final: "); DRW_DBG(type); DRW_DBG("\n");
+        return buf->isGood();
     };
-    if (sourceBuf == nullptr)
-        return fail();
-
-    dwgBuffer probe = sourceBuf->forkIndependent();
-    if (!DRW_Dimension::parseDwg(version, &probe, nullptr, bs))
-        return fail();
-    buf = &probe;
-
-    DRW_DBG("\n***************************** parsing dim diametric *********************************************\n");
-    const std::uint64_t bodyEndBit = dwgDataEndBit;
-    DRW_Coord parsedCenter;
-    DRW_Coord parsedDefPoint;
-    double parsedLength = 0.0;
-    if (!readBoundedBitCoord(*buf, bodyEndBit, parsedCenter)
-        || !readBoundedBitCoord(*buf, bodyEndBit, parsedDefPoint)
-        || !readBoundedBitDouble(*buf, bodyEndBit, parsedLength)
-        || !std::isfinite(parsedCenter.x)
-        || !std::isfinite(parsedCenter.y)
-        || !std::isfinite(parsedCenter.z)
-        || !std::isfinite(parsedDefPoint.x)
-        || !std::isfinite(parsedDefPoint.y)
-        || !std::isfinite(parsedDefPoint.z)
-        || !std::isfinite(parsedLength))
-        return fail();
-    setPt5(parsedCenter); //center pt  code 15
-    DRW_DBG("center point: "); DRW_DBGPT(parsedCenter.x, parsedCenter.y,
-                                          parsedCenter.z);
-    setDefPoint(parsedDefPoint); //code 10
-    DRW_DBG("\ndefPoint: "); DRW_DBGPT(parsedDefPoint.x, parsedDefPoint.y,
-                                       parsedDefPoint.z);
-    setRa40(parsedLength); //leader length code 40
-    DRW_DBG("\nleader length: "); DRW_DBG(getRa40());
-    type |= 3;
-    DRW_DBG("\n  type (70) final: "); DRW_DBG(type); DRW_DBG("\n");
-    if (!buf->isGood())
-        return fail();
-
-    std::uint64_t handleEndBit = 0;
-    if (!dwgHandleStreamEndBit(*sourceBuf, version, objSize, bs, handleEndBit)
-        || !parseDwgDimensionHandles(version, buf, handleEndBit)) {
-        DRW_DBG("Failed: parseDwgEntHandle() in DRW_DimDiametric::parseDwg()\n");
-        return fail();
-    }
-    DRW_DBG("Remaining bytes: "); DRW_DBG(buf->numRemainingBytes()); DRW_DBG("\n");
-    DRW_DBG("Remaining bytes: "); DRW_DBG(buf->numRemainingBytes()); DRW_DBG("\n");
-
-    //    RS crc;   //RS */
-    if (!buf->isGood())
-        return fail();
-    *sourceBuf = probe;
-    return true;
+    const auto handles = [&](dwgBuffer *buf, std::uint64_t end) {
+        return parseDwgDimensionHandles(version, buf, end);
+    };
+    return readDimension(source, version, bs, objSize,
+                         "Failed: parseDwgEntHandle() in DRW_DimDiametric::parseDwg()\n",
+                         clear, fields, handles);
 }
 
-bool DRW_DimAngular::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    DRW_Dimension::resetDwgState();
-    dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        DRW_Dimension::resetDwgState();
-        return false;
+bool DRW_DimAngular::parseDwg(DRW::Version version, dwgBuffer *source, std::uint32_t bs) {
+    const auto clear = [this]() { DRW_Dimension::resetDwgState(); };
+    const auto fields = [&](dwgBuffer *buf) {
+        if (!DRW_Dimension::parseDwg(version, buf, nullptr, bs))
+            return false;
+
+        DRW_DBG("\n***************************** parsing dim angular *********************************************\n");
+        const std::uint64_t bodyEndBit = dwgDataEndBit;
+        DRW_Coord parsedArcPoint;
+        DRW_Coord parsedDef1;
+        DRW_Coord parsedDef2;
+        DRW_Coord parsedCenter;
+        DRW_Coord parsedDefPoint;
+        if (!readBoundedRawDouble(*buf, bodyEndBit, parsedArcPoint.x)
+            || !readBoundedRawDouble(*buf, bodyEndBit, parsedArcPoint.y)
+            || !readBoundedBitCoord(*buf, bodyEndBit, parsedDef1)
+            || !readBoundedBitCoord(*buf, bodyEndBit, parsedDef2)
+            || !readBoundedBitCoord(*buf, bodyEndBit, parsedCenter)
+            || !readBoundedBitCoord(*buf, bodyEndBit, parsedDefPoint))
+            return false;
+        parsedArcPoint.z = 0.0;
+        if (!finiteDimensionPoint(parsedArcPoint) || !finiteDimensionPoint(parsedDef1) || !finiteDimensionPoint(parsedDef2)
+            || !finiteDimensionPoint(parsedCenter) || !finiteDimensionPoint(parsedDefPoint))
+            return false;
+        setPt6(parsedArcPoint); //code 16
+        DRW_DBG("arc Point: "); DRW_DBGPT(parsedArcPoint.x, parsedArcPoint.y,
+                                           parsedArcPoint.z);
+        setPt3(parsedDef1); //def1  code 13
+        DRW_DBG("\ndef1: "); DRW_DBGPT(parsedDef1.x, parsedDef1.y, parsedDef1.z);
+        setPt4(parsedDef2); //def2  code 14
+        DRW_DBG("\ndef2: "); DRW_DBGPT(parsedDef2.x, parsedDef2.y, parsedDef2.z);
+        setPt5(parsedCenter); //center pt  code 15
+        DRW_DBG("\ncenter point: "); DRW_DBGPT(parsedCenter.x, parsedCenter.y,
+                                              parsedCenter.z);
+        setDefPoint(parsedDefPoint); //code 10
+        DRW_DBG("\ndefPoint: "); DRW_DBGPT(parsedDefPoint.x, parsedDefPoint.y,
+                                           parsedDefPoint.z);
+        type |= 0x02;
+        DRW_DBG("\n  type (70) final: "); DRW_DBG(type); DRW_DBG("\n");
+        return buf->isGood();
     };
-    if (sourceBuf == nullptr)
-        return fail();
-
-    dwgBuffer probe = sourceBuf->forkIndependent();
-    if (!DRW_Dimension::parseDwg(version, &probe, nullptr, bs))
-        return fail();
-    buf = &probe;
-
-    DRW_DBG("\n***************************** parsing dim angular *********************************************\n");
-    const std::uint64_t bodyEndBit = dwgDataEndBit;
-    DRW_Coord parsedArcPoint;
-    DRW_Coord parsedDef1;
-    DRW_Coord parsedDef2;
-    DRW_Coord parsedCenter;
-    DRW_Coord parsedDefPoint;
-    if (!readBoundedRawDouble(*buf, bodyEndBit, parsedArcPoint.x)
-        || !readBoundedRawDouble(*buf, bodyEndBit, parsedArcPoint.y)
-        || !readBoundedBitCoord(*buf, bodyEndBit, parsedDef1)
-        || !readBoundedBitCoord(*buf, bodyEndBit, parsedDef2)
-        || !readBoundedBitCoord(*buf, bodyEndBit, parsedCenter)
-        || !readBoundedBitCoord(*buf, bodyEndBit, parsedDefPoint))
-        return fail();
-    parsedArcPoint.z = 0.0;
-    const auto finite = [](const DRW_Coord& point) {
-        return std::isfinite(point.x) && std::isfinite(point.y)
-            && std::isfinite(point.z);
+    const auto handles = [&](dwgBuffer *buf, std::uint64_t end) {
+        return parseDwgDimensionHandles(version, buf, end);
     };
-    if (!finite(parsedArcPoint) || !finite(parsedDef1) || !finite(parsedDef2)
-        || !finite(parsedCenter) || !finite(parsedDefPoint))
-        return fail();
-    setPt6(parsedArcPoint); //code 16
-    DRW_DBG("arc Point: "); DRW_DBGPT(parsedArcPoint.x, parsedArcPoint.y,
-                                       parsedArcPoint.z);
-    setPt3(parsedDef1); //def1  code 13
-    DRW_DBG("\ndef1: "); DRW_DBGPT(parsedDef1.x, parsedDef1.y, parsedDef1.z);
-    setPt4(parsedDef2); //def2  code 14
-    DRW_DBG("\ndef2: "); DRW_DBGPT(parsedDef2.x, parsedDef2.y, parsedDef2.z);
-    setPt5(parsedCenter); //center pt  code 15
-    DRW_DBG("\ncenter point: "); DRW_DBGPT(parsedCenter.x, parsedCenter.y,
-                                          parsedCenter.z);
-    setDefPoint(parsedDefPoint); //code 10
-    DRW_DBG("\ndefPoint: "); DRW_DBGPT(parsedDefPoint.x, parsedDefPoint.y,
-                                       parsedDefPoint.z);
-    type |= 0x02;
-    DRW_DBG("\n  type (70) final: "); DRW_DBG(type); DRW_DBG("\n");
-    if (!buf->isGood())
-        return fail();
-
-    std::uint64_t handleEndBit = 0;
-    if (!dwgHandleStreamEndBit(*sourceBuf, version, objSize, bs, handleEndBit)
-        || !parseDwgDimensionHandles(version, buf, handleEndBit)) {
-        DRW_DBG("Failed: parseDwgEntHandle() in DRW_DimAngular::parseDwg()\n");
-        return fail();
-    }
-    DRW_DBG("Remaining bytes: "); DRW_DBG(buf->numRemainingBytes()); DRW_DBG("\n");
-    DRW_DBG("Remaining bytes: "); DRW_DBG(buf->numRemainingBytes()); DRW_DBG("\n");
-
-    //    RS crc;   //RS */
-    if (!buf->isGood())
-        return fail();
-    *sourceBuf = probe;
-    return true;
+    return readDimension(source, version, bs, objSize,
+                         "Failed: parseDwgEntHandle() in DRW_DimAngular::parseDwg()\n",
+                         clear, fields, handles);
 }
 
-bool DRW_DimAngular3p::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    DRW_Dimension::resetDwgState();
-    dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        DRW_Dimension::resetDwgState();
-        return false;
+bool DRW_DimAngular3p::parseDwg(DRW::Version version, dwgBuffer *source, std::uint32_t bs) {
+    const auto clear = [this]() { DRW_Dimension::resetDwgState(); };
+    const auto fields = [&](dwgBuffer *buf) {
+        if (!DRW_Dimension::parseDwg(version, buf, nullptr, bs))
+            return false;
+
+        DRW_DBG("\n***************************** parsing dim angular3p *********************************************\n");
+        const std::uint64_t bodyEndBit = dwgDataEndBit;
+        DRW_Coord parsedDefPoint;
+        DRW_Coord parsedDef1;
+        DRW_Coord parsedDef2;
+        DRW_Coord parsedCenter;
+        if (!readBoundedBitCoord(*buf, bodyEndBit, parsedDefPoint)
+            || !readBoundedBitCoord(*buf, bodyEndBit, parsedDef1)
+            || !readBoundedBitCoord(*buf, bodyEndBit, parsedDef2)
+            || !readBoundedBitCoord(*buf, bodyEndBit, parsedCenter))
+            return false;
+        if (!finiteDimensionPoint(parsedDefPoint) || !finiteDimensionPoint(parsedDef1) || !finiteDimensionPoint(parsedDef2)
+            || !finiteDimensionPoint(parsedCenter))
+            return false;
+        setDefPoint(parsedDefPoint); //code 10
+        DRW_DBG("defPoint: "); DRW_DBGPT(parsedDefPoint.x, parsedDefPoint.y,
+                                         parsedDefPoint.z);
+        setPt3(parsedDef1); //def1  code 13
+        DRW_DBG("\ndef1: "); DRW_DBGPT(parsedDef1.x, parsedDef1.y, parsedDef1.z);
+        setPt4(parsedDef2); //def2  code 14
+        DRW_DBG("\ndef2: "); DRW_DBGPT(parsedDef2.x, parsedDef2.y, parsedDef2.z);
+        setPt5(parsedCenter); //center pt  code 15
+        DRW_DBG("\ncenter point: "); DRW_DBGPT(parsedCenter.x, parsedCenter.y,
+                                              parsedCenter.z);
+        type |= 0x05;
+        DRW_DBG("\n  type (70) final: "); DRW_DBG(type); DRW_DBG("\n");
+        return buf->isGood();
     };
-    if (sourceBuf == nullptr)
-        return fail();
-
-    dwgBuffer probe = sourceBuf->forkIndependent();
-    if (!DRW_Dimension::parseDwg(version, &probe, nullptr, bs))
-        return fail();
-    buf = &probe;
-
-    DRW_DBG("\n***************************** parsing dim angular3p *********************************************\n");
-    const std::uint64_t bodyEndBit = dwgDataEndBit;
-    DRW_Coord parsedDefPoint;
-    DRW_Coord parsedDef1;
-    DRW_Coord parsedDef2;
-    DRW_Coord parsedCenter;
-    if (!readBoundedBitCoord(*buf, bodyEndBit, parsedDefPoint)
-        || !readBoundedBitCoord(*buf, bodyEndBit, parsedDef1)
-        || !readBoundedBitCoord(*buf, bodyEndBit, parsedDef2)
-        || !readBoundedBitCoord(*buf, bodyEndBit, parsedCenter))
-        return fail();
-    const auto finite = [](const DRW_Coord& point) {
-        return std::isfinite(point.x) && std::isfinite(point.y)
-            && std::isfinite(point.z);
+    const auto handles = [&](dwgBuffer *buf, std::uint64_t end) {
+        return parseDwgDimensionHandles(version, buf, end);
     };
-    if (!finite(parsedDefPoint) || !finite(parsedDef1) || !finite(parsedDef2)
-        || !finite(parsedCenter))
-        return fail();
-    setDefPoint(parsedDefPoint); //code 10
-    DRW_DBG("defPoint: "); DRW_DBGPT(parsedDefPoint.x, parsedDefPoint.y,
-                                     parsedDefPoint.z);
-    setPt3(parsedDef1); //def1  code 13
-    DRW_DBG("\ndef1: "); DRW_DBGPT(parsedDef1.x, parsedDef1.y, parsedDef1.z);
-    setPt4(parsedDef2); //def2  code 14
-    DRW_DBG("\ndef2: "); DRW_DBGPT(parsedDef2.x, parsedDef2.y, parsedDef2.z);
-    setPt5(parsedCenter); //center pt  code 15
-    DRW_DBG("\ncenter point: "); DRW_DBGPT(parsedCenter.x, parsedCenter.y,
-                                          parsedCenter.z);
-    type |= 0x05;
-    DRW_DBG("\n  type (70) final: "); DRW_DBG(type); DRW_DBG("\n");
-    if (!buf->isGood())
-        return fail();
-
-    std::uint64_t handleEndBit = 0;
-    if (!dwgHandleStreamEndBit(*sourceBuf, version, objSize, bs, handleEndBit)
-        || !parseDwgDimensionHandles(version, buf, handleEndBit)) {
-        DRW_DBG("Failed: parseDwgEntHandle() in DRW_DimAngular3p::parseDwg()\n");
-        return fail();
-    }
-    DRW_DBG("Remaining bytes: "); DRW_DBG(buf->numRemainingBytes()); DRW_DBG("\n");
-    DRW_DBG("Remaining bytes: "); DRW_DBG(buf->numRemainingBytes()); DRW_DBG("\n");
-
-    //    RS crc;   //RS */
-    if (!buf->isGood())
-        return fail();
-    *sourceBuf = probe;
-    return true;
+    return readDimension(source, version, bs, objSize,
+                         "Failed: parseDwgEntHandle() in DRW_DimAngular3p::parseDwg()\n",
+                         clear, fields, handles);
 }
 
-bool DRW_DimOrdinate::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    DRW_Dimension::resetDwgState();
-    dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
-        DRW_Dimension::resetDwgState();
-        return false;
+bool DRW_DimOrdinate::parseDwg(DRW::Version version, dwgBuffer *source, std::uint32_t bs) {
+    const auto clear = [this]() { DRW_Dimension::resetDwgState(); };
+    int parsedType = 0;
+    const auto fields = [&](dwgBuffer *buf) {
+        if (!DRW_Dimension::parseDwg(version, buf, nullptr, bs))
+            return false;
+
+        DRW_DBG("\n***************************** parsing dim ordinate *********************************************\n");
+        const std::uint64_t bodyEndBit = dwgDataEndBit;
+        DRW_Coord parsedDefPoint;
+        DRW_Coord parsedDef1;
+        DRW_Coord parsedDef2;
+        std::uint8_t type2 = 0;
+        if (!readBoundedBitCoord(*buf, bodyEndBit, parsedDefPoint)
+            || !readBoundedBitCoord(*buf, bodyEndBit, parsedDef1)
+            || !readBoundedBitCoord(*buf, bodyEndBit, parsedDef2)
+            || !readBoundedRawChar8(*buf, bodyEndBit, type2))
+            return false;
+        if (!finiteDimensionPoint(parsedDefPoint) || !finiteDimensionPoint(parsedDef1) || !finiteDimensionPoint(parsedDef2))
+            return false;
+        setDefPoint(parsedDefPoint);
+        DRW_DBG("defPoint: "); DRW_DBGPT(parsedDefPoint.x, parsedDefPoint.y,
+                                         parsedDefPoint.z);
+        setPt3(parsedDef1); //def1
+        DRW_DBG("\ndef1: "); DRW_DBGPT(parsedDef1.x, parsedDef1.y, parsedDef1.z);
+        setPt4(parsedDef2);
+        DRW_DBG("\ndef2: "); DRW_DBGPT(parsedDef2.x, parsedDef2.y, parsedDef2.z);
+        DRW_DBG("type2 (70) read: "); DRW_DBG(type2);
+        // 0B.1: x-vs-y ordinate flag is DXF group-70 bit 6 (0x40), matching the
+        // filter (rs_filterdxfrw.cpp `type & 64`) and the DWG parseCode path.
+        // (Previously set bit 7/0x80, which the filter never checks.) The clear
+        // mask 0xBF already clears 0x40. The DIMENSION base type byte (bit 7) is
+        // a separate field — see :6141/:6409/:6660, NOT touched here.
+        parsedType = type;
+        parsedType = (type2 & 1) ? parsedType | 0x40 : parsedType & 0xBF;
+        DRW_DBG(" type (70) set: "); DRW_DBG(parsedType);
+        parsedType |= 6;
+        DRW_DBG("\n  type (70) final: "); DRW_DBG(parsedType); DRW_DBG("\n");
+        return true;
     };
-    if (sourceBuf == nullptr)
-        return fail();
-
-    dwgBuffer probe = sourceBuf->forkIndependent();
-    if (!DRW_Dimension::parseDwg(version, &probe, nullptr, bs))
-        return fail();
-    buf = &probe;
-
-    DRW_DBG("\n***************************** parsing dim ordinate *********************************************\n");
-    const std::uint64_t bodyEndBit = dwgDataEndBit;
-    DRW_Coord parsedDefPoint;
-    DRW_Coord parsedDef1;
-    DRW_Coord parsedDef2;
-    std::uint8_t type2 = 0;
-    if (!readBoundedBitCoord(*buf, bodyEndBit, parsedDefPoint)
-        || !readBoundedBitCoord(*buf, bodyEndBit, parsedDef1)
-        || !readBoundedBitCoord(*buf, bodyEndBit, parsedDef2)
-        || !readBoundedRawChar8(*buf, bodyEndBit, type2))
-        return fail();
-    const auto finite = [](const DRW_Coord& point) {
-        return std::isfinite(point.x) && std::isfinite(point.y)
-            && std::isfinite(point.z);
+    const auto handles = [&](dwgBuffer *buf, std::uint64_t end) {
+        if (!parseDwgDimensionHandles(version, buf, end) || !buf->isGood())
+            return false;
+        type = parsedType;
+        return true;
     };
-    if (!finite(parsedDefPoint) || !finite(parsedDef1) || !finite(parsedDef2))
-        return fail();
-    setDefPoint(parsedDefPoint);
-    DRW_DBG("defPoint: "); DRW_DBGPT(parsedDefPoint.x, parsedDefPoint.y,
-                                     parsedDefPoint.z);
-    setPt3(parsedDef1); //def1
-    DRW_DBG("\ndef1: "); DRW_DBGPT(parsedDef1.x, parsedDef1.y, parsedDef1.z);
-    setPt4(parsedDef2);
-    DRW_DBG("\ndef2: "); DRW_DBGPT(parsedDef2.x, parsedDef2.y, parsedDef2.z);
-    DRW_DBG("type2 (70) read: "); DRW_DBG(type2);
-    // 0B.1: x-vs-y ordinate flag is DXF group-70 bit 6 (0x40), matching the
-    // filter (rs_filterdxfrw.cpp `type & 64`) and the DWG parseCode path.
-    // (Previously set bit 7/0x80, which the filter never checks.) The clear
-    // mask 0xBF already clears 0x40. The DIMENSION base type byte (bit 7) is
-    // a separate field — see :6141/:6409/:6660, NOT touched here.
-    int parsedType = type;
-    parsedType = (type2 & 1) ? parsedType | 0x40 : parsedType & 0xBF;
-    DRW_DBG(" type (70) set: "); DRW_DBG(parsedType);
-    parsedType |= 6;
-    DRW_DBG("\n  type (70) final: "); DRW_DBG(parsedType); DRW_DBG("\n");
-
-    std::uint64_t handleEndBit = 0;
-    if (!dwgHandleStreamEndBit(*sourceBuf, version, objSize, bs, handleEndBit)
-        || !parseDwgDimensionHandles(version, buf, handleEndBit)) {
-        DRW_DBG("Failed: parseDwgEntHandle() in DRW_DimAligned::parseDwg()\n");
-        return fail();
-    }
-    DRW_DBG("Remaining bytes: "); DRW_DBG(buf->numRemainingBytes()); DRW_DBG("\n");
-    DRW_DBG("Remaining bytes: "); DRW_DBG(buf->numRemainingBytes()); DRW_DBG("\n");
-
-    //    RS crc;   //RS */
-    if (!buf->isGood())
-        return fail();
-    type = parsedType;
-    *sourceBuf = probe;
-    return true;
+    return readDimension(source, version, bs, objSize,
+                         "Failed: parseDwgEntHandle() in DRW_DimAligned::parseDwg()\n",
+                         clear, fields, handles);
 }
 
 bool DRW_Dimension::encodeDwgDimBase(DRW::Version version, dwgBufferW *buf,
@@ -874,19 +752,8 @@ bool DRW_DimArc::parseCode(int code, const std::unique_ptr<dxfReader>& reader) {
     return DRW_Dimension::parseCode(code, reader);
 }
 
-bool DRW_DimArc::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs) {
-    DRW_Dimension::resetDwgState();
-    leaderPt2 = DRW_Coord{0.0, 0.0, 0.0};
-    arcStartAngle = 0.0;
-    arcEndAngle = 0.0;
-    arcSymbol = 0;
-    isPartial = false;
-    hasLeader = false;
-    m_arcSubclassSeen = false;
-    dwgBuffer *sourceBuf = buf;
-    auto fail = [this, sourceBuf]() {
-        if (sourceBuf != nullptr)
-            sourceBuf->invalidate();
+bool DRW_DimArc::parseDwg(DRW::Version version, dwgBuffer *source, std::uint32_t bs) {
+    const auto clear = [this]() {
         DRW_Dimension::resetDwgState();
         leaderPt2 = DRW_Coord{0.0, 0.0, 0.0};
         arcStartAngle = 0.0;
@@ -895,63 +762,56 @@ bool DRW_DimArc::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
         isPartial = false;
         hasLeader = false;
         m_arcSubclassSeen = false;
-        return false;
     };
-    if (sourceBuf == nullptr)
-        return fail();
-
-    dwgBuffer probe = sourceBuf->forkIndependent();
-    if (!DRW_Dimension::parseDwg(version, &probe, nullptr, bs))
-        return fail();
-    buf = &probe;
-    const std::uint64_t bodyEndBit = dwgDataEndBit;
-    DRW_Coord parsedDefPoint;
-    DRW_Coord parsedDef1;
-    DRW_Coord parsedDef2;
-    DRW_Coord parsedCenter;
-    DRW_Coord parsedLeaderPoint1;
-    DRW_Coord parsedLeaderPoint2;
-    bool parsedPartial = false;
-    double parsedStartAngle = 0.0;
-    double parsedEndAngle = 0.0;
-    bool parsedHasLeader = false;
-    if (!readBoundedBitCoord(*buf, bodyEndBit, parsedDefPoint)
-        || !readBoundedBitCoord(*buf, bodyEndBit, parsedDef1)
-        || !readBoundedBitCoord(*buf, bodyEndBit, parsedDef2)
-        || !readBoundedBitCoord(*buf, bodyEndBit, parsedCenter)
-        || !readBoundedBit(*buf, bodyEndBit, parsedPartial)
-        || !readBoundedBitDouble(*buf, bodyEndBit, parsedStartAngle)
-        || !readBoundedBitDouble(*buf, bodyEndBit, parsedEndAngle)
-        || !readBoundedBit(*buf, bodyEndBit, parsedHasLeader)
-        // ODA §20.4.19: leader points are unconditional in the stream.
-        || !readBoundedBitCoord(*buf, bodyEndBit, parsedLeaderPoint1)
-        || !readBoundedBitCoord(*buf, bodyEndBit, parsedLeaderPoint2))
-        return fail();
-    const auto finite = [](const DRW_Coord& point) {
-        return std::isfinite(point.x) && std::isfinite(point.y)
-            && std::isfinite(point.z);
+    const auto fields = [&](dwgBuffer *buf) {
+        if (!DRW_Dimension::parseDwg(version, buf, nullptr, bs))
+            return false;
+        const std::uint64_t bodyEndBit = dwgDataEndBit;
+        DRW_Coord parsedDefPoint;
+        DRW_Coord parsedDef1;
+        DRW_Coord parsedDef2;
+        DRW_Coord parsedCenter;
+        DRW_Coord parsedLeaderPoint1;
+        DRW_Coord parsedLeaderPoint2;
+        bool parsedPartial = false;
+        double parsedStartAngle = 0.0;
+        double parsedEndAngle = 0.0;
+        bool parsedHasLeader = false;
+        if (!readBoundedBitCoord(*buf, bodyEndBit, parsedDefPoint)
+            || !readBoundedBitCoord(*buf, bodyEndBit, parsedDef1)
+            || !readBoundedBitCoord(*buf, bodyEndBit, parsedDef2)
+            || !readBoundedBitCoord(*buf, bodyEndBit, parsedCenter)
+            || !readBoundedBit(*buf, bodyEndBit, parsedPartial)
+            || !readBoundedBitDouble(*buf, bodyEndBit, parsedStartAngle)
+            || !readBoundedBitDouble(*buf, bodyEndBit, parsedEndAngle)
+            || !readBoundedBit(*buf, bodyEndBit, parsedHasLeader)
+            // ODA §20.4.19: leader points are unconditional in the stream.
+            || !readBoundedBitCoord(*buf, bodyEndBit, parsedLeaderPoint1)
+            || !readBoundedBitCoord(*buf, bodyEndBit, parsedLeaderPoint2))
+            return false;
+        if (!finiteDimensionPoint(parsedDefPoint) || !finiteDimensionPoint(parsedDef1) || !finiteDimensionPoint(parsedDef2)
+            || !finiteDimensionPoint(parsedCenter) || !finiteDimensionPoint(parsedLeaderPoint1)
+            || !finiteDimensionPoint(parsedLeaderPoint2) || !std::isfinite(parsedStartAngle)
+            || !std::isfinite(parsedEndAngle))
+            return false;
+        setDefPoint(parsedDefPoint);
+        setPt3(parsedDef1);
+        setPt4(parsedDef2);
+        setPt5(parsedCenter);
+        setPt6(parsedLeaderPoint1);
+        leaderPt2 = parsedLeaderPoint2;
+        isPartial = parsedPartial;
+        arcStartAngle = parsedStartAngle;
+        arcEndAngle = parsedEndAngle;
+        hasLeader = parsedHasLeader;
+        return true;
     };
-    if (!finite(parsedDefPoint) || !finite(parsedDef1) || !finite(parsedDef2)
-        || !finite(parsedCenter) || !finite(parsedLeaderPoint1)
-        || !finite(parsedLeaderPoint2) || !std::isfinite(parsedStartAngle)
-        || !std::isfinite(parsedEndAngle))
-        return fail();
-    setDefPoint(parsedDefPoint);
-    setPt3(parsedDef1);
-    setPt4(parsedDef2);
-    setPt5(parsedCenter);
-    setPt6(parsedLeaderPoint1);
-    leaderPt2 = parsedLeaderPoint2;
-    isPartial = parsedPartial;
-    arcStartAngle = parsedStartAngle;
-    arcEndAngle = parsedEndAngle;
-    hasLeader = parsedHasLeader;
-    std::uint64_t handleEndBit = 0;
-    if (!dwgHandleStreamEndBit(*sourceBuf, version, objSize, bs, handleEndBit)
-        || !parseDwgDimensionHandles(version, buf, handleEndBit))
-        return fail();
-    *sourceBuf = probe;
-    return true;
+    const auto handles = [&](dwgBuffer *buf, std::uint64_t end) {
+        return parseDwgDimensionHandles(version, buf, end);
+    };
+    return readDimension(source, version, bs, objSize,
+                         nullptr,
+                         clear, fields, handles);
 }
 
 bool DRW_DimArc::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs,
