@@ -1029,10 +1029,10 @@ void LocalDwgInterface::writeTableStylesAndSpatialFilter(DRW_Dictionary& diction
                 && frame.occurrences[2].token.reference == 0u;
             DRW_TableStyle invalidTableStyle = tableStyle;
             invalidTableStyle.handle = 0xCF01u;
-          if (r24TableStyle)
-            invalidTableStyle.m_cellStyles.pop_back();
-          else
-            invalidTableStyle.m_rowStyles.pop_back();
+            if (r24TableStyle)
+                invalidTableStyle.m_cellStyles.pop_back();
+            else
+                invalidTableStyle.m_rowStyles.pop_back();
             rejectedMalformedTableStyle_ =
                 !writer_->writeTableStyle(&invalidTableStyle);
             if (r24TableStyle) {
@@ -1044,12 +1044,12 @@ void LocalDwgInterface::writeTableStylesAndSpatialFilter(DRW_Dictionary& diction
             }
             DRW_TableStyle invalidCmcTableStyle = tableStyle;
             invalidCmcTableStyle.handle = 0xCF02u;
-          if (r24TableStyle)
-            invalidCmcTableStyle.m_cellStyles.front()
-                .m_contentFormat.m_contentColorCmc.m_method = 0xC5u;
-          else
-            invalidCmcTableStyle.m_rowStyles.front().m_textColorCmc.m_method =
-                0xC5u;
+            if (r24TableStyle)
+                invalidCmcTableStyle.m_cellStyles.front()
+                    .m_contentFormat.m_contentColorCmc.m_method = 0xC5u;
+            else
+                invalidCmcTableStyle.m_rowStyles.front().m_textColorCmc.m_method =
+                    0xC5u;
             rejectedUnsupportedTableStyleColor_ =
                 !writer_->writeTableStyle(&invalidCmcTableStyle);
             if (r24TableStyle) {

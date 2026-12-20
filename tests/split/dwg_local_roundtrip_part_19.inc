@@ -290,7 +290,7 @@ int dispatchLocalRoundTripCommandGroupB3(int argc, char** argv, std::filesystem:
 }
 
 void verifyLocalDwgMalformedRollback(
-    const LocalDwgInterface& readIface, DRW::Version version,
+    const LocalDwgInterface& readIface,
     const std::string& suffix, int& failures) {
     expect(!readIface.readMalformedObjectSeen(),
            ("local DWG self-read omits rolled-back malformed object" + suffix).c_str(),
@@ -1378,7 +1378,7 @@ void runLocalDwgVersionRoundTrips(
             reader, readIface, version, suffix, failures);
         verifyLocalDwgReadObjectProfiles(
             readIface, version, suffix, r24TableStyleVersion, failures);
-        verifyLocalDwgMalformedRollback(readIface, version, suffix, failures);
+        verifyLocalDwgMalformedRollback(readIface, suffix, failures);
         if (!keepOutputs)
             std::filesystem::remove(output, ec);
     }

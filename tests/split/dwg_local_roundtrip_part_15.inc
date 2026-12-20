@@ -1808,7 +1808,7 @@ bool independentTwoLayoutViewportFramesMatch(DRW::Version version) {
 
     const auto dictionaryMapPosition = std::find_if(
         dictionary.objectMap.cbegin(), dictionary.objectMap.cend(),
-        [layoutDictionaryHandle](
+        [](
                 const std::pair<std::uint32_t, std::uint32_t>& entry) {
             return entry.first == layoutDictionaryHandle;
         });
@@ -1840,8 +1840,7 @@ bool independentTwoLayoutViewportFramesMatch(DRW::Version version) {
     using Reference = std::pair<std::uint32_t, std::uint8_t>;
     const std::uint8_t expectedOwnerCode = version <= DRW::AC1015
         ? DRW::DwgSoftPointer : DRW::DwgHardOwnership;
-    const auto validateGroup = [version, expectedOwnerCode,
-                                layoutDictionaryHandle](
+    const auto validateGroup = [version, expectedOwnerCode](
             const DRW_Layout& layout,
             const DwgBlockRecordXrefWireTestAccess::LayoutViewportFrameProbe& group,
             const DwgBlockRecordXrefWireTestAccess::LayoutViewportFrameProbe& other) {
@@ -1858,7 +1857,7 @@ bool independentTwoLayoutViewportFramesMatch(DRW::Version version) {
         const std::size_t dictionaryParentCount = static_cast<std::size_t>(
             std::count_if(group.layoutReceipt.occurrences.cbegin(),
                           group.layoutReceipt.occurrences.cend(),
-                [layoutHandle, layoutDictionaryHandle](
+                [layoutHandle](
                         const DRW::DwgObjectHandleOccurrence& occurrence) {
                     return occurrence.objectHandle == layoutHandle
                         && occurrence.token.code == DRW::DwgSoftPointer
@@ -1868,7 +1867,7 @@ bool independentTwoLayoutViewportFramesMatch(DRW::Version version) {
         const auto dictionaryParent = std::find_if(
             group.layoutReceipt.occurrences.cbegin(),
             group.layoutReceipt.occurrences.cend(),
-            [layoutHandle, layoutDictionaryHandle](
+            [layoutHandle](
                     const DRW::DwgObjectHandleOccurrence& occurrence) {
                 return occurrence.objectHandle == layoutHandle
                     && occurrence.token.code == DRW::DwgSoftPointer
