@@ -83,12 +83,14 @@ scratch investigation isolated invalid ByLayer colors on two layer records
 and loss of typed MATERIAL fields when the consumer reconstructed records
 from raw bytes. Retaining the complete typed MATERIAL at import and restoring
 the source color when the layer has no valid explicit color allowed all three
-exports. Two outputs passed independent audit without fixes. One required
-removal of a SORTENTSTABLE with an invalid owner. Entity and graph parity
-remain unqualified. The scratch probe used process-local storage solely for
+exports. A further scratch correction preserved the known space-block owner
+of the dictionary containing SORTENTSTABLE. All three outputs then passed
+independent audit without errors or fixes. Entity and graph parity remain
+unqualified. The scratch probe used process-local storage solely for
 diagnosis. Production storage belongs to the drawing and must preserve edits
 and lifetime. Calling `setDwgRawData` on a typed copy clears its complete
 semantic-fields receipt, so avoid reapplying it to an already retained copy.
+Resolve block owners only against records actually emitted by the writer.
 
 The DWG fast tests also depend on fork private interfaces. The stock DXF fast
 suite passes 412 cases. After adapting its private writer override, the
