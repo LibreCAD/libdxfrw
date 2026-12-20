@@ -1192,15 +1192,7 @@ void dx_iface::resetDxfExportStyleAndSortState() {
     m_dwgDictionaryDefaultOutputInspected = false;
     m_ac1027DefaultLayerInspected = false;
     m_ac1024DefaultLayersInspected = false;
-    m_sortDictionaryHandles.clear();
-    m_sortOwnerHandles.clear();
-    m_sortDictionaryOutputs.clear();
-    m_sortEmissionTables.clear();
-    m_dwgSortEntsOutputSources.clear();
-    m_dwgOmittedSortEntsOutputSources.clear();
-    m_dwgSortEntsOutputSourceOwner = nullptr;
-    m_dwgSortEntsOutputGeneration = 0u;
-    m_dwgSortEntsOutputInspected = false;
+    clearSortEntsOutput();
 }
 
 void dx_iface::resetDxfExportGraphPreparationState() {

@@ -729,6 +729,22 @@ bool configureAcdsMaterialDictionary(
     return true;
 }
 
+// Raw MATERIAL and SORTENTSTABLE groups carry at most eight hex digits.
+// Keep zero and NoHandle here; each field determines which values it admits.
+bool parseDxfHandle32(const DRW_Variant& value, std::uint32_t& handle) {
+    if (value.type() != DRW_Variant::STRING || !value.c_str())
+        return false;
+    const std::string_view text(value.c_str());
+    if (text.empty() || text.size() > 8u)
+        return false;
+    std::uint32_t parsed = 0u;
+    const auto result = std::from_chars(text.data(), text.data() + text.size(), parsed, 16);
+    if (result.ec != std::errc{} || result.ptr != text.data() + text.size())
+        return false;
+    handle = parsed;
+    return true;
+}
+
 bool configureDxfMaterialDictionary(
     const dx_data& data, DRW::Version targetVersion,
     std::vector<DRW_Dictionary>& namedDictionaries,
@@ -763,24 +779,7 @@ bool configureDxfMaterialDictionary(
             return reject("unable to inspect typed entity material references");
     }
 
-    const auto parseHandle = [](const DRW_Variant& value,
-                                std::uint32_t& handle) {
-        if (value.type() != DRW_Variant::STRING || value.c_str() == nullptr)
-            return false;
-        const std::string_view text(value.c_str());
-        if (text.empty() || text.size() > 8u)
-            return false;
-        std::uint32_t parsed = 0;
-        const auto result = std::from_chars(text.data(),
-                                            text.data() + text.size(),
-                                            parsed, 16);
-        if (result.ec != std::errc{}
-            || result.ptr != text.data() + text.size())
-            return false;
-        handle = parsed;
-        return true;
-    };
-    const auto rawMaterialIdentityMatches = [&parseHandle](
+    const auto rawMaterialIdentityMatches = [](
             const DRW_RawDxfObject& raw) {
         std::size_t selfHandleCount = 0;
         std::size_t ownerHandleCount = 0;
@@ -814,7 +813,7 @@ bool configureDxfMaterialDictionary(
             if (group.code() != 5 && group.code() != 330)
                 continue;
             std::uint32_t handle = 0;
-            if (!parseHandle(group, handle))
+            if (!parseDxfHandle32(group, handle))
                 return false;
             const bool selfHandle = group.code() == 5;
             std::size_t& count = selfHandle
@@ -828,7 +827,7 @@ bool configureDxfMaterialDictionary(
                     return false;
                 DRW_Variant rawValue(5, raw.rawValues[index]);
                 std::uint32_t sourceHandle = 0;
-                if (!parseHandle(rawValue, sourceHandle)
+                if (!parseDxfHandle32(rawValue, sourceHandle)
                     || sourceHandle != expected)
                     return false;
             }
@@ -836,7 +835,7 @@ bool configureDxfMaterialDictionary(
         return applicationDepth == 0 && selfHandleCount == 1u
             && ownerHandleCount == 1u;
     };
-    const auto scanRawEntityMaterialReferences = [&parseHandle](
+    const auto scanRawEntityMaterialReferences = [](
             const dx_ifaceBlock* block, const auto& visitor) {
         if (block == nullptr)
             return true;
@@ -881,7 +880,7 @@ bool configureDxfMaterialDictionary(
                     continue;
                 std::uint32_t handle = 0;
                 if (!inAcDbEntitySubclass
-                    || !parseHandle(group, handle) || !visitor(handle))
+                    || !parseDxfHandle32(group, handle) || !visitor(handle))
                     return false;
             }
             if (applicationDepth != 0)

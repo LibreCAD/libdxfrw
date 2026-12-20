@@ -1091,6 +1091,8 @@
                                           bool debug);
     bool prepareTableFallbackGraph(dx_data& data, DRW::Version targetVersion);
     void writeEntityOrTableFallback(DRW_Entity* entity);
+    struct SortEntsGraph;
+    void clearSortEntsOutput() noexcept;
     bool validateSortEntsGraph(const dx_data& data, bool debug = false);
     bool validateHatchBoundaryGraph(const dx_data& data);
     void recordHatchBlockPublication(const std::string& name, bool written);

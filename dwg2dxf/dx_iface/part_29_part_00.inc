@@ -900,24 +900,6 @@ void dx_iface::addProxyEntity(const DRW_ProxyEntity& data) {
 
 namespace {
 
-bool parseSortEntsHandle(const DRW_Variant& value,
-                          std::uint32_t& handle) {
-    if (value.type() != DRW_Variant::STRING || value.c_str() == nullptr)
-        return false;
-    const std::string text(value.c_str());
-    if (text.empty() || text.size() > 8u)
-        return false;
-    std::uint32_t parsed = 0;
-    const auto result = std::from_chars(text.data(),
-                                        text.data() + text.size(),
-                                        parsed, 16);
-    if (result.ec != std::errc{}
-        || result.ptr != text.data() + text.size())
-        return false;
-    handle = parsed;
-    return true;
-}
-
 bool rawSortEntsMatchesTyped(const DRW_RawDxfObject& raw,
                              const DRW_SortEntsTable& table) {
     if (raw.name != "SORTENTSTABLE" || raw.handle != table.handle
@@ -965,7 +947,7 @@ bool rawSortEntsMatchesTyped(const DRW_RawDxfObject& raw,
                 }
                 std::uint32_t handle = 0u;
                 if (value.code() != referenceCode
-                    || !parseSortEntsHandle(value, handle))
+                    || !parseDxfHandle32(value, handle))
                     return false;
                 references.push_back(handle);
             }
@@ -1001,7 +983,7 @@ bool rawSortEntsMatchesTyped(const DRW_RawDxfObject& raw,
         }
         if (group.code() == 5 && !body) {
             std::uint32_t handle = 0;
-            if (sawSelf || !parseSortEntsHandle(group, handle)
+            if (sawSelf || !parseDxfHandle32(group, handle)
                 || handle != table.handle)
                 return false;
             sawSelf = true;
@@ -1009,7 +991,7 @@ bool rawSortEntsMatchesTyped(const DRW_RawDxfObject& raw,
         }
         if (group.code() == 330) {
             std::uint32_t handle = 0;
-            if (!parseSortEntsHandle(group, handle))
+            if (!parseDxfHandle32(group, handle))
                 return false;
             if (!body) {
                 if (sawParent || handle != table.parentHandle)
@@ -1027,7 +1009,7 @@ bool rawSortEntsMatchesTyped(const DRW_RawDxfObject& raw,
         if (body && group.code() == 331) {
             if (!sawBlockOwner || pendingEntity
                 || pairIndex >= table.m_entityHandles.size()
-                || !parseSortEntsHandle(group, pendingHandle)
+                || !parseDxfHandle32(group, pendingHandle)
                 || pendingHandle != table.m_entityHandles[pairIndex])
                 return false;
             pendingEntity = true;
@@ -1036,7 +1018,7 @@ bool rawSortEntsMatchesTyped(const DRW_RawDxfObject& raw,
         if (body && group.code() == 5) {
             std::uint32_t sortKey = 0;
             if (!pendingEntity || pairIndex >= table.m_sortHandles.size()
-                || !parseSortEntsHandle(group, sortKey)
+                || !parseDxfHandle32(group, sortKey)
                 || sortKey != table.m_sortHandles[pairIndex])
                 return false;
             pendingEntity = false;
