@@ -23,9 +23,6 @@ bool transformOcsCoordinateWithZOffsetStable(
     DRW_Coord& result) noexcept;
 }
 namespace {
-void putNullableHardPointerHandle(dwgBufferW *buf, std::uint32_t ref);
-}
-namespace {
 std::uint16_t bitShortFromInt(int value);
 }
 namespace {
@@ -157,22 +154,6 @@ bool transformOcsCoordinateWithZOffsetStable(
 }
 }
 
-namespace {
-void putNullableHardPointerHandle(dwgBufferW *buf, std::uint32_t ref){
-    dwgHandle h;
-    h.code = ref == 0 ? 0 : 5;
-    h.ref = ref;
-    h.size = 0;
-    if (ref != 0) {
-        std::uint32_t t = ref;
-        while (t != 0) {
-            t >>= 8;
-            ++h.size;
-        }
-    }
-    buf->putHandle(h);
-}
-}
 
 namespace {
 std::uint16_t bitShortFromInt(int value){
@@ -1252,7 +1233,7 @@ bool DRW_Underlay::encodeDwg(DRW::Version version, dwgBufferW *buf,
 
             if (!encodeDwgEntHandle(version, buf, handleBuf))
                 return false;
-            putNullableHardPointerHandle(handleBuf ? handleBuf : buf, definitionHandle);
+            putNullableDwgReference(handleBuf ? handleBuf : buf, DRW::DwgHardPointer, definitionHandle);
             return true;
         });
 }
@@ -1706,12 +1687,16 @@ bool DRW_ArcAlignedText::encodeDwg(DRW::Version version, dwgBufferW *buf,
             body->putBitShort(bitShortFromInt(m_textPosition));
             body->putBitShort(bitShortFromInt(m_textDirection));
 
-            if (version <= DRW::AC1018)
-                putNullableHardPointerHandle(body, m_arcHandle);
+            // File streams carry the DXF 330 soft pointer after the common
+            // links, even for a null arc. Keep the inline codec's old order.
+            const bool detached = handles && handles != body;
+            if (!detached && version <= DRW::AC1018)
+                putNullableDwgReference(body, DRW::DwgHardPointer, m_arcHandle);
             if (!encodeDwgEntHandle(version, body, handles)) return false;
-            if (version > DRW::AC1018)
-                putNullableHardPointerHandle(
-                    handles ? handles : body, m_arcHandle);
+            if (detached)
+                putDwgReference(handles, DRW::DwgSoftPointer, m_arcHandle);
+            else if (version > DRW::AC1018)
+                putNullableDwgReference(body, DRW::DwgHardPointer, m_arcHandle);
             return true;
         });
 }
@@ -1854,8 +1839,7 @@ void DRW_ArcAlignedText::resetDwgState() {
 }
 
 bool DRW_ArcAlignedText::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
-    // The arc reference is an optional trailer whose position depends on the
-    // DWG version. Never carry it across a reused or truncated record.
+    // Never carry an optional arc across a reused or truncated record.
     dwgBuffer *sourceBuf = buf;
     const auto fail = drw_detail::beginDwgEntityRead(sourceBuf, [this]() { resetDwgState(); });
     if (sourceBuf == nullptr)
@@ -1967,30 +1951,27 @@ bool DRW_ArcAlignedText::parseDwg(DRW::Version version, dwgBuffer *buf, std::uin
     if (!dwgHandleStreamEndBit(*sourceBuf, version, objSize, bs,
                                handleEndBit))
         return fail();
-    // R2004- keeps the arc handle before the common handle stream; R2007+ after.
     dwgBuffer handleProbe = buf->forkIndependent();
-    std::uint32_t parsedArcHandle = 0;
-    if (version <= DRW::AC1018
-        && proxyEntityHasBits(handleProbe, handleEndBit, 8)) {
-        dwgHandle arcHandle;
-        if (!readBoundedDwgHandle(handleProbe, handleEndBit, 0, false,
-                                  arcHandle))
-            return fail();
-        parsedArcHandle = arcHandle.ref;
+    // Historical R2000/04 records counted the arc inside objSize. An
+    // unframed standalone body has no size, but its old arc starts with
+    // code 0 or 5, distinct from the common owner or extension slot.
+    bool inlineArc = version <= DRW::AC1018 && currentDwgBit(buf) < bodyEndBit;
+    if (inlineArc && objSize == 0) {
+        auto probe = handleProbe.forkIndependent();
+        const auto code = probe.getRawChar8() >> 4;
+        inlineArc = code == 0 || code == DRW::DwgHardPointer;
     }
-
-    ret = DRW_Entity::parseDwgEntHandle(version, &handleProbe, true,
-                                        handleEndBit);
-    if (!ret)
+    dwgHandle arc;
+    const auto readArc = [&](std::uint64_t end) {
+        return readBoundedDwgHandleWithRole(handleProbe, end, handle, DwgHandleReferenceRole::SoftPointer, arc)
+            || readBoundedDwgHandleWithRole(handleProbe, end, handle, DwgHandleReferenceRole::HardPointer, arc);
+    };
+    if (inlineArc && (!readArc(bodyEndBit) || (objSize && currentDwgBit(&handleProbe) != objSize)))
         return fail();
-    if (version > DRW::AC1018
-        && proxyEntityHasBits(handleProbe, handleEndBit, 8)) {
-        dwgHandle arcHandle;
-        if (!readBoundedDwgHandle(handleProbe, handleEndBit, 0, false,
-                                  arcHandle))
-            return fail();
-        parsedArcHandle = arcHandle.ref;
-    }
+    if (!DRW_Entity::parseDwgEntHandle(version, &handleProbe, true, handleEndBit))
+        return fail();
+    if (!inlineArc && proxyEntityHasBits(handleProbe, handleEndBit, 8) && !readArc(handleEndBit))
+        return fail();
     if (!handleProbe.isGood())
         return fail();
 
@@ -2022,7 +2003,7 @@ bool DRW_ArcAlignedText::parseDwg(DRW::Version version, dwgBuffer *buf, std::uin
     m_wizardFlag = parsedWizardFlag;
     m_textPosition = parsedTextPosition;
     m_textDirection = parsedTextDirection;
-    m_arcHandle = parsedArcHandle;
+    m_arcHandle = arc.ref;
     applyArcApproximation();
     return true;
 }

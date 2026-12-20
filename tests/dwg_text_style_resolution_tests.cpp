@@ -2,6 +2,8 @@
 #include "libdwgr.h"
 #include "intern/dwg_fixed_handles.h"
 #include "intern/dwgwriter32.h"
+#include "intern/dwgbuffer.h"
+#include "intern/drw_textcodec.h"
 #include "lc3_compat_check.cpp"
 #include <algorithm>
 #include <array>
@@ -48,6 +50,56 @@ protected: bool encodeDwg(DRW::Version v,dwgBufferW* b,std::uint32_t n,dwgBuffer
         observed=styleH.ref; return DRW_RText::encodeDwg(v,b,n,t,h);
     }
 };
+bool arcTextLinks() {
+    struct ArcCodec : DRW_ArcAlignedText {
+        using DRW_ArcAlignedText::encodeDwg;
+        using DRW_ArcAlignedText::parseDwg;
+        using DRW_ArcAlignedText::layerH;
+    };
+    for (const auto version : {DRW::AC1015, DRW::AC1018}) {
+        DRW_TextCodec codec;
+        codec.setVersion(version, false);
+        for (const auto target : {0u, 0xED10u}) {
+            ArcCodec source, parsed;
+            source.handle = 0xED01;
+            source.layerH.ref = 0x12;
+            source.m_arcHandle = target;
+            source.text = "arc";
+            for (const bool detached : {false, true}) {
+                dwgBufferW data(&codec), tail(&codec);
+                if (!source.encodeDwg(version, &data, 0, nullptr, detached ? &tail : &data))
+                    return false;
+                const auto& body = data.handleOccurrences();
+                const auto& refs = tail.handleOccurrences();
+                if (detached ? (body.size() != 1 || refs.size() != 3 || refs[0].code != 3
+                        || refs[1].reference != 0x12 || refs[2].code != 4 || refs[2].reference != target)
+                    : (body.size() != 4 || body[1].code != (target ? 5 : 0) || body[1].reference != target))
+                    return false;
+                const auto end = detached ? data.bitCount() : body[2].startBit;
+                for (std::size_t i = 0; i < tail.bitCount(); ++i)
+                    data.putBit((tail.data()[i / 8] >> (7 - i % 8)) & 1);
+                const auto read = [&](std::size_t count, bool valid) {
+                    dwgBuffer input(data.data().data(), count, &codec);
+                    if (!valid)
+                        return !parsed.parseDwg(version, &input) && !input.isGood() && !parsed.m_arcHandle;
+                    return parsed.parseDwg(version, &input) && input.isGood() && parsed.m_arcHandle == target
+                        && parsed.layerH.ref == 0x12 && !parsed.xDictHandle && parsed.text == source.text;
+                };
+                if (!read(data.size(), true)) return false;
+                data.patchRawLong32AtBit(body.front().startBit - 32, static_cast<std::uint32_t>(end));
+                if ((target && !read(data.size() - 1, false)) || !read(data.size(), true)) return false;
+                if (target && detached) {
+                    const auto start = end + refs.back().startBit;
+                    const std::uint8_t owner = 0x32, hard = 0x52;
+                    if (!data.patchRawBytesAtBit(start, &owner, 1) || !read(data.size(), false)
+                        || !data.patchRawBytesAtBit(start, &hard, 1) || !read(data.size(), true))
+                        return false;
+                }
+            }
+        }
+    }
+    return true;
+}
 class InspectArcText final : public DRW_ArcAlignedText {
 public: std::uint32_t observed=999u;
 protected: bool encodeDwg(DRW::Version v,dwgBufferW* b,std::uint32_t n,dwgBufferW* t,dwgBufferW* h) override {
@@ -119,7 +171,10 @@ public:
         if(revision==DRW::AC1024) {
             rtext.handle=0xed00u; rtext.style="CUSTOM";rtext.text="rtext";rtext.height=2.;
             arctext.handle=0xed01u; arctext.style="CUSTOM";arctext.text="arctext";arctext.m_radius=3.;
+            DRW::DwgObjectFrameReceipt frame;
             if(!out.writeRText(&rtext) || !out.writeArcAlignedText(&arctext)
+               || !out.getLastDwgObjectFrame(frame) || frame.occurrences.empty()
+               || frame.occurrences.back().token.code != 4u || frame.occurrences.back().token.reference
                || rtext.observed!=0u || arctext.observed!=0u
                || rtext.styleH.ref!=0u || arctext.styleH.ref!=0u) return;
         }
@@ -491,6 +546,7 @@ bool unnamedShapeStyles(const std::filesystem::path& path) {
 int main(){
     auto path=std::filesystem::temp_directory_path()/("dwg-text-style-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())+".dwg");
     struct Cleanup{std::filesystem::path p;~Cleanup(){std::error_code e;std::filesystem::remove(p,e);}} cleanup{path};
+    if (!arcTextLinks()) { std::cerr << "ARCALIGNEDTEXT link boundary failed\n"; return 1; }
     if (!unnamedShapeStyleReferenceGuards() || !unnamedShapeStyles(path)
         || !headerStyleKinds(path)) return 1;
     for(auto version:{DRW::AC1015,DRW::AC1018,DRW::AC1021,DRW::AC1024,DRW::AC1027,DRW::AC1032}) {
