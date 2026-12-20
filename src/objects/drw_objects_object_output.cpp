@@ -693,26 +693,33 @@ bool DRW_GeoData::encodeDwg(DRW::Version version, dwgBufferW *buf,
     }
 }
 
-// DICTIONARYVAR (AcDbDictionaryVar) encoder — ODA §20.4.46.  Body: schema RC
+// DICTIONARYVAR (AcDbDictionaryVar) encoder — ODA §20.4.74.  Body: schema RC
 // + value TV.  Handle stream: common prefix only.
 bool DRW_DictionaryVar::encodeDwg(DRW::Version version, dwgBufferW *buf,
                                    dwgBufferW *strBuf,
                                    dwgBufferW *handleBuf) const {
-    if (buf == nullptr || !dwgSafety::validReactorCount(numReactors)
-        || reactorHandles.size() > dwgSafety::MaxReactorCount
-        || xDictFlag > 1 || m_schema < 0 || m_schema > 0xff)
+    return drw_detail::encodeDictionaryVar(*this, version, buf, strBuf, handleBuf, false);
+}
+
+bool drw_detail::encodeDictionaryVar(const DRW_DictionaryVar& variable, DRW::Version version,
+                                     dwgBufferW* buf, dwgBufferW* strBuf, dwgBufferW* handleBuf,
+                                     bool typedNullXdict) {
+    if (buf == nullptr || !dwgSafety::validReactorCount(variable.reactorCount())
+        || variable.reactorHandles.size() > dwgSafety::MaxReactorCount
+        || variable.extensionDictionaryFlag() > 1 || variable.m_schema < 0 || variable.m_schema > 0xff)
         return false;
     try {
         drw_detail::DwgOutputStreams streams(version, buf, strBuf, handleBuf);
         dwgBufferW* const bodyOut = streams.body();
         dwgBufferW* const stringOut = streams.strings();
         dwgBufferW* const handleOut = streams.handles();
-        bodyOut->putRawChar8(static_cast<std::uint8_t>(m_schema));
-        stringOut->putVariableText(version, m_value);
+        bodyOut->putRawChar8(static_cast<std::uint8_t>(variable.m_schema));
+        stringOut->putVariableText(version, variable.m_value);
 
         putCommonObjectHandlePrefix(
-            handleOut, static_cast<std::uint32_t>(parentHandle), numReactors,
-            xDictFlag, &reactorHandles, xDictHandle);
+            handleOut, variable.parentHandle, variable.reactorCount(),
+            variable.extensionDictionaryFlag(), &variable.reactorHandles,
+            variable.xDictHandle, DRW::DwgSoftPointer, false, typedNullXdict);
         if (!bodyOut->isGood() || !stringOut->isGood()
             || !handleOut->isGood())
             return false;

@@ -94,6 +94,12 @@ def check_graph(objects, root, dictionary, version):
         if actual != expected:
             raise ValueError(f"incorrect MLEADERSTYLE {key}")
 
+    variable = get("DICTIONARYVAR", 523)
+    if (dictionary["items"]["Caption"] != [2, 2, 523, 523]
+            or variable["ownerhandle"] != [4, 2, 256, 256]
+            or variable["schema"] != 7 or variable["strvalue"] != "Bridge deck"):
+        raise ValueError("incorrect DICTIONARYVAR owner, schema or value")
+
 
 def main():
     parser = argparse.ArgumentParser()

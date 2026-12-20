@@ -337,6 +337,9 @@ struct ObjectReferences {
 // codec probes keep the original null spelling.
 bool encodeLayout(const DRW_Layout& layout, DRW::Version version, dwgBufferW* body,
                   dwgBufferW* strings, dwgBufferW* handles, bool typedNulls);
+bool encodeDictionaryVar(const DRW_DictionaryVar& variable, DRW::Version version,
+                         dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
+                         bool typedNullXdict);
 bool encodeGroup(const DRW_Group& group, DRW::Version version, dwgBufferW* body,
                  dwgBufferW* strings, dwgBufferW* handles, bool typedNulls);
 bool encodeMLeaderStyle(const DRW_MLeaderStyle& style, DRW::Version version,

@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "dwgwriter15_preamble.h"
+#include "../objects/drw_objects_detail.h"
 #line 53
 
 using drw_detail::blockInsertReferenceKey;
@@ -389,7 +390,8 @@ bool dwgWriter15::emitDictionaryVarObject(
             &appIdRefs, &layerRefs, fileCodePageId())) {
         return false;
     }
-    if (!dictionaryVar.encodeDwg(m_version, &body, sb, hb))
+    if (!drw_detail::encodeDictionaryVar(dictionaryVar, m_version, &body, sb, hb,
+                                         m_version == DRW::AC1015))
         return false;
 
     finishObject();

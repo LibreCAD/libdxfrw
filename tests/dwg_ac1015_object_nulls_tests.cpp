@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// ODA §§20.4.44, 20.4.54, 20.4.72, 20.4.73, 20.4.84, 20.4.87 and 20.4.104. R2000 keeps the XDic owner slot.
+// ODA §§20.4.44, 20.4.54, 20.4.72, 20.4.73, 20.4.74, 20.4.84, 20.4.87 and 20.4.104.
+// R2000 keeps the XDic owner slot.
 #include "lc3_compat_check.cpp"
 #include "intern/dwgwriter15.h"
 
@@ -100,13 +101,20 @@ struct GraphSource final : Source {
         leader.textColor = 42;
         leader.blockColor = 43;
         dictionary.m_entries.push_back({leader.name, leader.handle});
+        variable.handle = 0x20bu;
+        variable.parentHandle = dictionaryHandle;
+        variable.name = "Caption";
+        variable.m_schema = 7;
+        variable.m_value = "Bridge deck";
+        dictionary.m_entries.push_back({variable.name, variable.handle});
     }
     void writeDwgClasses() override {
         Source::writeDwgClasses();
         ok = ok && writer.registerDwgNamedObjectDictionaryEntry("ACAD_LAYOUT", layouts.handle)
             && writer.registerDwgGroupDictionaryEntry(group.name, group.handle)
             && writer.registerDwgNamedObjectDictionaryEntry("ACAD_MLINESTYLE", styles.handle)
-            && writer.registerMLeaderStyleObjectClass(&leader);
+            && writer.registerMLeaderStyleObjectClass(&leader)
+            && writer.registerDictionaryVarObjectClass(&variable);
     }
     void writeEntities() override {
         DRW_Line line;
@@ -119,7 +127,7 @@ struct GraphSource final : Source {
         ok = ok && writer.writeDictionary(&layouts)
             && writer.writeLayout(&layout) && writer.writeGroup(&group)
             && writer.writeDictionary(&styles) && writer.writeMLineStyle(&style)
-            && writer.writeMLeaderStyle(&leader);
+            && writer.writeMLeaderStyle(&leader) && writer.writeDictionaryVar(&variable);
     }
     DRW_Dictionary layouts;
     DRW_Layout layout;
@@ -127,10 +135,20 @@ struct GraphSource final : Source {
     DRW_Dictionary styles;
     DRW_MLineStyle style;
     DRW_MLeaderStyle leader;
+    DRW_DictionaryVar variable;
 };
 
-struct RawRecord : DRW_XRecord { using DRW_XRecord::encodeDwg; };
-struct RawStyle : DRW_MLineStyle { using DRW_MLineStyle::encodeDwg; };
+// Standalone encoders retain their original null handle spelling.
+template<class Object>
+bool standaloneNull(std::uint32_t owner) {
+    struct Raw : Object { using Object::encodeDwg; } raw;
+    raw.parentHandle = owner;
+    dwgBufferW body, handles;
+    const auto& refs = handles.handleOccurrences();
+    return raw.encodeDwg(DRW::AC1015, &body, nullptr, &handles)
+        && refs.size() == 2u && refs.front().code == 4u && refs.front().reference == owner
+        && refs.back().code == 0u && refs.back().reference == 0u;
+}
 
 bool checkRoles() {
     dwgRW output("");
@@ -159,7 +177,7 @@ bool checkRoles() {
     if (!writer.writeDictionary(graph.dictionary)
         || !writer.links(0x104u, {{4, DRW::DwgNamedObjectsDictionaryHandle},
                                   {3, 0}, {2, 0}, {2, recordHandle}, {2, 0},
-                                  {2, graph.leader.handle}})
+                                  {2, graph.leader.handle}, {2, graph.variable.handle}})
         || !writer.writeLayout(graph.layout)
         || !writer.links(graph.layout.handle, {{4, graph.layouts.handle}, {3, 0},
                  {4, DRW::DwgPaperSpaceBlockRecordHandle}, {4, 0}, {5, 0}, {5, 0}}))
@@ -194,6 +212,17 @@ bool checkRoles() {
         || !writer.links(graph.leader.handle, {{4, dictionaryHandle}, {3, 0},
                          {5, 17}, {5, 0}, {5, 18}, {5, 0}}))
         return false;
+    if (!writer.writeDictionaryVar(graph.variable)
+        || !writer.links(graph.variable.handle, {{4, dictionaryHandle}, {3, 0}})) {
+        std::cerr << "Unexpected R2000 DICTIONARYVAR handles\n";
+        return false;
+    }
+    graph.variable.handle++;
+    graph.variable.reactorHandles.push_back(dictionaryHandle);
+    graph.variable.xDictHandle = 0x20du;
+    if (!writer.writeDictionaryVar(graph.variable)
+        || !writer.links(graph.variable.handle, {{4, dictionaryHandle}, {4, dictionaryHandle}, {3, 0x20du}}))
+        return false;
     // A present XDic must keep its actual reference, even after reactors.
     source.record.handle++;
     source.record.reactorHandles.push_back(0x200u);
@@ -201,21 +230,9 @@ bool checkRoles() {
     if (!writer.writeXRecord(source.record)
         || !writer.links(source.record.handle, {{4, dictionaryHandle}, {4, 0x200u}, {3, 0x201u}}))
         return false;
-    // The standalone low-level encoder retains its original spelling.
-    RawStyle standalone;
-    standalone.parentHandle = graph.styles.handle;
-    dwgBufferW styleBody, styleHandles;
-    if (!standalone.encodeDwg(DRW::AC1015, &styleBody, nullptr, &styleHandles)
-        || styleHandles.handleOccurrences().size() != 2u
-        || styleHandles.handleOccurrences().back().code != 0u)
-        return false;
-    RawRecord raw;
-    raw.parentHandle = dictionaryHandle;
-    dwgBufferW body, handles;
-    return raw.encodeDwg(DRW::AC1015, &body, nullptr, &handles)
-        && handles.handleOccurrences().size() == 2u
-        && handles.handleOccurrences().back().code == 0u
-        && handles.handleOccurrences().back().reference == 0u;
+    return standaloneNull<DRW_XRecord>(dictionaryHandle)
+        && standaloneNull<DRW_MLineStyle>(graph.styles.handle)
+        && standaloneNull<DRW_DictionaryVar>(dictionaryHandle);
 }
 }
 
@@ -224,7 +241,7 @@ int main(int argc, char** argv) {
     if (argc == 3 && std::string(argv[2]) == "--graph") {
         dwgRW writer(argv[1]);
         GraphSource graph(writer);
-        return writer.reserveHandle(graph.leader.handle)
+        return writer.reserveHandle(graph.variable.handle)
             && writer.write(&graph, DRW::AC1015, true) && graph.ok ? 0 : 1;
     }
     if (argc != 2) return 2;
