@@ -78,9 +78,17 @@ The scratch consumer registered source canonical linetype metadata before
 DXF export. With that adaptation, the AC1021 ordinary-entity witness with
 SHA-256 `00b4f1e9757236304c2f7c17b56c12c7ee217f8bc8cb9fdc9b97cda39ac3d136`
 exported three LINEs and two layers. Independent ezdxf audit reported zero
-errors and fixes, and LibreCAD imported the DXF for SVG output. Three other
-local AC1021 samples failed export with and without the adaptation. Their
-first failure causes remain unqualified.
+errors and fixes, and LibreCAD imported the DXF for SVG output. Three other local AC1021 samples initially failed application export. A
+scratch investigation isolated invalid ByLayer colors on two layer records
+and loss of typed MATERIAL fields when the consumer reconstructed records
+from raw bytes. Retaining the complete typed MATERIAL at import and restoring
+the source color when the layer has no valid explicit color allowed all three
+exports. Two outputs passed independent audit without fixes. One required
+removal of a SORTENTSTABLE with an invalid owner. Entity and graph parity
+remain unqualified. The scratch probe used process-local storage solely for
+diagnosis. Production storage belongs to the drawing and must preserve edits
+and lifetime. Calling `setDwgRawData` on a typed copy clears its complete
+semantic-fields receipt, so avoid reapplying it to an already retained copy.
 
 The DWG fast tests also depend on fork private interfaces. The stock DXF fast
 suite passes 412 cases. After adapting its private writer override, the
