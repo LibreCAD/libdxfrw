@@ -1849,17 +1849,8 @@ bool physicalAc1018LayoutOutputReadback(
             [](const DRW_Layout* layout) { return layout == nullptr; }))
         return fail("physical AC1018 source layout set is incomplete");
 
-    auto invalidTextStyle = std::find_if(
-        source.textStyles.begin(), source.textStyles.end(),
-        [](const DRW_Textstyle& style) { return style.name.empty(); });
-    if (invalidTextStyle == source.textStyles.end()
-        || invalidTextStyle->handle != 0xDFu
-        || invalidTextStyle->font != "ltypeshp.shx"
-        || (invalidTextStyle->flags & 0x01) != 0)
-        return fail("physical AC1018 layout witness STYLE isolation profile changed");
-    // This is a bounded LAYOUT output test. The separately tested invalid
-    // STYLE refusal is not relaxed or counted as an output qualification.
-    invalidTextStyle->name = "ET_LAYOUT_PROFILE_ISOLATION";
+    if (!selectEtObjects(source, "ET_LAYOUT_PROFILE_ISOLATION"))
+        return fail("physical AC1018 ET object selection profile changed");
 
     for (const bool binary : {false, true}) {
         const auto nonce = std::chrono::steady_clock::now()

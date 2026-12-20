@@ -171,14 +171,9 @@ bool dx_iface::inspectDwgLayerStateOutput(
                       << '\n';
         return false;
     };
-    const bool compatibleTarget =
-        m_dwgLayerStateOutputSourceVersion == DRW::AC1024
-            ? view.version == DRW::AC1024
-        : m_dwgLayerStateOutputSourceVersion == DRW::AC1021
-            && (view.version == DRW::AC1021
-                || view.version == DRW::AC1024);
     if (cData == nullptr || dxfW == nullptr
-        || view.version != dxfW->getVersion() || !compatibleTarget
+        || view.version != dxfW->getVersion()
+        || !layerStateTarget(m_dwgLayerStateOutputSourceVersion, view.version)
         || !hasUnchangedDwgLayerStateOutputSource())
         return reject("source snapshot or output version");
     const bool threeRoot = m_dwgLayerStateOutputSource.nestedDictionary.has_value();

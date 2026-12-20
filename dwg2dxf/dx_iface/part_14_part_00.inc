@@ -493,6 +493,14 @@ const typename Records::value_type* uniqueLayerStateOutputRecord(
     }
     return found;
 }
+
+// The R2004 profile carries only an empty ACAD_LAYERSTATES dictionary.
+// Preparation and final inspection must agree on its R2010 target.
+constexpr bool layerStateTarget(DRW::Version source, DRW::Version target) noexcept {
+    return (target == DRW::AC1024 && (source == DRW::AC1018
+        || source == DRW::AC1021 || source == DRW::AC1024))
+        || (source == DRW::AC1021 && target == DRW::AC1021);
+}
 }
 
 bool dx_iface::prepareDwgLayerStateOutput(
@@ -516,12 +524,7 @@ bool dx_iface::prepareDwgLayerStateOutput(
     if (cData == nullptr)
         return false;
     if (cData->sourceFormat != dx_source_format::DWG
-        || (cData->sourceVersion != DRW::AC1018
-            && cData->sourceVersion != DRW::AC1021
-            && cData->sourceVersion != DRW::AC1024)
-        || (targetVersion != DRW::AC1024
-            && !(cData->sourceVersion == DRW::AC1021
-                && targetVersion == DRW::AC1021)))
+        || !layerStateTarget(cData->sourceVersion, targetVersion))
         return true;
     const DRW::Version sourceVersion = cData->sourceVersion;
 

@@ -408,7 +408,7 @@ public:
         frame.payloadMatched = true;
         data.m_standardDwgObjectFrames[{data.importGeneration, handle}] = frame;
     }
-    static void eraseVisualStyleProfileFrame(dx_data& data,
+    static void eraseStandardObjectFrame(dx_data& data,
                                              std::uint32_t handle) {
         data.m_standardDwgObjectFrames.erase({data.importGeneration, handle});
     }

@@ -1211,6 +1211,79 @@ bool physicalEmptyNamedSortEntsNoopOutputReadback(
     return true;
 }
 
+// The AC1018 ET witness uses an unnamed SHX shape style at DF. Keep
+// the shape and vertical bits distinct when isolating other object graphs.
+DRW_Textstyle* etShapeStyle(dx_data& source) {
+    DRW_Textstyle* result = nullptr;
+    for (auto& style : source.textStyles) {
+        if (!style.name.empty()) continue;
+        if (result || style.handle != 0xDFu || style.font != "ltypeshp.shx"
+            || !style.bigFont.empty() || (style.flags & 0x05) != 0x01)
+            return nullptr;
+        result = &style;
+    }
+    return result;
+}
+
+// The four ET object tests select a subset of the imported graph. Verify
+// the entire excluded named-block sort edge before removing it and its
+// dictionary baseline together. Neither object earns output evidence.
+// DICTIONARYVAR exercises the inactive-gradient refusal and retry itself.
+bool selectEtObjects(dx_data& source, const char* styleName, bool keepStops = false) {
+    auto* shape = etShapeStyle(source);
+    if (!shape || source.sourceVersion != DRW::AC1018
+        || source.sortEntsTables.size() != 1u || source.dwgSortEntsMemberships.size() != 1u)
+        return false;
+    const auto& table = source.sortEntsTables.front();
+    const auto& receipt = source.dwgSortEntsMemberships.front();
+    const auto dict = std::find_if(source.dictionaries.begin(), source.dictionaries.end(),
+        [](const DRW_Dictionary& row) { return row.handle == 0x2CDu; });
+    const auto block = std::find_if(source.blockRecords.begin(), source.blockRecords.end(),
+        [](const DRW_Block_Record& row) { return row.handle == 0x24Cu; });
+    if (block == source.blockRecords.end() || block->name != "ET Border block"
+        || block->xDictHandle != 0x2CDu || dict == source.dictionaries.end()
+        || dict->parentHandle != block->handle || dict->m_entries.size() != 1u
+        || dict->m_entries.front().m_name != "ACAD_SORTENTS"
+        || dict->m_entries.front().m_handle != 0x2CEu || table.handle != 0x2CEu
+        || table.parentHandle != dict->handle || table.m_blockOwnerHandle != block->handle
+        || !table.hasCompleteDwgEntries() || table.m_entityHandles.size() != 109u
+        || table.m_sortHandles.size() != 109u || !receipt.m_complete
+        || receipt.m_entries.size() != 109u || receipt.m_version != source.sourceVersion
+        || receipt.m_blockOwnerHandle != block->handle || receipt.m_tableHandle != table.handle)
+        return false;
+    for (std::size_t i = 0; i < receipt.m_entries.size(); ++i) {
+        const auto& pair = receipt.m_entries[i];
+        if (pair.m_ordinal != i || pair.m_entityHandle != table.m_entityHandles[i]
+            || pair.m_sortHandle != table.m_sortHandles[i])
+            return false;
+    }
+    DRW_Hatch* hatch = nullptr;
+    for (const auto* owner : source.blocks) {
+        if (!owner) return false;
+        for (auto* entity : owner->ent) {
+            auto* candidate = dynamic_cast<DRW_Hatch*>(entity);
+            if (!candidate) continue;
+            if (hatch || entity->handle != 0x2BAu || entity->parentHandle != block->handle)
+                return false;
+            hatch = candidate;
+        }
+    }
+    if (!hatch || hatch->gradColors.size() != 2u || hatch->gradName != "INVCURVED"
+        || hatch->isGradient != 0 || hatch->name != "SOLID"
+        || hatch->gradColors[0].value != 0.0 || hatch->gradColors[1].value != 1.0
+        || !DxIfaceStandardDwgCaptureTestAccess::standardSourceFrame(
+            source, source.importGeneration, dict->handle))
+        return false;
+    if (!keepStops) hatch->gradColors.clear();
+    shape->name = styleName;
+    DxIfaceStandardDwgCaptureTestAccess::eraseStandardObjectFrame(source, dict->handle);
+    block->xDictHandle = 0u;
+    source.dictionaries.erase(dict);
+    source.dwgSortEntsMemberships.clear();
+    source.sortEntsTables.clear();
+    return true;
+}
+
 bool physicalDictionaryDefaultOutputReadback(
         const std::filesystem::path& sourcePath,
         bool requireAc1018 = false,
@@ -1279,16 +1352,8 @@ bool physicalDictionaryDefaultOutputReadback(
         && !ac1018PulleyProfile) {
         if (source.dwgReadOutcome.opaqueViewCallbacks != 23u)
             return fail("physical AC1018 dictionary-default source callback census changed");
-        auto invalidTextStyle = std::find_if(
-            source.textStyles.begin(), source.textStyles.end(),
-            [](const DRW_Textstyle& style) { return style.name.empty(); });
-        if (invalidTextStyle == source.textStyles.end()
-            || invalidTextStyle->handle != 0xDFu
-            || invalidTextStyle->font != "ltypeshp.shx"
-            || (invalidTextStyle->flags & 0x01) != 0)
-            return fail("physical AC1018 dictionary-default STYLE isolation profile changed");
-        // Keep the existing malformed STYLE row from masking OBJECTS output.
-        invalidTextStyle->name = "ET_DICTIONARY_DEFAULT_PROFILE_ISOLATION";
+        if (!selectEtObjects(source, "ET_DICTIONARY_DEFAULT_PROFILE_ISOLATION"))
+            return fail("physical AC1018 ET object selection profile changed");
     }
 
     const DRW_DictionaryWithDefault& sourceDictionary =
@@ -1701,16 +1766,8 @@ bool physicalMLineStyleOutputReadback(
         return fail("physical MLINESTYLE source owner dictionary lacks its exact standard callback and rooted Standard entry");
 
     if (source.sourceVersion == DRW::AC1018) {
-        auto invalidTextStyle = std::find_if(
-            source.textStyles.begin(), source.textStyles.end(),
-            [](const DRW_Textstyle& style) { return style.name.empty(); });
-        if (invalidTextStyle == source.textStyles.end()
-            || invalidTextStyle->handle != 0xDFu
-            || invalidTextStyle->font != "ltypeshp.shx"
-            || (invalidTextStyle->flags & 0x01) != 0)
-            return fail("physical AC1018 MLINESTYLE test STYLE isolation profile changed");
-        // Isolate this OBJECTS profile from the unrelated malformed STYLE row.
-        invalidTextStyle->name = "ET_MLINESTYLE_PROFILE_ISOLATION";
+        if (!selectEtObjects(source, "ET_MLINESTYLE_PROFILE_ISOLATION"))
+            return fail("physical AC1018 ET object selection profile changed");
     }
 
     for (const bool binary : {false, true}) {

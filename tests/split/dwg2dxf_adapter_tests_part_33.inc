@@ -1349,14 +1349,8 @@ bool physicalAc1018EmptyTextStyleOutputRefusal(
         || source.sourceVersion != DRW::AC1018)
         return fail("physical empty-name STYLE source is not AC1018 DWG");
 
-    auto emptyStyle = std::find_if(
-        source.textStyles.begin(), source.textStyles.end(),
-        [](const DRW_Textstyle& style) { return style.name.empty(); });
-    if (emptyStyle == source.textStyles.end()
-        || emptyStyle->handle != 0xDFu
-        || emptyStyle->font != "ltypeshp.shx"
-        || emptyStyle->bigFont.size() != 0u
-        || (emptyStyle->flags & 0x01) != 0)
+    auto* emptyStyle = etShapeStyle(source);
+    if (!emptyStyle)
         return fail("physical AC1018 empty-name STYLE profile changed");
 
     const DRW_Textstyle original = *emptyStyle;
@@ -1379,6 +1373,23 @@ bool physicalAc1018EmptyTextStyleOutputRefusal(
                 return fail("could not write empty-name STYLE destination sentinel");
         }
 
+        // A selected object test must never imply whole-drawing success.
+        const bool fullExport = sourceReader.fileExport(
+            output.string(), DRW::AC1024, binary, &source, false, true,
+            dx_dxfSourceTextPolicy::RequireValidSource,
+            DRW::DxfTextWritePolicy::RequireLossless,
+            dx_dxfProxyGraphicsPolicy::FailIfNotPreserved,
+            dx_dwgReadCompletenessPolicy::AllowPartial);
+        {
+            std::ifstream file(output, std::ios::binary);
+            if (fullExport || std::string(std::istreambuf_iterator<char>(file), {}) != sentinel
+                || source.sortEntsTables.size() != 1u
+                || source.sortEntsTables.front().m_entityHandles.size() != 109u
+                || !etShapeStyle(source)) {
+                std::filesystem::remove(output);
+                return fail("unmodified ET drawing did not refuse atomically");
+            }
+        }
         dx_data projection;
         projection.sourceVersion = source.sourceVersion;
         projection.textStyles = source.textStyles;
@@ -1399,38 +1410,21 @@ bool physicalAc1018EmptyTextStyleOutputRefusal(
         text->styleH.ref = original.handle;
         text->style.clear();
         projection.mBlock->ent.push_back(text);
-        const bool referencedRejected = !exporter.fileExport(
-            output.string(), DRW::AC1024, binary, &projection, false, true);
-        std::ifstream refusedOutput(output, std::ios::binary);
-        const std::string refusedBytes{
-            std::istreambuf_iterator<char>(refusedOutput),
-            std::istreambuf_iterator<char>()};
-        if (!referencedRejected || refusedBytes != sentinel
-            || projectedEmptyStyle->name != original.name
-            || projectedEmptyStyle->handle != original.handle
-            || projectedEmptyStyle->font != original.font
-            || projectedEmptyStyle->flags != original.flags) {
-            std::filesystem::remove(output);
-            return fail("referenced empty-name STYLE did not refuse atomically and preserve caller state");
+        for (const bool shape : {false, true}) {
+            const auto flags = shape ? original.flags : (original.flags & ~0x01);
+            projectedEmptyStyle->flags = flags;
+            const bool refused = !exporter.fileExport(
+                output.string(), DRW::AC1024, binary, &projection, false, true);
+            std::ifstream file(output, std::ios::binary);
+            const std::string bytes{std::istreambuf_iterator<char>(file),
+                                    std::istreambuf_iterator<char>()};
+            if (!refused || bytes != sentinel || projectedEmptyStyle->name != original.name
+                || projectedEmptyStyle->handle != original.handle
+                || projectedEmptyStyle->font != original.font || projectedEmptyStyle->flags != flags) {
+                std::filesystem::remove(output);
+                return fail("referenced unnamed text or shape STYLE did not refuse atomically");
+            }
         }
-
-        projectedEmptyStyle->flags |= 0x01;
-        const bool shapeStyleRejected = !exporter.fileExport(
-            output.string(), DRW::AC1024, binary, &projection, false, true);
-        std::ifstream shapeRefusedOutput(output, std::ios::binary);
-        const std::string shapeRefusedBytes{
-            std::istreambuf_iterator<char>(shapeRefusedOutput),
-            std::istreambuf_iterator<char>()};
-        if (!shapeStyleRejected || shapeRefusedBytes != sentinel
-            || projectedEmptyStyle->name != original.name
-            || projectedEmptyStyle->handle != original.handle
-            || projectedEmptyStyle->font != original.font
-            || projectedEmptyStyle->flags != (original.flags | 0x01)) {
-            projectedEmptyStyle->flags = original.flags;
-            std::filesystem::remove(output);
-            return fail("referenced shape STYLE with empty name was emitted or changed caller state");
-        }
-        projectedEmptyStyle->flags = original.flags;
 
         projection.mBlock->ent.remove(text);
         delete text;

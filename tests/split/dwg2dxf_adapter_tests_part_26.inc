@@ -1158,7 +1158,7 @@ bool ac1024VisualStyleExtensionProfileControls() {
     if (data.hasCompleteAc1024VisualStyleSourceProfile())
         return fail("VisualStyle extension accepted an incomplete XRecord");
     data.xRecords.front().m_dataEntries.emplace_back(90, 125);
-    DxIfaceStandardDwgCaptureTestAccess::eraseVisualStyleProfileFrame(
+    DxIfaceStandardDwgCaptureTestAccess::eraseStandardObjectFrame(
         data, record.handle);
     if (data.hasCompleteAc1024VisualStyleSourceProfile())
         return fail("VisualStyle extension accepted an absent source frame");

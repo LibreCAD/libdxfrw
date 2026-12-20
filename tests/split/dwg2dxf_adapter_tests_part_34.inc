@@ -1192,18 +1192,8 @@ bool physicalAc1018DictionaryVarOutputReadback(
         || !source.hasNamedObjectDictionary
         || source.dictionaryVars.size() != 3u)
         return fail("physical AC1018 DICTIONARYVAR output source is not the qualified three-record profile");
-    auto invalidTextStyle = std::find_if(
-        source.textStyles.begin(), source.textStyles.end(),
-        [](const DRW_Textstyle& style) { return style.name.empty(); });
-    if (invalidTextStyle == source.textStyles.end()
-        || invalidTextStyle->handle != 0xDFu
-        || invalidTextStyle->font != "ltypeshp.shx"
-        || (invalidTextStyle->flags & 0x01) != 0)
-        return fail("physical AC1018 DICTIONARYVAR source empty STYLE profile changed");
-    // Keep this bounded OBJECTS test independent of the unrelated invalid
-    // STYLE row. Its output proof covers the DICTIONARYVAR graph only; the
-    // separate empty-STYLE selector verifies refusal and corrected retry.
-    invalidTextStyle->name = "ET_DICTIONARYVAR_PROFILE_ISOLATION";
+    if (!selectEtObjects(source, "ET_DICTIONARYVAR_PROFILE_ISOLATION", true))
+        return fail("physical AC1018 ET object selection profile changed");
 
     const auto ownerEntry = std::find_if(
         source.namedObjectDictionary.m_entries.begin(),
@@ -1384,7 +1374,7 @@ bool physicalAc1018DictionaryVarOutputReadback(
             || !std::all_of(sourceHandles.begin(), sourceHandles.end(),
                 isQualified))
             return fail("AC1018 DICTIONARYVAR/owner source identities lack output qualification");
-        if (!isQualified(0x18u)
+        if (isQualified(0x2CDu) || isQualified(0x2CEu) || !isQualified(0x18u)
             || DxIfaceStandardDwgCaptureTestAccess::opaqueOutputQualificationCount(
                 source) != 21u
             || source.dwgReadOutcome.opaqueViewCallbacks != 23u)
