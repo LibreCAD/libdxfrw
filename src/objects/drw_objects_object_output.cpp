@@ -30,7 +30,6 @@ using drw_detail::resolveR2007StreamBounds;
 using drw_detail::seekObjectHandleStream;
 using drw_detail::validDictionaryHardOwner;
 using drw_detail::validUnsignedBitShort;
-using drw_detail::writeHandleWithCode;
 
 namespace {
 
@@ -74,45 +73,51 @@ bool hasCadValuePayload(DRW::Version version, const DRW_CadValue& value,
 bool DRW_Layout::encodeDwg(DRW::Version version, dwgBufferW *buf,
                             dwgBufferW *strBuf,
                             dwgBufferW *handleBuf) const {
+    return drw_detail::encodeLayout(*this, version, buf, strBuf, handleBuf, false);
+}
+
+bool drw_detail::encodeLayout(const DRW_Layout& layout, DRW::Version version,
+                              dwgBufferW* buf, dwgBufferW* strBuf,
+                              dwgBufferW* handleBuf, bool typedNulls) {
     const auto finiteCoord = [](const DRW_Coord& point) {
         return std::isfinite(point.x) && std::isfinite(point.y)
             && std::isfinite(point.z);
     };
     if (buf == nullptr
-        || viewportCount < 0
-        || viewportCount > kMaxViewportCount
-        || viewportHandles.size()
-            != static_cast<std::size_t>(viewportCount)
-        || !dwgSafety::validReactorCount(numReactors)
-        || reactorHandles.size() > dwgSafety::MaxReactorCount
-        || xDictFlag > 1
-        || !validUnsignedBitShort(plotLayoutFlags)
-        || !validUnsignedBitShort(paperUnits)
-        || !validUnsignedBitShort(plotRotation)
-        || !validUnsignedBitShort(plotType)
-        || !validUnsignedBitShort(scaleType)
-        || !validUnsignedBitShort(layoutFlags)
-        || !validUnsignedBitShort(orthoViewType)
+        || layout.viewportCount < 0
+        || layout.viewportCount > DRW_Layout::kMaxViewportCount
+        || layout.viewportHandles.size()
+            != static_cast<std::size_t>(layout.viewportCount)
+        || !dwgSafety::validReactorCount(layout.reactorCount())
+        || layout.reactorHandles.size() > dwgSafety::MaxReactorCount
+        || layout.extensionDictionaryFlag() > 1
+        || !validUnsignedBitShort(layout.plotLayoutFlags)
+        || !validUnsignedBitShort(layout.paperUnits)
+        || !validUnsignedBitShort(layout.plotRotation)
+        || !validUnsignedBitShort(layout.plotType)
+        || !validUnsignedBitShort(layout.scaleType)
+        || !validUnsignedBitShort(layout.layoutFlags)
+        || !validUnsignedBitShort(layout.orthoViewType)
         || (version >= DRW::AC1018
-            && (!validUnsignedBitShort(shadePlotMode)
-                || !validUnsignedBitShort(shadePlotResLevel)
-                || !validUnsignedBitShort(shadePlotCustomDPI)))
-        || !std::isfinite(marginLeft) || !std::isfinite(marginBottom)
-        || !std::isfinite(marginRight) || !std::isfinite(marginTop)
-        || !std::isfinite(paperWidth) || !std::isfinite(paperHeight)
-        || !std::isfinite(plotOriginX) || !std::isfinite(plotOriginY)
-        || !std::isfinite(windowMinX) || !std::isfinite(windowMinY)
-        || !std::isfinite(windowMaxX) || !std::isfinite(windowMaxY)
-        || !std::isfinite(realWorldUnits) || !std::isfinite(drawingUnits)
-        || !std::isfinite(scaleFactor)
-        || !std::isfinite(paperImageOriginX)
-        || !std::isfinite(paperImageOriginY)
-        || !finiteCoord(ucsOrigin)
-        || !std::isfinite(limMinX) || !std::isfinite(limMinY)
-        || !std::isfinite(limMaxX) || !std::isfinite(limMaxY)
-        || !finiteCoord(insPoint) || !finiteCoord(ucsXAxis)
-        || !finiteCoord(ucsYAxis) || !std::isfinite(elevation)
-        || !finiteCoord(extMin) || !finiteCoord(extMax))
+            && (!validUnsignedBitShort(layout.shadePlotMode)
+                || !validUnsignedBitShort(layout.shadePlotResLevel)
+                || !validUnsignedBitShort(layout.shadePlotCustomDPI)))
+        || !std::isfinite(layout.marginLeft) || !std::isfinite(layout.marginBottom)
+        || !std::isfinite(layout.marginRight) || !std::isfinite(layout.marginTop)
+        || !std::isfinite(layout.paperWidth) || !std::isfinite(layout.paperHeight)
+        || !std::isfinite(layout.plotOriginX) || !std::isfinite(layout.plotOriginY)
+        || !std::isfinite(layout.windowMinX) || !std::isfinite(layout.windowMinY)
+        || !std::isfinite(layout.windowMaxX) || !std::isfinite(layout.windowMaxY)
+        || !std::isfinite(layout.realWorldUnits) || !std::isfinite(layout.drawingUnits)
+        || !std::isfinite(layout.scaleFactor)
+        || !std::isfinite(layout.paperImageOriginX)
+        || !std::isfinite(layout.paperImageOriginY)
+        || !finiteCoord(layout.ucsOrigin)
+        || !std::isfinite(layout.limMinX) || !std::isfinite(layout.limMinY)
+        || !std::isfinite(layout.limMaxX) || !std::isfinite(layout.limMaxY)
+        || !finiteCoord(layout.insPoint) || !finiteCoord(layout.ucsXAxis)
+        || !finiteCoord(layout.ucsYAxis) || !std::isfinite(layout.elevation)
+        || !finiteCoord(layout.extMin) || !finiteCoord(layout.extMax))
         return false;
     try {
         drw_detail::DwgOutputStreams streams(version, buf, strBuf, handleBuf);
@@ -121,105 +126,90 @@ bool DRW_Layout::encodeDwg(DRW::Version version, dwgBufferW *buf,
         dwgBufferW* const handleOut = streams.handles();
 
         // --- PLOTSETTINGS prefix ---
-        stringOut->putVariableText(version, pageSetupName);
-        stringOut->putVariableText(version, printerConfig);
-        bodyOut->putBitShort(static_cast<std::uint16_t>(plotLayoutFlags));
-        bodyOut->putBitDouble(marginLeft);
-        bodyOut->putBitDouble(marginBottom);
-        bodyOut->putBitDouble(marginRight);
-        bodyOut->putBitDouble(marginTop);
-        bodyOut->putBitDouble(paperWidth);
-        bodyOut->putBitDouble(paperHeight);
-        stringOut->putVariableText(version, paperSize);
-        bodyOut->putBitDouble(plotOriginX);
-        bodyOut->putBitDouble(plotOriginY);
-        bodyOut->putBitShort(static_cast<std::uint16_t>(paperUnits));
-        bodyOut->putBitShort(static_cast<std::uint16_t>(plotRotation));
-        bodyOut->putBitShort(static_cast<std::uint16_t>(plotType));
-        bodyOut->putBitDouble(windowMinX);
-        bodyOut->putBitDouble(windowMinY);
-        bodyOut->putBitDouble(windowMaxX);
-        bodyOut->putBitDouble(windowMaxY);
+        stringOut->putVariableText(version, layout.pageSetupName);
+        stringOut->putVariableText(version, layout.printerConfig);
+        bodyOut->putBitShort(static_cast<std::uint16_t>(layout.plotLayoutFlags));
+        bodyOut->putBitDouble(layout.marginLeft);
+        bodyOut->putBitDouble(layout.marginBottom);
+        bodyOut->putBitDouble(layout.marginRight);
+        bodyOut->putBitDouble(layout.marginTop);
+        bodyOut->putBitDouble(layout.paperWidth);
+        bodyOut->putBitDouble(layout.paperHeight);
+        stringOut->putVariableText(version, layout.paperSize);
+        bodyOut->putBitDouble(layout.plotOriginX);
+        bodyOut->putBitDouble(layout.plotOriginY);
+        bodyOut->putBitShort(static_cast<std::uint16_t>(layout.paperUnits));
+        bodyOut->putBitShort(static_cast<std::uint16_t>(layout.plotRotation));
+        bodyOut->putBitShort(static_cast<std::uint16_t>(layout.plotType));
+        bodyOut->putBitDouble(layout.windowMinX);
+        bodyOut->putBitDouble(layout.windowMinY);
+        bodyOut->putBitDouble(layout.windowMaxX);
+        bodyOut->putBitDouble(layout.windowMaxY);
 
         if (hasLegacyPlotViewName(version)) {
-            // R13-R2000: plotViewName precedes scale fields.
-            stringOut->putVariableText(version, plotViewName);
+            // R13-R2000: layout.plotViewName precedes scale fields.
+            stringOut->putVariableText(version, layout.plotViewName);
         }
 
-        bodyOut->putBitDouble(realWorldUnits);
-        bodyOut->putBitDouble(drawingUnits);
-        stringOut->putVariableText(version, currentStyleSheet);
-        bodyOut->putBitShort(static_cast<std::uint16_t>(scaleType));
-        bodyOut->putBitDouble(scaleFactor);
-        bodyOut->putBitDouble(paperImageOriginX);
-        bodyOut->putBitDouble(paperImageOriginY);
+        bodyOut->putBitDouble(layout.realWorldUnits);
+        bodyOut->putBitDouble(layout.drawingUnits);
+        stringOut->putVariableText(version, layout.currentStyleSheet);
+        bodyOut->putBitShort(static_cast<std::uint16_t>(layout.scaleType));
+        bodyOut->putBitDouble(layout.scaleFactor);
+        bodyOut->putBitDouble(layout.paperImageOriginX);
+        bodyOut->putBitDouble(layout.paperImageOriginY);
 
         if (version >= DRW::AC1018) {  // R2004+
-            bodyOut->putBitShort(static_cast<std::uint16_t>(shadePlotMode));
-            bodyOut->putBitShort(static_cast<std::uint16_t>(shadePlotResLevel));
-            bodyOut->putBitShort(static_cast<std::uint16_t>(shadePlotCustomDPI));
+            bodyOut->putBitShort(static_cast<std::uint16_t>(layout.shadePlotMode));
+            bodyOut->putBitShort(static_cast<std::uint16_t>(layout.shadePlotResLevel));
+            bodyOut->putBitShort(static_cast<std::uint16_t>(layout.shadePlotCustomDPI));
         }
 
         // --- LAYOUT-specific fields ---
-        stringOut->putVariableText(version, name);
-        bodyOut->putBitLong(tabOrder);
-        bodyOut->putBitShort(static_cast<std::uint16_t>(layoutFlags));
-        bodyOut->put3BitDouble(ucsOrigin);
-        bodyOut->putRawDouble(limMinX);
-        bodyOut->putRawDouble(limMinY);
-        bodyOut->putRawDouble(limMaxX);
-        bodyOut->putRawDouble(limMaxY);
-        bodyOut->put3BitDouble(insPoint);
-        bodyOut->put3BitDouble(ucsXAxis);
-        bodyOut->put3BitDouble(ucsYAxis);
-        bodyOut->putBitDouble(elevation);
-        bodyOut->putBitShort(static_cast<std::uint16_t>(orthoViewType));
-        bodyOut->put3BitDouble(extMin);
-        bodyOut->put3BitDouble(extMax);
+        stringOut->putVariableText(version, layout.name);
+        bodyOut->putBitLong(layout.tabOrder);
+        bodyOut->putBitShort(static_cast<std::uint16_t>(layout.layoutFlags));
+        bodyOut->put3BitDouble(layout.ucsOrigin);
+        bodyOut->putRawDouble(layout.limMinX);
+        bodyOut->putRawDouble(layout.limMinY);
+        bodyOut->putRawDouble(layout.limMaxX);
+        bodyOut->putRawDouble(layout.limMaxY);
+        bodyOut->put3BitDouble(layout.insPoint);
+        bodyOut->put3BitDouble(layout.ucsXAxis);
+        bodyOut->put3BitDouble(layout.ucsYAxis);
+        bodyOut->putBitDouble(layout.elevation);
+        bodyOut->putBitShort(static_cast<std::uint16_t>(layout.orthoViewType));
+        bodyOut->put3BitDouble(layout.extMin);
+        bodyOut->put3BitDouble(layout.extMax);
 
         if (version >= DRW::AC1018) {
             // Match the BL representation confirmed by the AC1024 source-sample
             // trace and LibreDWG FIELD_BL. ODA v5.4.1 §20.4.84 says RL; that
             // published field-type discrepancy is documented at the reader above.
-            bodyOut->putBitLong(viewportCount);
+            bodyOut->putBitLong(layout.viewportCount);
         }
 
-        // --- Handle stream ---
-        // Common prefix (parentHandle + reactors + xdic) FIRST, matching the
-        // post-PR-2 parser's readCommonObjectHandles call ordering.
-        putCommonObjectHandlePrefix(
-            handleOut, static_cast<std::uint32_t>(parentHandle), numReactors, xDictFlag,
-            &reactorHandles, xDictHandle);
-
-        // Type-specific tail per ODA §20.4.84.  plotViewHandle and shadePlotHandle
-        // are gated on the same version branches as the parser.
-        if (version >= DRW::AC1018) {
-            // ODA §20.4.84 defines plot view as a hard pointer; the following
-            // Visual Style/ShadePlot reference is a soft pointer.
-            handleOut->putHandle(writeHandleWithCode(
-                plotViewHandle, DRW::DwgHardPointer)); // plotview
-        }
-        if (version > DRW::AC1018) {
-            handleOut->putHandle(writeHandleWithCode(
-                shadePlotHandle, DRW::DwgSoftPointer)); // shadeplot
-        }
-        handleOut->putHandle(writeHandleWithCode(
-            paperSpaceBlockRecordHandle, DRW::DwgSoftPointer));
-        handleOut->putHandle(writeHandleWithCode(
-            lastActiveViewportHandle, DRW::DwgSoftPointer));
-        handleOut->putHandle(writeHandleWithCode(
-            baseUcsHandle, DRW::DwgHardPointer));
-        handleOut->putHandle(writeHandleWithCode(
-            namedUcsHandle, DRW::DwgHardPointer));
-
-        if (version >= DRW::AC1018) {
-            for (std::int32_t i = 0; i < viewportCount; ++i) {
-                std::uint32_t ref = (i < static_cast<std::int32_t>(viewportHandles.size()))
-                    ? viewportHandles[static_cast<size_t>(i)]
-                    : 0;
-                handleOut->putHandle(makeRefW(ref, DRW::DwgSoftPointer));
-            }
-        }
+        // ODA §20.4.84. Optional viewport and UCS slots are present even
+        // when they have no target. Keep their roles and order.
+        putCommonObjectHandlePrefix(handleOut, layout.parentHandle, layout.reactorCount(),
+            layout.extensionDictionaryFlag(), &layout.reactorHandles, layout.xDictHandle,
+            DRW::DwgSoftPointer, typedNulls, typedNulls);
+        const auto put = [&](std::uint32_t ref, std::uint8_t role) {
+            auto h = makeRefW(ref, role);
+            if (typedNulls) h.code = role;
+            handleOut->putHandle(h);
+        };
+        if (version >= DRW::AC1018)
+            put(layout.plotViewHandle.ref, DRW::DwgHardPointer);
+        if (version > DRW::AC1018)
+            put(layout.shadePlotHandle.ref, DRW::DwgSoftPointer);
+        put(layout.paperSpaceBlockRecordHandle.ref, DRW::DwgSoftPointer);
+        put(layout.lastActiveViewportHandle.ref, DRW::DwgSoftPointer);
+        put(layout.baseUcsHandle.ref, DRW::DwgHardPointer);
+        put(layout.namedUcsHandle.ref, DRW::DwgHardPointer);
+        if (version >= DRW::AC1018)
+            for (const auto h : layout.viewportHandles)
+                put(h, DRW::DwgSoftPointer);
         if (!bodyOut->isGood() || !stringOut->isGood()
             || !handleOut->isGood())
             return false;
@@ -303,7 +293,10 @@ bool DRW_Dictionary::encodeDwgImpl(DRW::Version version, dwgBufferW *buf,
                 || (version == DRW::AC1015 && typedLegacyNulls),
             version == DRW::AC1015 && typedLegacyNulls);
         for (const auto& e : m_entries) {
-            handleOut->putHandle(makeRefW(e.m_handle, dwgItemHandleCode()));
+            auto item = makeRefW(e.m_handle, dwgItemHandleCode());
+            if (version == DRW::AC1015 && typedLegacyNulls)
+                item.code = dwgItemHandleCode();
+            handleOut->putHandle(item);
         }
         if (!bodyOut->isGood() || !stringOut->isGood()
             || !handleOut->isGood())

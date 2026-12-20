@@ -2189,56 +2189,36 @@ bool DRW_Scale::encodeDwg(DRW::Version version, dwgBufferW *buf,
 bool DRW_Group::encodeDwg(DRW::Version version, dwgBufferW *buf,
                            dwgBufferW *strBuf,
                            dwgBufferW *handleBuf) const {
-    if (buf == nullptr || m_entityHandles.size() > kMaxEntityHandles
-        || m_description.find('\0') != UTF8STRING::npos
-        || !DRW_TextCodec::isUtf8ScalarText(m_description)
-        || std::find(m_entityHandles.cbegin(), m_entityHandles.cend(),
-                     DRW::NoHandle) != m_entityHandles.cend()
-        || !dwgSafety::validReactorCount(numReactors)
-        || reactorHandles.size() > dwgSafety::MaxReactorCount
-        || xDictFlag > 1)
+    return drw_detail::encodeGroup(*this, version, buf, strBuf, handleBuf, false);
+}
+
+bool drw_detail::encodeGroup(const DRW_Group& group, DRW::Version version,
+                             dwgBufferW* buf, dwgBufferW* strBuf,
+                             dwgBufferW* handleBuf, bool typedNulls) {
+    const auto& members = group.m_entityHandles;
+    if (!buf || members.size() > DRW_Group::kMaxEntityHandles
+        || group.m_description.find('\0') != UTF8STRING::npos
+        || !DRW_TextCodec::isUtf8ScalarText(group.m_description)
+        || std::find(members.cbegin(), members.cend(), DRW::NoHandle) != members.cend()
+        || !dwgSafety::validReactorCount(group.reactorCount())
+        || group.reactorHandles.size() > dwgSafety::MaxReactorCount
+        || group.extensionDictionaryFlag() > 1)
         return false;
-    const bool separateStrings = strBuf != nullptr && strBuf != buf
-        && version > DRW::AC1018;
-    // Keep the AC1015/AC1018 handle stream detached from the data body; only
-    // the string stream remains inline for those versions.
-    const bool separateHandles = handleBuf != nullptr && handleBuf != buf
-        && version > DRW::AC1014;
-    dwgBufferW stagedBody;
-    dwgBufferW stagedStrings;
-    dwgBufferW stagedHandles;
     try {
-        stagedBody = *buf;
-        if (separateStrings)
-            stagedStrings = *strBuf;
-        if (separateHandles && (!separateStrings || handleBuf != strBuf))
-            stagedHandles = *handleBuf;
-        dwgBufferW *sb = separateStrings ? &stagedStrings : &stagedBody;
-        dwgBufferW *hb = !separateHandles ? &stagedBody
-            : (separateStrings && handleBuf == strBuf
-                ? &stagedStrings : &stagedHandles);
-
-        sb->putVariableText(version, m_description);
-        stagedBody.putBitShort(m_isUnnamed ? 1 : 0);
-        stagedBody.putBitShort(m_selectable ? 1 : 0);
-        stagedBody.putBitLong(static_cast<std::int32_t>(m_entityHandles.size()));
-
-        putCommonObjectHandlePrefix(
-            hb, static_cast<std::uint32_t>(parentHandle), numReactors,
-            xDictFlag, &reactorHandles, xDictHandle);
-        for (std::uint32_t h : m_entityHandles) {
-            hb->putHandle(makeRefW(
-                h, DRW::DwgHardPointer));     // GROUP members
-        }
-        if (!stagedBody.isGood() || !sb->isGood() || !hb->isGood())
+        DwgOutputStreams streams(version, buf, strBuf, handleBuf);
+        streams.strings()->putVariableText(version, group.m_description);
+        streams.body()->putBitShort(group.m_isUnnamed ? 1 : 0);
+        streams.body()->putBitShort(group.m_selectable ? 1 : 0);
+        streams.body()->putBitLong(static_cast<std::int32_t>(members.size()));
+        putCommonObjectHandlePrefix(streams.handles(), group.parentHandle,
+            group.reactorCount(), group.extensionDictionaryFlag(), &group.reactorHandles,
+            group.xDictHandle, DRW::DwgSoftPointer, typedNulls, typedNulls);
+        for (const auto member : members)
+            streams.handles()->putHandle(makeRefW(member, DRW::DwgHardPointer));
+        if (!streams.body()->isGood() || !streams.strings()->isGood()
+            || !streams.handles()->isGood())
             return false;
-
-        buf->swap(stagedBody);
-        if (separateStrings)
-            strBuf->swap(stagedStrings);
-        if (separateHandles
-            && (!separateStrings || handleBuf != strBuf))
-            handleBuf->swap(stagedHandles);
+        streams.commit();
         return true;
     } catch (...) {
         return false;

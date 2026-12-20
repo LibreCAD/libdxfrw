@@ -1264,7 +1264,7 @@ bool dwgWriter15::emitLayoutObject(std::uint32_t handle,
             &layerRefs, fileCodePageId())) {
         return false;
     }
-    if (!layout.encodeDwg(m_version, &body, sb, hb))
+    if (!drw_detail::encodeLayout(layout, m_version, &body, sb, hb, m_version == DRW::AC1015))
         return false;
 
     finishObject();
@@ -1463,7 +1463,7 @@ bool dwgWriter15::emitGroupObject(std::uint32_t handle,
             &layerRefs, fileCodePageId())) {
         return false;
     }
-    if (!group.encodeDwg(m_version, &body, sb, hb))
+    if (!drw_detail::encodeGroup(group, m_version, &body, sb, hb, m_version == DRW::AC1015))
         return false;
 
     finishObject();

@@ -322,6 +322,12 @@ bool objectBodyIsEmpty(const dwgBuffer *buf, DRW::Version version,
 
 dwgHandle makeRefW(std::uint32_t ref, std::uint8_t code);
 
+// Whole-file R2000 writers retain the role of absent references. Standalone
+// codec probes keep the original null spelling.
+bool encodeLayout(const DRW_Layout& layout, DRW::Version version, dwgBufferW* body,
+                  dwgBufferW* strings, dwgBufferW* handles, bool typedNulls);
+bool encodeGroup(const DRW_Group& group, DRW::Version version, dwgBufferW* body,
+                 dwgBufferW* strings, dwgBufferW* handles, bool typedNulls);
 bool encodeXRecord(const DRW_XRecord& record, DRW::Version version,
                    dwgBufferW* body, dwgBufferW* handles, bool typedNullXdict);
 

@@ -84,21 +84,21 @@ bool makeWrongRole(std::vector<std::uint8_t>& bytes, WrongRoleField field) {
     // Refuse a changed wire profile rather than mutate an unproven span.
     const std::vector<std::uint8_t> frame = idbuffer
         ? std::vector<std::uint8_t>{0x12,0x00,0x3f,0x40,0x58,0x00,0x00,0x00,0x00,0x81,0xc0,0x28,0x01,0x01,0x41,0x17,0x00,0x42,0x07,0x01,0x02,0x6f}
-        : std::vector<std::uint8_t>{0x1d,0x00,0x52,0x2d,0x80,0x00,0x00,0x00,0x81,0xc0,0x29,0x0a,0x72,0x6f,0x6c,0x65,0x20,0x74,0x65,0x73,0x74,0x00,0x90,0x14,0x05,0x04,0x34,0x01,0x48,0x1c,0x04,0xc9,0x4a};
+        : std::vector<std::uint8_t>{0x1d,0x00,0x52,0x2d,0x80,0x00,0x00,0x00,0x81,0xc0,0x29,0x0a,0x72,0x6f,0x6c,0x65,0x20,0x74,0x65,0x73,0x74,0x00,0x90,0x14,0x05,0x04,0x34,0xc1,0x48,0x1c,0x04,0xf5,0x4a};
     const auto at = std::search(bytes.begin(), bytes.end(), frame.begin(), frame.end());
     if (at == bytes.end() || std::search(at + 1, bytes.end(), frame.begin(), frame.end()) != bytes.end())
         return false;
     const auto offset = static_cast<std::size_t>(at - bytes.begin());
     const std::size_t crcOffset = frame.size() - 2u;
-    if (crc16(bytes.data() + offset, crcOffset) != (idbuffer ? 0x6f02u : 0x4ac9u)) return false;
-    // GROUP parent H(4,1,0xD) followed by the null XDictionary at bit 182,
+    if (crc16(bytes.data() + offset, crcOffset) != (idbuffer ? 0x6f02u : 0x4af5u)) return false;
+    // GROUP parent H(4,1,0xD) at bit 182, then the null XDictionary H(3,0),
     // GROUP member H(5,2,0x701) at bit 206, IDBUFFER H(4,2,0x701) at 120.
     const std::size_t roleBit = idbuffer ? 120u : groupParent ? 182u : 206u;
     const std::size_t bit = (offset + 2u) * 8u + roleBit;
     std::uint32_t token = 0;
     for (std::size_t i = 0; i < 24; ++i)
         token = (token << 1) | ((bytes[(bit+i)/8u] >> (7u-(bit+i)%8u)) & 1u);
-    const auto expected = idbuffer ? 0x420701u : groupParent ? 0x410d00u : 0x520701u;
+    const auto expected = idbuffer ? 0x420701u : groupParent ? 0x410d30u : 0x520701u;
     if (token != expected) return false;
     // Replace only the expected pointer role with 3 (hard owner).
     for (std::size_t i = 0; i < 4; ++i) {

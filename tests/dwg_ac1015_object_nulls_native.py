@@ -29,7 +29,41 @@ def check(path, dwgread, version):
             or (version == b"AC1015" and layer["plotstyle"] != [5, 0, 0, 0])
             or (color if isinstance(color, int) else int(color["rgb"], 16)) not in (5, 0xC3000005)):
         raise ValueError(f"incorrect user layer in {path}")
+    if path.name == "graph.dwg":
+        check_graph(objects, root, dictionary, version)
     return layer["handle"][-1]
+
+
+def check_graph(objects, root, dictionary, version):
+    def get(kind, handle):
+        found, = [o for o in objects if o.get("object", o.get("entity")) == kind
+                  and o["handle"][-1] == handle]
+        return found
+
+    # ODA drops empty dictionary slots on resave. Require their soft-owner
+    # spelling in the source and the live XRECORD in both files.
+    if version == b"AC1015":
+        for name in ("EMPTY", "LAST"):
+            if dictionary["items"][name] != [2, 0, 0, 0]:
+                raise ValueError(f"wrong null item role for {name}")
+    layouts, sheet = get("DICTIONARY", 512), get("LAYOUT", 513)
+    paper = get("BLOCK_HEADER", 24)
+    if (root["items"]["ACAD_LAYOUT"][-1] != 512 or layouts["ownerhandle"][-1] != 12
+            or layouts["items"]["Sheet"][-1] != 513 or sheet["ownerhandle"][-1] != 512
+            or sheet["layout_name"] != "Sheet" or sheet["tab_order"] != 1
+            or sheet["block_header"][-1] != 24 or paper["layout"][-1] != 513
+            or sheet["active_viewport"] != [4, 0, 0, 0]
+            or any(sheet[k] != [5, 0, 0, 0] for k in ("base_ucs", "named_ucs"))
+            or sheet["plotsettings.canonical_media_name"] != "A4"
+            or sheet["plotsettings.paper_width"] != 210
+            or sheet["plotsettings.paper_height"] != 297 or sheet["EXTMAX"] != [100, 100, 0]):
+        raise ValueError("incorrect sheet geometry, references or reciprocal paper-space link")
+    groups, group, line = get("DICTIONARY", 13), get("GROUP", 514), get("LINE", 768)
+    if (root["items"]["ACAD_GROUP"][-1] != 13 or groups["ownerhandle"][-1] != 12
+            or groups["items"]["Collection"][-1] != 514 or group["ownerhandle"][-1] != 13
+            or group["name"] != "Member" or group["groups"] != [[5, 2, 768, 768]]
+            or line["entmode"] != 2 or line["start"] != [0, 0, 0] or line["end"] != [1, 2, 3]):
+        raise ValueError("incorrect group dictionary, member or geometry")
 
 
 def main():
@@ -43,13 +77,16 @@ def main():
         source.mkdir()
         target.mkdir()
         subprocess.run([args.writer, str(source / "objects.dwg")], check=True, timeout=30)
-        handle = check(source / "objects.dwg", args.dwgread, b"AC1015")
+        subprocess.run([args.writer, str(source / "graph.dwg"), "--graph"], check=True, timeout=30)
+        handles = {p.name: check(p, args.dwgread, b"AC1015") for p in
+                   (source / "objects.dwg", source / "graph.dwg")}
         subprocess.run([args.oda_converter, str(source), str(target), "ACAD2018",
                         "DWG", "0", "0", "*.dwg"], check=True, capture_output=True, timeout=120)
-        if (target / "objects.dwg.err").exists() or not (target / "objects.dwg").is_file():
-            raise ValueError("ODA rejected the AC1015 drawing")
-        if check(target / "objects.dwg", args.dwgread, b"AC1032") != handle:
-            raise ValueError("ODA changed the layer handle")
+        for name, handle in handles.items():
+            if (target / (name + ".err")).exists() or not (target / name).is_file():
+                raise ValueError(f"ODA rejected {name}")
+            if check(target / name, args.dwgread, b"AC1032") != handle:
+                raise ValueError(f"ODA changed the layer handle in {name}")
 
 
 if __name__ == "__main__":

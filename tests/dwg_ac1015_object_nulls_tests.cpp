@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// ODA §§20.4.44, 20.4.54 and 20.4.104. R2000 keeps the XDic owner slot.
+// ODA §§20.4.44, 20.4.54, 20.4.72, 20.4.84 and 20.4.104. R2000 keeps the XDic owner slot.
 #include "lc3_compat_check.cpp"
 #include "intern/dwgwriter15.h"
 
@@ -29,7 +29,7 @@ struct Writer final : dwgWriter15 {
     }
 };
 
-struct Source final : LC3CompatCheck {
+struct Source : LC3CompatCheck {
     explicit Source(dwgRW& output) : writer(output) {
         layer.name = "Witness";
         layer.color = 5;
@@ -53,6 +53,52 @@ struct Source final : LC3CompatCheck {
     DRW_Dictionary dictionary;
     DRW_XRecord record;
     bool ok = false;
+};
+
+struct GraphSource final : Source {
+    explicit GraphSource(dwgRW& output) : Source(output) {
+        dictionary.m_entries = {{"EMPTY", 0}, {"RECORD", recordHandle}, {"LAST", 0}};
+        layouts.handle = 0x200u;
+        layouts.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
+        layouts.cloning = layouts.hardOwner = 1;
+        layouts.m_entries = {{"Sheet", 0x201u}};
+        layout.handle = 0x201u;
+        layout.parentHandle = layouts.handle;
+        layout.name = "Sheet";
+        layout.pageSetupName = "Paper";
+        layout.paperSize = "A4";
+        layout.paperWidth = 210;
+        layout.paperHeight = 297;
+        layout.tabOrder = layout.layoutFlags = 1;
+        layout.ucsXAxis = {1, 0, 0};
+        layout.ucsYAxis = {0, 1, 0};
+        layout.extMax = {100, 100, 0};
+        layout.paperSpaceBlockRecordHandle.ref = DRW::DwgPaperSpaceBlockRecordHandle;
+        group.handle = 0x202u;
+        group.parentHandle = DRW::DwgAcadGroupDictionaryHandle;
+        group.name = "Collection";
+        group.m_description = "Member";
+        group.m_entityHandles = {0x300u};
+    }
+    void writeDwgClasses() override {
+        Source::writeDwgClasses();
+        ok = ok && writer.registerDwgNamedObjectDictionaryEntry("ACAD_LAYOUT", layouts.handle)
+            && writer.registerDwgGroupDictionaryEntry(group.name, group.handle);
+    }
+    void writeEntities() override {
+        DRW_Line line;
+        line.handle = group.m_entityHandles.front();
+        line.secPoint = {1, 2, 3};
+        ok = ok && writer.writeLine(&line);
+    }
+    void writeObjects() override {
+        Source::writeObjects();
+        ok = ok && writer.writeDictionary(&layouts)
+            && writer.writeLayout(&layout) && writer.writeGroup(&group);
+    }
+    DRW_Dictionary layouts;
+    DRW_Layout layout;
+    DRW_Group group;
 };
 
 struct RawRecord : DRW_XRecord { using DRW_XRecord::encodeDwg; };
@@ -79,6 +125,15 @@ bool checkRoles() {
         std::cerr << "Unexpected R2000 XRECORD handles\n";
         return false;
     }
+    GraphSource graph(output);
+    graph.dictionary.handle = 0x104u;
+    if (!writer.writeDictionary(graph.dictionary)
+        || !writer.links(0x104u, {{4, DRW::DwgNamedObjectsDictionaryHandle},
+                                  {3, 0}, {2, 0}, {2, recordHandle}, {2, 0}})
+        || !writer.writeLayout(graph.layout)
+        || !writer.links(graph.layout.handle, {{4, graph.layouts.handle}, {3, 0},
+                 {4, DRW::DwgPaperSpaceBlockRecordHandle}, {4, 0}, {5, 0}, {5, 0}}))
+        return false;
     // A present XDic must keep its actual reference, even after reactors.
     source.record.handle++;
     source.record.reactorHandles.push_back(0x200u);
@@ -99,6 +154,12 @@ bool checkRoles() {
 
 int main(int argc, char** argv) {
     if (argc == 1) return checkRoles() ? 0 : 1;
+    if (argc == 3 && std::string(argv[2]) == "--graph") {
+        dwgRW writer(argv[1]);
+        GraphSource graph(writer);
+        return writer.reserveHandle(graph.group.handle)
+            && writer.write(&graph, DRW::AC1015, true) && graph.ok ? 0 : 1;
+    }
     if (argc != 2) return 2;
     dwgRW writer(argv[1]);
     Source source(writer);
