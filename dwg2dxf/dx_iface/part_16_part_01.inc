@@ -612,9 +612,14 @@ bool readSelectedDwgIdBuffer(const DRW_UnsupportedObject& raw,
         return false;
     Bits handles{raw.m_rawBytes.data(), end, total};
     std::uint32_t sourceOwner = 0u;
-    if (!absolute(handles, DRW::DwgSoftPointer, sourceOwner)
-        || sourceOwner != owner || (!split && handles.take(8u) != 0u))
+    if (!absolute(handles, DRW::DwgSoftPointer, sourceOwner) || sourceOwner != owner)
         return false;
+    if (!split) {
+        // Legacy files use either an untyped null or H(3,0) for the XDic.
+        const auto slot = handles.take(8u);
+        if (!handles.good || (slot != 0u && slot != 0x30u))
+            return false;
+    }
     members.reserve(count);
     for (std::uint32_t i = 0; i < count; ++i) {
         std::uint32_t member = 0u;
