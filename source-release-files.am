@@ -614,7 +614,7 @@ EXTRA_DIST = \
     src/objects/drw_objects_support.cpp \
     src/objects/drw_objects_table_style.cpp \
     src/objects/drw_objects_view.cpp \
-    src/objects/drw_objects_view_lighting.h \
+    src/objects/drw_objects_view_fields.h \
     src/source-files.am \
     test_package/CMakeLists.txt \
     test_package/conanfile.py \

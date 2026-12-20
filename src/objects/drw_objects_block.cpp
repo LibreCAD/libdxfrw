@@ -12,7 +12,7 @@
 ******************************************************************************/
 
 #include "drw_objects_detail.h"
-#include "drw_objects_view_lighting.h"
+#include "drw_objects_view_fields.h"
 #include "drw_object_parse_failure.h"
 
 using drw_detail::colorBookEntryName;
@@ -1915,363 +1915,61 @@ bool DRW_Vport::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs)
     if (buf == nullptr)
         return fail();
     try {
-
-    DRW_Vport parsed;
-    parsed.reset();
-    dwgBuffer sBuff = *buf;
-    dwgBuffer *sBuf = buf;
-    if (version > DRW::AC1018) {//2007+
-        sBuf = &sBuff; //separate buffer for strings
-    }
-    bool ret = parsed.DRW_TableEntry::parseDwg(version, buf, sBuf, bs);
-    DRW_DBG("\n***************************** parsing VPort ************************************************\n");
-    if (!ret)
-        return fail();
-
-    dwgBuffer bodyBuff = *buf;
-    dwgBuffer bodyStringBuff = sBuff;
-    dwgBuffer *bodyBuf = version > DRW::AC1018 ? &bodyBuff : buf;
-    dwgBuffer *bodySBuf = version > DRW::AC1018 ? &bodyStringBuff : sBuf;
-
-    std::uint32_t bodyEnd = 0;
-    std::uint32_t stringEnd = 0;
-    if (!resolveR2007StreamBounds(version, bodyStringBuff, parsed.objSize, bodyEnd, stringEnd))
-        return fail();
-
-    const auto readText = [version, bodyBuf, bodySBuf,
-                           bodyEnd, stringEnd](UTF8STRING& value) {
-        return readVariableTextWithinBounds(bodyBuf, bodySBuf, version,
-                                            bodyEnd, stringEnd, value);
-    };
-    UTF8STRING parsedName;
-    if (!readText(parsedName))
-        return fail();
-
-    const auto finite2D = [](const DRW_Coord& value) {
-        return std::isfinite(value.x) && std::isfinite(value.y);
-    };
-    const auto finite3D = [](const DRW_Coord& value) {
-        return std::isfinite(value.x) && std::isfinite(value.y)
-            && std::isfinite(value.z);
-    };
-    const auto readBitDouble = [bodyBuf, version, bodyEnd](double& value) {
-        return readBitDoubleWithinBody(bodyBuf, version, bodyEnd, value)
-            && std::isfinite(value);
-    };
-    const auto readRawPoint = [bodyBuf, version, bodyEnd, &finite2D](
-                                  DRW_Coord& value) {
-        return read2RawDoubleWithinBody(bodyBuf, version, bodyEnd, value)
-            && finite2D(value);
-    };
-    const auto readPoint = [bodyBuf, version, bodyEnd, &finite3D](
-                               DRW_Coord& value) {
-        return read3BitDoubleWithinBody(bodyBuf, version, bodyEnd, value)
-            && finite3D(value);
-    };
-
-    int parsedFlags = 0;
-    if (!readTableEntryXrefFlagsWithinBody(bodyBuf, version, bodyEnd,
-                                           parsedFlags))
-        return fail();
-
-    double parsedHeight = 0.0;
-    double parsedRatio = 0.0;
-    DRW_Coord parsedCenter{0.0, 0.0, 0.0};
-    DRW_Coord parsedViewTarget{0.0, 0.0, 0.0};
-    DRW_Coord parsedViewDir{0.0, 0.0, 0.0};
-    double parsedTwistAngle = 0.0;
-    double parsedLensHeight = 0.0;
-    double parsedFrontClip = 0.0;
-    double parsedBackClip = 0.0;
-    if (!readBitDouble(parsedHeight)
-        || !readBitDouble(parsedRatio)
-        || !readRawPoint(parsedCenter)
-        || !readPoint(parsedViewTarget)
-        || !readPoint(parsedViewDir)
-        || !readBitDouble(parsedTwistAngle)
-        || !readBitDouble(parsedLensHeight)
-        || !readBitDouble(parsedFrontClip)
-        || !readBitDouble(parsedBackClip))
-        return fail();
-
-    int parsedViewMode = 0;
-    bool parsedBit = false;
-    if (!readBitWithinBody(bodyBuf, version, bodyEnd, parsedBit))
-        return fail();
-    parsedViewMode |= parsedBit ? 1 : 0;
-    if (!readBitWithinBody(bodyBuf, version, bodyEnd, parsedBit))
-        return fail();
-    parsedViewMode |= parsedBit ? 2 : 0;
-    if (!readBitWithinBody(bodyBuf, version, bodyEnd, parsedBit))
-        return fail();
-    parsedViewMode |= parsedBit ? 4 : 0;
-    if (!readBitWithinBody(bodyBuf, version, bodyEnd, parsedBit))
-        return fail();
-    if (!parsedBit)
-        parsedViewMode |= 16;
-
-    std::uint8_t parsedRenderMode = 0;
-    if (version > DRW::AC1014
-        && !readRawCharWithinBody(bodyBuf, version, bodyEnd,
-                                  parsedRenderMode))
-        return fail();
-    drw_detail::DwgViewLighting lighting;
-    lighting.useDefault = parsed.useDefaultLighting;
-    lighting.type = parsed.defaultLightingType;
-    if (!lighting.read(version, bodyBuf, bodySBuf, bodyEnd, stringEnd))
-        return fail();
-    DRW_Coord parsedLowerLeft{0.0, 0.0, 0.0};
-    DRW_Coord parsedUpperRight{0.0, 0.0, 0.0};
-    if (!readRawPoint(parsedLowerLeft)
-        || !readRawPoint(parsedUpperRight)
-        || !readBitWithinBody(bodyBuf, version, bodyEnd, parsedBit))
-        return fail();
-    if (parsedBit)
-        parsedViewMode |= 8;
-
-    std::int32_t parsedCircleZoom = 0;
-    bool parsedFastZoomBit = false;
-    bool parsedUcsIconBit = false;
-    int parsedUcsIcon = 0;
-    bool parsedGridBit = false;
-    DRW_Coord parsedGridSpacing{0.0, 0.0, 0.0};
-    bool parsedSnapBit = false;
-    bool parsedSnapStyleBit = false;
-    std::int32_t parsedSnapIsopair = 0;
-    double parsedSnapAngle = 0.0;
-    DRW_Coord parsedSnapBase{0.0, 0.0, 0.0};
-    DRW_Coord parsedSnapSpacing{0.0, 0.0, 0.0};
-    if (!readBitShortWithinBody(bodyBuf, version, bodyEnd,
-                                parsedCircleZoom)
-        || !readBitWithinBody(bodyBuf, version, bodyEnd,
-                              parsedFastZoomBit)
-        || !readBitWithinBody(bodyBuf, version, bodyEnd,
-                              parsedUcsIconBit))
-        return fail();
-    parsedUcsIcon |= parsedUcsIconBit ? 1 : 0;
-    if (!readBitWithinBody(bodyBuf, version, bodyEnd,
-                           parsedUcsIconBit))
-        return fail();
-    parsedUcsIcon |= parsedUcsIconBit ? 2 : 0;
-    if (!readBitWithinBody(bodyBuf, version, bodyEnd, parsedGridBit)
-        || !readRawPoint(parsedGridSpacing)
-        || !readBitWithinBody(bodyBuf, version, bodyEnd, parsedSnapBit)
-        || !readBitWithinBody(bodyBuf, version, bodyEnd,
-                              parsedSnapStyleBit)
-        || !readBitShortWithinBody(bodyBuf, version, bodyEnd,
-                                   parsedSnapIsopair)
-        || !readBitDouble(parsedSnapAngle)
-        || !readRawPoint(parsedSnapBase)
-        || !readRawPoint(parsedSnapSpacing))
-        return fail();
-
-    bool parsedUcsPerVP = false;
-    DRW_Coord parsedUcsOrigin{0.0, 0.0, 0.0};
-    DRW_Coord parsedUcsXAxis{1.0, 0.0, 0.0};
-    DRW_Coord parsedUcsYAxis{0.0, 1.0, 0.0};
-    double parsedUcsElevation = 0.0;
-    int parsedUcsOrthoType = 0;
-    int parsedGridBehavior = 7;
-    int parsedGridMajorLines = 5;
-    if (version > DRW::AC1014) {
-        bool ignoredUcsAtOrigin = false;
-        if (!readBitWithinBody(bodyBuf, version, bodyEnd,
-                               ignoredUcsAtOrigin)
-            || !readBitWithinBody(bodyBuf, version, bodyEnd,
-                                  parsedUcsPerVP)
-            || !readPoint(parsedUcsOrigin)
-            || !readPoint(parsedUcsXAxis)
-            || !readPoint(parsedUcsYAxis)
-            || !readBitDouble(parsedUcsElevation)
-            || !readBitShortWithinBody(bodyBuf, version, bodyEnd,
-                                       parsedUcsOrthoType))
+        DRW_Vport parsed;
+        parsed.reset();
+        dwgBuffer text = *buf;
+        auto* strings = version > DRW::AC1018 ? &text : buf;
+        const bool ret = parsed.DRW_TableEntry::parseDwg(version, buf, strings, bs);
+        DRW_DBG("\n***************************** parsing VPort ************************************************\n");
+        if (!ret)
             return fail();
-        if (version > DRW::AC1018) {
-            std::int32_t parsedGridBehaviorValue = 0;
-            std::int32_t parsedGridMajorLinesValue = 0;
-            if (!readBitShortWithinBody(bodyBuf, version, bodyEnd,
-                                        parsedGridBehaviorValue)
-                || !readBitShortWithinBody(bodyBuf, version, bodyEnd,
-                                            parsedGridMajorLinesValue))
-                return fail();
-            parsedGridBehavior = parsedGridBehaviorValue;
-            parsedGridMajorLines = parsedGridMajorLinesValue;
-        }
-    }
 
-    const std::uint64_t bodyBitOffset =
-        bodyBuf->getPosition() * 8u + bodyBuf->getBitPos();
-    if (!bodyBuf->isGood() || !bodySBuf->isGood()
-        || !objectBodyFitsSize(bodyBitOffset, bodyEnd)
-        || !objectBodyFitsSize(currentObjectDwgBit(bodySBuf), stringEnd))
-        return fail();
-
-    dwgBuffer hBuff = *buf;
-    dwgBuffer *hBuf = version > DRW::AC1018 ? &hBuff : buf;
-    std::uint64_t handleEndBit = 0;
-    if (!objectHandleStreamEndBit(*hBuf, version, parsed.objSize, bs,
-                                  handleEndBit))
-        return fail();
-    seekObjectHandleStream(version, hBuf, parsed.objSize);
-    if (!hBuf->isGood())
-        return fail();
-
-    std::vector<DRW_DwgSubrecordRange> parsedHandleFieldSpans;
-    const auto readVportHandle = [version, baseHandle = parsed.handle,
-                                  hBuf, handleEndBit,
-                                  &parsedHandleFieldSpans](
-        const char *name, bool offset, std::uint8_t expectedRole,
-        dwgHandle& value) {
-        std::uint64_t startBit = 0u;
-        if (!objectCurrentBit(*hBuf, startBit))
-            return false;
-        dwgHandle field;
-        if (!readBoundedObjectHandle(*hBuf, baseHandle, offset, field,
-                                     handleEndBit))
-            return false;
-        std::uint64_t endBit = 0u;
-        if (!objectCurrentBit(*hBuf, endBit) || endBit < startBit)
-            return false;
-        const bool canonicalNull = field.ref == 0u
-            && field.rawCode == DRW::DwgNullReference;
-        // ODA v5.4.1 §2.13 says relative offset-handle encodings are always
-        // soft pointers. Only the VPORT control field is read with offset=true.
-        const bool relativeSoftPointer = offset
-            && expectedRole == DRW::DwgSoftPointer
-            && (field.rawCode == 0x06u || field.rawCode == 0x08u
-                || field.rawCode == 0x0Au || field.rawCode == 0x0Cu);
-        if (field.rawCode != expectedRole && !relativeSoftPointer
-            && !canonicalNull) {
-            DRW_DBG("VPORT handle role mismatch for ");
-            DRW_DBG(name); DRW_DBG(": raw code ");
-            DRW_DBG(static_cast<unsigned int>(field.rawCode));
-            DRW_DBG(" target "); DRW_DBG(field.ref); DRW_DBG("\n");
-            return false;
-        }
-        DRW_DwgSubrecordRange span;
-        span.m_name = name;
-        span.m_startBit = startBit;
-        span.m_bitSize = endBit - startBit;
-        span.m_version = version;
-        span.m_rawHandleCode = field.rawCode;
-        span.m_parseComplete = true;
-        parsedHandleFieldSpans.push_back(std::move(span));
-        value = field;
+        using drw_detail::DwgViewFields;
+        DwgViewFields fields(DwgViewFields::Kind::Vport, version, buf, text);
+        fields.lighting.useDefault = parsed.useDefaultLighting;
+        fields.lighting.type = parsed.defaultLightingType;
+        if (!fields.readPrefix(parsed.objSize) || !fields.readVport(parsed)
+            || !fields.readHandles(buf, parsed.objSize, bs, parsed.handle, parsed.numReactors,
+                                   parsed.xDictFlag != 1, true))
+            return fail();
+        const double parsedAspectRatio = decodeVportAspectRatio(version, fields.height, fields.width);
+        if (!std::isfinite(parsedAspectRatio))
+            return fail();
+        parsed.snapAngle *= ARAD;
+        fields.twist *= ARAD;
+        if (!std::isfinite(parsed.snapAngle) || !std::isfinite(fields.twist))
+            return fail();
+        parsed.name = std::move(fields.name);
+        parsed.flags = fields.flags;
+        parsed.height = fields.height;
+        parsed.ratio = parsedAspectRatio;
+        parsed.center = fields.center;
+        parsed.viewTarget = fields.target;
+        parsed.viewDir = fields.direction;
+        parsed.twistAngle = fields.twist;
+        parsed.lensHeight = fields.lens;
+        parsed.frontClip = fields.front;
+        parsed.backClip = fields.back;
+        parsed.viewMode = fields.mode;
+        parsed.renderMode = fields.renderMode;
+        parsed.useDefaultLighting = fields.lighting.useDefault;
+        parsed.defaultLightingType = fields.lighting.type;
+        parsed.brightness = fields.lighting.brightness;
+        parsed.contrast = fields.lighting.contrast;
+        fields.lighting.publishColor(parsed.ambientColor, parsed.ambientColorRgb,
+                              parsed.ambientColorName, parsed.m_ambientColorCmc);
+        parsed.parentHandle = fields.control.ref;
+        parsed.reactorHandles = std::move(fields.reactors);
+        parsed.xDictHandle = fields.xdict.ref;
+        parsed.xrefBlockHandle = fields.xref;
+        parsed.backgroundHandle = fields.background.ref;
+        parsed.visualStyleHandle = fields.visualStyle.ref;
+        parsed.m_sunHandle = fields.sun.ref;
+        parsed.namedUcsHandle = fields.namedUcs.ref;
+        parsed.baseUcsHandle = fields.baseUcs.ref;
+        parsed.m_dwgHandleFieldSpans = std::move(fields.spans);
+        *this = std::move(parsed);
         return true;
-    };
-    dwgHandle parsedControlHandle;
-    std::vector<std::uint32_t> parsedReactors;
-    dwgHandle parsedXDictHandle;
-    if (!readVportHandle("control", true, DRW::DwgSoftPointer,
-                         parsedControlHandle))
-        return fail();
-    if (!dwgSafety::validReactorCount(parsed.numReactors)
-        || !DRW::reserve(parsedReactors, parsed.numReactors))
-        return fail();
-    for (std::int32_t index = 0; index < parsed.numReactors; ++index) {
-        const std::string name = "reactor[" + std::to_string(index) + "]";
-        dwgHandle reactor;
-        if (!readVportHandle(name.c_str(), false, DRW::DwgSoftPointer,
-                             reactor))
-            return fail();
-        parsedReactors.push_back(reactor.ref);
-    }
-    if (parsed.xDictFlag != 1
-        && !readVportHandle("xdict", false, DRW::DwgHardOwnership,
-                            parsedXDictHandle))
-        return fail();
-
-    dwgHandle parsedXrefBlockHandle;
-    if (!readVportHandle("xrefBlock", false, DRW::DwgHardPointer,
-                         parsedXrefBlockHandle))
-        return fail();
-    dwgHandle parsedBackgroundHandle;
-    dwgHandle parsedVisualStyleHandle;
-    dwgHandle parsedSunHandle;
-    if (version > DRW::AC1018) {
-        if (!readVportHandle("background", false, DRW::DwgSoftPointer,
-                             parsedBackgroundHandle)
-            || !readVportHandle("visualStyle", false,
-                                DRW::DwgHardPointer,
-                                parsedVisualStyleHandle)
-            || !readVportHandle("sun", false, DRW::DwgHardOwnership,
-                                parsedSunHandle))
-            return fail();
-    }
-    dwgHandle parsedNamedUcsHandle;
-    dwgHandle parsedBaseUcsHandle;
-    if (version > DRW::AC1014) {
-        if (!readVportHandle("namedUcs", false, DRW::DwgHardPointer,
-                             parsedNamedUcsHandle)
-            || !readVportHandle("baseUcs", false, DRW::DwgHardPointer,
-                                parsedBaseUcsHandle))
-            return fail();
-    }
-
-    if (!buf->isGood() || !bodySBuf->isGood() || !hBuf->isGood())
-        return fail();
-
-    const double parsedAspectRatio =
-        decodeVportAspectRatio(version, parsedHeight, parsedRatio);
-    if (!std::isfinite(parsedAspectRatio))
-        return fail();
-    parsedSnapAngle *= ARAD;
-    parsedTwistAngle *= ARAD;
-    if (!std::isfinite(parsedSnapAngle) || !std::isfinite(parsedTwistAngle))
-        return fail();
-
-    parsed.name = std::move(parsedName);
-    parsed.flags = parsedFlags;
-    parsed.height = parsedHeight;
-    parsed.ratio = parsedAspectRatio;
-    parsed.center = parsedCenter;
-    parsed.viewTarget = parsedViewTarget;
-    parsed.viewDir = parsedViewDir;
-    parsed.twistAngle = parsedTwistAngle;
-    parsed.lensHeight = parsedLensHeight;
-    parsed.frontClip = parsedFrontClip;
-    parsed.backClip = parsedBackClip;
-    parsed.viewMode = parsedViewMode;
-    parsed.renderMode = parsedRenderMode;
-    parsed.useDefaultLighting = lighting.useDefault;
-    parsed.defaultLightingType = lighting.type;
-    parsed.brightness = lighting.brightness;
-    parsed.contrast = lighting.contrast;
-    lighting.publishColor(parsed.ambientColor, parsed.ambientColorRgb,
-                          parsed.ambientColorName, parsed.m_ambientColorCmc);
-    parsed.lowerLeft = parsedLowerLeft;
-    parsed.UpperRight = parsedUpperRight;
-    parsed.circleZoom = parsedCircleZoom;
-    parsed.fastZoom = parsedFastZoomBit;
-    parsed.ucsIcon = parsedUcsIcon;
-    parsed.grid = parsedGridBit;
-    parsed.gridSpacing = parsedGridSpacing;
-    parsed.snap = parsedSnapBit;
-    parsed.snapStyle = parsedSnapStyleBit;
-    parsed.snapIsopair = parsedSnapIsopair;
-    parsed.snapAngle = parsedSnapAngle;
-    parsed.snapBase = parsedSnapBase;
-    parsed.snapSpacing = parsedSnapSpacing;
-    parsed.ucsPerVP = parsedUcsPerVP;
-    parsed.ucsOrigin = parsedUcsOrigin;
-    parsed.ucsXAxis = parsedUcsXAxis;
-    parsed.ucsYAxis = parsedUcsYAxis;
-    parsed.ucsElevation = parsedUcsElevation;
-    parsed.ucsOrthoType = parsedUcsOrthoType;
-    parsed.gridBehavior = parsedGridBehavior;
-    parsed.gridMajorLines = parsedGridMajorLines;
-    parsed.parentHandle = parsedControlHandle.ref;
-    parsed.reactorHandles = std::move(parsedReactors);
-    parsed.xDictHandle = parsedXDictHandle.ref;
-    parsed.xrefBlockHandle = parsedXrefBlockHandle;
-    parsed.backgroundHandle = parsedBackgroundHandle.ref;
-    parsed.visualStyleHandle = parsedVisualStyleHandle.ref;
-    parsed.m_sunHandle = parsedSunHandle.ref;
-    parsed.namedUcsHandle = parsedNamedUcsHandle.ref;
-    parsed.baseUcsHandle = parsedBaseUcsHandle.ref;
-    parsed.m_dwgHandleFieldSpans = std::move(parsedHandleFieldSpans);
-    *this = std::move(parsed);
-    return true;
     } catch (...) {
         return fail();
     }
