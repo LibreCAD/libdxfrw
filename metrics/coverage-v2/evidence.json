@@ -4307,5 +4307,107 @@
         "reason": "AC1015 paper-space output retains an A4 sheet, dimensions, extents, tab order, typed viewport and UCS nulls and the reciprocal block link after ODA resave. Populated viewports, plotting, other versions and general graphs remain open."
       }
     }
+  },
+  "core:ENTITY:INSERT": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/dwg/libdwgr_write.cpp",
+        "witnesses": [
+          "tests/dwg_legacy_insert_chain_tests.cpp",
+          "tests/dwg_legacy_compound_oda.py"
+        ],
+        "reason": "Preplanned AC1015 model-space output for two attributed INSERTs. LibreDWG checks parent and child neighbors in the source, ordered membership after ODA resave, ATTRIB ownership and a distinct SEQEND for each parent. Unplanned compounds, other owners and full field parity remain open."
+      }
+    }
+  },
+  "oda:20.4.9:INSERT": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/dwg/libdwgr_write.cpp",
+        "witnesses": [
+          "tests/dwg_legacy_insert_chain_tests.cpp",
+          "tests/dwg_legacy_compound_oda.py"
+        ],
+        "reason": "Preplanned AC1015 model-space output for two attributed INSERTs. LibreDWG checks parent and child neighbors in the source, ordered membership after ODA resave, ATTRIB ownership and a distinct SEQEND for each parent. Unplanned compounds, other owners and full field parity remain open."
+      }
+    }
+  },
+  "core:ENTITY:POLYLINE_2D": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/dwg/libdwgr_write.cpp",
+        "witnesses": [
+          "tests/dwg_legacy_polyline_chain_tests.cpp",
+          "tests/dwg_legacy_compound_oda.py"
+        ],
+        "reason": "Preplanned AC1015 model-space output for single and mixed 2D and 3D polylines. LibreDWG checks parent and child neighbors in the source, ordered membership after ODA resave, VERTEX ownership and a distinct SEQEND for each parent. Unplanned compounds, other owners and full field parity remain open."
+      }
+    }
+  },
+  "oda:20.4.16:POLYLINE_2D": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/dwg/libdwgr_write.cpp",
+        "witnesses": [
+          "tests/dwg_legacy_polyline_chain_tests.cpp",
+          "tests/dwg_legacy_compound_oda.py"
+        ],
+        "reason": "Preplanned AC1015 model-space output for single and mixed 2D and 3D polylines. LibreDWG checks parent and child neighbors in the source, ordered membership after ODA resave, VERTEX ownership and a distinct SEQEND for each parent. Unplanned compounds, other owners and full field parity remain open."
+      }
+    }
+  },
+  "core:ENTITY:POLYLINE_3D": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/dwg/libdwgr_write.cpp",
+        "witnesses": [
+          "tests/dwg_legacy_polyline_chain_tests.cpp",
+          "tests/dwg_legacy_compound_oda.py"
+        ],
+        "reason": "Preplanned AC1015 model-space output for single and mixed 2D and 3D polylines. LibreDWG checks parent and child neighbors in the source, ordered membership after ODA resave, VERTEX ownership and a distinct SEQEND for each parent. Unplanned compounds, other owners and full field parity remain open."
+      }
+    }
+  },
+  "oda:20.4.17:POLYLINE_3D": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/dwg/libdwgr_write.cpp",
+        "witnesses": [
+          "tests/dwg_legacy_polyline_chain_tests.cpp",
+          "tests/dwg_legacy_compound_oda.py"
+        ],
+        "reason": "Preplanned AC1015 model-space output for single and mixed 2D and 3D polylines. LibreDWG checks parent and child neighbors in the source, ordered membership after ODA resave, VERTEX ownership and a distinct SEQEND for each parent. Unplanned compounds, other owners and full field parity remain open."
+      }
+    }
   }
 }
