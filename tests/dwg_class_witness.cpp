@@ -47,9 +47,45 @@ struct ClassCapture final : LC3CompatCheck {
                   << '\n';
     }
 };
+// Emit the shared geometric fields of VIEW and VPORT without projecting
+// source graph identities into a new drawing.
+struct ViewCapture final : LC3CompatCheck {
+    void point(const DRW_Coord& p) {
+        std::cout << ' ' << p.x << ' ' << p.y << ' ' << p.z;
+    }
+
+    void prefix(const char* kind, const DRW_TableEntry& entry) {
+        std::cout << kind << ' ' << entry.handle << ' ' << entry.parentHandle
+                  << ' ' << std::quoted(entry.name);
+    }
+
+    void addVport(const DRW_Vport& e) override {
+        prefix("VPORT", e);
+        point(e.center); point(e.viewTarget); point(e.viewDir);
+        std::cout << ' ' << e.height << ' ' << e.ratio << ' ' << e.lensHeight
+                  << ' ' << e.frontClip << ' ' << e.backClip << ' ' << e.twistAngle
+                  << ' ' << e.viewMode << ' ' << e.renderMode << '\n';
+    }
+
+    void addView(const DRW_View& e) override {
+        prefix("VIEW", e);
+        point(e.center); point(e.targetPoint); point(e.viewDirectionFromTarget);
+        std::cout << ' ' << e.size.y << ' ' << e.size.x << ' ' << e.lensLen
+                  << ' ' << e.frontClippingPlaneOffset
+                  << ' ' << e.backClippingPlaneOffset << ' ' << e.twistAngle
+                  << ' ' << e.viewMode << ' ' << e.renderMode << '\n';
+    }
+};
+
 }
 
 int main(int argc, char** argv) {
+    if (argc == 3 && std::string(argv[1]) == "--views") {
+        ViewCapture capture;
+        std::cout << std::setprecision(17);
+        dwgR reader(argv[2]);
+        return reader.read(&capture, false) ? 0 : 1;
+    }
     const bool layers = argc == 3 && std::string(argv[1]) == "--layers";
     if (argc != 2 && !layers)
         return 2;

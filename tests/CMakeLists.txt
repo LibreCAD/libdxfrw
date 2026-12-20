@@ -487,6 +487,16 @@ libdxfrw_add_test(NAME libdxfrw_dwg_layer_file_roundtrip
         ${_layer_oracle}
     LABELS "dwg;layer;generated;independent-output"
     TIMEOUT 120)
+if(LIBDXFRW_BASIC_GEOMETRY_WITNESS_DIR AND LIBDXFRW_LAYER_DWGREAD)
+    libdxfrw_add_test(NAME libdxfrw_dwg_view_table_source_witness
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_view_table_witness.py
+            --reader $<TARGET_FILE:libdxfrw_dwg_class_witness>
+            --dwgread ${LIBDXFRW_LAYER_DWGREAD}
+            --dir ${LIBDXFRW_BASIC_GEOMETRY_WITNESS_DIR}
+        LABELS "dwg;view;vport;source-witness"
+        TIMEOUT 120)
+endif()
 if(LIBDXFRW_AC1024_CLASS_WITNESS_DIR)
     find_program(LIBDXFRW_CLASS_WITNESS_DWGREAD NAMES dwgread)
     if(NOT LIBDXFRW_CLASS_WITNESS_DWGREAD)

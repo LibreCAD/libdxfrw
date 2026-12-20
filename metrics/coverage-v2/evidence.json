@@ -379,9 +379,12 @@
         ],
         "owner": "src/objects/drw_objects_block.cpp",
         "witnesses": [
-          "tests/dwg_vport_angle_units_tests.cpp"
+          "tests/dwg_vport_angle_units_tests.cpp",
+          "tests/dwg_view_table_witness.py",
+          "tests/dwg_class_witness.cpp",
+          "docs/research/pr106-view-table-witness.md"
         ],
-        "reason": "Generated whole-file asymmetric VPORT geometry, snap and view flags with following LINE; independent producer qualification remains open."
+        "reason": "Four pinned ACadSharp files match LibreDWG for VIEW/VPORT identity, selected geometry, view flags and render mode. VPORT also has generated six-version controls where listed. Other fields, graph closure and native output remain open."
       },
       "dwg_encode": {
         "state": "partial",
@@ -3870,6 +3873,69 @@
           "docs/research/pr106-table-style-witness.md"
         ],
         "reason": "Six hash-pinned example files match LibreDWG for selected legacy row fields or modern cell fields and owner links. Complete nested fields, graph closure and native output remain open."
+      }
+    }
+  },
+  "core:OBJECT:VIEW": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_view.cpp",
+        "witnesses": [
+          "tests/dwg_view_table_witness.py",
+          "tests/dwg_class_witness.cpp",
+          "docs/research/pr106-view-table-witness.md"
+        ],
+        "reason": "Four pinned ACadSharp files match LibreDWG for VIEW identity, selected geometry, view flags and render mode. Other fields, graph closure and native output remain open."
+      }
+    }
+  },
+  "oda:20.4.60:VIEW": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_view.cpp",
+        "witnesses": [
+          "tests/dwg_view_table_witness.py",
+          "tests/dwg_class_witness.cpp",
+          "docs/research/pr106-view-table-witness.md"
+        ],
+        "reason": "Four pinned ACadSharp files match LibreDWG for VIEW identity, selected geometry, view flags and render mode. Other fields, graph closure and native output remain open."
+      }
+    }
+  },
+  "core:OBJECT:VPORT": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_view_table_witness.py",
+          "tests/dwg_class_witness.cpp",
+          "docs/research/pr106-view-table-witness.md"
+        ],
+        "reason": "Four pinned ACadSharp files match LibreDWG for VIEW/VPORT identity, selected geometry, view flags and render mode. VPORT also has generated six-version controls where listed. Other fields, graph closure and native output remain open."
       }
     }
   }
