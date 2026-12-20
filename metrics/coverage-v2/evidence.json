@@ -111,9 +111,10 @@
         "witnesses": [
           "tests/dwg_basic_geometry_wire_layout_tests.cpp",
           "tests/dwg_basic_geometry_writer.cpp",
-          "tests/dwg_basic_geometry_writer.py"
+          "tests/dwg_basic_geometry_writer.py",
+          "tests/dwg_basic_geometry_native.py"
         ],
-        "reason": "Six-version generated field scan and whole-file default/explicit output match libdxfrw and optional LibreDWG readback; native CAD and graph qualification remain open."
+        "reason": "Generated field scan and whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open."
       }
     }
   },
@@ -155,9 +156,10 @@
         "witnesses": [
           "tests/dwg_basic_geometry_wire_layout_tests.cpp",
           "tests/dwg_basic_geometry_writer.cpp",
-          "tests/dwg_basic_geometry_writer.py"
+          "tests/dwg_basic_geometry_writer.py",
+          "tests/dwg_basic_geometry_native.py"
         ],
-        "reason": "Six-version generated field scan and whole-file default/explicit output match libdxfrw and optional LibreDWG readback; native CAD and graph qualification remain open."
+        "reason": "Generated field scan and whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open."
       }
     }
   },
@@ -199,9 +201,10 @@
         "witnesses": [
           "tests/dwg_basic_geometry_wire_layout_tests.cpp",
           "tests/dwg_basic_geometry_writer.cpp",
-          "tests/dwg_basic_geometry_writer.py"
+          "tests/dwg_basic_geometry_writer.py",
+          "tests/dwg_basic_geometry_native.py"
         ],
-        "reason": "Six-version generated field scan and whole-file default/explicit output match libdxfrw and optional LibreDWG readback; native CAD and graph qualification remain open."
+        "reason": "Generated field scan and whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. AC1015 LINE controls check ordered membership across named blocks and both spaces. General graph and producer qualification remain open."
       }
     }
   },
@@ -245,9 +248,10 @@
         "witnesses": [
           "tests/dwg_basic_geometry_wire_layout_tests.cpp",
           "tests/dwg_basic_geometry_writer.cpp",
-          "tests/dwg_basic_geometry_writer.py"
+          "tests/dwg_basic_geometry_writer.py",
+          "tests/dwg_basic_geometry_native.py"
         ],
-        "reason": "Six-version generated field scan and whole-file default/explicit output match libdxfrw and optional LibreDWG readback; native CAD and graph qualification remain open."
+        "reason": "Generated field scan and whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open."
       }
     }
   },
@@ -2800,13 +2804,15 @@
           "AC1027",
           "AC1032"
         ],
-        "owner": "src/objects/drw_objects_block.cpp",
+        "owner": "src/objects/drw_objects_layer.cpp",
         "witnesses": [
           "tests/dwg_layer_writer.cpp",
           "tests/dwg_layer_writer.py",
-          "tests/dwg_layer_witness.py"
+          "tests/dwg_layer_witness.py",
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
         ],
-        "reason": "Generated LAYER flags, indexed color, supported RGB, plot flag, lineweight and selected handles match libdxfrw and LibreDWG across six versions. Generated layer control membership and linetype links close; other graphs, fields and native producers remain open."
+        "reason": "Generated flags, indexed color, supported RGB, plot flag, lineweight and selected handles match libdxfrw and LibreDWG across six versions. One AC1015 caller layer retains identity, control, linetype, indexed color and xref role after ODA resave. Other graphs, fields and producer qualification remain open."
       },
       "dxf_read": {
         "state": "partial",
@@ -2867,13 +2873,15 @@
           "AC1027",
           "AC1032"
         ],
-        "owner": "src/objects/drw_objects_block.cpp",
+        "owner": "src/objects/drw_objects_layer.cpp",
         "witnesses": [
           "tests/dwg_layer_writer.cpp",
           "tests/dwg_layer_writer.py",
-          "tests/dwg_layer_witness.py"
+          "tests/dwg_layer_witness.py",
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
         ],
-        "reason": "Generated LAYER flags, indexed color, supported RGB, plot flag, lineweight and selected handles match libdxfrw and LibreDWG across six versions. Generated layer control membership and linetype links close; other graphs, fields and native producers remain open."
+        "reason": "Generated flags, indexed color, supported RGB, plot flag, lineweight and selected handles match libdxfrw and LibreDWG across six versions. One AC1015 caller layer retains identity, control, linetype, indexed color and xref role after ODA resave. Other graphs, fields and producer qualification remain open."
       },
       "dxf_read": {
         "state": "partial",
@@ -3011,9 +3019,10 @@
         ],
         "witnesses": [
           "tests/dwg_basic_geometry_writer.cpp",
-          "tests/dwg_basic_geometry_writer.py"
+          "tests/dwg_basic_geometry_writer.py",
+          "tests/dwg_basic_geometry_native.py"
         ],
-        "reason": "Six-version generated whole-file default/explicit geometry matches libdxfrw and optional LibreDWG readback. Native CAD and graph qualification remain open."
+        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open."
       }
     }
   },
@@ -3049,9 +3058,10 @@
         ],
         "witnesses": [
           "tests/dwg_basic_geometry_writer.cpp",
-          "tests/dwg_basic_geometry_writer.py"
+          "tests/dwg_basic_geometry_writer.py",
+          "tests/dwg_basic_geometry_native.py"
         ],
-        "reason": "Six-version generated whole-file default/explicit geometry matches libdxfrw and optional LibreDWG readback. Native CAD and graph qualification remain open."
+        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open."
       }
     }
   },
@@ -3087,9 +3097,10 @@
         ],
         "witnesses": [
           "tests/dwg_basic_geometry_writer.cpp",
-          "tests/dwg_basic_geometry_writer.py"
+          "tests/dwg_basic_geometry_writer.py",
+          "tests/dwg_basic_geometry_native.py"
         ],
-        "reason": "Six-version generated whole-file default/explicit geometry matches libdxfrw and optional LibreDWG readback. Native CAD and graph qualification remain open."
+        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open."
       }
     }
   },
@@ -3125,9 +3136,10 @@
         ],
         "witnesses": [
           "tests/dwg_basic_geometry_writer.cpp",
-          "tests/dwg_basic_geometry_writer.py"
+          "tests/dwg_basic_geometry_writer.py",
+          "tests/dwg_basic_geometry_native.py"
         ],
-        "reason": "Six-version generated whole-file default/explicit geometry matches libdxfrw and optional LibreDWG readback. Native CAD and graph qualification remain open."
+        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open."
       }
     }
   },
@@ -3163,9 +3175,10 @@
         ],
         "witnesses": [
           "tests/dwg_basic_geometry_writer.cpp",
-          "tests/dwg_basic_geometry_writer.py"
+          "tests/dwg_basic_geometry_writer.py",
+          "tests/dwg_basic_geometry_native.py"
         ],
-        "reason": "Six-version generated whole-file default/explicit geometry matches libdxfrw and optional LibreDWG readback. Native CAD and graph qualification remain open."
+        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open."
       }
     }
   },
@@ -3354,10 +3367,12 @@
           "AC1032"
         ],
         "witnesses": [
-          "tests/split/dwg_object_vectors_part_11.inc"
+          "tests/split/dwg_object_vectors_part_11.inc",
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
         ],
-        "reason": "Generated six-version vectors check parent and item wire roles and hard-owner flags; AC1024 also checks null references and invalid role rejection. Full producer and graph qualification remain open.",
-        "owner": "src/objects/drw_objects_dictionary.cpp"
+        "reason": "Generated six-version vectors check parent and item roles and hard-owner flags. AC1024 checks null references and invalid roles. An AC1015 nested dictionary retains its root entry, child XRECORD and owner links through ODA resave. Other graphs and producers remain open.",
+        "owner": "src/objects/drw_objects_object_output.cpp"
       },
       "dxf_read": {
         "state": "partial",
@@ -3417,10 +3432,12 @@
           "AC1032"
         ],
         "witnesses": [
-          "tests/split/dwg_object_vectors_part_11.inc"
+          "tests/split/dwg_object_vectors_part_11.inc",
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
         ],
-        "reason": "Generated six-version vectors check parent and item wire roles and hard-owner flags; AC1024 also checks null references and invalid role rejection. Full producer and graph qualification remain open.",
-        "owner": "src/objects/drw_objects_dictionary.cpp"
+        "reason": "Generated six-version vectors check parent and item roles and hard-owner flags. AC1024 checks null references and invalid roles. An AC1015 nested dictionary retains its root entry, child XRECORD and owner links through ODA resave. Other graphs and producers remain open.",
+        "owner": "src/objects/drw_objects_object_output.cpp"
       },
       "dxf_read": {
         "state": "partial",
@@ -3468,6 +3485,19 @@
           "docs/research/pr106-tika-source-witness.md"
         ],
         "reason": "Bundled and local controls plus 4/5169/10 Tika AC1024/AC1027/AC1032 records match identity, owner, cloning and ordered typed values. Tika AC1027/AC1032 cover 14080/607 values. Opaque replay and graph closure remain unqualified."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/objects/drw_objects_dictionary.cpp",
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
+        ],
+        "reason": "AC1015 writer checks the extension dictionary null role and caller state. LibreDWG verifies the nested XRECORD identity, dictionary owner and single text value before and after ODA resave. Other value types, raw replay, versions and general graph closure remain open."
       }
     }
   },
@@ -3487,6 +3517,19 @@
           "docs/research/pr106-xrecord-libredwg-witness.json"
         ],
         "reason": "LibreDWG comparison checks identity, owner, cloning and ordered typed data values on the bundled AC1015 fixture and nine local AC1024 files. Other versions, opaque replay and graph closure remain unqualified."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/objects/drw_objects_dictionary.cpp",
+        "witnesses": [
+          "tests/dwg_ac1015_object_nulls_tests.cpp",
+          "tests/dwg_ac1015_object_nulls_native.py"
+        ],
+        "reason": "AC1015 writer checks the extension dictionary null role and caller state. LibreDWG verifies the nested XRECORD identity, dictionary owner and single text value before and after ODA resave. Other value types, raw replay, versions and general graph closure remain open."
       }
     }
   },
