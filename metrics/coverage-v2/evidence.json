@@ -4093,5 +4093,74 @@
         "reason": "Three named UCS records survive native ODA resave in six versions with source and LibreDWG checks, including distinct base and named references and two orthographic options. Other option types and graph closure remain open."
       }
     }
+  },
+  "core:OBJECT:MATERIAL": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1024",
+          "AC1027"
+        ],
+        "owner": "src/objects/drw_objects_material.cpp",
+        "witnesses": [
+          "tests/dwg_ac1024_default_material_tests.cpp",
+          "tests/dwg_default_material_optin_tests.cpp",
+          "tests/dwg_material_replay_refusal_tests.cpp"
+        ],
+        "reason": "Generated default and selected nonprocedural material controls check typed fields and refuse unqualified replay. Other material profiles and document ownership remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1024",
+          "AC1027"
+        ],
+        "owner": "src/intern/dwgwriter15_objects.cpp",
+        "witnesses": [
+          "tests/dwg_ac1024_default_material_tests.cpp",
+          "tests/dwg_default_material_optin_tests.cpp"
+        ],
+        "reason": "Selected default-material graph and exact-body writer controls cover bounded profiles. Newly authored general materials and full graph closure remain unqualified."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_pointcloud.cpp",
+        "witnesses": [
+          "tests/dxf_fixture_tests.cpp",
+          "tests/split/dxf_fixture_part_17.inc",
+          "tests/dxf_sparse_material_raw_tests.cpp",
+          "LIBRECAD_SYNC.md"
+        ],
+        "reason": "Generated ASCII/binary field and source-order controls include specular method 73 after a complete diffuse matrix. An independent producer sample also reads. Sparse and other profiles remain limited."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/intern/dxfmaterial.h",
+        "witnesses": [
+          "tests/dxf_fixture_tests.cpp",
+          "tests/split/dxf_fixture_part_17.inc",
+          "tests/dxf_sparse_material_raw_tests.cpp"
+        ],
+        "reason": "Generated typed output and raw replay cover selected field profiles in ASCII/binary. Typed output uses group 76 and raw replay preserves source spelling. General graph closure remains open."
+      }
+    }
   }
 }
