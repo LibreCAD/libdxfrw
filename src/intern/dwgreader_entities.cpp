@@ -1166,15 +1166,20 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
       if (entryParse(entity, buff, bs, ret))
         emitWithExtrusion(entity, output, callback);
     };
+    // Keep the typed callback and its validated raw peer in publication order.
+    const auto publishRawPeer = [&](const auto& entity, auto callback,
+                                    const DRW_Class* cls, bool hasDataStorage) {
+      output.appendValue(entity, callback);
+      output.appendValue(makeRawEntity(oType, cls, hasDataStorage,
+                                       DRW::NoHandle, &entity),
+                         &DRW_Interface::addUnsupportedObject);
+    };
     const auto publishSurface = [&](auto&& surface, const DRW_Class* cls) {
       if (!entryParse(surface, buff, bs, ret))
         return;
       linkDataStorage(surface);
-      output.appendValue(surface, &DRW_Interface::addSurface);
-      output.appendValue(makeRawEntity(oType, cls,
-                                       surface.hasDataStorageBinaryData(),
-                                       DRW::NoHandle, &surface),
-                         &DRW_Interface::addUnsupportedObject);
+      publishRawPeer(surface, &DRW_Interface::addSurface, cls,
+                     surface.hasDataStorageBinaryData());
     };
     obj.type = oType;
     if (fixedEntityShell) {
@@ -1280,24 +1285,17 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
           e.m_objectSize = static_cast<std::uint32_t>(size);
           e.m_rawBytes = tmpByteStr;
           e.m_styleName = findTableName(DRW::STYLE, e.m_shapeFileHandle);
-          output.appendValue(e, &DRW_Interface::addShape);
-          output.appendValue(makeRawEntity(oType, nullptr,
-                                           e.hasDataStorageBinaryData(),
-                                           DRW::NoHandle, &e),
-                             &DRW_Interface::addUnsupportedObject);
+          publishRawPeer(e, &DRW_Interface::addShape, nullptr,
+                         e.hasDataStorageBinaryData());
         }
         break;
       }
       case dwgType::VIEWPORT: {
         DRW_Viewport e;
-        bool hasDataStorage = false;
         if (entryParse(e, buff, bs, ret)) {
-          output.appendValue(e, &DRW_Interface::addViewport);
-          hasDataStorage = e.hasDataStorageBinaryData();
           // Preserve the validated frame for same-version replay.
-          output.appendValue(
-              makeRawEntity(oType, nullptr, hasDataStorage, DRW::NoHandle, &e),
-              &DRW_Interface::addUnsupportedObject);
+          publishRawPeer(e, &DRW_Interface::addViewport, nullptr,
+                         e.hasDataStorageBinaryData());
         }
         break;
       }
@@ -1424,11 +1422,8 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
         if (entryParse(e, buff, bs, ret)) {
           e.m_objectSize = static_cast<std::uint32_t>(size);
           e.m_rawBytes = tmpByteStr;
-          output.appendValue(e, &DRW_Interface::addOle2Frame);
-          output.appendValue(makeRawEntity(oType, nullptr,
-                                           e.hasDataStorageBinaryData(),
-                                           DRW::NoHandle, &e),
-                             &DRW_Interface::addUnsupportedObject);
+          publishRawPeer(e, &DRW_Interface::addOle2Frame, nullptr,
+                         e.hasDataStorageBinaryData());
         }
         break;
       }
@@ -1437,11 +1432,8 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
         if (entryParse(e, buff, bs, ret)) {
           e.m_objectSize = static_cast<std::uint32_t>(size);
           e.m_rawBytes = tmpByteStr;
-          output.appendValue(e, &DRW_Interface::addOleFrame);
-          output.appendValue(makeRawEntity(oType, nullptr,
-                                           e.hasDataStorageBinaryData(),
-                                           DRW::NoHandle, &e),
-                             &DRW_Interface::addUnsupportedObject);
+          publishRawPeer(e, &DRW_Interface::addOleFrame, nullptr,
+                         e.hasDataStorageBinaryData());
         }
         break;
       }
@@ -1463,11 +1455,8 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
       case dwgType::GEOPOSITIONMARKER: {
         DRW_GeoPositionMarker e;
         if (entryParse(e, buff, bs, ret)) {
-          output.appendValue(e, &DRW_Interface::addGeoPositionMarker);
-          output.appendValue(makeRawEntity(oType, nullptr,
-                                           e.hasDataStorageBinaryData(),
-                                           DRW::NoHandle, &e),
-                             &DRW_Interface::addUnsupportedObject);
+          publishRawPeer(e, &DRW_Interface::addGeoPositionMarker, nullptr,
+                         e.hasDataStorageBinaryData());
         }
         break;
       }
@@ -1512,11 +1501,8 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
                resolvedClass->className == "AcDbGeoPositionMarker")) {
             DRW_GeoPositionMarker e;
             if (entryParse(e, buff, bs, ret)) {
-              output.appendValue(e, &DRW_Interface::addGeoPositionMarker);
-              output.appendValue(makeRawEntity(oType, resolvedClass,
-                                               e.hasDataStorageBinaryData(),
-                                               DRW::NoHandle, &e),
-                                 &DRW_Interface::addUnsupportedObject);
+              publishRawPeer(e, &DRW_Interface::addGeoPositionMarker, resolvedClass,
+                             e.hasDataStorageBinaryData());
             }
             break;
           }
@@ -1579,10 +1565,8 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
                cit->second->className == "AcDbCamera")) {
             DRW_Camera e;
             if (entryParse(e, buff, bs, ret)) {
-              output.appendValue(e, &DRW_Interface::addCamera);
-              output.appendValue(
-                  makeRawEntity(oType, cit->second, false, DRW::NoHandle, &e),
-                  &DRW_Interface::addUnsupportedObject);
+              publishRawPeer(e, &DRW_Interface::addCamera, cit->second,
+                             false);
             }
             break;
           }
@@ -1592,11 +1576,8 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
                cit->second->className == "AcDbGeoPositionMarker")) {
             DRW_GeoPositionMarker e;
             if (entryParse(e, buff, bs, ret)) {
-              output.appendValue(e, &DRW_Interface::addGeoPositionMarker);
-              output.appendValue(makeRawEntity(oType, cit->second,
-                                               e.hasDataStorageBinaryData(),
-                                               DRW::NoHandle, &e),
-                                 &DRW_Interface::addUnsupportedObject);
+              publishRawPeer(e, &DRW_Interface::addGeoPositionMarker, cit->second,
+                             e.hasDataStorageBinaryData());
             }
             break;
           }
@@ -1755,24 +1736,20 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
             if (rn == "MESH" || cn == "AcDbSubDMesh") {
               DRW_Mesh e;
               if (entryParse(e, buff, bs, ret)) {
-                output.appendValue(e, &DRW_Interface::addMesh);
                 // LibreCAD renders MESH as a 2D fallback and therefore does
                 // not retain the typed payload. Keep the validated source
                 // frame as a raw peer so OBJECTS references such as
                 // SORTENTSTABLE can still target the entity on replay.
-                output.appendValue(
-                    makeRawEntity(oType, cit->second, false, DRW::NoHandle, &e),
-                    &DRW_Interface::addUnsupportedObject);
+                publishRawPeer(e, &DRW_Interface::addMesh, cit->second,
+                               false);
               }
               break;
             }
             if (rn == "LIGHT" || cn == "AcDbLight") {
               DRW_Light e;
               if (entryParse(e, buff, bs, ret)) {
-                output.appendValue(e, &DRW_Interface::addLight);
-                output.appendValue(
-                    makeRawEntity(oType, cit->second, false, DRW::NoHandle, &e),
-                    &DRW_Interface::addUnsupportedObject);
+                publishRawPeer(e, &DRW_Interface::addLight, cit->second,
+                               false);
               }
               break;
             }
@@ -1783,10 +1760,8 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
               // raw shelf only when the frame passes entryParse.
               DRW_SectionObject e;
               if (entryParse(e, buff, bs, ret)) {
-                output.appendValue(e, &DRW_Interface::addSectionObject);
-                output.appendValue(
-                    makeRawEntity(oType, cit->second, false, DRW::NoHandle, &e),
-                    &DRW_Interface::addUnsupportedObject);
+                publishRawPeer(e, &DRW_Interface::addSectionObject, cit->second,
+                               false);
               }
               break;
             }
