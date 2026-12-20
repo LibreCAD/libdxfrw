@@ -1083,12 +1083,8 @@ bool DRW_Leader::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
     buf = &bodyProbe;
 
     dwgBuffer sBuff = buf->forkIndependent();
-    dwgBuffer *sBuf = buf;
-    if (version > DRW::AC1018) {//2007+
-        sBuf = &sBuff; //separate buffer for strings
-    }
-    bool ret = DRW_Entity::parseDwg(version, buf, sBuf, bs);
-    if (!ret || !buf->isGood() || !sBuf->isGood())
+    dwgBuffer *sBuf = version > DRW::AC1018 ? &sBuff : buf;
+    if (!DRW_Entity::parseDwg(version, buf, sBuf, bs) || !buf->isGood() || !sBuf->isGood())
         return fail();
     DRW_DBG("\n***************************** parsing leader *********************************************\n");
     const std::uint64_t bodyEndBit = dwgDataEndBit;
@@ -1114,7 +1110,6 @@ bool DRW_Leader::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
         || !proxyEntityHasBits(*buf, bodyEndBit, pointBits))
         return fail();
 
-    // add vertexes
     std::vector<std::shared_ptr<DRW_Coord>> parsedVertices;
     if (!DRW::reserve(parsedVertices, nPt))
         return fail();
@@ -1136,17 +1131,14 @@ bool DRW_Leader::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
         || !readBoundedBitCoord(*buf, bodyEndBit, parsedOffsetblock))
         return fail();
     DRW_DBG("\norigin "); DRW_DBGPT(parsedOrigin.x, parsedOrigin.y, parsedOrigin.z);
-    // ODA §20.4.47: Extrusion is plain 3DPOINT (3BD), not BE — confirmed by libreDWG dwg.spec:3439
     if (leaderHasEndpointProjection(version)) {
         if (!readBoundedBitCoord(*buf, bodyEndBit, parsedOffsettext))
             return fail();
         DRW_DBG("\nEndptproj "); DRW_DBGPT(parsedOffsettext.x, parsedOffsettext.y, parsedOffsettext.z);
     }
-    if (version < DRW::AC1015) { //R14 -
-        double ignoredDouble = 0.0;
-        if (!readBoundedBitDouble(*buf, bodyEndBit, ignoredDouble))
-            return fail();
-    }
+    double ignoredGap = 0.0;
+    if (version < DRW::AC1015 && !readBoundedBitDouble(*buf, bodyEndBit, ignoredGap))
+        return fail();
     double parsedTextheight = 0.0;
     double parsedTextwidth = 0.0;
     bool parsedHookline = false;
@@ -1161,26 +1153,18 @@ bool DRW_Leader::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
     DRW_DBG("\ntextheight "); DRW_DBG(parsedTextheight); DRW_DBG(" textwidth "); DRW_DBG(parsedTextwidth);
     DRW_DBG(" hookline "); DRW_DBG(parsedHookline); DRW_DBG(" arrow flag "); DRW_DBG(parsedArrow);
 
-    // ODA §20.4.47 places arrowhead type immediately after the hook and
-    // arrow flags in every DWG version.  R2000+ keeps the field even though
-    // the remaining legacy arrowhead data is absent.
-    if (!readBoundedBitShort(*buf, bodyEndBit, ignoredShort))
+    // §20.4.47. R13/R14 have additional arrow data before the final bits.
+    double ignoredDimSize = 0.0;
+    if (!readBoundedBitShort(*buf, bodyEndBit, ignoredShort)
+        || (version < DRW::AC1015
+            && (!readBoundedBitDouble(*buf, bodyEndBit, ignoredDimSize)
+                || !readBoundedBit(*buf, bodyEndBit, ignoredBit)
+                || !readBoundedBit(*buf, bodyEndBit, ignoredBit)
+                || !readBoundedBitShort(*buf, bodyEndBit, ignoredShort)
+                || !readBoundedBitShort(*buf, bodyEndBit, parsedColoruse)))
+        || !readBoundedBit(*buf, bodyEndBit, ignoredBit)
+        || !readBoundedBit(*buf, bodyEndBit, ignoredBit))
         return fail();
-    if (version < DRW::AC1015) { //R14 -
-        double ignoredDimSize = 0.0;
-        if (!readBoundedBitDouble(*buf, bodyEndBit, ignoredDimSize)
-            || !readBoundedBit(*buf, bodyEndBit, ignoredBit)
-            || !readBoundedBit(*buf, bodyEndBit, ignoredBit)
-            || !readBoundedBitShort(*buf, bodyEndBit, ignoredShort)
-            || !readBoundedBitShort(*buf, bodyEndBit, parsedColoruse)
-            || !readBoundedBit(*buf, bodyEndBit, ignoredBit)
-            || !readBoundedBit(*buf, bodyEndBit, ignoredBit))
-            return fail();
-    } else { //R2000+
-        if (!readBoundedBit(*buf, bodyEndBit, ignoredBit)
-            || !readBoundedBit(*buf, bodyEndBit, ignoredBit))
-            return fail();
-    }
     DRW_DBG("\n");
     std::uint64_t handleEndBit = 0;
     if (!dwgHandleStreamEndBit(*sourceBuf, version, objSize, bs,
@@ -1188,38 +1172,25 @@ bool DRW_Leader::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
         return fail();
 
     dwgBuffer handleProbe = buf->forkIndependent();
-    ret = DRW_Entity::parseDwgEntHandle(version, &handleProbe, true,
-                                         handleEndBit);
-    if (!ret || !handleProbe.isGood())
+    if (!DRW_Entity::parseDwgEntHandle(version, &handleProbe, true, handleEndBit)
+        || !handleProbe.isGood())
         return fail();
     DRW_DBG("Remaining bytes: "); DRW_DBG(handleProbe.numRemainingBytes()); DRW_DBG("\n");
-    dwgHandle parsedAnnotH;
-    if (!readBoundedDwgHandle(handleProbe, handleEndBit, handle, false,
-                              parsedAnnotH))
+    dwgHandle parsedAnnotH, parsedDimStyleH;
+    if (!readBoundedDwgHandle(handleProbe, handleEndBit, handle, false, parsedAnnotH)
+        || !readBoundedDwgHandle(handleProbe, handleEndBit, handle, false, parsedDimStyleH))
         return fail();
-    dwgHandle parsedDimStyleH;
-    if (!readBoundedDwgHandle(handleProbe, handleEndBit, handle, false,
-                              parsedDimStyleH))
-        return fail(); /* H 7 STYLE (hard pointer) */
     DRW_DBG("annot block Handle: "); DRW_DBGHL(parsedAnnotH.code, parsedAnnotH.size, parsedAnnotH.ref); DRW_DBG("\n");
     DRW_DBG("dim style Handle: "); DRW_DBGHL(parsedDimStyleH.code, parsedDimStyleH.size, parsedDimStyleH.ref); DRW_DBG("\n");
     DRW_DBG("Remaining bytes: "); DRW_DBG(handleProbe.numRemainingBytes()); DRW_DBG("\n");
-//    RS crc;   //RS */
-    const auto finite = [](const DRW_Coord& point) {
-        return std::isfinite(point.x) && std::isfinite(point.y)
-            && std::isfinite(point.z);
-    };
     if (!handleProbe.isGood() || !sBuf->isGood()
-        || !finite(parsedOrigin) || !finite(parsedExtrusion)
-        || !finite(parsedHorizdir) || !finite(parsedOffsetblock)
-        || !finite(parsedOffsettext) || !std::isfinite(parsedTextheight)
+        || !isFiniteDwgCoord(parsedOrigin) || !isFiniteDwgCoord(parsedExtrusion)
+        || !isFiniteDwgCoord(parsedHorizdir) || !isFiniteDwgCoord(parsedOffsetblock)
+        || !isFiniteDwgCoord(parsedOffsettext) || !std::isfinite(parsedTextheight)
         || !std::isfinite(parsedTextwidth)
         || !std::all_of(parsedVertices.begin(), parsedVertices.end(),
                          [](const std::shared_ptr<DRW_Coord>& point) {
-                             return point != nullptr
-                                 && std::isfinite(point->x)
-                                 && std::isfinite(point->y)
-                                 && std::isfinite(point->z);
+                             return point && isFiniteDwgCoord(*point);
                          }))
         return fail();
     *sourceBuf = handleProbe;

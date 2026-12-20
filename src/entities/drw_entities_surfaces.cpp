@@ -136,8 +136,8 @@ bool DRW_ExtrudedSurface::finalizeDxf() const {
             || m_dxfSweepTransformCount == sweepEntityTransform.size())
         && (m_dxfPathTransformCount == 0
             || m_dxfPathTransformCount == pathEntityTransform.size())
-        && finiteSurfaceCoord(sweepVector)
-        && finiteSurfaceCoord(referenceVector)
+        && isFiniteDwgCoord(sweepVector)
+        && isFiniteDwgCoord(referenceVector)
         && finiteSurfaceMatrix(extrudedTransform)
         && finiteSurfaceMatrix(sweepEntityTransform)
         && finiteSurfaceMatrix(pathEntityTransform)
@@ -241,7 +241,7 @@ bool DRW_SweptSurface::finalizeDxf() const {
             || m_dxfSweepEntityTransformedCount == sweepEntityTransform.size())
         && (m_dxfPathEntityTransformedCount == 0
             || m_dxfPathEntityTransformedCount == pathEntityTransform.size())
-        && finiteSurfaceCoord(referenceVector)
+        && isFiniteDwgCoord(referenceVector)
         && finiteSurfaceMatrix(sweepEntityTransformed)
         && finiteSurfaceMatrix(pathEntityTransformed)
         && finiteSurfaceMatrix(sweepEntityTransform)
@@ -582,7 +582,7 @@ bool DRW_RevolvedSurface::finalizeDxf() const {
         && (m_dxfDataSizeSeen || dxfBinaryData.empty())
         && (m_dxfTransformCount == 0
             || m_dxfTransformCount == transform.size())
-        && finiteSurfaceCoord(axisPoint) && finiteSurfaceCoord(axisVector)
+        && isFiniteDwgCoord(axisPoint) && isFiniteDwgCoord(axisVector)
         && finiteSurfaceMatrix(transform)
         && std::isfinite(revolveAngle) && std::isfinite(startAngle)
         && std::isfinite(draftAngle) && std::isfinite(draftStartDistance)
@@ -867,7 +867,7 @@ bool validSweepOptions(const Surface& s) {
         && std::isfinite(s.twistAngle)
         && std::isfinite(s.scaleFactor)
         && std::isfinite(s.alignAngle)
-        && finiteSurfaceCoord(s.referenceVector)
+        && isFiniteDwgCoord(s.referenceVector)
         && validSurfaceShort(s.sweepAlignmentFlags)
         && validSurfaceShort(s.pathFlags)
         && finiteSurfaceMatrix(s.sweepEntityTransform)
@@ -892,7 +892,7 @@ bool validTypedSurface(const DRW_Surface& entity, DRW::Version version) {
         // These DXF IDs, binary payloads and extra matrices have no slot
         // in the corresponding typed DWG tails.
         return s.classId == 0 && s.dxfBinaryData.empty()
-            && validSweepOptions(s) && finiteSurfaceCoord(s.sweepVector)
+            && validSweepOptions(s) && isFiniteDwgCoord(s.sweepVector)
             && finiteSurfaceMatrix(s.extrudedTransform);
     }
     case DRW::LOFTEDSURFACE: {
@@ -915,8 +915,8 @@ bool validTypedSurface(const DRW_Surface& entity, DRW::Version version) {
         // readRevolvedTail admits class versions 0 through 10.
         return surface->classId <= 10 && surface->dxfBinaryData.empty()
             && surface->id <= std::numeric_limits<std::int32_t>::max()
-            && finiteSurfaceCoord(surface->axisPoint)
-            && finiteSurfaceCoord(surface->axisVector)
+            && isFiniteDwgCoord(surface->axisPoint)
+            && isFiniteDwgCoord(surface->axisVector)
             && std::isfinite(surface->revolveAngle)
             && std::isfinite(surface->startAngle)
             && std::isfinite(surface->draftAngle)
@@ -950,8 +950,8 @@ bool validTypedSurface(const DRW_Surface& entity, DRW::Version version) {
             return !s.short170 && !s.cvHullDisplay && empty(s.uvec1)
                 && empty(s.vvec1) && empty(s.uvec2) && empty(s.vvec2);
         }
-        return finiteSurfaceCoord(s.uvec1) && finiteSurfaceCoord(s.vvec1)
-            && finiteSurfaceCoord(s.uvec2) && finiteSurfaceCoord(s.vvec2);
+        return isFiniteDwgCoord(s.uvec1) && isFiniteDwgCoord(s.vvec1)
+            && isFiniteDwgCoord(s.uvec2) && isFiniteDwgCoord(s.vvec2);
     }
     case DRW::PLANESURFACE:
         return true;
@@ -1119,25 +1119,31 @@ bool DRW_Surface::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t
 }
 
 bool DRW_Dimension::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
+    // Points 10 through 16 use parallel X, Y and Z groups. Store each
+    // component in its own WCS or OCS frame, even when tags arrive out of order.
+    if (code >= 10 && code <= 36 && code % 10 <= 6) {
+        DRW_Coord* const points[] = {&defPoint, &textPoint, &clonePoint, &def1,
+                                     &def2, &circlePoint, &arcPoint};
+        auto& p = *points[code % 10];
+        const double value = reader->getDouble();
+        if (code < 20)
+            p.x = value;
+        else if (code < 30)
+            p.y = value;
+        else
+            p.z = value;
+        return true;
+    }
     switch (code) {
     case 1:
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedTextBytes, text,
-                reader->getUtf8String()))
-            return false;
-        break;
+        return replaceDxfRetainedStringField(reader, m_dxfRetainedTextBytes,
+                                             text, reader->getUtf8String());
     case 2:
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedNameBytes, name,
-                reader->takeString()))
-            return false;
-        break;
+        return replaceDxfRetainedStringField(reader, m_dxfRetainedNameBytes,
+                                             name, reader->takeString());
     case 3:
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedStyleBytes, style,
-                reader->getUtf8String()))
-            return false;
-        break;
+        return replaceDxfRetainedStringField(reader, m_dxfRetainedStyleBytes,
+                                             style, reader->getUtf8String());
     case 70:
         type = reader->getInt32();
         break;
@@ -1146,69 +1152,6 @@ bool DRW_Dimension::parseCode(int code, const std::unique_ptr<dxfReader>& reader
         break;
     case 72:
         linesty = reader->getInt32();
-        break;
-    case 10:
-        defPoint.x = reader->getDouble();
-        break;
-    case 20:
-        defPoint.y = reader->getDouble();
-        break;
-    case 30:
-        defPoint.z = reader->getDouble();
-        break;
-    case 11:
-        textPoint.x = reader->getDouble();
-        break;
-    case 21:
-        textPoint.y = reader->getDouble();
-        break;
-    case 31:
-        textPoint.z = reader->getDouble();
-        break;
-    case 12:
-        clonePoint.x = reader->getDouble();
-        break;
-    case 22:
-        clonePoint.y = reader->getDouble();
-        break;
-    case 32:
-        clonePoint.z = reader->getDouble();
-        break;
-    case 13:
-        def1.x = reader->getDouble();
-        break;
-    case 23:
-        def1.y = reader->getDouble();
-        break;
-    case 33:
-        def1.z = reader->getDouble();
-        break;
-    case 14:
-        def2.x = reader->getDouble();
-        break;
-    case 24:
-        def2.y = reader->getDouble();
-        break;
-    case 34:
-        def2.z = reader->getDouble();
-        break;
-    case 15:
-        circlePoint.x = reader->getDouble();
-        break;
-    case 25:
-        circlePoint.y = reader->getDouble();
-        break;
-    case 35:
-        circlePoint.z = reader->getDouble();
-        break;
-    case 16:
-        arcPoint.x = reader->getDouble();
-        break;
-    case 26:
-        arcPoint.y = reader->getDouble();
-        break;
-    case 36:
-        arcPoint.z = reader->getDouble();
         break;
     case 41:
         linefactor = reader->getDouble();
@@ -1383,31 +1326,21 @@ bool DRW_Dimension::parseDwg(DRW::Version version, dwgBuffer *buf, dwgBuffer *sB
         return false;
 
     dwgBuffer sBuff = *buf;
-    dwgBuffer *commonStringBuffer = buf;
-    if (version > DRW::AC1018) {//2007+
-        commonStringBuffer = &sBuff; //separate buffer for strings
-    }
-
-    if (!DRW_Entity::parseDwg(version, buf, commonStringBuffer, bs))
+    const bool separate = version > DRW::AC1018;
+    if (!DRW_Entity::parseDwg(version, buf, separate ? &sBuff : buf, bs))
         return false;
 
     DRW_DBG("\n***************************** parsing dimension *********************************************");
     const std::uint64_t bodyEndBit = dwgDataEndBit;
     dwgBuffer bodyProbe = buf->forkIndependent();
     dwgBuffer stringProbe = sBuff;
-    dwgBuffer *textBuffer = &bodyProbe;
-    if (version > DRW::AC1018)
-        textBuffer = &stringProbe;
-    std::uint64_t stringStartBit = bodyEndBit;
+    dwgBuffer *textBuffer = separate ? &stringProbe : &bodyProbe;
+    const auto stringStartBit = separate ? currentDwgBit(textBuffer) : bodyEndBit;
     std::uint64_t stringEndBit = bodyEndBit;
-    if (version > DRW::AC1018) {
-        stringStartBit = currentDwgBit(textBuffer);
-        if (version > DRW::AC1021) {
-            std::uint64_t ignoredBodyEndBit = 0;
-            if (!entityBodyDataEndBit(*textBuffer, version, objSize,
-                                      ignoredBodyEndBit, &stringEndBit))
-                return false;
-        }
+    if (version > DRW::AC1021) {
+        std::uint64_t ignoredBodyEndBit = 0;
+        if (!entityBodyDataEndBit(*textBuffer, version, objSize, ignoredBodyEndBit, &stringEndBit))
+            return false;
     }
 
     std::uint8_t parsedDimVersion = 0;
@@ -1420,19 +1353,17 @@ bool DRW_Dimension::parseDwg(DRW::Version version, dwgBuffer *buf, dwgBuffer *sB
     DRW_Coord parsedExtrusion;
     DRW_Coord parsedTextPoint;
     DRW_Coord parsedAnonymousBlockScale{1.0, 1.0, 1.0};
-    double parsedTextPointZ = 0.0;
     double parsedAnonymousBlockRotation = 0.0;
     std::uint8_t parsedType = 0;
     if (!readBoundedBitCoord(bodyProbe, bodyEndBit, parsedExtrusion)
         || !readBoundedRawDouble(bodyProbe, bodyEndBit, parsedTextPoint.x)
         || !readBoundedRawDouble(bodyProbe, bodyEndBit, parsedTextPoint.y)
-        || !readBoundedBitDouble(bodyProbe, bodyEndBit, parsedTextPointZ)
+        || !readBoundedBitDouble(bodyProbe, bodyEndBit, parsedTextPoint.z)
         || !readBoundedRawChar8(bodyProbe, bodyEndBit, parsedType)) {
         return false;
     }
-    parsedTextPoint.z = parsedTextPointZ;
 
-    // ODA §20.4.22: Extrusion is plain 3BD (NOT BE) — confirmed by libreDWG dwg_spec_shared.h
+    // ODA §20.4.22 stores extrusion as three bit doubles.
     DRW_DBG("\nextPoint: "); DRW_DBGPT(parsedExtrusion.x, parsedExtrusion.y,
                                        parsedExtrusion.z);
     DRW_DBG("\ntextPoint: "); DRW_DBGPT(parsedTextPoint.x, parsedTextPoint.y,
@@ -1447,12 +1378,9 @@ bool DRW_Dimension::parseDwg(DRW::Version version, dwgBuffer *buf, dwgBuffer *sB
     //clear last 3 bits to set integer dim type
     parsedTypeValue &= 0xF8;
     UTF8STRING parsedText;
-    if (version > DRW::AC1018 && stringStartBit >= stringEndBit) {
-        parsedText.clear();
-    } else if (!readBoundedVariableText(*textBuffer, stringEndBit, version,
-                                        parsedText)) {
+    if ((!separate || stringStartBit < stringEndBit)
+        && !readBoundedVariableText(*textBuffer, stringEndBit, version, parsedText))
         return false;
-    }
     DRW_DBG("\nforced dim text: "); DRW_DBG(parsedText.c_str());
     double parsedRot = 0.0;
     double parsedHDir = 0.0;
@@ -1500,26 +1428,19 @@ bool DRW_Dimension::parseDwg(DRW::Version version, dwgBuffer *buf, dwgBuffer *sB
         return false;
     // ODA §20.4.22 stores point 12 as 2RD; its Z is the already-decoded
     // common DIMENSION elevation (the same ECS elevation used by point 11).
-    parsedClonePoint.z = parsedTextPointZ;
+    parsedClonePoint.z = parsedTextPoint.z;
     if (!bodyProbe.isGood() || !textBuffer->isGood()
         || currentDwgBit(&bodyProbe) > bodyEndBit
         || currentDwgBit(textBuffer) > stringEndBit
-        || !std::isfinite(parsedExtrusion.x)
-        || !std::isfinite(parsedExtrusion.y)
-        || !std::isfinite(parsedExtrusion.z)
-        || !std::isfinite(parsedTextPoint.x)
-        || !std::isfinite(parsedTextPoint.y)
-        || !std::isfinite(parsedTextPoint.z)
-        || !std::isfinite(parsedAnonymousBlockScale.x)
-        || !std::isfinite(parsedAnonymousBlockScale.y)
-        || !std::isfinite(parsedAnonymousBlockScale.z)
+        || !isFiniteDwgCoord(parsedExtrusion)
+        || !isFiniteDwgCoord(parsedTextPoint)
+        || !isFiniteDwgCoord(parsedAnonymousBlockScale)
         || !std::isfinite(parsedRot)
         || !std::isfinite(parsedHDir)
         || !std::isfinite(parsedAnonymousBlockRotation)
         || !std::isfinite(parsedLineFactor)
         || !std::isfinite(parsedMeasureValue)
-        || !std::isfinite(parsedClonePoint.x)
-        || !std::isfinite(parsedClonePoint.y))
+        || !isFiniteDwgCoord(parsedClonePoint))
         return false;
 
     extPoint = parsedExtrusion;

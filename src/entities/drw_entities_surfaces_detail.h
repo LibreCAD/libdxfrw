@@ -751,10 +751,6 @@ bool putSurfaceRawBits(dwgBufferW *buf, const std::vector<std::uint8_t>& data,
     return true;
 }
 
-bool finiteSurfaceCoord(const DRW_Coord& value){
-    return std::isfinite(value.x) && std::isfinite(value.y)
-        && std::isfinite(value.z);
-}
 }
 
 #endif // DRW_ENTITIES_SURFACES_DETAIL_H
