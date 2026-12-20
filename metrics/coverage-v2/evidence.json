@@ -6673,6 +6673,138 @@
       }
     }
   },
+  "core:OBJECT:TVDEVICEPROPERTIES": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_10.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_17.inc"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "reason": "All nine generated device fields, owner and extension roles are checked in six versions. Native R2018 field checks and older proxy envelopes are separate. Display effects are unqualified."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_10.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_17.inc"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "reason": "All nine generated device fields, owner and extension roles are checked in six versions. Native R2018 field checks and older proxy envelopes are separate. Display effects are unqualified."
+      }
+    }
+  },
+  "core:OBJECT:VX_CONTROL": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_10.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_17.inc"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "reason": "Generated file controls check an empty legacy shell through R2004, a linked record after R2004 and typed owner and member nulls. Native conversion may drop the linked VX record. No table or viewport graph qualification."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_10.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_17.inc"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "reason": "Generated file controls check an empty legacy shell through R2004, a linked record after R2004 and typed owner and member nulls. Native conversion may drop the linked VX record. No table or viewport graph qualification."
+      }
+    }
+  },
+  "oda:20.4.69:VX_CONTROL": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_10.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_17.inc"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "reason": "Generated file controls check an empty legacy shell through R2004, a linked record after R2004 and typed owner and member nulls. Native conversion may drop the linked VX record. No table or viewport graph qualification."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_local_roundtrip_part_10.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/split/dwg_object_vectors_part_17.inc"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "reason": "Generated file controls check an empty legacy shell through R2004, a linked record after R2004 and typed owner and member nulls. Native conversion may drop the linked VX record. No table or viewport graph qualification."
+      }
+    }
+  },
   "core:OBJECT:SOLID_BACKGROUND": {
     "operations": {
       "dwg_decode": {
