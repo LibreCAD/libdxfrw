@@ -894,83 +894,140 @@ bool dx_iface::validateExtensionGraphRemainingOutputClosure(GraphContext& graphC
 }
 
 namespace {
-bool tableStyleAc1018HasExactLegacyRows(
-        const dx_data* data, const DRW_TableStyle& candidate) {
-    bool exactLegacyRows = false;
-    const std::uint32_t legacyTextStyleHandle =
-        candidate.m_rowStyles.empty() ? 0u
-            : candidate.m_rowStyles.front()
-                .m_textStyleHandle;
-    exactLegacyRows = candidate.m_name == "Standard"
-        && candidate.m_flowDirection == 0
-        && candidate.m_flags == 0
-        && candidate.m_horizontalCellMargin == 0.06
-        && candidate.m_verticalCellMargin == 0.06
-        && !candidate.m_titleSuppressed
-        && !candidate.m_headerSuppressed
-        && !candidate.m_r24PrefixPresent
-        && candidate.m_rowStyles.size() == 3u
-        && candidate.m_cellStyles.empty()
-        && !candidate.m_tableCellStyle.m_hasData
-        && candidate.m_tableCellStyle.m_id == 0
-        && candidate.m_tableCellStyle.m_styleClass == 0
-        && candidate.m_tableCellStyle.m_name.empty()
-        && candidate.m_tableCellStyle.m_borders.empty()
-        && legacyTextStyleHandle != 0u
-        && legacyTextStyleHandle != DRW::NoHandle
-        && std::count_if(
-            data->textStyles.begin(),
-            data->textStyles.end(),
-            [legacyTextStyleHandle](
-                    const DRW_Textstyle& textStyle) {
-                return textStyle.handle
-                    == legacyTextStyleHandle;
-            }) == 1;
-    constexpr double rowHeights[]{
-        0.18, 0.25, 0.18};
-    constexpr int rowAlignments[]{2, 5, 5};
-    for (std::size_t rowIndex = 0u;
-         exactLegacyRows && rowIndex < 3u;
-         ++rowIndex) {
-        const DRW_TableStyleRowStyle& row =
-            candidate.m_rowStyles[rowIndex];
-        exactLegacyRows =
-            row.m_textStyleHandle
-                == legacyTextStyleHandle
-            && row.m_textHeight
-                == rowHeights[rowIndex]
-            && row.m_textAlignment
-                == rowAlignments[rowIndex]
-            && row.m_textColor == 0
-            && row.m_textColorCmc.m_method == 0xC1u
-            && row.m_fillColor == 7
-            && row.m_fillColorCmc.m_method == 0xC3u
-            && !row.m_hasBackgroundColor
-            && row.m_valueDataType == 0
-            && row.m_valueUnitType == 0
-            && row.m_valueFormatString.empty()
-            && row.m_borders.size() == 6u;
-        for (std::size_t borderIndex = 0u;
-             exactLegacyRows
-                && borderIndex < row.m_borders.size();
-             ++borderIndex) {
-            const DRW_TableStyleBorder& border =
-                row.m_borders[borderIndex];
-            exactLegacyRows =
-                border.m_edgeFlags
-                    == static_cast<int>(
-                        1u << borderIndex)
-                && border.m_lineWeight == -2
-                && border.m_visible == 1
-                && border.m_color == 0
-                && border.m_colorCmc.m_method == 0xC1u
-                && border.m_propertyOverrideFlags == 0
-                && border.m_borderType == 0
-                && border.m_lineTypeHandle == 0u
-                && border.m_doubleLineSpacing == 0.0;
+bool exactLegacyTableStyleRows(const dx_data& data, const DRW_TableStyle& style,
+                               bool childrenRoom) {
+    const auto& base = style.m_tableCellStyle;
+    const bool defaultMargins = style.m_horizontalCellMargin == 0.06
+        && style.m_verticalCellMargin == 0.06;
+    const bool roomMargins = childrenRoom && style.m_horizontalCellMargin == 1.5
+        && style.m_verticalCellMargin == 1.5;
+    if (style.m_name != "Standard" || style.m_flowDirection != 0 || style.m_flags != 0
+        || (!defaultMargins && !roomMargins)
+        || style.m_titleSuppressed || style.m_headerSuppressed || style.m_r24PrefixPresent
+        || style.m_rowStyles.size() != 3u || !style.m_cellStyles.empty()
+        || base.m_hasData || base.m_id != 0 || base.m_styleClass != 0
+        || !base.m_name.empty() || !base.m_borders.empty())
+        return false;
+    const auto textStyle = style.m_rowStyles.front().m_textStyleHandle;
+    if (textStyle == 0u || textStyle == DRW::NoHandle
+        || std::count_if(data.textStyles.begin(), data.textStyles.end(),
+                [textStyle](const DRW_Textstyle& item) { return item.handle == textStyle; }) != 1)
+        return false;
+
+    // AC1018 constrains just the color method. AC1021 also pins the CMC metadata.
+    const bool ac1021 = data.sourceVersion == DRW::AC1021;
+    const auto matchesColor = [ac1021](const DRW_TableStyleCmcColor& cmc, std::uint8_t method) {
+        return cmc.m_method == method && (!ac1021
+            || (cmc.m_rgb == -1 && cmc.m_name.empty() && cmc.m_bookName.empty()
+                && cmc.m_flags == 0u && cmc.m_reservedIndex == 0u));
+    };
+    constexpr double heights[]{0.18, 0.25, 0.18};
+    constexpr double roomHeights[]{4.5, 6.0, 4.5};
+    constexpr int alignments[]{2, 5, 5};
+    for (std::size_t i = 0u; i < style.m_rowStyles.size(); ++i) {
+        const auto& row = style.m_rowStyles[i];
+        if (row.m_textStyleHandle != textStyle
+            || row.m_textHeight != (childrenRoom ? roomHeights[i] : heights[i])
+            || row.m_textAlignment != alignments[i]
+            || row.m_textColor != 0 || !matchesColor(row.m_textColorCmc, 0xC1u)
+            || row.m_fillColor != 7 || !matchesColor(row.m_fillColorCmc, 0xC3u)
+            || row.m_hasBackgroundColor || row.m_valueDataType != (ac1021 ? 512 : 0)
+            || row.m_valueUnitType != 0 || !row.m_valueFormatString.empty()
+            || row.m_borders.size() != 6u)
+            return false;
+        for (std::size_t edge = 0u; edge < row.m_borders.size(); ++edge) {
+            const auto& border = row.m_borders[edge];
+            if (border.m_edgeFlags != static_cast<int>(1u << edge)
+                || border.m_lineWeight != -2 || border.m_visible != 1
+                || border.m_color != 0 || !matchesColor(border.m_colorCmc, 0xC1u)
+                || border.m_propertyOverrideFlags != 0 || border.m_borderType != 0
+                || border.m_lineTypeHandle != 0u || border.m_doubleLineSpacing != 0.0)
+                return false;
         }
     }
-    return exactLegacyRows;
+    return true;
+}
+
+bool exactChildrenRoomCells(const DRW_CellStyleMap& map) {
+    constexpr char names[][8]{"_TITLE", "_HEADER", "_DATA"};
+    constexpr int classes[]{1, 1, 2};
+    constexpr int alignments[]{5, 5, 2};
+    constexpr double heights[]{6.0, 4.5, 4.5};
+    if (map.m_cellStyles.size() != 3u)
+        return false;
+    for (std::size_t i = 0u; i < map.m_cellStyles.size(); ++i) {
+        const auto& cell = map.m_cellStyles[i];
+        const auto& format = cell.m_contentFormat;
+        if (cell.m_id != static_cast<int>(i + 1u) || cell.m_styleClass != classes[i]
+            || cell.m_name != names[i] || cell.m_type != 5 || !cell.m_hasData
+            || cell.m_propertyOverrideFlags != 0u || cell.m_mergeFlags != (i == 0u ? 0x8000u : 0u)
+            || cell.m_backgroundColor != 256 || cell.m_backgroundColorCmc.m_method != 0xC8u
+            || cell.m_contentLayout != 1 || cell.m_marginOverrideFlags != 1u
+            || cell.m_verticalMargin != 1.5 || cell.m_horizontalMargin != 1.5
+            || cell.m_bottomMargin != 1.5 || cell.m_rightMargin != 1.5
+            || format.m_textStyleHandle != 0x11u || format.m_textHeight != heights[i]
+            || format.m_cellAlignment != alignments[i] || cell.m_borders.size() != 6u)
+            return false;
+        for (std::size_t edge = 0u; edge < cell.m_borders.size(); ++edge) {
+            const auto& border = cell.m_borders[edge];
+            if (border.m_edgeFlags != static_cast<int>(1u << edge)
+                || border.m_propertyOverrideFlags != 0u || border.m_borderType != 1
+                || border.m_lineWeight != -2 || border.m_visible != 0
+                || border.m_lineTypeHandle != 0x14u || border.m_doubleLineSpacing != 1.125)
+                return false;
+        }
+    }
+    return true;
+}
+
+template<class GraphState, class Frames, class Identities>
+bool matchesDwgTableStyleProfile(const dx_data& data, std::uint32_t handle,
+        const DRW_TableStyle& style, const DRW_Dictionary& owner,
+        const GraphState& state, const Frames& frames, const Identities& identities) {
+    const auto frame = frames.find({data.importGeneration, handle});
+    if (frame == frames.end() || frame->second.m_handle != handle
+        || frame->second.m_version != data.sourceVersion || !frame->second.m_isCustomClass
+        || !frame->second.m_typedPayloadValidated || frame->second.m_className != "AcDbTableStyle"
+        || !asciiIdentifierEquals(frame->second.m_recordName, "TABLESTYLE")
+        || style.m_name != "Standard" || style.parentHandle != owner.handle)
+        return false;
+    if (data.sourceVersion == DRW::AC1024)
+        return style.m_r24PrefixPresent;
+    if (data.sourceVersion == DRW::AC1018)
+        return exactLegacyTableStyleRows(data, style, false);
+
+    const auto& dictionaries = std::get<0>(state);
+    const auto& cellStyleMaps = std::get<25>(state);
+    const auto& linetypeHandles = std::get<38>(state);
+    const auto extension = dictionaries.find(style.xDictHandle);
+    const auto mapIt = cellStyleMaps.find(0x3C3F7u);
+    const auto mapFrame = frames.find({data.importGeneration, 0x3C3F7u});
+    const bool childrenRoom = handle == 0x7Fu && owner.handle == 0x7Eu
+        && style.xDictHandle == 0x162u && extension != dictionaries.end()
+        && extension->second->parentHandle == handle
+        && extension->second->hasCompleteDwgEntries()
+        && extension->second->m_entries.size() == 1u
+        && mapIt != cellStyleMaps.end() && mapIt->second->handle == 0x3C3F7u
+        && mapIt->second->parentHandle == extension->second->handle
+        && mapIt->second->reactorHandles.size() == 1u
+        && mapIt->second->reactorHandles.front() == extension->second->handle
+        && mapFrame != frames.end() && mapFrame->second.m_handle == 0x3C3F7u
+        && mapFrame->second.m_version == DRW::AC1021
+        && mapFrame->second.m_isCustomClass && mapFrame->second.m_typedPayloadValidated
+        && mapFrame->second.m_className == "AcDbCellStyleMap"
+        && asciiIdentifierEquals(mapFrame->second.m_recordName, "CELLSTYLEMAP")
+        && identities.count({data.importGeneration, 0x3C3F7u}) == 1u
+        && std::count_if(data.textStyles.begin(), data.textStyles.end(),
+            [](const DRW_Textstyle& item) { return item.handle == 0x11u; }) == 1
+        && linetypeHandles.count(0x14u) == 1u
+        && std::count_if(extension->second->m_entries.begin(), extension->second->m_entries.end(),
+            [&mapIt](const DRW_Dictionary::Entry& entry) {
+                return entry.m_name == "ACAD_ROUNDTRIP_2008_TABLESTYLE_CELLSTYLEMAP"
+                    && entry.m_handle == mapIt->second->handle;
+            }) == 1u
+        && mapIt->second->m_cellStyles.size() == 3u;
+    return exactLegacyTableStyleRows(data, style, childrenRoom)
+        && (!childrenRoom || exactChildrenRoomCells(*mapIt->second));
 }
 } // namespace
 
@@ -1062,7 +1119,6 @@ bool dx_iface::captureExtensionGraphOutputSources(GraphContext& graphContext) {
     auto& detailViewStyles = std::get<26>(graphState);
     auto& dictionaries = std::get<0>(graphState);
     auto& dictionariesWithDefault = std::get<2>(graphState);
-    auto& linetypeHandles = std::get<38>(graphState);
     auto& placeholders = std::get<3>(graphState);
     auto& sectionViewStyles = std::get<28>(graphState);
     auto& tableStyles = std::get<23>(graphState);
@@ -1104,250 +1160,11 @@ bool dx_iface::captureExtensionGraphOutputSources(GraphContext& graphContext) {
                 && dictionary->second->hasCompleteDwgEntries()) {
                 for (const std::uint32_t handle :
                      m_extensionTableStyleHandles) {
-                    const auto frame =
-                        data->m_opaqueDwgSourceFrames.find(
-                            {data->importGeneration, handle});
                     const auto style = tableStyles.find(handle);
-                    bool exactLegacyRows =
-                        data->sourceVersion != DRW::AC1018;
-                    if (data->sourceVersion == DRW::AC1018
-                        && style != tableStyles.end()) {
-                        const DRW_TableStyle& candidate =
-                            *style->second;
-                        exactLegacyRows = tableStyleAc1018HasExactLegacyRows(
-                            data, candidate);
-                    }
-                    if (data->sourceVersion == DRW::AC1021
-                        && style != tableStyles.end()) {
-                        const DRW_TableStyle& candidate =
-                            *style->second;
-                        const auto extension =
-                            dictionaries.find(candidate.xDictHandle);
-                        const DRW_CellStyleMap* witnessedMap = nullptr;
-                        const auto mapIt = cellStyleMaps.find(0x3C3F7u);
-                        const auto mapFrame =
-                            data->m_opaqueDwgSourceFrames.find(
-                                {data->importGeneration, 0x3C3F7u});
-                        const dx_data::StandardDwgFrameKey mapFrameKey{
-                            data->importGeneration, 0x3C3F7u};
-                        const bool exactChildrenRoomGraph =
-                            handle == 0x7Fu
-                            && dictionary->second->handle == 0x7Eu
-                            && candidate.xDictHandle == 0x162u
-                            && extension != dictionaries.end()
-                            && extension->second->parentHandle == handle
-                            && extension->second->hasCompleteDwgEntries()
-                            && extension->second->m_entries.size() == 1u
-                            && mapIt != cellStyleMaps.end()
-                            && mapIt->second->handle == 0x3C3F7u
-                            && mapIt->second->parentHandle
-                                == extension->second->handle
-                            && mapIt->second->reactorHandles.size() == 1u
-                            && mapIt->second->reactorHandles.front()
-                                == extension->second->handle
-                            && mapFrame
-                                != data->m_opaqueDwgSourceFrames.end()
-                            && mapFrame->second.m_handle == 0x3C3F7u
-                            && mapFrame->second.m_version == DRW::AC1021
-                            && mapFrame->second.m_isCustomClass
-                            && mapFrame->second.m_typedPayloadValidated
-                            && mapFrame->second.m_className
-                                == "AcDbCellStyleMap"
-                            && asciiIdentifierEquals(
-                                mapFrame->second.m_recordName,
-                                "CELLSTYLEMAP")
-                            && data->m_opaqueDwgSourceFrameIdentities
-                                .count(mapFrameKey) == 1u
-                            && std::count_if(
-                                data->textStyles.begin(),
-                                data->textStyles.end(),
-                                [](const DRW_Textstyle& textStyle) {
-                                    return textStyle.handle == 0x11u;
-                                }) == 1
-                            && linetypeHandles.count(0x14u) == 1u
-                            && std::count_if(
-                                extension->second->m_entries.begin(),
-                                extension->second->m_entries.end(),
-                                [&mapIt](const DRW_Dictionary::Entry& entry) {
-                                    return entry.m_name
-                                            == "ACAD_ROUNDTRIP_2008_TABLESTYLE_CELLSTYLEMAP"
-                                        && entry.m_handle
-                                            == mapIt->second->handle;
-                                }) == 1u
-                            && mapIt->second->m_cellStyles.size() == 3u;
-                        if (exactChildrenRoomGraph)
-                            witnessedMap = mapIt->second;
-                        bool exactChildrenRoomCells =
-                            exactChildrenRoomGraph;
-                        constexpr char cellNames[][8]{
-                            "_TITLE", "_HEADER", "_DATA"};
-                        constexpr int cellClasses[]{1, 1, 2};
-                        constexpr int cellAlignments[]{5, 5, 2};
-                        constexpr double cellHeights[]{6.0, 4.5, 4.5};
-                        for (std::size_t cellIndex = 0u;
-                             exactChildrenRoomCells
-                                 && cellIndex < 3u; ++cellIndex) {
-                            const DRW_TableStyleCellStyle& cell =
-                                witnessedMap->m_cellStyles[cellIndex];
-                            const DRW_TableStyleContentFormat& format =
-                                cell.m_contentFormat;
-                            exactChildrenRoomCells =
-                                cell.m_id
-                                    == static_cast<int>(cellIndex + 1u)
-                                && cell.m_styleClass
-                                    == cellClasses[cellIndex]
-                                && cell.m_name == cellNames[cellIndex]
-                                && cell.m_type == 5
-                                && cell.m_hasData
-                                && cell.m_propertyOverrideFlags == 0u
-                                && cell.m_mergeFlags
-                                    == (cellIndex == 0u ? 0x8000u : 0u)
-                                && cell.m_backgroundColor == 256
-                                && cell.m_backgroundColorCmc.m_method
-                                    == 0xC8u
-                                && cell.m_contentLayout == 1
-                                && cell.m_marginOverrideFlags == 1u
-                                && cell.m_verticalMargin == 1.5
-                                && cell.m_horizontalMargin == 1.5
-                                && cell.m_bottomMargin == 1.5
-                                && cell.m_rightMargin == 1.5
-                                && format.m_textStyleHandle == 0x11u
-                                && format.m_textHeight
-                                    == cellHeights[cellIndex]
-                                && format.m_cellAlignment
-                                    == cellAlignments[cellIndex]
-                                && cell.m_borders.size() == 6u;
-                            for (std::size_t borderIndex = 0u;
-                                 exactChildrenRoomCells
-                                     && borderIndex < 6u; ++borderIndex) {
-                                const DRW_TableStyleBorder& border =
-                                    cell.m_borders[borderIndex];
-                                exactChildrenRoomCells =
-                                    border.m_edgeFlags
-                                        == static_cast<int>(
-                                            1u << borderIndex)
-                                    && border.m_propertyOverrideFlags == 0u
-                                    && border.m_borderType == 1
-                                    && border.m_lineWeight == -2
-                                    && border.m_visible == 0
-                                    && border.m_lineTypeHandle == 0x14u
-                                    && border.m_doubleLineSpacing == 1.125;
-                            }
-                        }
-                        const std::uint32_t legacyTextStyleHandle =
-                            candidate.m_rowStyles.empty() ? 0u
-                                : candidate.m_rowStyles.front()
-                                    .m_textStyleHandle;
-                        const auto defaultCmc = [](
-                                const DRW_TableStyleCmcColor& cmc,
-                                std::uint8_t method) {
-                            return cmc.m_rgb == -1 && cmc.m_name.empty()
-                                && cmc.m_bookName.empty()
-                                && cmc.m_method == method
-                                && cmc.m_flags == 0u
-                                && cmc.m_reservedIndex == 0u;
-                        };
-                        const bool childRoomTableMargins =
-                            exactChildrenRoomGraph
-                            && candidate.m_horizontalCellMargin == 1.5
-                            && candidate.m_verticalCellMargin == 1.5;
-                        exactLegacyRows = candidate.m_name == "Standard"
-                            && candidate.m_flowDirection == 0
-                            && candidate.m_flags == 0
-                            && (childRoomTableMargins
-                                || (candidate.m_horizontalCellMargin == 0.06
-                                    && candidate.m_verticalCellMargin == 0.06))
-                            && !candidate.m_titleSuppressed
-                            && !candidate.m_headerSuppressed
-                            && !candidate.m_r24PrefixPresent
-                            && candidate.m_rowStyles.size() == 3u
-                            && candidate.m_cellStyles.empty()
-                            && !candidate.m_tableCellStyle.m_hasData
-                            && candidate.m_tableCellStyle.m_id == 0
-                            && candidate.m_tableCellStyle.m_styleClass == 0
-                            && candidate.m_tableCellStyle.m_name.empty()
-                            && candidate.m_tableCellStyle.m_borders.empty()
-                            && legacyTextStyleHandle != 0u
-                            && legacyTextStyleHandle != DRW::NoHandle
-                            && std::count_if(
-                                data->textStyles.begin(),
-                                data->textStyles.end(),
-                                [legacyTextStyleHandle](
-                                        const DRW_Textstyle& textStyle) {
-                                    return textStyle.handle
-                                        == legacyTextStyleHandle;
-                                }) == 1;
-                        constexpr double defaultRowHeights[]{
-                            0.18, 0.25, 0.18};
-                        constexpr double childRoomRowHeights[]{
-                            4.5, 6.0, 4.5};
-                        constexpr int rowAlignments[]{2, 5, 5};
-                        for (std::size_t rowIndex = 0u;
-                             exactLegacyRows && rowIndex < 3u;
-                             ++rowIndex) {
-                            const DRW_TableStyleRowStyle& row =
-                                candidate.m_rowStyles[rowIndex];
-                            const double expectedHeight =
-                                exactChildrenRoomGraph
-                                    ? childRoomRowHeights[rowIndex]
-                                    : defaultRowHeights[rowIndex];
-                            exactLegacyRows =
-                                row.m_textStyleHandle
-                                    == legacyTextStyleHandle
-                                && row.m_textHeight
-                                    == expectedHeight
-                                && row.m_textAlignment
-                                    == rowAlignments[rowIndex]
-                                && row.m_textColor == 0
-                                && defaultCmc(row.m_textColorCmc, 0xC1u)
-                                && row.m_fillColor == 7
-                                && defaultCmc(row.m_fillColorCmc, 0xC3u)
-                                && !row.m_hasBackgroundColor
-                                && row.m_valueDataType == 512
-                                && row.m_valueUnitType == 0
-                                && row.m_valueFormatString.empty()
-                                && row.m_borders.size() == 6u;
-                            for (std::size_t borderIndex = 0u;
-                                 exactLegacyRows
-                                    && borderIndex < row.m_borders.size();
-                                 ++borderIndex) {
-                                const DRW_TableStyleBorder& border =
-                                    row.m_borders[borderIndex];
-                                exactLegacyRows =
-                                    border.m_edgeFlags
-                                        == static_cast<int>(
-                                            1u << borderIndex)
-                                    && border.m_lineWeight == -2
-                                    && border.m_visible == 1
-                                    && border.m_color == 0
-                                    && defaultCmc(
-                                        border.m_colorCmc, 0xC1u)
-                                    && border.m_propertyOverrideFlags == 0
-                                    && border.m_borderType == 0
-                                    && border.m_lineTypeHandle == 0u
-                                    && border.m_doubleLineSpacing == 0.0;
-                            }
-                        }
-                        exactLegacyRows = exactLegacyRows
-                            && (!exactChildrenRoomGraph
-                                || exactChildrenRoomCells);
-                    }
-                    if (frame == data->m_opaqueDwgSourceFrames.end()
-                        || frame->second.m_handle != handle
-                        || frame->second.m_version
-                            != data->sourceVersion
-                        || !frame->second.m_isCustomClass
-                        || !frame->second.m_typedPayloadValidated
-                        || frame->second.m_className != "AcDbTableStyle"
-                        || !asciiIdentifierEquals(
-                            frame->second.m_recordName, "TABLESTYLE")
-                        || style == tableStyles.end()
-                        || style->second->m_name != "Standard"
-                        || style->second->parentHandle
-                            != dictionary->second->handle
-                        || (data->sourceVersion == DRW::AC1024
-                            && !style->second->m_r24PrefixPresent)
-                        || !exactLegacyRows)
+                    if (style == tableStyles.end()
+                        || !matchesDwgTableStyleProfile(*data, handle, *style->second,
+                            *dictionary->second, graphState, data->m_opaqueDwgSourceFrames,
+                            data->m_opaqueDwgSourceFrameIdentities))
                         continue;
                     const std::size_t keyMatches =
                         static_cast<std::size_t>(std::count_if(

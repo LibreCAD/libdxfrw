@@ -425,38 +425,55 @@ bool estimateGroupTypedBytes(
         && addAssociativeRetainedBytes(2u * sizeof(void*), estimate);
 }
 
+struct TableStyleBudget {
+    std::size_t& estimate;
+    std::size_t& itemCount;
+    std::size_t limit;
+
+    bool addItems(std::size_t count) {
+        if (itemCount > limit || count > limit - itemCount)
+            return false;
+        itemCount += count;
+        return true;
+    }
+    bool addColor(const DRW_TableStyleCmcColor& color) {
+        return addStringPayloadBytes(color.m_name, estimate)
+            && addStringPayloadBytes(color.m_bookName, estimate);
+    }
+    bool addBorders(const std::vector<DRW_TableStyleBorder>& borders) {
+        if (!addItems(borders.size()))
+            return false;
+        for (const auto& border : borders)
+            if (!addColor(border.m_colorCmc))
+                return false;
+        return true;
+    }
+    bool addCell(const DRW_TableStyleCellStyle& cell) {
+        return addVectorPayloadBytes(cell.m_borders, estimate)
+            && addStringPayloadBytes(cell.m_contentFormat.m_valueFormatString, estimate)
+            && addColor(cell.m_backgroundColorCmc)
+            && addColor(cell.m_contentFormat.m_contentColorCmc)
+            && addStringPayloadBytes(cell.m_name, estimate)
+            && addBorders(cell.m_borders);
+    }
+    template<class Styles>
+    bool finish(const Styles& styles) {
+        for (const auto& cell : styles.m_cellStyles)
+            if (!addCell(cell))
+                return false;
+        for (const auto& range : styles.m_subrecordRanges)
+            if (!addStringPayloadBytes(range.m_name, estimate))
+                return false;
+        return addAssociativeRetainedBytes(2u * sizeof(void*), estimate);
+    }
+};
+
 bool estimateTableStyleTypedBytes(
         const DRW_TableStyle& style, std::size_t& estimate,
         std::size_t& itemCount) noexcept {
     estimate = sizeof(DRW_TableStyle);
     itemCount = 0;
-    const auto addItems = [&itemCount](std::size_t count) {
-        if (itemCount > kMaxAdapterTableStyleItems
-            || count > kMaxAdapterTableStyleItems - itemCount)
-            return false;
-        itemCount += count;
-        return true;
-    };
-    const auto addColor = [&estimate](const DRW_TableStyleCmcColor& color) {
-        return addStringPayloadBytes(color.m_name, estimate)
-            && addStringPayloadBytes(color.m_bookName, estimate);
-    };
-    const auto addCell = [&estimate, &addItems, &addColor](
-            const DRW_TableStyleCellStyle& cell) {
-        if (!addVectorPayloadBytes(cell.m_borders, estimate)
-            || !addStringPayloadBytes(
-                cell.m_contentFormat.m_valueFormatString, estimate)
-            || !addColor(cell.m_backgroundColorCmc)
-            || !addColor(cell.m_contentFormat.m_contentColorCmc)
-            || !addStringPayloadBytes(cell.m_name, estimate)
-            || !addItems(cell.m_borders.size()))
-            return false;
-        for (const DRW_TableStyleBorder& border : cell.m_borders) {
-            if (!addColor(border.m_colorCmc))
-                return false;
-        }
-        return true;
-    };
+    TableStyleBudget budget{estimate, itemCount, kMaxAdapterTableStyleItems};
     if (!addTableEntryRetainedBytes(style, estimate)
         || !addStringPayloadBytes(style.m_name, estimate)
         || (style.hasDxfDescriptionBaseline()
@@ -465,33 +482,21 @@ bool estimateTableStyleTypedBytes(
         || !addVectorPayloadBytes(style.m_rowStyles, estimate)
         || !addVectorPayloadBytes(style.m_cellStyles, estimate)
         || !addVectorPayloadBytes(style.m_subrecordRanges, estimate)
-        || !addCell(style.m_tableCellStyle)
-        || !addItems(style.m_rowStyles.size())
-        || !addItems(style.m_cellStyles.size())
-        || !addItems(style.m_subrecordRanges.size()))
+        || !budget.addCell(style.m_tableCellStyle)
+        || !budget.addItems(style.m_rowStyles.size())
+        || !budget.addItems(style.m_cellStyles.size())
+        || !budget.addItems(style.m_subrecordRanges.size()))
         return false;
     for (const DRW_TableStyleRowStyle& row : style.m_rowStyles) {
         if (!addVectorPayloadBytes(row.m_borders, estimate)
             || !addStringPayloadBytes(row.m_textStyleName, estimate)
             || !addStringPayloadBytes(row.m_valueFormatString, estimate)
-            || !addColor(row.m_textColorCmc)
-            || !addColor(row.m_fillColorCmc)
-            || !addItems(row.m_borders.size()))
-            return false;
-        for (const DRW_TableStyleBorder& border : row.m_borders) {
-            if (!addColor(border.m_colorCmc))
-                return false;
-        }
-    }
-    for (const DRW_TableStyleCellStyle& cell : style.m_cellStyles) {
-        if (!addCell(cell))
+            || !budget.addColor(row.m_textColorCmc)
+            || !budget.addColor(row.m_fillColorCmc)
+            || !budget.addBorders(row.m_borders))
             return false;
     }
-    for (const DRW_DwgSubrecordRange& range : style.m_subrecordRanges) {
-        if (!addStringPayloadBytes(range.m_name, estimate))
-            return false;
-    }
-    return addAssociativeRetainedBytes(2u * sizeof(void*), estimate);
+    return budget.finish(style);
 }
 
 bool estimateCellStyleMapTypedBytes(
@@ -499,49 +504,14 @@ bool estimateCellStyleMapTypedBytes(
         std::size_t& itemCount) noexcept {
     estimate = sizeof(DRW_CellStyleMap);
     itemCount = 0u;
-    const auto addItems = [&itemCount](std::size_t count) {
-        if (itemCount > kMaxAdapterCellStyleMapItems
-            || count > kMaxAdapterCellStyleMapItems - itemCount)
-            return false;
-        itemCount += count;
-        return true;
-    };
-    const auto addColor = [&estimate](const DRW_TableStyleCmcColor& color) {
-        return addStringPayloadBytes(color.m_name, estimate)
-            && addStringPayloadBytes(color.m_bookName, estimate);
-    };
-    const auto addCell = [&estimate, &addItems, &addColor](
-            const DRW_TableStyleCellStyle& cell) {
-        if (!addVectorPayloadBytes(cell.m_borders, estimate)
-            || !addStringPayloadBytes(
-                cell.m_contentFormat.m_valueFormatString, estimate)
-            || !addColor(cell.m_backgroundColorCmc)
-            || !addColor(cell.m_contentFormat.m_contentColorCmc)
-            || !addStringPayloadBytes(cell.m_name, estimate)
-            || !addItems(cell.m_borders.size()))
-            return false;
-        for (const DRW_TableStyleBorder& border : cell.m_borders) {
-            if (!addColor(border.m_colorCmc))
-                return false;
-        }
-        return true;
-    };
-
+    TableStyleBudget budget{estimate, itemCount, kMaxAdapterCellStyleMapItems};
     if (!addTableEntryRetainedBytes(styleMap, estimate)
         || !addVectorPayloadBytes(styleMap.m_cellStyles, estimate)
         || !addVectorPayloadBytes(styleMap.m_subrecordRanges, estimate)
-        || !addItems(styleMap.m_cellStyles.size())
-        || !addItems(styleMap.m_subrecordRanges.size()))
+        || !budget.addItems(styleMap.m_cellStyles.size())
+        || !budget.addItems(styleMap.m_subrecordRanges.size()))
         return false;
-    for (const DRW_TableStyleCellStyle& cell : styleMap.m_cellStyles) {
-        if (!addCell(cell))
-            return false;
-    }
-    for (const DRW_DwgSubrecordRange& range : styleMap.m_subrecordRanges) {
-        if (!addStringPayloadBytes(range.m_name, estimate))
-            return false;
-    }
-    return addAssociativeRetainedBytes(2u * sizeof(void*), estimate);
+    return budget.finish(styleMap);
 }
 
 bool estimateModelDocViewStyleTypedBytes(
