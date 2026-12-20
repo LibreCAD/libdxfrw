@@ -1215,11 +1215,9 @@ struct VxBody {
 
 // The control and record share framing and common handles; their bodies
 // differ in the record count versus the name and the trailing handle list.
-template <typename ReadCommon>
 bool readVxBody(DRW::Version version, dwgBuffer* buf, dwgBuffer* strings,
-                std::uint32_t size, std::uint32_t handle,
-                std::uint32_t handleBits, bool control,
-                ReadCommon readCommon, VxBody& out) {
+                std::uint32_t size, const DRW_TableEntry& object,
+                std::uint32_t handleBits, bool control, VxBody& out) {
     dwgBuffer bodyBuffer = *buf, stringBuffer = *strings;
     dwgBuffer* body = version > DRW::AC1018 ? &bodyBuffer : buf;
     dwgBuffer* text = version > DRW::AC1018 ? &stringBuffer : buf;
@@ -1266,7 +1264,11 @@ bool readVxBody(DRW::Version version, dwgBuffer* buf, dwgBuffer* strings,
             *handles, version, size, handleBits, handleEnd))
         return false;
     seekObjectHandleStream(version, handles, size, /*includeLegacyObjectSize=*/true);
-    if (!readCommon(handles, &out.parent, &out.reactors, &out.xdict))
+    // ODA §§2.13 and 20.1 apply the common handle roles to both VX
+    // classes, including R2000. Historical zero-length nulls remain valid.
+    if (!drw_detail::readObjectCommonHandles(handles, version, object.handle,
+            object.reactorCount(), object.extensionDictionaryFlag(),
+            &out.parent, &out.reactors, &out.xdict, handleEnd, true))
         return false;
     if (control) {
         if (static_cast<std::uint64_t>(count)
@@ -1275,7 +1277,7 @@ bool readVxBody(DRW::Version version, dwgBuffer* buf, dwgBuffer* strings,
             return false;
         for (std::int32_t i = 0; i < count; ++i) {
             dwgHandle record;
-            if (!readBoundedObjectHandle(*handles, handle, false, record, handleEnd))
+            if (!readBoundedObjectHandle(*handles, object.handle, false, record, handleEnd))
                 return false;
             out.records.push_back(record.ref);
         }
@@ -1301,21 +1303,15 @@ bool DRW_VxControl::parseDwg(DRW::Version version, dwgBuffer* buf,
         if (!DRW_TableEntry::parseDwg(version, buf, strings, bs))
             return fail();
         VxBody parsed;
-        const auto common = [this, version](dwgBuffer* handles, std::uint32_t* parent,
-                                            std::vector<std::uint32_t>* reactors,
-                                            std::uint32_t* xdict) {
-            return readDwgObjectCommonHandles(version, handles, parent, reactors, xdict);
-        };
-        if (!readVxBody(version, buf, strings, objSize, handle, handleStreamBitSize,
-                        true,
-                        common, parsed))
+        if (!readVxBody(version, buf, strings, objSize, *this, handleStreamBitSize,
+                        true, parsed))
             return fail();
         classVersion = static_cast<std::uint32_t>(parsed.classVersion);
         flags = static_cast<std::uint32_t>(parsed.flags);
         parentHandle = parsed.parent;
         reactorHandles = std::move(parsed.reactors);
         xDictHandle = parsed.xdict;
-    recordHandles = std::move(parsed.records);
+        recordHandles = std::move(parsed.records);
         if (parsed.hasRaw) {
             m_rawData = std::move(parsed.raw);
             m_rawDataBitSize = parsed.rawBits;
@@ -1387,21 +1383,15 @@ bool DRW_VxTableRecord::parseDwg(DRW::Version version, dwgBuffer* buf,
         if (!DRW_TableEntry::parseDwg(version, buf, strings, bs))
             return fail();
         VxBody parsed;
-        const auto common = [this, version](dwgBuffer* handles, std::uint32_t* parent,
-                                            std::vector<std::uint32_t>* reactors,
-                                            std::uint32_t* xdict) {
-            return readDwgObjectCommonHandles(version, handles, parent, reactors, xdict);
-        };
-        if (!readVxBody(version, buf, strings, objSize, handle, handleStreamBitSize,
-                        false,
-                        common, parsed))
+        if (!readVxBody(version, buf, strings, objSize, *this, handleStreamBitSize,
+                        false, parsed))
             return fail();
         classVersion = static_cast<std::uint32_t>(parsed.classVersion);
         flags = static_cast<std::uint32_t>(parsed.flags);
         parentHandle = parsed.parent;
         reactorHandles = std::move(parsed.reactors);
         xDictHandle = parsed.xdict;
-    name = std::move(parsed.name);
+        name = std::move(parsed.name);
         if (parsed.hasRaw) {
             m_rawData = std::move(parsed.raw);
             m_rawDataBitSize = parsed.rawBits;
@@ -1414,46 +1404,38 @@ bool DRW_VxTableRecord::parseDwg(DRW::Version version, dwgBuffer* buf,
     }
 }
 
-bool DRW_VxTableRecord::encodeDwg(DRW::Version version, dwgBufferW *buf,
-                                  dwgBufferW *strBuf,
-                                  dwgBufferW *handleBuf) const {
-    if (buf == nullptr || version < DRW::AC1015
-        || classVersion > static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max())
-        || flags > static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max())
-        || reactorHandles.size() > dwgSafety::MaxReactorCount) {
-        return false;
-    }
-    if (m_rawDataValid && m_rawDataVersion != DRW::UNKNOWNV
-        && version != m_rawDataVersion)
+bool DRW_VxTableRecord::encodeDwg(DRW::Version version, dwgBufferW* buf,
+                                  dwgBufferW* strings, dwgBufferW* handles) const {
+    return drw_detail::encodeVxTableRecord(*this, version, buf, strings, handles, false);
+}
+
+bool drw_detail::encodeVxTableRecord(const DRW_VxTableRecord& record, DRW::Version version,
+                                     dwgBufferW* buf, dwgBufferW* strings,
+                                     dwgBufferW* handles, bool file) {
+    constexpr auto limit = static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max());
+    if (!buf || version < DRW::AC1015 || record.classVersion > limit || record.flags > limit
+        || record.reactorHandles.size() > dwgSafety::MaxReactorCount
+        || (record.hasDwgRawData() && record.dwgRawDataVersion() != DRW::UNKNOWNV
+            && version != record.dwgRawDataVersion()))
         return false;
 
     try {
-        drw_detail::DwgOutputStreams streams(version, buf, strBuf, handleBuf);
-        buf = streams.body();
-        strBuf = streams.strings();
-        handleBuf = streams.handles();
-        dwgBufferW *sb = (strBuf != nullptr && version > DRW::AC1018)
-            ? strBuf : buf;
-        dwgBufferW *hb = (handleBuf != nullptr && version > DRW::AC1014)
-            ? handleBuf : buf;
+        DwgOutputStreams streams(version, buf, strings, handles);
+        auto* body = streams.body();
         if (version > DRW::AC1018) {
-            buf->putBitLong(static_cast<std::int32_t>(classVersion));
-            buf->putBitLong(static_cast<std::int32_t>(flags));
-            sb->putVariableText(version, name);
+            body->putBitLong(static_cast<std::int32_t>(record.classVersion));
+            body->putBitLong(static_cast<std::int32_t>(record.flags));
+            streams.strings()->putVariableText(version, record.name);
         }
-        if (m_rawDataValid
-            && !appendRawBits(m_rawData, m_rawDataBitSize, buf))
+        if (record.hasDwgRawData()
+            && !appendRawBits(record.dwgRawData(), record.dwgRawDataBitSize(), body))
             return false;
-
-        const std::uint8_t effectiveXDictFlag = version > DRW::AC1015
-            ? extensionDictionaryFlag() : 0;
-        putCommonObjectHandlePrefix(
-            hb, static_cast<std::uint32_t>(parentHandle),
-            static_cast<std::int32_t>(reactorHandles.size()),
-            effectiveXDictFlag, &reactorHandles, xDictHandle);
-        if (!buf->isGood() || !sb->isGood() || !hb->isGood())
+        putCommonObjectHandlePrefix(streams.handles(), record.parentHandle,
+            static_cast<std::int32_t>(record.reactorHandles.size()),
+            version > DRW::AC1015 ? record.extensionDictionaryFlag() : 0,
+            &record.reactorHandles, record.xDictHandle, DRW::DwgSoftPointer, false, file);
+        if (!body->isGood() || !streams.strings()->isGood() || !streams.handles()->isGood())
             return false;
-
         streams.commit();
         return true;
     } catch (...) {

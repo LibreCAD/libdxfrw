@@ -352,12 +352,6 @@ bool dwgWriter15::writeVxTableRecord(const DRW_VxTableRecord& record) {
     if (!registerVxTableRecordObjectClass(object.handle))
         return false;
 
-    const std::uint8_t effectiveXDictFlag = m_version > DRW::AC1015
-        ? object.extensionDictionaryFlag() : 0;
-    object.setDwgCommonObjectState(
-        static_cast<std::int32_t>(object.reactorHandles.size()),
-        effectiveXDictFlag, object.hasDataStorageBinaryData());
-
     dwgBufferW& body = beginObject(object.handle);
     dwgBufferW *sb = nullptr;
     dwgBufferW *hb = nullptr;
@@ -366,13 +360,9 @@ bool dwgWriter15::writeVxTableRecord(const DRW_VxTableRecord& record) {
             typedDwgClassNum("AcDbVxTableRecord", "VXTABLERECORD",
                              DRW_VxTableRecord::kDwgClassNum),
             object.handle, m_objectStrings, m_objectHandles, sb, hb,
-            static_cast<std::int32_t>(object.reactorHandles.size()),
-            effectiveXDictFlag, object.hasDataStorageBinaryData(),
-            &object.extData, &appIdRefs, &layerRefs, fileCodePageId())) {
-        m_objectEedWriteFailure = !object.extData.empty();
-        return false;
-    }
-    if (!object.encodeDwg(m_version, &body, sb, hb)) {
+            object.reactorCount(), object.extensionDictionaryFlag(), object.hasDataStorageBinaryData(),
+            &object.extData, &appIdRefs, &layerRefs, fileCodePageId())
+        || !drw_detail::encodeVxTableRecord(object, m_version, &body, sb, hb, true)) {
         m_objectEedWriteFailure = !object.extData.empty();
         return false;
     }

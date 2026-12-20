@@ -369,6 +369,8 @@ bool encodeLinkedObject(const DRW_TvDeviceProperties& properties, DRW::Version v
                         dwgBufferW* body, dwgBufferW* handles, bool file);
 bool encodeLinkedObject(const DRW_VxControl& control, DRW::Version version,
                         dwgBufferW* body, dwgBufferW* handles, bool file);
+bool encodeVxTableRecord(const DRW_VxTableRecord& record, DRW::Version version,
+                         dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles, bool file);
 bool encodeLinkedObject(const DRW_MotionPath& object, DRW::Version version,
                         dwgBufferW* body, dwgBufferW* handles, bool file);
 bool encodeLinkedObject(const DRW_CurvePath& object, DRW::Version version,

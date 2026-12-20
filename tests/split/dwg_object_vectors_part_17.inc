@@ -86,7 +86,9 @@ void testDeviceAndVxLinks(TestContext& t) {
             return refs.size() == first + (members ? 2u : 0u) && standalone.size() + 1 == refs.size()
                 && refs[1].token.code == 4u && refs[1].token.reference == source.parentHandle
                 && refs[2].token.code == 4u && refs[2].token.reference == source.reactorHandles.front()
-                && (missing || (refs[3].token.code == 3u && !refs[3].token.reference && !standalone[2].code))
+                && (missing || (refs[3].token.code == 3u && refs[3].token.reference == source.xDictHandle
+                    && standalone[2].code == (source.xDictHandle ? 3u : 0u)
+                    && standalone[2].reference == source.xDictHandle))
                 && (!members || (refs[first].token.code == 2u && refs[first].token.reference == 0xEC00u
                     && refs.back().token.code == 2u && !refs.back().token.reference && !standalone.back().code));
         };
@@ -98,7 +100,85 @@ void testDeviceAndVxLinks(TestContext& t) {
         t.expect(control.setDwgRawData({0xA5, 0x58}, 13u, DRW::AC1032)
             && !other.writeVxControl(control) && other.buffer().empty()
             && check(control, &dwgWriter32::writeVxControl, true), "VXCONTROL extension and member roles");
+        DRW_VxTableRecord record;
+        t.expect(record.setDwgRawData({0xBA, 0xC0}, 10u, DRW::AC1032)
+            && !other.writeVxTableRecord(record) && other.buffer().empty()
+            && check(record, &dwgWriter32::writeVxTableRecord, false),
+            "VXTABLERECORD file and standalone extension roles");
+        if (!missing) {
+            record.xDictHandle = control.xDictHandle = 0xA400u;
+            t.expect(check(record, &dwgWriter32::writeVxTableRecord, false)
+                && check(control, &dwgWriter32::writeVxControl, true), "VX non-null extension owners");
+        }
     }
+
+    const auto verify = [&](dwgWriter15& writer, DRW::Version version) {
+        DRW_TextCodec codec;
+        codec.setVersion(version, false);
+        const bool modern = version > DRW::AC1018;
+        const auto check = [&](auto source, auto write) {
+            source.parentHandle = 0xA601u;
+            source.reactorHandles = {0xA602u};
+            source.setDwgCommonObjectState(1, 0, false);
+            if (modern) {
+                source.classVersion = 10;
+                source.flags = 11;
+                // The control has no strings. End its opaque tail on the byte
+                // boundary before the footer, accounting for the R2013 DS bit.
+                const auto bits = source.name.empty() && version <= DRW::AC1024 ? 11u : 10u;
+                if (!source.setDwgRawData({0xBA, 0xC0}, bits, version)) return false;
+            }
+            const auto start = writer.buffer().size();
+            if (!(writer.*write)(source)) return false;
+            auto bytes = writer.buffer();
+            dwgBuffer input(bytes.data(), bytes.size(), &codec);
+            DwgObjectFrame frame;
+            if (!frame.readAt(input, version, start)) return false;
+            auto& body = frame.body();
+            dwgBuffer prefix(body.data(), body.size(), &codec);
+            (void)prefix.getObjType(version);
+            const auto handles = version > DRW::AC1021 ? frame.objectDataBitSize() : prefix.getRawLong32();
+            const auto slot = handles + 48u; // owner and reactor are each a two-byte reference
+            if (slot + 8u > body.size() * 8u || !setBitPosition(prefix, slot)
+                || prefix.getRawChar8() != 0x30u) return false;
+            decltype(source) parsed;
+            const auto read = [&](unsigned code, bool valid) {
+                for (unsigned i = 0; i < 4; ++i)
+                    setBit(body, slot + i, (code >> (3u - i)) & 1u);
+                dwgBuffer data(body.data(), body.size(), &codec);
+                if (parsed.parseDwg(version, &data, frame.handleStreamBitSize()) != valid
+                    || data.isGood() != valid) return false;
+                if (!valid) return !parsed.handle && !parsed.parentHandle && !parsed.xDictHandle
+                    && parsed.reactorHandles.empty() && !parsed.hasDwgRawData() && parsed.name.empty();
+                return parsed.handle == source.handle && parsed.parentHandle == source.parentHandle
+                    && parsed.reactorHandles == source.reactorHandles && !parsed.xDictHandle
+                    && parsed.classVersion == source.classVersion && parsed.flags == source.flags
+                    && parsed.name == source.name && parsed.dwgRawData() == source.dwgRawData()
+                    && parsed.dwgRawDataBitSize() == source.dwgRawDataBitSize()
+                    && parsed.dwgRawDataVersion() == source.dwgRawDataVersion();
+            };
+            return read(3, true) && read(0, true) && read(4, false) && read(3, true);
+        };
+        LinkedCodec<DRW_VxControl> control;
+        LinkedCodec<DRW_VxTableRecord> record;
+        control.handle = 0xEB00u;
+        record.handle = 0xEC00u;
+        if (modern) record.name = "LOCAL_VX_RECORD";
+        return check(control, &dwgWriter15::writeVxControl)
+            && check(record, &dwgWriter15::writeVxTableRecord);
+    };
+    dwgWriter15 r2000(nullptr, &header);
+    dwgWriter18 r2004(nullptr, &header);
+    dwgWriter21 r2007(nullptr, &header);
+    dwgWriter24 r2010(nullptr, &header);
+    dwgWriter27 r2013(nullptr, &header);
+    dwgWriter32 r2018(nullptr, &header);
+    t.expect(verify(r2000, DRW::AC1015), "R2000 VX null roles and malformed retry");
+    t.expect(verify(r2004, DRW::AC1018), "R2004 VX null roles and malformed retry");
+    t.expect(verify(r2007, DRW::AC1021), "R2007 VX historical null and same-version payload");
+    t.expect(verify(r2010, DRW::AC1024), "R2010 VX historical null and same-version payload");
+    t.expect(verify(r2013, DRW::AC1027), "R2013 VX historical null and same-version payload");
+    t.expect(verify(r2018, DRW::AC1032), "R2018 VX historical null and same-version payload");
 }
 
 void testPathAndIndexLinks(TestContext& t) {
