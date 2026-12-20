@@ -80,6 +80,19 @@ def check_graph(objects, root, dictionary, version):
         elif (element["lt_ltype"] != [5, 1, 17, 17]
               or int(element["color"]["rgb"], 16) != 0xC3000000 + index):
             raise ValueError("incorrect resaved MLINESTYLE linetype handle or color")
+    leader = get("MLEADERSTYLE", 521)
+    if (dictionary["items"]["Leader"][-1] != 521 or leader["ownerhandle"][-1] != 256
+            or leader["description"] != "Leader style" or leader["text_default"] != "Default"
+            or leader["text_height"] != 2.5 or leader["landing_gap"] != 0.25
+            or any(leader[key] != [5, 0, 0, 0]
+                   for key in ("line_type", "arrow_head", "text_style", "block"))):
+        raise ValueError("incorrect MLEADERSTYLE references, description or dimensions")
+    for index, key in enumerate(("line_color", "text_color", "block_color"), start=41):
+        color = leader[key]
+        actual = color if version == b"AC1015" else int(color["rgb"], 16)
+        expected = index if version == b"AC1015" else 0xC3000000 + index
+        if actual != expected:
+            raise ValueError(f"incorrect MLEADERSTYLE {key}")
 
 
 def main():

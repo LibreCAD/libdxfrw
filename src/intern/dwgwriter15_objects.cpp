@@ -454,7 +454,7 @@ bool dwgWriter15::emitMLeaderStyleObject(std::uint32_t handle,
             &layerRefs, fileCodePageId())) {
         return false;
     }
-    if (!style.encodeDwg(m_version, &body, sb, hb))
+    if (!drw_detail::encodeMLeaderStyle(style, m_version, &body, sb, hb, m_version == DRW::AC1015))
         return false;
 
     finishObject();

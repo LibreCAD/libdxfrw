@@ -1700,25 +1700,31 @@ bool DRW_MLeaderStyle::validateDwgPayload(DRW::Version version) const {
 bool DRW_MLeaderStyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
                                  dwgBufferW *strBuf,
                                  dwgBufferW *handleBuf) const {
-    if (buf == nullptr || !validateDwgPayload(version))
+    return drw_detail::encodeMLeaderStyle(*this, version, buf, strBuf, handleBuf, false);
+}
+
+bool drw_detail::encodeMLeaderStyle(const DRW_MLeaderStyle& style, DRW::Version version,
+                                    dwgBufferW* buf, dwgBufferW* strBuf,
+                                    dwgBufferW* handleBuf, bool typedNulls) {
+    if (buf == nullptr || !style.validateDwgPayload(version))
         return false;
 
     const auto hasNames = [](const UTF8STRING& name,
                              const UTF8STRING& bookName) {
         return !name.empty() || !bookName.empty();
     };
-    const bool anyColorNames = hasNames(leaderColorName, leaderColorBookName)
-        || hasNames(textColorName, textColorBookName)
-        || hasNames(blockColorName, blockColorBookName)
-        || (leaderColorDwgMetadataPresent && leaderColorDwgFlags != 0u)
-        || (textColorDwgMetadataPresent && textColorDwgFlags != 0u)
-        || (blockColorDwgMetadataPresent && blockColorDwgFlags != 0u);
+    const bool anyColorNames = hasNames(style.leaderColorName, style.leaderColorBookName)
+        || hasNames(style.textColorName, style.textColorBookName)
+        || hasNames(style.blockColorName, style.blockColorBookName)
+        || (style.leaderColorDwgMetadataPresent && style.leaderColorDwgFlags != 0u)
+        || (style.textColorDwgMetadataPresent && style.textColorDwgFlags != 0u)
+        || (style.blockColorDwgMetadataPresent && style.blockColorDwgFlags != 0u);
     if (version > DRW::AC1018 && anyColorNames
         && (strBuf == nullptr || strBuf == buf))
         return false;
 
     try {
-        drw_detail::DwgOutputStreams streams(version, buf, strBuf, handleBuf);
+        DwgOutputStreams streams(version, buf, strBuf, handleBuf);
         buf = streams.body();
         dwgBufferW *sb = streams.strings();
         dwgBufferW *hb = streams.handles();
@@ -1747,72 +1753,75 @@ bool DRW_MLeaderStyle::encodeDwg(DRW::Version version, dwgBufferW *buf,
         };
 
         if (version >= DRW::AC1024)
-            buf->putBitShort(styleVersion);
-        buf->putBitShort(contentType);
-        buf->putBitShort(drawMLeaderOrder);
-        buf->putBitShort(drawLeaderOrder);
-        buf->putBitLong(maxLeaderPoints);
-        buf->putBitDouble(firstSegmentAngle);
-        buf->putBitDouble(secondSegmentAngle);
-        buf->putBitShort(leaderType);
-        writeColor(leaderColor, leaderColorRgb, leaderColorDwgMethod,
-                   leaderColorName, leaderColorBookName,
-                   leaderColorDwgMetadataPresent, leaderColorDwgFlags);
-        buf->putBitLong(leaderLineWeight);
-        buf->putBit(landingEnabled ? 1 : 0);
-        buf->putBitDouble(landingGap);
-        buf->putBit(autoIncludeLanding ? 1 : 0);
-        buf->putBitDouble(landingDistance);
-        sb->putVariableText(version, description);
-        buf->putBitDouble(arrowHeadSize);
-        sb->putVariableText(version, textDefault);
-        buf->putBitShort(leftAttachment);
-        buf->putBitShort(rightAttachment);
+            buf->putBitShort(style.styleVersion);
+        buf->putBitShort(style.contentType);
+        buf->putBitShort(style.drawMLeaderOrder);
+        buf->putBitShort(style.drawLeaderOrder);
+        buf->putBitLong(style.maxLeaderPoints);
+        buf->putBitDouble(style.firstSegmentAngle);
+        buf->putBitDouble(style.secondSegmentAngle);
+        buf->putBitShort(style.leaderType);
+        writeColor(style.leaderColor, style.leaderColorRgb, style.leaderColorDwgMethod,
+                   style.leaderColorName, style.leaderColorBookName,
+                   style.leaderColorDwgMetadataPresent, style.leaderColorDwgFlags);
+        buf->putBitLong(style.leaderLineWeight);
+        buf->putBit(style.landingEnabled ? 1 : 0);
+        buf->putBitDouble(style.landingGap);
+        buf->putBit(style.autoIncludeLanding ? 1 : 0);
+        buf->putBitDouble(style.landingDistance);
+        sb->putVariableText(version, style.description);
+        buf->putBitDouble(style.arrowHeadSize);
+        sb->putVariableText(version, style.textDefault);
+        buf->putBitShort(style.leftAttachment);
+        buf->putBitShort(style.rightAttachment);
         // Gate on class_version>=2 (styleVersion), not file version — see parseDwg.
         // styleVersion defaults to 2 so AC1021 emits these too (libreDWG parity).
-        if (styleVersion >= 2)
-            buf->putBitShort(textAngleType);
-        buf->putBitShort(textAlignmentType);
-        writeColor(textColor, textColorRgb, textColorDwgMethod,
-                   textColorName, textColorBookName,
-                   textColorDwgMetadataPresent, textColorDwgFlags);
-        buf->putBitDouble(textHeight);
-        buf->putBit(textFrameEnabled ? 1 : 0);
-        if (styleVersion >= 2)
-            buf->putBit(alwaysAlignTextLeft ? 1 : 0);
-        buf->putBitDouble(alignSpace);
-        writeColor(blockColor, blockColorRgb, blockColorDwgMethod,
-                   blockColorName, blockColorBookName,
-                   blockColorDwgMetadataPresent, blockColorDwgFlags);
-        buf->putBitDouble(blockScale.x);
-        buf->putBitDouble(blockScale.y);
-        buf->putBitDouble(blockScale.z);
-        buf->putBit(blockScaleEnabled ? 1 : 0);
-        buf->putBitDouble(blockRotation);
-        buf->putBit(blockRotationEnabled ? 1 : 0);
-        buf->putBitShort(blockConnectionType);
-        buf->putBitDouble(scaleFactor);
-        buf->putBit(propertyChanged ? 1 : 0);
-        buf->putBit(isAnnotative ? 1 : 0);
-        buf->putBitDouble(breakSize);
+        if (style.styleVersion >= 2)
+            buf->putBitShort(style.textAngleType);
+        buf->putBitShort(style.textAlignmentType);
+        writeColor(style.textColor, style.textColorRgb, style.textColorDwgMethod,
+                   style.textColorName, style.textColorBookName,
+                   style.textColorDwgMetadataPresent, style.textColorDwgFlags);
+        buf->putBitDouble(style.textHeight);
+        buf->putBit(style.textFrameEnabled ? 1 : 0);
+        if (style.styleVersion >= 2)
+            buf->putBit(style.alwaysAlignTextLeft ? 1 : 0);
+        buf->putBitDouble(style.alignSpace);
+        writeColor(style.blockColor, style.blockColorRgb, style.blockColorDwgMethod,
+                   style.blockColorName, style.blockColorBookName,
+                   style.blockColorDwgMetadataPresent, style.blockColorDwgFlags);
+        buf->putBitDouble(style.blockScale.x);
+        buf->putBitDouble(style.blockScale.y);
+        buf->putBitDouble(style.blockScale.z);
+        buf->putBit(style.blockScaleEnabled ? 1 : 0);
+        buf->putBitDouble(style.blockRotation);
+        buf->putBit(style.blockRotationEnabled ? 1 : 0);
+        buf->putBitShort(style.blockConnectionType);
+        buf->putBitDouble(style.scaleFactor);
+        buf->putBit(style.propertyChanged ? 1 : 0);
+        buf->putBit(style.isAnnotative ? 1 : 0);
+        buf->putBitDouble(style.breakSize);
         if (version >= DRW::AC1024) {
-            buf->putBitShort(attachmentDirection);
-            buf->putBitShort(topAttachment);
-            buf->putBitShort(bottomAttachment);
+            buf->putBitShort(style.attachmentDirection);
+            buf->putBitShort(style.topAttachment);
+            buf->putBitShort(style.bottomAttachment);
         }
         if (version >= DRW::AC1027)
-            buf->putBit(textExtended ? 1 : 0);
+            buf->putBit(style.textExtended ? 1 : 0);
 
         const std::uint8_t effectiveXDictFlag = version > DRW::AC1015
-            ? extensionDictionaryFlag() : 0;
+            ? style.extensionDictionaryFlag() : 0;
+        // §20.4.87. All four resource slots are hard pointers, even
+        // when the R2000 file supplies no resource for a slot.
         putCommonObjectHandlePrefix(
-            hb, static_cast<std::uint32_t>(parentHandle),
-            static_cast<std::int32_t>(reactorHandles.size()),
-            effectiveXDictFlag, &reactorHandles, xDictHandle);
-        hb->putHandle(makeRefW(leaderLineTypeHandle.ref, DRW::DwgHardPointer));
-        hb->putHandle(makeRefW(arrowHeadBlockHandle.ref, DRW::DwgHardPointer));
-        hb->putHandle(makeRefW(textStyleHandle.ref, DRW::DwgHardPointer));
-        hb->putHandle(makeRefW(blockHandle.ref, DRW::DwgHardPointer));
+            hb, static_cast<std::uint32_t>(style.parentHandle),
+            static_cast<std::int32_t>(style.reactorHandles.size()),
+            effectiveXDictFlag, &style.reactorHandles, style.xDictHandle,
+            DRW::DwgSoftPointer, false, typedNulls);
+        const ObjectReferences reference{typedNulls};
+        for (const auto ref : {style.leaderLineTypeHandle.ref, style.arrowHeadBlockHandle.ref,
+                               style.textStyleHandle.ref, style.blockHandle.ref})
+            hb->putHandle(reference(ref));
         if (!buf->isGood() || !sb->isGood() || !hb->isGood())
             return false;
         streams.commit();

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// ODA §§20.4.44, 20.4.54, 20.4.72, 20.4.73, 20.4.84 and 20.4.104. R2000 keeps the XDic owner slot.
+// ODA §§20.4.44, 20.4.54, 20.4.72, 20.4.73, 20.4.84, 20.4.87 and 20.4.104. R2000 keeps the XDic owner slot.
 #include "lc3_compat_check.cpp"
 #include "intern/dwgwriter15.h"
 
@@ -89,12 +89,24 @@ struct GraphSource final : Source {
         style.endAngle = 90;
         style.elements = {{0.5, 1, -1, 0}, {-0.5, 2, -1, 0}};
         styles.m_entries = {{style.name, style.handle}};
+        leader.handle = 0x209u;
+        leader.parentHandle = dictionaryHandle;
+        leader.name = "Leader";
+        leader.description = "Leader style";
+        leader.textDefault = "Default";
+        leader.landingGap = 0.25;
+        leader.textHeight = 2.5;
+        leader.leaderColor = 41;
+        leader.textColor = 42;
+        leader.blockColor = 43;
+        dictionary.m_entries.push_back({leader.name, leader.handle});
     }
     void writeDwgClasses() override {
         Source::writeDwgClasses();
         ok = ok && writer.registerDwgNamedObjectDictionaryEntry("ACAD_LAYOUT", layouts.handle)
             && writer.registerDwgGroupDictionaryEntry(group.name, group.handle)
-            && writer.registerDwgNamedObjectDictionaryEntry("ACAD_MLINESTYLE", styles.handle);
+            && writer.registerDwgNamedObjectDictionaryEntry("ACAD_MLINESTYLE", styles.handle)
+            && writer.registerMLeaderStyleObjectClass(&leader);
     }
     void writeEntities() override {
         DRW_Line line;
@@ -106,13 +118,15 @@ struct GraphSource final : Source {
         Source::writeObjects();
         ok = ok && writer.writeDictionary(&layouts)
             && writer.writeLayout(&layout) && writer.writeGroup(&group)
-            && writer.writeDictionary(&styles) && writer.writeMLineStyle(&style);
+            && writer.writeDictionary(&styles) && writer.writeMLineStyle(&style)
+            && writer.writeMLeaderStyle(&leader);
     }
     DRW_Dictionary layouts;
     DRW_Layout layout;
     DRW_Group group;
     DRW_Dictionary styles;
     DRW_MLineStyle style;
+    DRW_MLeaderStyle leader;
 };
 
 struct RawRecord : DRW_XRecord { using DRW_XRecord::encodeDwg; };
@@ -144,7 +158,8 @@ bool checkRoles() {
     graph.dictionary.handle = 0x104u;
     if (!writer.writeDictionary(graph.dictionary)
         || !writer.links(0x104u, {{4, DRW::DwgNamedObjectsDictionaryHandle},
-                                  {3, 0}, {2, 0}, {2, recordHandle}, {2, 0}})
+                                  {3, 0}, {2, 0}, {2, recordHandle}, {2, 0},
+                                  {2, graph.leader.handle}})
         || !writer.writeLayout(graph.layout)
         || !writer.links(graph.layout.handle, {{4, graph.layouts.handle}, {3, 0},
                  {4, DRW::DwgPaperSpaceBlockRecordHandle}, {4, 0}, {5, 0}, {5, 0}}))
@@ -160,6 +175,24 @@ bool checkRoles() {
     graph.style.xDictHandle = 0x208u;
     if (!writer.writeMLineStyle(graph.style)
         || !writer.links(graph.style.handle, {{4, graph.styles.handle}, {4, 0x207u}, {3, 0x208u}}))
+        return false;
+    dwgBufferW leaderBody, leaderHandles;
+    if (!graph.leader.encodeDwg(DRW::AC1015, &leaderBody, nullptr, &leaderHandles)
+        || leaderHandles.handleOccurrences().size() != 6u)
+        return false;
+    for (std::size_t i = 1; i < 6u; ++i)
+        if (leaderHandles.handleOccurrences()[i].code != 0u)
+            return false;
+    if (!writer.writeMLeaderStyle(graph.leader)
+        || !writer.links(graph.leader.handle, {{4, dictionaryHandle}, {3, 0},
+                         {5, 0}, {5, 0}, {5, 0}, {5, 0}}))
+        return false;
+    graph.leader.handle++;
+    graph.leader.leaderLineTypeHandle.ref = 17u;
+    graph.leader.textStyleHandle.ref = 18u;
+    if (!writer.writeMLeaderStyle(graph.leader)
+        || !writer.links(graph.leader.handle, {{4, dictionaryHandle}, {3, 0},
+                         {5, 17}, {5, 0}, {5, 18}, {5, 0}}))
         return false;
     // A present XDic must keep its actual reference, even after reactors.
     source.record.handle++;
@@ -191,7 +224,7 @@ int main(int argc, char** argv) {
     if (argc == 3 && std::string(argv[2]) == "--graph") {
         dwgRW writer(argv[1]);
         GraphSource graph(writer);
-        return writer.reserveHandle(graph.style.handle)
+        return writer.reserveHandle(graph.leader.handle)
             && writer.write(&graph, DRW::AC1015, true) && graph.ok ? 0 : 1;
     }
     if (argc != 2) return 2;
