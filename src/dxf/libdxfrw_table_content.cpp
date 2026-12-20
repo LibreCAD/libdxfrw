@@ -21,37 +21,86 @@
 
 namespace {
 constexpr std::size_t maxTableCellAttributes = 10000u;
+constexpr std::size_t maxTableContents = 10000u;
+
+bool tableTextSupported(const UTF8STRING& text) {
+    return text.size() <= 16u * 1024u * 1024u && isSafeDxfRecordText(text);
 }
 
+// Scalar and reference payloads use different CAD value representations.
+// Both FIELD and BLOCK references require an otherwise empty value.
+bool tableReferenceSupported(const DRW_TableCellContent& content, int type) {
+    const DRW_CadValue& value = content.m_value;
+    return content.m_type == type && content.m_handle != 0u
+        && content.m_handle != DRW::NoHandle && content.m_text.empty()
+        && value.m_formatFlags == 0 && value.m_dataType == 0
+        && value.m_dataSize == 0u && value.m_unitType == 0
+        && value.m_value.type() == DRW_Variant::INVALID
+        && value.m_formatString.empty() && value.m_valueString.empty()
+        && value.m_handle == 0u && value.m_rawData.empty();
+}
 
+bool tableColumnSupported(const DRW_TableColumn& column) {
+    return tableTextSupported(column.m_name) && column.m_overrideStyleType == 3
+        && std::isfinite(column.m_width) && column.m_width >= 0.0;
+}
 
+bool tableRowSupported(const DRW_TableRow& row, std::size_t columns) {
+    return row.m_cells.size() == columns && row.m_overrideStyleType == 2
+        && std::isfinite(row.m_height) && row.m_height >= 0.0;
+}
 
-bool dxfRW::writeTableContent(DRW_TableContentObject *ent) {
-    const auto safeText = [](const UTF8STRING& text) {
-        return text.size() <= 16u * 1024u * 1024u
-            && isSafeDxfRecordText(text);
+bool tableCellPropertiesSupported(const DRW_TableCell& cell) {
+    const auto defaultBorder = [](const DRW_TableBorder& border) {
+        return border.m_lineWeight == 0 && border.m_visible
+            && border.m_colorRgb == -1 && border.m_colorMethod == 0u;
     };
-    // IDs 1..3 are the built-in title/header/data styles. ID 4 and custom IDs
-    // require a uniquely resolved CELLSTYLEMAP entry for this TABLESTYLE.
-    const auto tableContentBaseStyleIdIsSupported = [this](
-            int styleId, std::uint32_t tableStyleHandle) {
-        if (styleId == 0 || (styleId >= 1 && styleId <= 3))
-            return true;
-        if (styleId == 4 && version < DRW::AC1024)
-            return false;
-        if (styleId != 4 && styleId < 101)
-            return false;
-        return std::find(m_resolvedTableStyleBaseIds.begin(),
-                         m_resolvedTableStyleBaseIds.end(),
-                         std::make_pair(tableStyleHandle, styleId))
-            != m_resolvedTableStyleBaseIds.end();
-    };
-    std::size_t plainContentTextBytes = 0u;
-    std::size_t contentFormatTextBytes = 0u;
-    const auto cmcIsDefault = drw_detail::tableStyleCmcIsDefault;
-    const auto formatIsDefault = drw_detail::tableStyleContentFormatIsDefault;
-    const auto contentFormatIsSupported = [&safeText, &contentFormatTextBytes](
-            const DRW_TableStyleContentFormat& format) {
+    return cell.m_type == 0 && cell.m_edgeFlags == 0
+        && !cell.m_isMerged && !cell.m_autoFit
+        && cell.m_mergedWidth == 0 && cell.m_mergedHeight == 0
+        && cell.m_rotation == 0.0 && tableTextSupported(cell.m_toolTip)
+        && cell.m_textStyleName.empty()
+        && cell.m_overrideStyleType == 1
+        && cell.m_virtualEdgeFlags == 0 && cell.m_overrideFlags == 0u
+        && cell.m_valueHandle == 0u && cell.m_textStyleHandle == 0u
+        && cell.m_textStyleOverrideHandle == 0u
+        && cell.m_blockHandle == 0u
+        && (cell.m_hasLinkedData
+            ? (cell.m_dataLinkHandle != 0u
+                && cell.m_dataLinkHandle != DRW::NoHandle)
+            : (cell.m_dataLinkHandle == 0u
+                && cell.m_linkedDataRowCount == 0
+                && cell.m_linkedDataColumnCount == 0
+                && cell.m_linkedDataUnknown == 0))
+        && cell.m_blockScale == 1.0 && cell.m_width == 0.0
+        && cell.m_height == 0.0 && cell.m_geometryFlags == 0u
+        && cell.m_geometryHandle == 0u
+        && cell.m_geometryRecordFlags == 0u
+        && cell.m_geometryTopLeft.x == 0.0
+        && cell.m_geometryTopLeft.y == 0.0
+        && cell.m_geometryTopLeft.z == 0.0
+        && cell.m_geometryCenter.x == 0.0
+        && cell.m_geometryCenter.y == 0.0
+        && cell.m_geometryCenter.z == 0.0
+        && cell.m_contentWidth == 0.0 && cell.m_contentHeight == 0.0
+        && cell.m_geometryWidth == 0.0 && cell.m_geometryHeight == 0.0
+        && cell.m_textColorRgb == -1 && cell.m_textColorMethod == 0u
+        && cell.m_fillColorRgb == -1 && cell.m_fillColorMethod == 0u
+        && !cell.m_backgroundEnabled && cell.m_textAlignment == 0
+        && cell.m_textHeight == 0.0
+        && std::all_of(cell.m_borders.begin(), cell.m_borders.end(),
+                       defaultBorder);
+}
+
+// Single-cell and rectangular records share text limits, style semantics and
+// scalar payloads. Their allowed compositions and validation order differ.
+struct TableContentCheck {
+    using Metadata = DRW_TableContentDxfMetadata;
+    const dxfRW& output;
+    std::size_t valueBytes = 0u;
+    std::size_t formatBytes = 0u;
+
+    bool contentFormat(const DRW_TableStyleContentFormat& format) {
         const DRW_TableStyleCmcColor& color = format.m_contentColorCmc;
         const bool validColor = format.m_contentColor >= 0
             && format.m_contentColor <= 256 && color.m_rgb >= -1
@@ -64,9 +113,9 @@ bool dxfRW::writeTableContent(DRW_TableContentObject *ent) {
             || !drw_detail::validTableStyleValueDataType(format.m_valueDataType)
             || !drw_detail::validTableStyleValueUnitType(format.m_valueUnitType)
             || format.m_valueFormatString.size() > 1024u * 1024u
-            || !safeText(format.m_valueFormatString)
+            || !tableTextSupported(format.m_valueFormatString)
             || format.m_valueFormatString.size()
-                > DRW::kMaxDxfBinaryPayloadBytes - contentFormatTextBytes
+                > DRW::kMaxDxfBinaryPayloadBytes - formatBytes
             || !std::isfinite(format.m_rotation)
             || !std::isfinite(format.m_blockScale)
             || format.m_cellAlignment < 1 || format.m_cellAlignment > 9
@@ -74,222 +123,130 @@ bool dxfRW::writeTableContent(DRW_TableContentObject *ent) {
             || !std::isfinite(format.m_textHeight)
             || format.m_textHeight < 0.0)
             return false;
-        contentFormatTextBytes += format.m_valueFormatString.size();
+        formatBytes += format.m_valueFormatString.size();
         return true;
-    };
-    const auto styleIsDefault = [&cmcIsDefault, &formatIsDefault](
-            const DRW_TableStyleCellStyle& style, int type) {
-        return style.m_type == type && !style.m_hasData
-            && style.m_propertyOverrideFlags == 0u
-            && style.m_mergeFlags == 0u && style.m_backgroundColor == 0
-            && cmcIsDefault(style.m_backgroundColorCmc)
-            && style.m_contentLayout == 0u
-            && formatIsDefault(style.m_contentFormat)
-            && style.m_marginOverrideFlags == 0
-            && style.m_verticalMargin == 0.0
-            && style.m_horizontalMargin == 0.0
-            && style.m_bottomMargin == 0.0 && style.m_rightMargin == 0.0
-            && style.m_marginHorizontalSpacing == 0.0
-            && style.m_marginVerticalSpacing == 0.0 && style.m_id == 0
-            && style.m_styleClass == 0 && style.m_name.empty()
-            && style.m_borders.empty();
-    };
-    const auto styleWithMarginsIsSupported = [this, &styleIsDefault,
-            &cmcIsDefault, &formatIsDefault, &contentFormatIsSupported](
-            const DRW_TableStyleCellStyle& style, int type,
-            bool allowSelectedCellBorder) {
-        const bool validMargins = drw_detail::tableStyleMarginsAreValid(style);
-        const bool marginsSupported = validMargins && style.m_marginOverrideFlags == 1;
-        const bool marginsAbsent = validMargins && style.m_marginOverrideFlags == 0;
-        const auto isSelectedCellBorder = [this, &cmcIsDefault](
-                const DRW_TableStyleBorder& border) {
-            const std::uint32_t edgeFlags =
-                static_cast<std::uint32_t>(border.m_edgeFlags);
-            const bool supportedEdges = edgeFlags != 0u
-                && (edgeFlags & ~std::uint32_t{0x3Fu}) == 0u;
-            const std::uint32_t propertyFlags =
-                static_cast<std::uint32_t>(border.m_propertyOverrideFlags);
-            constexpr std::uint32_t supportedPropertyMask = 0x3Fu;
-            const bool supportedProperties = propertyFlags != 0u
-                && (propertyFlags & ~supportedPropertyMask) == 0u;
-            const bool colorOverride = (propertyFlags & 0x08u) != 0u;
-            const bool visibilityOverride = (propertyFlags & 0x10u) != 0u;
-            const bool typeOverride = (propertyFlags & 0x01u) != 0u;
-            const bool lineWeightOverride = (propertyFlags & 0x02u) != 0u;
-            const bool lineTypeOverride = (propertyFlags & 0x04u) != 0u;
-            const bool spacingOverride = (propertyFlags & 0x20u) != 0u;
-            const bool supportedColor = colorOverride
-                ? drw_detail::validTableStyleDxfColor(
-                    border.m_color, border.m_colorCmc)
-                    && border.m_colorCmc.m_flags ==
-                        ((border.m_colorCmc.m_name.empty() ? 0u : 1u)
-                         | (border.m_colorCmc.m_bookName.empty() ? 0u : 2u))
-                    && (border.m_colorCmc.m_method != 0u
-                        || border.m_colorCmc.m_rgb < 0)
-                : border.m_color == 0
-                    && cmcIsDefault(border.m_colorCmc);
-            const bool supportedVisibility = visibilityOverride
-                ? (border.m_visible == 0 || border.m_visible == 1)
-                : border.m_visible == 0;
-            const bool supportedTypeAndSpacing = typeOverride
-                ? (border.m_borderType == 1 && !spacingOverride
-                    && border.m_doubleLineSpacing == 0.0)
-                    || (border.m_borderType == 2 && spacingOverride
-                        && std::isfinite(border.m_doubleLineSpacing)
-                        && border.m_doubleLineSpacing > 0.0)
-                : (border.m_borderType == 0 && !spacingOverride
-                    && border.m_doubleLineSpacing == 0.0);
-            return supportedEdges && supportedProperties
-                && supportedColor && supportedVisibility
-                && supportedTypeAndSpacing
-                && (lineTypeOverride
-                    ? dxfWriteSourceLinetypeTargetHandle(
-                        border.m_lineTypeHandle) != 0u
-                    : border.m_lineTypeHandle == 0u)
-                && (lineWeightOverride
-                    ? drw_detail::validTableStyleLineWeight(border.m_lineWeight)
-                    : border.m_lineWeight == 0);
-        };
-        const bool noBorders = style.m_borders.empty();
-        const bool selectedBorder = [&]() {
-            if (style.m_borders.empty() || style.m_borders.size() > 6u)
+    }
+
+    bool borderSupported(const DRW_TableStyleBorder& border) const {
+        const std::uint32_t edgeFlags =
+            static_cast<std::uint32_t>(border.m_edgeFlags);
+        const bool supportedEdges = edgeFlags != 0u
+            && (edgeFlags & ~std::uint32_t{0x3Fu}) == 0u;
+        const std::uint32_t propertyFlags =
+            static_cast<std::uint32_t>(border.m_propertyOverrideFlags);
+        constexpr std::uint32_t supportedPropertyMask = 0x3Fu;
+        const bool supportedProperties = propertyFlags != 0u
+            && (propertyFlags & ~supportedPropertyMask) == 0u;
+        const bool colorOverride = (propertyFlags & 0x08u) != 0u;
+        const bool visibilityOverride = (propertyFlags & 0x10u) != 0u;
+        const bool typeOverride = (propertyFlags & 0x01u) != 0u;
+        const bool lineWeightOverride = (propertyFlags & 0x02u) != 0u;
+        const bool lineTypeOverride = (propertyFlags & 0x04u) != 0u;
+        const bool spacingOverride = (propertyFlags & 0x20u) != 0u;
+        const bool supportedColor = colorOverride
+            ? drw_detail::validTableStyleDxfColor(
+                border.m_color, border.m_colorCmc)
+                && border.m_colorCmc.m_flags ==
+                    ((border.m_colorCmc.m_name.empty() ? 0u : 1u)
+                     | (border.m_colorCmc.m_bookName.empty() ? 0u : 2u))
+                && (border.m_colorCmc.m_method != 0u
+                    || border.m_colorCmc.m_rgb < 0)
+            : border.m_color == 0
+                && drw_detail::tableStyleCmcIsDefault(border.m_colorCmc);
+        const bool supportedVisibility = visibilityOverride
+            ? (border.m_visible == 0 || border.m_visible == 1)
+            : border.m_visible == 0;
+        const bool supportedTypeAndSpacing = typeOverride
+            ? (border.m_borderType == 1 && !spacingOverride
+                && border.m_doubleLineSpacing == 0.0)
+                || (border.m_borderType == 2 && spacingOverride
+                    && std::isfinite(border.m_doubleLineSpacing)
+                    && border.m_doubleLineSpacing > 0.0)
+            : (border.m_borderType == 0 && !spacingOverride
+                && border.m_doubleLineSpacing == 0.0);
+        return supportedEdges && supportedProperties
+            && supportedColor && supportedVisibility
+            && supportedTypeAndSpacing
+            && (lineTypeOverride
+                ? output.dxfWriteSourceLinetypeTargetHandle(
+                    border.m_lineTypeHandle) != 0u
+                : border.m_lineTypeHandle == 0u)
+            && (lineWeightOverride
+                ? drw_detail::validTableStyleLineWeight(border.m_lineWeight)
+                : border.m_lineWeight == 0);
+    }
+
+    bool styleSupported(const DRW_TableStyleCellStyle& style, int type) {
+        if (style.m_type != type || style.m_propertyOverrideFlags || style.m_mergeFlags
+            || style.m_backgroundColor || !drw_detail::tableStyleCmcIsDefault(style.m_backgroundColorCmc)
+            || style.m_contentLayout || !drw_detail::tableStyleMarginsAreValid(style)
+            || style.m_id || style.m_styleClass || !style.m_name.empty())
+            return false;
+        const bool borders = !style.m_borders.empty();
+        if (borders && (type != 1 || style.m_borders.size() > 6u))
+            return false;
+        std::uint32_t edges = 0u;
+        for (const auto& border : style.m_borders) {
+            const auto bits = static_cast<std::uint32_t>(border.m_edgeFlags);
+            if (!borderSupported(border) || (edges & bits))
                 return false;
-            std::uint32_t seenEdges = 0u;
-            for (const DRW_TableStyleBorder& border : style.m_borders) {
-                if (!isSelectedCellBorder(border))
-                    return false;
-                const std::uint32_t edgeFlags =
-                    static_cast<std::uint32_t>(border.m_edgeFlags);
-                if ((seenEdges & edgeFlags) != 0u)
-                    return false;
-                seenEdges |= edgeFlags;
-            }
-            return true;
-        }();
-        const bool selectedStyleContentFormat =
-            !formatIsDefault(style.m_contentFormat)
-            && contentFormatIsSupported(style.m_contentFormat);
-        return styleIsDefault(style, type)
-                || (style.m_type == type && style.m_hasData
-                    && style.m_propertyOverrideFlags == 0u
-                    && style.m_mergeFlags == 0u
-                    && style.m_backgroundColor == 0
-                    && cmcIsDefault(style.m_backgroundColorCmc)
-                    && style.m_contentLayout == 0u
-                    && (formatIsDefault(style.m_contentFormat)
-                        || selectedStyleContentFormat)
-                    && (marginsSupported || marginsAbsent)
-                    && (noBorders
-                        || (allowSelectedCellBorder && selectedBorder))
-                    && (marginsSupported
-                        || (allowSelectedCellBorder && selectedBorder)
-                        || selectedStyleContentFormat)
-                    && style.m_id == 0 && style.m_styleClass == 0
-                    && style.m_name.empty());
-    };
-    const auto scopeWithMarginsIsSupported = [&styleWithMarginsIsSupported](
-            const DRW_TableContentDxfMetadata::Scope& scope, int type,
-            bool allowSelectedCellBorder) {
-        return scope.m_customData == 0 && scope.m_customItems.empty()
-            && styleWithMarginsIsSupported(scope.m_style, type,
-                                            allowSelectedCellBorder);
-    };
-    const auto cellStyleIsSupported = [&scopeWithMarginsIsSupported](
-            const DRW_TableContentDxfMetadata::Scope& scope) {
-        return scopeWithMarginsIsSupported(scope, 1, true);
-    };
-    const auto rowStyleIsSupported = [&scopeWithMarginsIsSupported](
-            const DRW_TableContentDxfMetadata::Scope& scope) {
-        return scopeWithMarginsIsSupported(scope, 2, false);
-    };
-    const auto columnStyleIsSupported = [&scopeWithMarginsIsSupported](
-            const DRW_TableContentDxfMetadata::Scope& scope) {
-        return scopeWithMarginsIsSupported(scope, 3, false);
-    };
-    const auto tableStyleWithMarginsIsSupported =
-            [&styleWithMarginsIsSupported](
-                const DRW_TableStyleCellStyle& style) {
-        return styleWithMarginsIsSupported(style, 4, false);
-    };
-    if (version < DRW::AC1021 || version > DRW::AC1032
-        || !preflightTableEntry(ent) || ent->handle == 0u
-        || ent->handle == DRW::NoHandle || !ent->m_parseComplete
-        || !safeText(ent->m_content.m_name)
-        || !safeText(ent->m_content.m_description)
-        || (ent->parentHandle != 0u
-            && ent->parentHandle != DRW::NoHandle
-            && ent->parentHandle != DRW::DwgNamedObjectsDictionaryHandle)
-        || !ent->reactorHandles.empty() || ent->xDictHandle != 0u
-        || !ent->appData.empty() || !ent->extData.empty()
-        || ent->m_content.m_columns.empty()
-        || ent->m_content.m_rows.empty()
-        || !ent->m_content.m_fieldHandles.empty()
-        || !ent->m_content.m_mergedRanges.empty()
-        || !ent->m_content.m_subrecordRanges.empty()
-        || (ent->m_content.m_tableStyleHandle != 0u
-            && std::find(m_resolvedTableStyleHandles.begin(),
-                         m_resolvedTableStyleHandles.end(),
-                         ent->m_content.m_tableStyleHandle)
-                == m_resolvedTableStyleHandles.end())
-        || ent->m_content.m_overrideStyleType != 4) {
-        return failDxfWrite();
-    }
-
-    bool hasBaseStyleReference = false;
-    for (const DRW_TableColumn& candidate : ent->m_content.m_columns) {
-        if (!tableContentBaseStyleIdIsSupported(
-                candidate.m_styleId,
-                ent->m_content.m_tableStyleHandle))
-            return failDxfWrite();
-        hasBaseStyleReference = hasBaseStyleReference
-            || candidate.m_styleId != 0;
-    }
-    for (const DRW_TableRow& candidate : ent->m_content.m_rows) {
-        if (!tableContentBaseStyleIdIsSupported(
-                candidate.m_styleId,
-                ent->m_content.m_tableStyleHandle))
-            return failDxfWrite();
-        hasBaseStyleReference = hasBaseStyleReference
-            || candidate.m_styleId != 0;
-        for (const DRW_TableCell& cell : candidate.m_cells) {
-            if (!tableContentBaseStyleIdIsSupported(
-                    cell.m_styleId, ent->m_content.m_tableStyleHandle))
-                return failDxfWrite();
-            hasBaseStyleReference = hasBaseStyleReference
-                || cell.m_styleId != 0;
+            edges |= bits;
         }
-    }
-    if (hasBaseStyleReference
-        && ent->m_content.m_tableStyleHandle == 0u)
-        return failDxfWrite();
-
-    const DRW_TableColumn& column = ent->m_content.m_columns.front();
-    const DRW_TableRow& row = ent->m_content.m_rows.front();
-    const bool multiCellTable = ent->m_content.m_columns.size() != 1u
-        || ent->m_content.m_rows.size() != 1u
-        || row.m_cells.size() != 1u;
-    if (!safeText(column.m_name)
-        || !tableContentBaseStyleIdIsSupported(
-            column.m_styleId, ent->m_content.m_tableStyleHandle)
-        || column.m_overrideStyleType != 3
-        || !std::isfinite(column.m_width) || column.m_width < 0.0
-        || row.m_cells.size() != ent->m_content.m_columns.size()
-        || !tableContentBaseStyleIdIsSupported(
-            row.m_styleId, ent->m_content.m_tableStyleHandle)
-        || row.m_overrideStyleType != 2
-        || !std::isfinite(row.m_height) || row.m_height < 0.0)
-    {
-        return failDxfWrite();
+        const bool format = !drw_detail::tableStyleContentFormatIsDefault(style.m_contentFormat);
+        if (format && !contentFormat(style.m_contentFormat))
+            return false;
+        return style.m_hasData == (style.m_marginOverrideFlags == 1 || borders || format);
     }
 
-    const DRW_TableCell& cell = row.m_cells.front();
-    const auto defaultBorder = [](const DRW_TableBorder& border) {
-        return border.m_lineWeight == 0 && border.m_visible
-            && border.m_colorRgb == -1 && border.m_colorMethod == 0u;
-    };
-    const auto plainScalarContentIsSupported = [&safeText,
-            &plainContentTextBytes](
-            const DRW_TableCellContent& content) {
+    bool scopeSupported(const Metadata::Scope& scope, int type) {
+        return !scope.m_customData && scope.m_customItems.empty() && styleSupported(scope.m_style, type);
+    }
+
+    bool cellFormats(const Metadata::Cell& cell) {
+        for (const auto& format : cell.m_contentFormats) {
+            if (format && !contentFormat(*format))
+                return false;
+        }
+        return true;
+    }
+
+    bool singleMetadata(const Metadata& metadata, const DRW_TableCell& cell) {
+        if (metadata.m_columns.size() != 1u || metadata.m_rows.size() != 1u
+            || metadata.m_rows.front().m_cells.size() != 1u)
+            return false;
+        const auto& row = metadata.m_rows.front();
+        const auto& detail = row.m_cells.front();
+        return scopeSupported(metadata.m_columns.front(), 3) && scopeSupported(row.m_scope, 2)
+            && scopeSupported(detail.m_scope, 1) && detail.m_contentFormats.size() == cell.m_contents.size()
+            && cellFormats(detail) && detail.m_geometry.empty() && styleSupported(metadata.m_tableStyle, 4);
+    }
+
+    bool gridFormats(const Metadata& metadata) {
+        // Recheck style formats against the aggregate budget after counting
+        // every scalar and block attribute in the grid.
+        formatBytes = valueBytes;
+        const auto styleFormat = [this](const DRW_TableStyleCellStyle& style) {
+            return drw_detail::tableStyleContentFormatIsDefault(style.m_contentFormat)
+                || contentFormat(style.m_contentFormat);
+        };
+        if (!styleFormat(metadata.m_tableStyle))
+            return false;
+        for (const auto& column : metadata.m_columns) {
+            if (!styleFormat(column.m_style))
+                return false;
+        }
+        for (const auto& row : metadata.m_rows) {
+            if (!styleFormat(row.m_scope.m_style))
+                return false;
+            for (const auto& cell : row.m_cells) {
+                if (!styleFormat(cell.m_scope.m_style) || !cellFormats(cell))
+                    return false;
+            }
+        }
+        return true;
+    }
+
+    bool scalar(const DRW_TableCellContent& content) {
         const DRW_CadValue& value = content.m_value;
         if (content.m_type != 1 || content.m_handle != 0u
             || value.m_formatFlags != 0 || value.m_unitType != 0
@@ -311,14 +268,14 @@ bool dxfRW::writeTableContent(DRW_TableContentObject *ent) {
         case 4:
             if (value.m_dataSize != 0u || !value.m_rawData.empty()
                 || content.m_text.size()
-                > DRW::kMaxDxfBinaryPayloadBytes - plainContentTextBytes)
+                > DRW::kMaxDxfBinaryPayloadBytes - valueBytes)
                 return false;
-            plainContentTextBytes += content.m_text.size();
+            valueBytes += content.m_text.size();
             return value.m_value.type() == DRW_Variant::STRING
                 && value.m_value.code() == 1
                 && value.m_value.c_str() != nullptr
                 && content.m_text == value.m_value.c_str()
-                && safeText(content.m_text);
+                && tableTextSupported(content.m_text);
         case 8:
             // ODA §20.4.99 defines Date as a length-prefixed Int64 payload.
             return content.m_text.empty() && value.m_dataSize == 8u
@@ -348,568 +305,258 @@ bool dxfRW::writeTableContent(DRW_TableContentObject *ent) {
         default:
             return false;
         }
-    };
-    const auto fieldReferenceContentIsSupported = [](
-            const DRW_TableCellContent& content) {
-        const DRW_CadValue& value = content.m_value;
-        return content.m_type == 2 && content.m_handle != 0u
-            && content.m_handle != DRW::NoHandle && content.m_text.empty()
-            && value.m_formatFlags == 0 && value.m_dataType == 0
-            && value.m_dataSize == 0u && value.m_unitType == 0
-            && value.m_value.type() == DRW_Variant::INVALID
-            && value.m_formatString.empty() && value.m_valueString.empty()
-            && value.m_handle == 0u && value.m_rawData.empty();
-    };
-    const std::size_t textBytesBeforePlainContents = plainContentTextBytes;
-    const bool plainScalarContents = !cell.m_hasLinkedData
-        && !cell.m_contents.empty() && cell.m_contents.size() <= 10000u
-        && std::all_of(cell.m_contents.begin(), cell.m_contents.end(),
-                       plainScalarContentIsSupported);
-    std::size_t blockContentIndex = 0u;
-    const bool blockContentWithAttributes = [&]() {
-        if (cell.m_hasLinkedData || cell.m_contents.empty()
-            || cell.m_contents.size() > 2u
-            || cell.m_attributes.empty()
-            || cell.m_attributes.size() > maxTableCellAttributes)
+    }
+
+    bool blockAttributes(const DRW_TableCell& cell) {
+        if (cell.m_attributes.size() > maxTableCellAttributes)
             return false;
-        blockContentIndex = cell.m_contents.size() - 1u;
-        if (blockContentIndex != 0u) {
-            // The all-scalar probe above may have counted this prefix before
-            // rejecting the trailing block content. Recount it once for the
-            // selected mixed-content profile.
-            plainContentTextBytes = textBytesBeforePlainContents;
-            if (!plainScalarContentIsSupported(cell.m_contents.front()))
-                return false;
-        }
-        const DRW_TableCellContent& content =
-            cell.m_contents[blockContentIndex];
-        const DRW_CadValue& value = content.m_value;
-        if (content.m_type != 4 || content.m_handle == 0u
-            || content.m_handle == DRW::NoHandle || !content.m_text.empty()
-            || value.m_formatFlags != 0 || value.m_dataType != 0
-            || value.m_dataSize != 0u || value.m_unitType != 0
-            || value.m_value.type() != DRW_Variant::INVALID
-            || !value.m_formatString.empty() || !value.m_valueString.empty()
-            || value.m_handle != 0u || !value.m_rawData.empty())
-            return false;
-        std::unordered_set<std::uint32_t> attdefHandles;
+        std::unordered_set<std::uint32_t> definitions;
         try {
-            attdefHandles.reserve(cell.m_attributes.size());
-            for (std::size_t index = 0;
-                 index < cell.m_attributes.size(); ++index) {
-                const DRW_TableCellAttribute& attribute =
-                    cell.m_attributes[index];
-                if (attribute.m_attdefHandle == 0u
-                    || attribute.m_attdefHandle == DRW::NoHandle
-                    || attribute.m_contentIndex != blockContentIndex
-                    || attribute.m_index != static_cast<int>(index + 1u)
-                    || !safeText(attribute.m_text)
-                    || plainContentTextBytes
-                        > DRW::kMaxDxfBinaryPayloadBytes
-                    || attribute.m_text.size()
-                        > DRW::kMaxDxfBinaryPayloadBytes
-                            - plainContentTextBytes
-                    || !attdefHandles.insert(
-                        attribute.m_attdefHandle).second)
+            definitions.reserve(cell.m_attributes.size());
+            for (std::size_t i = 0; i < cell.m_attributes.size(); ++i) {
+                const auto& attribute = cell.m_attributes[i];
+                if (!attribute.m_attdefHandle || attribute.m_attdefHandle == DRW::NoHandle
+                    || attribute.m_contentIndex != cell.m_contents.size() - 1u
+                    || attribute.m_index != static_cast<int>(i + 1u)
+                    || !tableTextSupported(attribute.m_text)
+                    || valueBytes > DRW::kMaxDxfBinaryPayloadBytes
+                    || attribute.m_text.size() > DRW::kMaxDxfBinaryPayloadBytes - valueBytes
+                    || !definitions.insert(attribute.m_attdefHandle).second)
                     return false;
-                plainContentTextBytes += attribute.m_text.size();
+                valueBytes += attribute.m_text.size();
             }
         } catch (...) {
             return false;
         }
         return true;
-    }();
-    const bool fieldContentWithReference = !multiCellTable && [&]() {
-        if (cell.m_hasLinkedData || cell.m_contents.empty()
-            || cell.m_contents.size() > 10000u
+    }
+
+    bool attributedBlock(const DRW_TableCell& cell) {
+        if (cell.m_hasLinkedData || cell.m_contents.empty() || cell.m_contents.size() > 2u
+            || cell.m_attributes.empty() || cell.m_attributes.size() > maxTableCellAttributes)
+            return false;
+        if (cell.m_contents.size() == 2u) {
+            // Recount the optional scalar prefix once under the block profile.
+            valueBytes = 0u;
+            if (!scalar(cell.m_contents.front()))
+                return false;
+        }
+        return tableReferenceSupported(cell.m_contents.back(), 4) && blockAttributes(cell);
+    }
+
+    bool singleFieldContents(const DRW_TableCell& cell) {
+        if (cell.m_hasLinkedData || cell.m_contents.empty() || cell.m_contents.size() > maxTableContents
             || !cell.m_attributes.empty())
             return false;
-        // The all-scalar probe may have counted strings before encountering a
-        // FIELD reference. Revalidate the selected ordered composition once
-        // so every supported string shares the normal byte budget.
-        plainContentTextBytes = textBytesBeforePlainContents;
-        std::size_t fieldReferenceCount = 0u;
-        for (const DRW_TableCellContent& content : cell.m_contents) {
-            if (content.m_type == 2) {
-                if (!fieldReferenceContentIsSupported(content))
+        // The one-cell FIELD profile permits only strings interleaved with
+        // references. Restart the text count after the all-scalar probe.
+        valueBytes = 0u;
+        bool found = false;
+        for (const auto& item : cell.m_contents) {
+            if (item.m_type == 2) {
+                if (!tableReferenceSupported(item, 2))
                     return false;
-                ++fieldReferenceCount;
-                continue;
+                found = true;
+            } else if (item.m_type != 1 || !scalar(item) || item.m_value.m_dataType != 4) {
+                return false;
             }
-            if (content.m_type != 1
-                || !plainScalarContentIsSupported(content)
-                || content.m_value.m_dataType != 4)
+        }
+        return found;
+    }
+
+    template<typename FieldClosed, typename BlocksClosed>
+    bool gridCell(const DRW_TableCell& cell, const FieldClosed& fieldClosed,
+                  const BlocksClosed& blocksClosed) {
+        const auto& items = cell.m_contents;
+        const bool hasBlock = std::any_of(items.begin(), items.end(),
+            [](const DRW_TableCellContent& item) { return item.m_type == 4; });
+        if (hasBlock) {
+            if (cell.m_hasLinkedData || !blocksClosed(cell, true))
+                return false;
+            // The only supported repeated block form is two references to
+            // the same block followed by a scalar, without attributes.
+            const bool repeated = cell.m_attributes.empty() && items.size() == 3u
+                && items[0].m_type == 4 && items[1].m_type == 4 && items[2].m_type == 1
+                && items[0].m_handle == items[1].m_handle;
+            if (!repeated && (items.size() > 2u || !tableReferenceSupported(items.back(), 4)
+                || (items.size() == 2u && items.front().m_type != 1) || !blockAttributes(cell)))
+                return false;
+        } else if (!cell.m_attributes.empty()) {
+            return false;
+        }
+        // A linked grid cell may retain cached scalar values.
+        for (const auto& item : items) {
+            if (item.m_type == 1) {
+                if (!scalar(item))
+                    return false;
+            } else if (item.m_type == 2) {
+                if (cell.m_hasLinkedData || !tableReferenceSupported(item, 2) || !fieldClosed(item.m_handle))
+                    return false;
+            } else if (!tableReferenceSupported(item, 4)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    template<typename FieldClosed, typename BlocksClosed>
+    bool grid(const DRW_TableContentObject& table, const FieldClosed& fieldClosed,
+              const BlocksClosed& blocksClosed) {
+        const auto& content = table.m_content;
+        const auto& metadata = table.m_dxfMetadata;
+        const auto columns = content.m_columns.size(), rows = content.m_rows.size();
+        constexpr std::size_t maxCells = 10000u;
+        if (!columns || columns > 1000u || !rows || rows > maxCells / columns
+            || (metadata && (metadata->m_columns.size() != columns || metadata->m_rows.size() != rows
+                || metadata->m_linkedDataUnknown92 != 0 || !styleSupported(metadata->m_tableStyle, 4))))
+            return false;
+        valueBytes = 0u;
+        std::size_t total = 0u;
+        for (std::size_t c = 0; c < columns; ++c) {
+            if (!tableColumnSupported(content.m_columns[c])
+                || (metadata && !scopeSupported(metadata->m_columns[c], 3)))
                 return false;
         }
-        return fieldReferenceCount != 0u;
-    }();
-    const bool emptyLinkedCell = cell.m_hasLinkedData
-        && cell.m_contents.empty();
-    const bool emptyPlainCell = !cell.m_hasLinkedData
-        && cell.m_contents.empty() && cell.m_attributes.empty();
-    contentFormatTextBytes = plainContentTextBytes;
-    // These first-cell checks describe only the legacy 1x1 profile. Rectangular
-    // tables are validated in full by the multi-cell path below.
-    if (!multiCellTable
-        && (cell.m_type != 0 || cell.m_edgeFlags != 0 || cell.m_isMerged
-        || cell.m_autoFit || cell.m_mergedWidth != 0
-        || cell.m_mergedHeight != 0 || cell.m_rotation != 0.0
-        || !safeText(cell.m_toolTip) || !cell.m_textStyleName.empty()
-        || !tableContentBaseStyleIdIsSupported(
-            cell.m_styleId, ent->m_content.m_tableStyleHandle)
-        || cell.m_overrideStyleType != 1
-        || cell.m_virtualEdgeFlags != 0 || cell.m_overrideFlags != 0u
-        || cell.m_valueHandle != 0u || cell.m_textStyleHandle != 0u
-        || cell.m_textStyleOverrideHandle != 0u || cell.m_blockHandle != 0u
-        || (!emptyLinkedCell && !emptyPlainCell && !plainScalarContents
-            && !blockContentWithAttributes && !fieldContentWithReference)
-        || (cell.m_hasLinkedData
-            && (cell.m_dataLinkHandle == 0u
-                || cell.m_dataLinkHandle == DRW::NoHandle))
-        || (!cell.m_hasLinkedData
-            && (cell.m_dataLinkHandle != 0u
-                || cell.m_linkedDataRowCount != 0
-                || cell.m_linkedDataColumnCount != 0
-                || cell.m_linkedDataUnknown != 0))
-        || cell.m_blockScale != 1.0 || cell.m_width != 0.0
-        || cell.m_height != 0.0 || cell.m_geometryFlags != 0u
-        || cell.m_geometryHandle != 0u || cell.m_geometryRecordFlags != 0u
-        || cell.m_geometryTopLeft.x != 0.0
-        || cell.m_geometryTopLeft.y != 0.0
-        || cell.m_geometryTopLeft.z != 0.0
-        || cell.m_geometryCenter.x != 0.0
-        || cell.m_geometryCenter.y != 0.0
-        || cell.m_geometryCenter.z != 0.0
-        || cell.m_contentWidth != 0.0 || cell.m_contentHeight != 0.0
-        || cell.m_geometryWidth != 0.0 || cell.m_geometryHeight != 0.0
-        || cell.m_textColorRgb != -1 || cell.m_textColorMethod != 0u
-        || cell.m_fillColorRgb != -1 || cell.m_fillColorMethod != 0u
-        || cell.m_backgroundEnabled || cell.m_textAlignment != 0
-        || cell.m_textHeight != 0.0
-        || (!plainScalarContents && !blockContentWithAttributes
-            && !fieldContentWithReference
-            && (!cell.m_attributes.empty() || !cell.m_contents.empty()))
-        || !std::all_of(cell.m_borders.begin(), cell.m_borders.end(),
-                        defaultBorder))) {
-        return failDxfWrite();
-    }
-
-    if (!multiCellTable && ent->m_dxfMetadata) {
-        const DRW_TableContentDxfMetadata& metadata = *ent->m_dxfMetadata;
-        if (metadata.m_columns.size() != ent->m_content.m_columns.size()
-            || metadata.m_rows.size() != ent->m_content.m_rows.size()
-            || metadata.m_rows.front().m_cells.size() != row.m_cells.size()
-            || !scopeWithMarginsIsSupported(
-                metadata.m_columns.front(), 3, false)
-            || !scopeWithMarginsIsSupported(
-                metadata.m_rows.front().m_scope, 2, false)
-            || !cellStyleIsSupported(
-                metadata.m_rows.front().m_cells.front().m_scope)
-            || metadata.m_rows.front().m_cells.front().m_contentFormats.size()
-                != cell.m_contents.size()
-            || std::any_of(
-                metadata.m_rows.front().m_cells.front().m_contentFormats.begin(),
-                metadata.m_rows.front().m_cells.front().m_contentFormats.end(),
-                [&contentFormatIsSupported](const auto& format) {
-                    return format && !contentFormatIsSupported(*format);
-                })
-            || !metadata.m_rows.front().m_cells.front().m_geometry.empty()
-            || !tableStyleWithMarginsIsSupported(metadata.m_tableStyle))
-        {
-            return failDxfWrite();
-        }
-    }
-
-    const std::uint32_t handle = remapObjectHandle(ent->handle);
-    const std::uint32_t tableStyleHandle =
-        ent->m_content.m_tableStyleHandle == 0u
-            ? 0u : remapObjectHandle(ent->m_content.m_tableStyleHandle);
-    const std::uint32_t dataLinkHandle = cell.m_hasLinkedData
-        ? remapObjectHandle(cell.m_dataLinkHandle) : 0u;
-    const std::uint32_t blockContentHandle = blockContentWithAttributes
-        ? remapObjectHandle(cell.m_contents[blockContentIndex].m_handle) : 0u;
-    bool fieldContentReferenceClosed = !fieldContentWithReference;
-    if (fieldContentWithReference) {
-        fieldContentReferenceClosed = true;
-        for (const DRW_TableCellContent& content : cell.m_contents) {
-            if (content.m_type != 2)
-                continue;
-            const std::uint32_t sourceFieldHandle = content.m_handle;
-            const std::uint32_t outputFieldHandle =
-                remapObjectHandle(sourceFieldHandle);
-            const auto emitted =
-                m_writingContext.sourceHandleToWrittenObjectMap.find(
-                    sourceFieldHandle);
-            if (outputFieldHandle == 0u
-                || outputFieldHandle == DRW::NoHandle
-                || emitted
-                    == m_writingContext.sourceHandleToWrittenObjectMap.end()
-                || emitted->second != outputFieldHandle
-                || m_writtenDxfFieldSourceHandles.count(
-                       sourceFieldHandle) != 1u
-                || m_writingContext.ambiguousSourceHandles.count(
-                       sourceFieldHandle) != 0u
-                || m_writingContext.sourceHandleToMintedMap.count(
-                       sourceFieldHandle) != 0u
-                || m_writingContext.sourceHandleToWrittenTableMap.count(
-                       sourceFieldHandle) != 0u) {
-                fieldContentReferenceClosed = false;
-                break;
+        for (std::size_t r = 0; r < rows; ++r) {
+            const auto& row = content.m_rows[r];
+            const auto* detail = metadata ? &metadata->m_rows[r] : nullptr;
+            if (!tableRowSupported(row, columns) || (detail && (detail->m_cells.size() != columns
+                || !scopeSupported(detail->m_scope, 2))))
+                return false;
+            for (std::size_t c = 0; c < columns; ++c) {
+                const auto& cell = row.m_cells[c];
+                if (!tableCellPropertiesSupported(cell) || cell.m_contents.size() > maxTableContents - total
+                    || !gridCell(cell, fieldClosed, blocksClosed))
+                    return false;
+                total += cell.m_contents.size();
+                if (detail) {
+                    const auto& extra = detail->m_cells[c];
+                    if (!scopeSupported(extra.m_scope, 1) || !extra.m_geometry.empty()
+                        || extra.m_contentFormats.size() != cell.m_contents.size())
+                        return false;
+                }
             }
         }
+        return !metadata || gridFormats(*metadata);
     }
-    bool blockContentReferencesClosed = !blockContentWithAttributes;
-    if (blockContentWithAttributes) {
-        const auto blockRecord = m_sourceBlockRecordHandles.find(
-            cell.m_contents[blockContentIndex].m_handle);
-        blockContentReferencesClosed =
-            blockRecord != m_sourceBlockRecordHandles.end()
-            && blockRecord->second == blockContentHandle;
-        for (const DRW_TableCellAttribute& attribute : cell.m_attributes) {
-            const auto emitted =
-                m_writingContext.sourceHandleToMintedMap.find(
-                    attribute.m_attdefHandle);
-            const std::uint32_t definitionHandle =
-                remapObjectHandle(attribute.m_attdefHandle);
-            blockContentReferencesClosed = blockContentReferencesClosed
-                && emitted != m_writingContext.sourceHandleToMintedMap.end()
-                && emitted->second == definitionHandle
-                && m_writingContext.ambiguousSourceHandles.count(
-                       attribute.m_attdefHandle) == 0u
-                && m_writingContext.writtenSourceEntityHandles.count(
-                       attribute.m_attdefHandle) == 1u;
+};
+} // namespace
+
+bool dxfRW::writeTableContent(DRW_TableContentObject *ent) {
+    if (version < DRW::AC1021 || version > DRW::AC1032 || !preflightTableEntry(ent)
+        || !ent->handle || ent->handle == DRW::NoHandle || !ent->m_parseComplete)
+        return failDxfWrite();
+    const auto& content = ent->m_content;
+    const auto style = content.m_tableStyleHandle;
+    if (!tableTextSupported(content.m_name) || !tableTextSupported(content.m_description)
+        || (ent->parentHandle && ent->parentHandle != DRW::NoHandle
+            && ent->parentHandle != DRW::DwgNamedObjectsDictionaryHandle)
+        || !ent->reactorHandles.empty() || ent->xDictHandle || !ent->appData.empty() || !ent->extData.empty()
+        || content.m_columns.empty() || content.m_rows.empty() || !content.m_fieldHandles.empty()
+        || !content.m_mergedRanges.empty() || !content.m_subrecordRanges.empty()
+        || (style && std::find(m_resolvedTableStyleHandles.begin(), m_resolvedTableStyleHandles.end(),
+                              style) == m_resolvedTableStyleHandles.end())
+        || content.m_overrideStyleType != 4)
+        return failDxfWrite();
+
+    // Check every base ID before reserving the output handle. IDs 1..3 are
+    // built in. ID 4 and custom IDs require a resolved CELLSTYLEMAP entry.
+    const auto baseStyle = [&](std::int32_t id) {
+        if (!id)
+            return true;
+        if (!style || id < 0)
+            return false;
+        if (id <= 3)
+            return true;
+        if (id == 4 ? version < DRW::AC1024 : id < 101)
+            return false;
+        return std::find(m_resolvedTableStyleBaseIds.begin(), m_resolvedTableStyleBaseIds.end(),
+                         std::make_pair(style, id)) != m_resolvedTableStyleBaseIds.end();
+    };
+    for (const auto& column : content.m_columns) {
+        if (!baseStyle(column.m_styleId))
+            return failDxfWrite();
+    }
+    for (const auto& row : content.m_rows) {
+        if (!baseStyle(row.m_styleId))
+            return failDxfWrite();
+        for (const auto& cell : row.m_cells) {
+            if (!baseStyle(cell.m_styleId))
+                return failDxfWrite();
         }
     }
-    if (handle == 0u || handle == DRW::NoHandle
-        || isDxfFixedOutputHandle(handle)
-        || (ent->m_content.m_tableStyleHandle != 0u
-            && (tableStyleHandle == 0u
-                || tableStyleHandle == DRW::NoHandle))
-        || (cell.m_hasLinkedData
-            && (dataLinkHandle == 0u || dataLinkHandle == DRW::NoHandle))
-        || (blockContentWithAttributes
-            && (blockContentHandle == 0u
-                || blockContentHandle == DRW::NoHandle
-                || !blockContentReferencesClosed))
-        || (fieldContentWithReference
-            && !fieldContentReferenceClosed)
-        || !reserveHandle(handle))
-    {
+
+    const auto& row = content.m_rows.front();
+    if (!tableColumnSupported(content.m_columns.front()) || !tableRowSupported(row, content.m_columns.size()))
         return failDxfWrite();
+    const auto& first = row.m_cells.front();
+    const bool grid = content.m_columns.size() != 1u || content.m_rows.size() != 1u;
+    TableContentCheck check{*this};
+    const bool scalars = !first.m_hasLinkedData && !first.m_contents.empty()
+        && first.m_contents.size() <= maxTableContents
+        && std::all_of(first.m_contents.begin(), first.m_contents.end(),
+                       [&](const auto& item) { return check.scalar(item); });
+    const bool block = check.attributedBlock(first);
+    const bool fields = !grid && check.singleFieldContents(first);
+    check.formatBytes = check.valueBytes;
+    if (!grid) {
+        const bool empty = first.m_contents.empty() && first.m_attributes.empty();
+        if (!tableCellPropertiesSupported(first) || !(empty || scalars || block || fields)
+            || (ent->m_dxfMetadata && !check.singleMetadata(*ent->m_dxfMetadata, first)))
+            return failDxfWrite();
     }
 
-    const std::size_t columnCount = ent->m_content.m_columns.size();
-    const std::size_t rowCount = ent->m_content.m_rows.size();
-    if (multiCellTable) {
-        // TABLECONTENT already has a row/column grid in the typed model and
-        // decoder. A linked-data cell may also carry its own cached scalar
-        // contents; the linked target and content list have separate fields.
-        constexpr std::size_t maxWritableCells = 10000u;
-        if (columnCount == 0u || columnCount > 1000u || rowCount == 0u
-            || rowCount > 10000u || rowCount > maxWritableCells / columnCount
-            || (ent->m_dxfMetadata
-                && (ent->m_dxfMetadata->m_columns.size() != columnCount
-                    || ent->m_dxfMetadata->m_rows.size() != rowCount
-                    || ent->m_dxfMetadata->m_linkedDataUnknown92 != 0
-                    || !tableStyleWithMarginsIsSupported(
-                        ent->m_dxfMetadata->m_tableStyle))))
-            return failDxfWrite();
-
-        const auto fieldReferenceIsClosed = [this](std::uint32_t sourceHandle) {
-            const std::uint32_t outputHandle = remapObjectHandle(sourceHandle);
-            const auto emitted =
-                m_writingContext.sourceHandleToWrittenObjectMap.find(
-                    sourceHandle);
-            return outputHandle != 0u && outputHandle != DRW::NoHandle
-                && emitted
-                    != m_writingContext.sourceHandleToWrittenObjectMap.end()
-                && emitted->second == outputHandle
-                && m_writtenDxfFieldSourceHandles.count(sourceHandle) == 1u
-                && m_writingContext.ambiguousSourceHandles.count(
-                       sourceHandle) == 0u
-                && m_writingContext.sourceHandleToMintedMap.count(
-                       sourceHandle) == 0u
-                && m_writingContext.sourceHandleToWrittenTableMap.count(
-                       sourceHandle) == 0u;
-        };
-        const auto blockContentTargetsAreClosed = [this](
-                const DRW_TableCell& cell) {
-            for (std::size_t contentIndex = 0u;
-                 contentIndex < cell.m_contents.size(); ++contentIndex) {
-                const DRW_TableCellContent& content =
-                    cell.m_contents[contentIndex];
-                if (content.m_type != 4)
+    const auto validHandle = [](std::uint32_t handle) { return handle && handle != DRW::NoHandle; };
+    const auto& context = m_writingContext;
+    const auto fieldClosed = [&](std::uint32_t source) {
+        const auto target = remapObjectHandle(source);
+        const auto emitted = context.sourceHandleToWrittenObjectMap.find(source);
+        return validHandle(target) && emitted != context.sourceHandleToWrittenObjectMap.end()
+            && emitted->second == target && m_writtenDxfFieldSourceHandles.count(source) == 1u
+            && !context.ambiguousSourceHandles.count(source) && !context.sourceHandleToMintedMap.count(source)
+            && !context.sourceHandleToWrittenTableMap.count(source);
+    };
+    const auto blocksClosed = [&](const DRW_TableCell& cell, bool checkMappedDefinitions) {
+        for (std::size_t i = 0; i < cell.m_contents.size(); ++i) {
+            const auto& item = cell.m_contents[i];
+            if (item.m_type != 4)
+                continue;
+            const auto target = remapObjectHandle(item.m_handle);
+            const auto record = m_sourceBlockRecordHandles.find(item.m_handle);
+            if (!validHandle(item.m_handle) || !validHandle(target)
+                || record == m_sourceBlockRecordHandles.end() || record->second != target)
+                return false;
+            for (const auto& attribute : cell.m_attributes) {
+                if (attribute.m_contentIndex != i)
                     continue;
-                const std::uint32_t outputBlockRecord =
-                    remapObjectHandle(content.m_handle);
-                const auto blockRecord = m_sourceBlockRecordHandles.find(
-                    content.m_handle);
-                if (content.m_handle == 0u
-                    || content.m_handle == DRW::NoHandle
-                    || outputBlockRecord == 0u
-                    || outputBlockRecord == DRW::NoHandle
-                    || blockRecord == m_sourceBlockRecordHandles.end()
-                    || blockRecord->second != outputBlockRecord)
+                const auto source = attribute.m_attdefHandle;
+                const auto emitted = context.sourceHandleToMintedMap.find(source);
+                const auto definition = remapObjectHandle(source);
+                if ((checkMappedDefinitions && (!validHandle(source) || !validHandle(definition)))
+                    || emitted == context.sourceHandleToMintedMap.end() || emitted->second != definition
+                    || context.ambiguousSourceHandles.count(source)
+                    || context.writtenSourceEntityHandles.count(source) != 1u)
                     return false;
-                for (const DRW_TableCellAttribute& attribute :
-                     cell.m_attributes) {
-                    if (attribute.m_contentIndex != contentIndex)
-                        continue;
-                    const auto emitted =
-                        m_writingContext.sourceHandleToMintedMap.find(
-                            attribute.m_attdefHandle);
-                    const std::uint32_t definitionHandle =
-                        remapObjectHandle(attribute.m_attdefHandle);
-                    if (attribute.m_attdefHandle == 0u
-                        || attribute.m_attdefHandle == DRW::NoHandle
-                        || definitionHandle == 0u
-                        || definitionHandle == DRW::NoHandle
-                        || emitted
-                            == m_writingContext.sourceHandleToMintedMap.end()
-                        || emitted->second != definitionHandle
-                        || m_writingContext.ambiguousSourceHandles.count(
-                               attribute.m_attdefHandle) != 0u
-                        || m_writingContext.writtenSourceEntityHandles.count(
-                               attribute.m_attdefHandle) != 1u)
-                        return false;
-                }
-            }
-            return true;
-        };
-
-        const std::uint32_t sourceTableStyleHandle =
-            ent->m_content.m_tableStyleHandle;
-        const auto cellPropertiesSupported = [&safeText, &defaultBorder,
-                &tableContentBaseStyleIdIsSupported, sourceTableStyleHandle](
-                const DRW_TableCell& cell) {
-            return cell.m_type == 0 && cell.m_edgeFlags == 0
-                && !cell.m_isMerged && !cell.m_autoFit
-                && cell.m_mergedWidth == 0 && cell.m_mergedHeight == 0
-                && cell.m_rotation == 0.0 && safeText(cell.m_toolTip)
-                && cell.m_textStyleName.empty()
-                && tableContentBaseStyleIdIsSupported(
-                    cell.m_styleId, sourceTableStyleHandle)
-                && cell.m_overrideStyleType == 1
-                && cell.m_virtualEdgeFlags == 0 && cell.m_overrideFlags == 0u
-                && cell.m_valueHandle == 0u && cell.m_textStyleHandle == 0u
-                && cell.m_textStyleOverrideHandle == 0u
-                && cell.m_blockHandle == 0u
-                && (cell.m_hasLinkedData
-                    ? (cell.m_dataLinkHandle != 0u
-                        && cell.m_dataLinkHandle != DRW::NoHandle)
-                    : (cell.m_dataLinkHandle == 0u
-                        && cell.m_linkedDataRowCount == 0
-                        && cell.m_linkedDataColumnCount == 0
-                        && cell.m_linkedDataUnknown == 0))
-                && cell.m_blockScale == 1.0 && cell.m_width == 0.0
-                && cell.m_height == 0.0 && cell.m_geometryFlags == 0u
-                && cell.m_geometryHandle == 0u
-                && cell.m_geometryRecordFlags == 0u
-                && cell.m_geometryTopLeft.x == 0.0
-                && cell.m_geometryTopLeft.y == 0.0
-                && cell.m_geometryTopLeft.z == 0.0
-                && cell.m_geometryCenter.x == 0.0
-                && cell.m_geometryCenter.y == 0.0
-                && cell.m_geometryCenter.z == 0.0
-                && cell.m_contentWidth == 0.0 && cell.m_contentHeight == 0.0
-                && cell.m_geometryWidth == 0.0 && cell.m_geometryHeight == 0.0
-                && cell.m_textColorRgb == -1 && cell.m_textColorMethod == 0u
-                && cell.m_fillColorRgb == -1 && cell.m_fillColorMethod == 0u
-                && !cell.m_backgroundEnabled && cell.m_textAlignment == 0
-                && cell.m_textHeight == 0.0
-                && std::all_of(cell.m_borders.begin(), cell.m_borders.end(),
-                               defaultBorder);
-        };
-        const auto blockContentValueIsSupported = [](
-                const DRW_TableCellContent& content) {
-            const DRW_CadValue& value = content.m_value;
-            return content.m_type == 4 && content.m_handle != 0u
-                && content.m_handle != DRW::NoHandle
-                && content.m_text.empty() && value.m_formatFlags == 0
-                && value.m_dataType == 0 && value.m_dataSize == 0u
-                && value.m_unitType == 0
-                && value.m_value.type() == DRW_Variant::INVALID
-                && value.m_handle == 0u && value.m_rawData.empty()
-                && value.m_formatString.empty()
-                && value.m_valueString.empty();
-        };
-        const auto blockCellAttributesAreSupported = [&safeText,
-                &plainContentTextBytes](const DRW_TableCell& cell) {
-            if (cell.m_contents.empty() || cell.m_contents.size() > 2u
-                || cell.m_contents.back().m_type != 4
-                || (cell.m_contents.size() == 2u
-                    && cell.m_contents.front().m_type != 1))
-                return false;
-            const std::size_t blockContentIndex =
-                cell.m_contents.size() - 1u;
-            if (cell.m_attributes.size() > maxTableCellAttributes)
-                return false;
-            std::unordered_set<std::uint32_t> attdefHandles;
-            try {
-                attdefHandles.reserve(cell.m_attributes.size());
-                for (std::size_t index = 0u;
-                     index < cell.m_attributes.size(); ++index) {
-                    const DRW_TableCellAttribute& attribute =
-                        cell.m_attributes[index];
-                    if (attribute.m_contentIndex != blockContentIndex
-                        || attribute.m_index
-                            != static_cast<int>(index + 1u)
-                        || attribute.m_attdefHandle == 0u
-                        || attribute.m_attdefHandle == DRW::NoHandle
-                        || !safeText(attribute.m_text)
-                        || plainContentTextBytes
-                            > DRW::kMaxDxfBinaryPayloadBytes
-                        || attribute.m_text.size()
-                            > DRW::kMaxDxfBinaryPayloadBytes
-                                - plainContentTextBytes
-                        || !attdefHandles.insert(
-                            attribute.m_attdefHandle).second)
-                        return false;
-                    plainContentTextBytes += attribute.m_text.size();
-                }
-            } catch (...) {
-                return false;
-            }
-            return true;
-        };
-        const auto witnessedRepeatedBlockCellIsSupported =
-                [&blockContentValueIsSupported](
-                    const DRW_TableCell& cell) {
-            return !cell.m_hasLinkedData && cell.m_attributes.empty()
-                && cell.m_contents.size() == 3u
-                && cell.m_contents[0].m_type == 4
-                && cell.m_contents[1].m_type == 4
-                && cell.m_contents[2].m_type == 1
-                && cell.m_contents[0].m_handle
-                    == cell.m_contents[1].m_handle
-                && blockContentValueIsSupported(cell.m_contents[0])
-                && blockContentValueIsSupported(cell.m_contents[1]);
-        };
-
-        plainContentTextBytes = 0u;
-        std::size_t totalContents = 0u;
-        for (std::size_t columnIndex = 0u; columnIndex < columnCount;
-             ++columnIndex) {
-            const DRW_TableColumn& column =
-                ent->m_content.m_columns[columnIndex];
-            if (!safeText(column.m_name)
-                || !tableContentBaseStyleIdIsSupported(
-                    column.m_styleId, ent->m_content.m_tableStyleHandle)
-                || column.m_overrideStyleType != 3
-                || !std::isfinite(column.m_width) || column.m_width < 0.0
-                || (ent->m_dxfMetadata
-                    && !columnStyleIsSupported(
-                        ent->m_dxfMetadata->m_columns[columnIndex])))
-                return failDxfWrite();
-        }
-        for (std::size_t rowIndex = 0u; rowIndex < rowCount; ++rowIndex) {
-            const DRW_TableRow& row = ent->m_content.m_rows[rowIndex];
-            if (row.m_cells.size() != columnCount
-                || !tableContentBaseStyleIdIsSupported(
-                    row.m_styleId, ent->m_content.m_tableStyleHandle)
-                || row.m_overrideStyleType != 2
-                || !std::isfinite(row.m_height) || row.m_height < 0.0
-                || (ent->m_dxfMetadata
-                    && (ent->m_dxfMetadata->m_rows[rowIndex].m_cells.size()
-                            != columnCount
-                        || !rowStyleIsSupported(
-                            ent->m_dxfMetadata->m_rows[rowIndex].m_scope))))
-                return failDxfWrite();
-            for (std::size_t columnIndex = 0u; columnIndex < columnCount;
-                 ++columnIndex) {
-                const DRW_TableCell& cell = row.m_cells[columnIndex];
-                if (!cellPropertiesSupported(cell)
-                    || cell.m_contents.size() > 10000u - totalContents)
-                    return failDxfWrite();
-                totalContents += cell.m_contents.size();
-                const bool hasBlockContent = std::any_of(
-                    cell.m_contents.begin(), cell.m_contents.end(),
-                    [](const DRW_TableCellContent& content) {
-                        return content.m_type == 4;
-                    });
-                const bool witnessedRepeatedBlockCell =
-                    witnessedRepeatedBlockCellIsSupported(cell);
-                if ((!cell.m_attributes.empty() && !hasBlockContent)
-                    || (hasBlockContent
-                        && (cell.m_hasLinkedData || cell.m_contents.empty()
-                            || !blockContentTargetsAreClosed(cell)
-                            || (witnessedRepeatedBlockCell
-                                ? false
-                                : (cell.m_contents.size() > 2u
-                                    || cell.m_contents.back().m_type != 4
-                                    || (cell.m_contents.size() == 2u
-                                        && cell.m_contents.front().m_type != 1)
-                                    || !blockContentValueIsSupported(
-                                        cell.m_contents.back())
-                                    || !blockCellAttributesAreSupported(
-                                        cell))))))
-                    return failDxfWrite();
-                for (const DRW_TableCellContent& content : cell.m_contents) {
-                    if (content.m_type == 1) {
-                        if (!plainScalarContentIsSupported(content))
-                            return failDxfWrite();
-                    } else if (content.m_type == 2) {
-                        if (cell.m_hasLinkedData
-                            || !fieldReferenceContentIsSupported(content)
-                            || !fieldReferenceIsClosed(content.m_handle))
-                            return failDxfWrite();
-                    } else if (content.m_type == 4) {
-                        if (!blockContentValueIsSupported(content))
-                            return failDxfWrite();
-                    } else {
-                        return failDxfWrite();
-                    }
-                }
-                if (ent->m_dxfMetadata) {
-                    const auto& detail = ent->m_dxfMetadata->m_rows[rowIndex]
-                        .m_cells[columnIndex];
-                    if (!cellStyleIsSupported(detail.m_scope)
-                        || !detail.m_geometry.empty()
-                        || detail.m_contentFormats.size()
-                            != cell.m_contents.size())
-                        return failDxfWrite();
-                }
             }
         }
-        contentFormatTextBytes = plainContentTextBytes;
-        if (ent->m_dxfMetadata) {
-            // Recheck style formats after cell values are counted so both
-            // payload classes share the aggregate text budget.
-            const auto styleContentFormatIsSupported =
-                    [&contentFormatIsSupported, &formatIsDefault](
-                        const DRW_TableStyleCellStyle& style) {
-                return formatIsDefault(style.m_contentFormat)
-                    || contentFormatIsSupported(style.m_contentFormat);
-            };
-            if (!styleContentFormatIsSupported(
-                    ent->m_dxfMetadata->m_tableStyle))
+        return true;
+    };
+
+    const auto handle = remapObjectHandle(ent->handle);
+    const auto tableStyleHandle = style ? remapObjectHandle(style) : 0u;
+    if (fields) {
+        for (const auto& item : first.m_contents) {
+            if (item.m_type == 2 && !fieldClosed(item.m_handle))
                 return failDxfWrite();
-            for (const auto& column : ent->m_dxfMetadata->m_columns) {
-                if (!styleContentFormatIsSupported(column.m_style))
-                    return failDxfWrite();
-            }
-            for (const auto& row : ent->m_dxfMetadata->m_rows) {
-                if (!styleContentFormatIsSupported(
-                        row.m_scope.m_style))
-                    return failDxfWrite();
-                for (const auto& cell : row.m_cells) {
-                    if (!styleContentFormatIsSupported(
-                            cell.m_scope.m_style))
-                        return failDxfWrite();
-                    for (const auto& format : cell.m_contentFormats) {
-                        if (format && !contentFormatIsSupported(*format))
-                            return failDxfWrite();
-                    }
-                }
-            }
         }
     }
-    // Both profiles emit the same ordered grid after their respective checks.
-    // Preserve the multi-cell reservation after its graph validation.
-    if (multiCellTable && (handle == 0u || handle == DRW::NoHandle
-        || isDxfFixedOutputHandle(handle) || !reserveHandle(handle)))
+    if (!validHandle(handle) || isDxfFixedOutputHandle(handle) || (style && !validHandle(tableStyleHandle))
+        || (first.m_hasLinkedData && !validHandle(remapObjectHandle(first.m_dataLinkHandle)))
+        || (block && !blocksClosed(first, false)) || !reserveHandle(handle))
         return failDxfWrite();
-
+    // The grid path also confirms the reservation after validating all rows.
+    if (grid && (!check.grid(*ent, fieldClosed, blocksClosed) || !reserveHandle(handle)))
+        return failDxfWrite();
     return emitValidatedTableContentGrid(ent, handle, tableStyleHandle);
 }
 
