@@ -1462,722 +1462,515 @@ void DRW_AssociativeObject::startDxfConstraintGroup(bool unexpected) {
     m_constraintNodes.clear();
 }
 
-bool DRW_AssociativeObject::parseDxfConstraintGroup(
-    int code, const std::unique_ptr<dxfReader>& reader) {
-    constexpr std::uint8_t kGroupVersion = 1u;
-    constexpr std::uint8_t kGroupFlag = 2u;
-    constexpr std::uint8_t kWorkplane = 3u;
-    constexpr std::uint8_t kGroupReference = 4u;
-    constexpr std::uint8_t kActionCount = 5u;
-    constexpr std::uint8_t kActions = 6u;
-    constexpr std::uint8_t kNextNodeId = 7u;
-    constexpr std::uint8_t kNodeCount = 8u;
-    static constexpr std::uint8_t kNodeClass = 9u;
-    constexpr std::uint8_t kNodeOwner = 10u;
-    constexpr std::uint8_t kNodeId = 11u;
-    constexpr std::uint8_t kNodeConnectionCount = 12u;
-    constexpr std::uint8_t kNodeConnections = 13u;
-    static constexpr std::uint8_t kNodeGeometryHandle = 14u;
-    constexpr std::uint8_t kNodeGeometryId = 15u;
-    static constexpr std::uint8_t kNodeOwnerId = 17u;
-    constexpr std::uint8_t kNodeImplied = 18u;
-    constexpr std::uint8_t kNodeActivePlaceholder = 19u;
-    constexpr std::uint8_t kNodeDatumLineIndex = 20u;
-    constexpr std::uint8_t kNodeValueDependency = 21u;
-    constexpr std::uint8_t kNodeDimensionDependency = 22u;
-    constexpr std::uint8_t kNodeRadiusDiameterMode = 23u;
-    static constexpr std::uint8_t kNodePoint = 24u;
-    constexpr std::uint8_t kNodeOptionalPointOrType = 25u;
-    constexpr std::uint8_t kNodePointType = 26u;
-    constexpr std::uint8_t kNodePointIndex = 27u;
-    constexpr std::uint8_t kNodeCurveNodeId = 28u;
-    constexpr std::uint8_t kNodeBoundedRay = 29u;
-    constexpr std::uint8_t kNodeCircleValues = 30u;
-    constexpr std::uint8_t kNodeDirectionType = 31u;
-    constexpr std::uint8_t kNodeRigidFlag = 32u;
-    constexpr std::uint8_t kNodeRigidTransform = 33u;
-    constexpr std::uint8_t kNodeRigidGeometryCount = 34u;
-    constexpr std::uint8_t kNodeRigidGeometryIds = 35u;
-    constexpr std::uint8_t kNodeFinish = 36u;
-    constexpr std::uint8_t kAfterLinePoint = 37u;
-    constexpr std::uint8_t kAfterBoundedLinePoint = 38u;
-    constexpr std::uint8_t kAfterCircleCenter = 39u;
-    constexpr std::uint8_t kAfterCircleNormal = 40u;
-    constexpr std::uint8_t kAfterArcStartPoint = 41u;
-    constexpr std::uint8_t kAfterBoundedStartPoint = 42u;
-    static constexpr std::uint8_t kComplete = 43u;
-    const auto failProfile = [this]() {
-        m_dxfConstraintGroupUnexpectedField = true;
-        m_constraintGroupBodyParsed = false;
-        m_constraintActionsParsed = false;
-        m_constraintNodesParsed = false;
-        m_dxfConstraintGroupStage = 0xFFu;
+namespace {
+
+// One DXF group advances the existing cursor. False means that the profile
+// was rejected, while the enclosing record can still consume further groups.
+struct DxfConstraintGroup {
+    using Node = DRW_AssociativeConstraintNode;
+    using NodeKind = Node::DataKind;
+    // Preserve the stored cursor values, including the unused stage 16.
+    enum Stage : std::uint8_t {
+        GroupVersion = 1, GroupFlag, Workplane, GroupReference, ActionCount,
+        Actions, NextNodeId, NodeCount, NodeClass, NodeOwner, NodeId,
+        ConnectionCount, Connections, GeometryHandle, GeometryId,
+        OwnerId = 17, Implied, ActivePlaceholder, DatumLineIndex, ValueDependency,
+        DimensionDependency, RadiusDiameterMode, NodePoint, OptionalPointOrType,
+        PointType, PointIndex, CurveNodeId, BoundedRay, CircleValues, DirectionType,
+        RigidFlag, RigidTransform, RigidGeometryCount, RigidGeometryIds, Finish,
+        AfterLinePoint, AfterBoundedLinePoint, AfterCircleCenter, AfterCircleNormal,
+        AfterArcStartPoint, AfterBoundedStartPoint, Complete, Failed = 0xFF
     };
-    const auto readLong = [&reader, code](std::int32_t& value) {
+    enum Target : std::uint8_t {
+        Point = 1, Direction, Center, Normal, StartPoint, EndPoint, Distance
+    };
+
+    DRW_AssociativeObject& object;
+    Node& node;
+    std::uint8_t& stage;
+    std::size_t& actionsLeft;
+    std::size_t& nodesLeft;
+    std::size_t& connectionsLeft;
+    std::size_t& index;
+    std::uint8_t& target;
+    int& baseCode;
+    std::uint8_t& afterPoint;
+    bool& unexpected;
+    int code;
+    const std::unique_ptr<dxfReader>& reader;
+
+    bool advance(Stage next) const {
+        stage = next;
+        return true;
+    }
+
+    bool readLong(std::int32_t& value) const {
         if (code != 90)
             return false;
         value = reader->getInt32();
         return true;
-    };
-    const auto readHandle = [&reader, code](std::uint32_t& value,
-                                             int expectedCode) {
-        if (code != expectedCode || !reader->isValidHandleString())
+    }
+
+    bool readCount(std::size_t& remaining) const {
+        std::int32_t count;
+        if (!readLong(count) || !isValidAssocCount(count))
+            return false;
+        remaining = static_cast<std::size_t>(count);
+        return true;
+    }
+
+    bool readFlag(bool& flag, int expected = 290) const {
+        if (code != expected)
+            return false;
+        const auto value = reader->getInt32();
+        if (value != 0 && value != 1)
+            return false;
+        flag = value != 0;
+        return true;
+    }
+
+    bool readByte(std::uint8_t& byte) const {
+        if (code != 280)
+            return false;
+        const auto value = reader->getInt32();
+        if (value < 0 || value > 255)
+            return false;
+        byte = static_cast<std::uint8_t>(value);
+        return true;
+    }
+
+    bool readHandle(std::uint32_t& value, int expected) const {
+        if (code != expected || !reader->isValidHandleString())
             return false;
         value = reader->getHandleString();
         return true;
-    };
-    const auto finishNode = [this]() {
-        m_constraintNodes.push_back(m_dxfConstraintNode);
-        if (m_dxfConstraintGroupNodesRemaining == 0u) {
-            m_dxfConstraintGroupUnexpectedField = true;
-            m_constraintNodesParsed = false;
-            m_constraintGroupBodyParsed = false;
-            m_dxfConstraintGroupStage = 0xFFu;
-            return;
+    }
+
+    static void setCoordinate(DRW_Coord& point, std::size_t axis, double value) {
+        if (axis == 0)
+            point.x = value;
+        else if (axis == 1)
+            point.y = value;
+        else
+            point.z = value;
+    }
+
+    bool complete() const {
+        object.m_constraintNodesParsed = true;
+        object.m_constraintGroupBodyParsed = true;
+        return advance(Complete);
+    }
+
+    bool finishNode() const {
+        object.m_constraintNodes.push_back(node);
+        if (nodesLeft == 0) {
+            unexpected = true;
+            object.m_constraintNodesParsed = false;
+            object.m_constraintGroupBodyParsed = false;
+            return advance(Failed);
         }
-        if (--m_dxfConstraintGroupNodesRemaining == 0u) {
-            m_constraintNodesParsed = true;
-            m_constraintGroupBodyParsed = true;
-            m_dxfConstraintGroupStage = kComplete;
-        } else {
-            m_dxfConstraintNode = {};
-            m_dxfConstraintGroupStage = kNodeClass;
+        if (--nodesLeft == 0)
+            return complete();
+        node = {};
+        return advance(NodeClass);
+    }
+
+    bool readHeader() const {
+        switch (stage) {
+        case GroupVersion:
+            if (code != 90 || reader->getInt32() != 2)
+                return false;
+            object.m_constraintGroupVersion = 2;
+            return advance(GroupFlag);
+        case GroupFlag:
+            if (!readFlag(object.m_constraintGroupFlag, 70))
+                return false;
+            index = 0;
+            return advance(Workplane);
+        case Workplane: {
+            const auto point = index / 3;
+            const auto axis = index % 3;
+            if (point >= object.m_constraintWorkplane.size()
+                || code != 10 + static_cast<int>(axis) * 10)
+                return false;
+            setCoordinate(object.m_constraintWorkplane[point], axis, reader->getDouble());
+            if (++index == 9)
+                stage = GroupReference;
+            return true;
         }
-    };
-    const auto startPoint = [this](std::uint8_t target, int baseCode,
-                                   std::uint8_t afterStage) {
-        m_dxfConstraintGroupPointTarget = target;
-        m_dxfConstraintGroupPointBaseCode = baseCode;
-        m_dxfConstraintGroupPointIndex = 0u;
-        m_dxfConstraintGroupPointAfterStage = afterStage;
-        m_dxfConstraintGroupStage = kNodePoint;
-    };
-    const auto nodeKind = [](const auto& className)
-            -> DRW_AssociativeConstraintNode::DataKind {
-        using Kind = DRW_AssociativeConstraintNode::DataKind;
+        case GroupReference:
+            return readHandle(object.m_constraintGroupReference, 360) && advance(ActionCount);
+        case ActionCount:
+            if (!readCount(actionsLeft))
+                return false;
+            object.m_constraintActionCount = static_cast<std::int32_t>(actionsLeft);
+            if (actionsLeft == 0)
+                object.m_constraintActionsParsed = true;
+            return advance(actionsLeft == 0 ? NextNodeId : Actions);
+        case Actions: {
+            std::uint32_t action;
+            if (!readHandle(action, 360) || action == 0 || action == DRW::NoHandle)
+                return false;
+            object.m_constraintActions.push_back(action);
+            if (--actionsLeft == 0) {
+                object.m_constraintActionsParsed = true;
+                stage = NextNodeId;
+            }
+            return true;
+        }
+        case NextNodeId:
+            if (!readLong(object.m_constraintNextNodeId) || object.m_constraintNextNodeId < 0)
+                return false;
+            object.m_constraintNextNodeIdRead = true;
+            return advance(NodeCount);
+        case NodeCount:
+            if (!readCount(nodesLeft))
+                return false;
+            object.m_constraintNodeCount = static_cast<std::int32_t>(nodesLeft);
+            return nodesLeft == 0 ? complete() : advance(NodeClass);
+        default:
+            return false;
+        }
+    }
+
+    static NodeKind nodeKind(const UTF8STRING& className) {
         if (isPlainAssociativeGeometricalConstraint(className))
-            return Kind::Geometrical;
+            return NodeKind::Geometrical;
         if (isAssociativeHorizontalConstraint(className))
-            return Kind::Horizontal;
+            return NodeKind::Horizontal;
         if (isAssociativeVerticalConstraint(className))
-            return Kind::Vertical;
+            return NodeKind::Vertical;
         if (isAssociativeRadiusDiameterConstraint(className))
-            return Kind::RadiusDiameter;
+            return NodeKind::RadiusDiameter;
         if (isAssociativeConstrainedDatumLine(className))
-            return Kind::Line;
+            return NodeKind::Line;
         if (isAssociativeConstrainedImplicitPoint(className))
-            return Kind::ImplicitPoint;
+            return NodeKind::ImplicitPoint;
         if (isAssociativeConstrainedBoundedLine(className))
-            return Kind::BoundedLine;
+            return NodeKind::BoundedLine;
         if (isAssociativeConstrainedCircle(className))
-            return Kind::Circle;
+            return NodeKind::Circle;
         if (isAssociativeConstrainedArc(className))
-            return Kind::Arc;
+            return NodeKind::Arc;
         if (isAssociativeDistanceConstraint(className))
-            return Kind::Distance;
+            return NodeKind::Distance;
         if (isAssociativeConstrainedRigidSet(className))
-            return Kind::RigidSet;
-        return Kind::Unsupported;
-    };
-    const auto beginNodeData = [this]() {
-        using Kind = DRW_AssociativeConstraintNode::DataKind;
-        switch (m_dxfConstraintNode.m_dataKind) {
-        case Kind::Geometrical:
-        case Kind::Horizontal:
-        case Kind::Vertical:
-        case Kind::RadiusDiameter:
-        case Kind::Distance:
-            m_dxfConstraintGroupStage = kNodeOwnerId;
-            break;
-        case Kind::Line:
-        case Kind::ImplicitPoint:
-        case Kind::BoundedLine:
-        case Kind::Circle:
-        case Kind::Arc:
-        case Kind::RigidSet:
-            m_dxfConstraintGroupStage = kNodeGeometryHandle;
-            break;
-        case Kind::Unsupported:
-            m_dxfConstraintGroupStage = 0xFFu;
-            m_dxfConstraintGroupUnexpectedField = true;
-            break;
-        }
-    };
-    if (m_dxfConstraintGroupStage == 0xFFu)
-        return true;
-    switch (m_dxfConstraintGroupStage) {
-    case kGroupVersion: {
-        std::int32_t value = 0;
-        if (!readLong(value) || value != 2) {
-            failProfile();
-            return true;
-        }
-        m_constraintGroupVersion = value;
-        m_dxfConstraintGroupStage = kGroupFlag;
-        return true;
+            return NodeKind::RigidSet;
+        return NodeKind::Unsupported;
     }
-    case kGroupFlag: {
-        if (code != 70) {
-            failProfile();
-            return true;
+
+    bool beginNodeData() const {
+        switch (node.m_dataKind) {
+        case NodeKind::Geometrical:
+        case NodeKind::Horizontal:
+        case NodeKind::Vertical:
+        case NodeKind::RadiusDiameter:
+        case NodeKind::Distance:
+            return advance(OwnerId);
+        case NodeKind::Line:
+        case NodeKind::ImplicitPoint:
+        case NodeKind::BoundedLine:
+        case NodeKind::Circle:
+        case NodeKind::Arc:
+        case NodeKind::RigidSet:
+            return advance(GeometryHandle);
+        case NodeKind::Unsupported:
+            unexpected = true;
+            return advance(Failed);
         }
-        const std::int32_t value = reader->getInt32();
-        if (value != 0 && value != 1) {
-            failProfile();
-            return true;
-        }
-        m_constraintGroupFlag = value != 0;
-        m_dxfConstraintGroupPointIndex = 0u;
-        m_dxfConstraintGroupStage = kWorkplane;
-        return true;
+        return false;
     }
-    case kWorkplane: {
-        static constexpr std::array<int, 3> kPointCodes{{10, 20, 30}};
-        const std::size_t point = m_dxfConstraintGroupPointIndex / 3u;
-        const std::size_t coordinate =
-            m_dxfConstraintGroupPointIndex % 3u;
-        if (point >= m_constraintWorkplane.size()
-            || code != kPointCodes[coordinate]) {
-            failProfile();
-            return true;
+
+    bool readNodeHeader() const {
+        switch (stage) {
+        case NodeClass: {
+            if (code != 1)
+                return false;
+            const auto name = reader->getUtf8String();
+            const auto kind = nodeKind(name);
+            if (kind == NodeKind::Unsupported)
+                return false;
+            node = {};
+            node.m_className = name;
+            node.m_dataKind = kind;
+            node.m_classDataParsed = true;
+            return advance(NodeOwner);
         }
-        const double value = reader->getDouble();
-        DRW_Coord& target = m_constraintWorkplane[point];
-        if (coordinate == 0u)
-            target.x = value;
-        else if (coordinate == 1u)
-            target.y = value;
-        else
-            target.z = value;
-        if (++m_dxfConstraintGroupPointIndex == 9u)
-            m_dxfConstraintGroupStage = kGroupReference;
-        return true;
-    }
-    case kGroupReference:
-        if (!readHandle(m_constraintGroupReference, 360)) {
-            failProfile();
-            return true;
+        case NodeOwner: {
+            std::uint32_t owner;
+            return readHandle(owner, 330) && owner == object.handle && advance(NodeId);
         }
-        m_dxfConstraintGroupStage = kActionCount;
-        return true;
-    case kActionCount: {
-        std::int32_t count = 0;
-        if (!readLong(count) || !isValidAssocCount(count)) {
-            failProfile();
-            return true;
+        case NodeId:
+            return readLong(node.m_nodeId) && node.m_nodeId >= 0 && advance(ConnectionCount);
+        case ConnectionCount:
+            if (!readCount(connectionsLeft))
+                return false;
+            return connectionsLeft == 0 ? beginNodeData() : advance(Connections);
+        case Connections: {
+            std::int32_t connection;
+            if (!readLong(connection) || connection < 0)
+                return false;
+            node.m_connections.push_back(connection);
+            return --connectionsLeft != 0 || beginNodeData();
         }
-        m_constraintActionCount = count;
-        m_dxfConstraintGroupActionsRemaining =
-            static_cast<std::size_t>(count);
-        m_dxfConstraintGroupStage = count == 0
-            ? kNextNodeId : kActions;
-        if (count == 0)
-            m_constraintActionsParsed = true;
-        return true;
-    }
-    case kActions: {
-        std::uint32_t action = 0u;
-        if (!readHandle(action, 360)
-            || action == 0u || action == DRW::NoHandle) {
-            failProfile();
-            return true;
-        }
-        m_constraintActions.push_back(action);
-        if (--m_dxfConstraintGroupActionsRemaining == 0u) {
-            m_constraintActionsParsed = true;
-            m_dxfConstraintGroupStage = kNextNodeId;
-        }
-        return true;
-    }
-    case kNextNodeId: {
-        if (!readLong(m_constraintNextNodeId)
-            || m_constraintNextNodeId < 0) {
-            failProfile();
-            return true;
-        }
-        m_constraintNextNodeIdRead = true;
-        m_dxfConstraintGroupStage = kNodeCount;
-        return true;
-    }
-    case kNodeCount: {
-        std::int32_t count = 0;
-        if (!readLong(count) || !isValidAssocCount(count)) {
-            failProfile();
-            return true;
-        }
-        m_constraintNodeCount = count;
-        m_dxfConstraintGroupNodesRemaining =
-            static_cast<std::size_t>(count);
-        if (count == 0) {
-            m_constraintNodesParsed = true;
-            m_constraintGroupBodyParsed = true;
-            m_dxfConstraintGroupStage = kComplete;
-        } else {
-            m_dxfConstraintGroupStage = kNodeClass;
-        }
-        return true;
-    }
-    case kNodeClass: {
-        if (code != 1) {
-            failProfile();
-            return true;
-        }
-        const std::string nodeClass = reader->getUtf8String();
-        const DRW_AssociativeConstraintNode::DataKind kind =
-            nodeKind(nodeClass);
-        if (kind == DRW_AssociativeConstraintNode::DataKind::Unsupported) {
-            failProfile();
-            return true;
-        }
-        m_dxfConstraintNode = {};
-        m_dxfConstraintNode.m_className = nodeClass;
-        m_dxfConstraintNode.m_dataKind = kind;
-        m_dxfConstraintNode.m_classDataParsed = true;
-        m_dxfConstraintGroupStage = kNodeOwner;
-        return true;
-    }
-    case kNodeOwner: {
-        std::uint32_t owner = 0u;
-        if (!readHandle(owner, 330) || owner != handle) {
-            failProfile();
-            return true;
-        }
-        m_dxfConstraintGroupStage = kNodeId;
-        return true;
-    }
-    case kNodeId: {
-        if (!readLong(m_dxfConstraintNode.m_nodeId)
-            || m_dxfConstraintNode.m_nodeId < 0) {
-            failProfile();
-            return true;
-        }
-        m_dxfConstraintGroupStage = kNodeConnectionCount;
-        return true;
-    }
-    case kNodeConnectionCount: {
-        std::int32_t count = 0;
-        if (!readLong(count) || !isValidAssocCount(count)) {
-            failProfile();
-            return true;
-        }
-        m_dxfConstraintGroupConnectionsRemaining =
-            static_cast<std::size_t>(count);
-        if (count == 0)
-            beginNodeData();
-        else
-            m_dxfConstraintGroupStage = kNodeConnections;
-        return true;
-    }
-    case kNodeConnections: {
-        std::int32_t connection = 0;
-        if (!readLong(connection) || connection < 0) {
-            failProfile();
-            return true;
-        }
-        m_dxfConstraintNode.m_connections.push_back(connection);
-        if (--m_dxfConstraintGroupConnectionsRemaining == 0u)
-            beginNodeData();
-        return true;
-    }
-    case kNodeOwnerId:
-        if (!readLong(m_dxfConstraintNode.m_ownerId)) {
-            failProfile();
-            return true;
-        }
-        m_dxfConstraintGroupStage = kNodeImplied;
-        return true;
-    case kNodeImplied: {
-        if (code != 290) {
-            failProfile();
-            return true;
-        }
-        const std::int32_t value = reader->getInt32();
-        if (value != 0 && value != 1) {
-            failProfile();
-            return true;
-        }
-        m_dxfConstraintNode.m_isImplied = value != 0;
-        m_dxfConstraintGroupStage = kNodeActivePlaceholder;
-        return true;
-    }
-    case kNodeActivePlaceholder: {
-        if (code != 290 || reader->getInt32() != 0) {
-            failProfile();
-            return true;
-        }
-        switch (m_dxfConstraintNode.m_dataKind) {
-        case DRW_AssociativeConstraintNode::DataKind::Geometrical:
-            finishNode();
-            break;
-        case DRW_AssociativeConstraintNode::DataKind::Horizontal:
-        case DRW_AssociativeConstraintNode::DataKind::Vertical:
-            m_dxfConstraintGroupStage = kNodeDatumLineIndex;
-            break;
-        case DRW_AssociativeConstraintNode::DataKind::RadiusDiameter:
-        case DRW_AssociativeConstraintNode::DataKind::Distance:
-            m_dxfConstraintGroupStage = kNodeValueDependency;
-            break;
         default:
-            failProfile();
-            break;
+            return false;
         }
-        return true;
     }
-    case kNodeDatumLineIndex:
-        if (!readLong(m_dxfConstraintNode.m_datumLineIndex)) {
-            failProfile();
-            return true;
-        }
-        m_dxfConstraintNode.m_hasDatumLineIndex = true;
-        finishNode();
-        return true;
-    case kNodeValueDependency: {
-        std::uint32_t dependency = 0u;
-        if (!readHandle(dependency, 340)) {
-            failProfile();
-            return true;
-        }
-        m_dxfConstraintNode.m_hasValueDependencyHandle = true;
-        m_dxfConstraintNode.m_valueDependencyCode = DRW::DwgHardPointer;
-        m_dxfConstraintNode.m_valueDependencyHandle = dependency;
-        m_dxfConstraintGroupStage = kNodeDimensionDependency;
-        return true;
+
+    bool startPoint(Target field, Stage after, int base = 10) const {
+        target = field;
+        baseCode = base;
+        index = 0;
+        afterPoint = after;
+        return advance(NodePoint);
     }
-    case kNodeDimensionDependency: {
-        std::uint32_t dependency = 0u;
-        if (!readHandle(dependency, 340)) {
-            failProfile();
-            return true;
+
+    bool readConstraint() const {
+        switch (stage) {
+        case OwnerId:
+            return readLong(node.m_ownerId) && advance(Implied);
+        case Implied:
+            return readFlag(node.m_isImplied) && advance(ActivePlaceholder);
+        case ActivePlaceholder:
+            if (code != 290 || reader->getInt32() != 0)
+                return false;
+            switch (node.m_dataKind) {
+            case NodeKind::Geometrical:
+                return finishNode();
+            case NodeKind::Horizontal:
+            case NodeKind::Vertical:
+                return advance(DatumLineIndex);
+            case NodeKind::RadiusDiameter:
+            case NodeKind::Distance:
+                return advance(ValueDependency);
+            default:
+                return false;
+            }
+        case DatumLineIndex:
+            if (!readLong(node.m_datumLineIndex))
+                return false;
+            node.m_hasDatumLineIndex = true;
+            return finishNode();
+        case ValueDependency:
+        case DimensionDependency: {
+            std::uint32_t dependency;
+            if (!readHandle(dependency, 340))
+                return false;
+            if (stage == ValueDependency) {
+                node.m_hasValueDependencyHandle = true;
+                node.m_valueDependencyCode = DRW::DwgHardPointer;
+                node.m_valueDependencyHandle = dependency;
+                return advance(DimensionDependency);
+            }
+            node.m_hasDimensionDependencyHandle = true;
+            node.m_dimensionDependencyCode = DRW::DwgHardPointer;
+            node.m_dimensionDependencyHandle = dependency;
+            return advance(node.m_dataKind == NodeKind::RadiusDiameter
+                ? RadiusDiameterMode : DirectionType);
         }
-        m_dxfConstraintNode.m_hasDimensionDependencyHandle = true;
-        m_dxfConstraintNode.m_dimensionDependencyCode =
-            DRW::DwgHardPointer;
-        m_dxfConstraintNode.m_dimensionDependencyHandle = dependency;
-        m_dxfConstraintGroupStage =
-            m_dxfConstraintNode.m_dataKind
-                == DRW_AssociativeConstraintNode::DataKind::RadiusDiameter
-            ? kNodeRadiusDiameterMode : kNodeDirectionType;
-        return true;
-    }
-    case kNodeRadiusDiameterMode: {
-        if (code != 280) {
-            failProfile();
-            return true;
-        }
-        const std::int32_t value = reader->getInt32();
-        if (value < 0 || value > 255) {
-            failProfile();
-            return true;
-        }
-        m_dxfConstraintNode.m_radiusDiameterMode =
-            static_cast<std::uint8_t>(value);
-        finishNode();
-        return true;
-    }
-    case kNodeGeometryHandle: {
-        std::uint32_t dependency = 0u;
-        if (!readHandle(dependency, 330)) {
-            failProfile();
-            return true;
-        }
-        m_dxfConstraintNode.m_hasGeometryDependency = true;
-        m_dxfConstraintNode.m_geometryDependencyCode =
-            DRW::DwgSoftPointer;
-        m_dxfConstraintNode.m_geometryDependencyHandle = dependency;
-        m_dxfConstraintGroupStage = kNodeGeometryId;
-        return true;
-    }
-    case kNodeGeometryId:
-        if (!readLong(m_dxfConstraintNode.m_geometryNodeId)) {
-            failProfile();
-            return true;
-        }
-        switch (m_dxfConstraintNode.m_dataKind) {
-        case DRW_AssociativeConstraintNode::DataKind::Line:
-            startPoint(1u, 10, kAfterLinePoint);
-            break;
-        case DRW_AssociativeConstraintNode::DataKind::ImplicitPoint:
-            m_dxfConstraintGroupStage = kNodeOptionalPointOrType;
-            break;
-        case DRW_AssociativeConstraintNode::DataKind::BoundedLine:
-            startPoint(1u, 10, kAfterBoundedLinePoint);
-            break;
-        case DRW_AssociativeConstraintNode::DataKind::Circle:
-        case DRW_AssociativeConstraintNode::DataKind::Arc:
-            startPoint(3u, 10, kAfterCircleCenter);
-            break;
-        case DRW_AssociativeConstraintNode::DataKind::RigidSet:
-            m_dxfConstraintGroupStage = kNodeRigidFlag;
-            break;
+        case RadiusDiameterMode:
+            return readByte(node.m_radiusDiameterMode) && finishNode();
+        case DirectionType:
+            if (!readByte(node.m_directionType))
+                return false;
+            if (node.m_directionType == 0)
+                return finishNode();
+            node.m_hasDistance = true;
+            return startPoint(Distance, Finish);
         default:
-            failProfile();
-            break;
+            return false;
         }
-        return true;
-    case kNodeOptionalPointOrType:
-        if (code == 10) {
-            startPoint(1u, 10, kNodePointType);
-            m_dxfConstraintNode.m_hasPoint = true;
+    }
+
+    bool readGeometry() const {
+        switch (stage) {
+        case GeometryHandle: {
+            std::uint32_t dependency;
+            if (!readHandle(dependency, 330))
+                return false;
+            node.m_hasGeometryDependency = true;
+            node.m_geometryDependencyCode = DRW::DwgSoftPointer;
+            node.m_geometryDependencyHandle = dependency;
+            return advance(GeometryId);
+        }
+        case GeometryId:
+            if (!readLong(node.m_geometryNodeId))
+                return false;
+            switch (node.m_dataKind) {
+            case NodeKind::Line:
+                return startPoint(Point, AfterLinePoint);
+            case NodeKind::ImplicitPoint:
+                return advance(OptionalPointOrType);
+            case NodeKind::BoundedLine:
+                return startPoint(Point, AfterBoundedLinePoint);
+            case NodeKind::Circle:
+            case NodeKind::Arc:
+                return startPoint(Center, AfterCircleCenter);
+            case NodeKind::RigidSet:
+                return advance(RigidFlag);
+            default:
+                return false;
+            }
+        case OptionalPointOrType:
+            if (code == 10) {
+                startPoint(Point, PointType);
+                node.m_hasPoint = true;
+                return readPoint();
+            }
+            [[fallthrough]];
+        case PointType:
+            return readByte(node.m_pointType) && advance(PointIndex);
+        case PointIndex:
+            return readLong(node.m_pointIndex) && advance(CurveNodeId);
+        case CurveNodeId:
+            return readLong(node.m_curveNodeId) && finishNode();
+        case BoundedRay:
+            return readFlag(node.m_isRay) && startPoint(StartPoint, AfterBoundedStartPoint);
+        case CircleValues: {
+            if (code != 40)
+                return false;
             const double value = reader->getDouble();
-            if (!std::isfinite(value)) {
-                failProfile();
+            if (!std::isfinite(value))
+                return false;
+            switch (index) {
+            case 0: node.m_radius = value; break;
+            case 1: node.m_startParameter = value; break;
+            case 2: node.m_endParameter = value; break;
+            default: return false;
+            }
+            if (++index != 3)
                 return true;
+            return node.m_dataKind == NodeKind::Arc
+                ? startPoint(StartPoint, AfterArcStartPoint) : finishNode();
+        }
+        default:
+            return false;
+        }
+    }
+
+    bool readRigidSet() const {
+        switch (stage) {
+        case RigidFlag:
+            if (!readFlag(node.m_rigidSetReservedFlag))
+                return false;
+            node.m_hasRigidSetReservedFlag = true;
+            index = 0;
+            return advance(RigidTransform);
+        case RigidTransform: {
+            if (code != 40 || index >= node.m_rigidSetTransform.size())
+                return false;
+            const double value = reader->getDouble();
+            if (!std::isfinite(value))
+                return false;
+            node.m_rigidSetTransform[index++] = value;
+            if (index == node.m_rigidSetTransform.size()) {
+                node.m_hasRigidSetTransform = true;
+                stage = RigidGeometryCount;
             }
-            m_dxfConstraintNode.m_point.x = value;
-            m_dxfConstraintGroupPointIndex = 1u;
             return true;
         }
-        if (code == 280) {
-            const std::int32_t value = reader->getInt32();
-            if (value < 0 || value > 255) {
-                failProfile();
-                return true;
-            }
-            m_dxfConstraintNode.m_pointType =
-                static_cast<std::uint8_t>(value);
-            m_dxfConstraintGroupStage = kNodePointIndex;
-        } else {
-            failProfile();
+        case RigidGeometryCount:
+            if (!readCount(connectionsLeft))
+                return false;
+            return connectionsLeft == 0 ? finishNode() : advance(RigidGeometryIds);
+        case RigidGeometryIds: {
+            std::int32_t id;
+            if (!readLong(id))
+                return false;
+            node.m_rigidSetGeometryIds.push_back(id);
+            return --connectionsLeft != 0 || finishNode();
         }
-        return true;
-    case kNodePoint:
-        break;
-    case kNodePointType: {
-        if (code != 280) {
-            failProfile();
-            return true;
+        default:
+            return false;
         }
-        const std::int32_t value = reader->getInt32();
-        if (value < 0 || value > 255) {
-            failProfile();
-            return true;
-        }
-        m_dxfConstraintNode.m_pointType =
-            static_cast<std::uint8_t>(value);
-        m_dxfConstraintGroupStage = kNodePointIndex;
-        return true;
     }
-    case kNodePointIndex:
-        if (!readLong(m_dxfConstraintNode.m_pointIndex)) {
-            failProfile();
-            return true;
-        }
-        m_dxfConstraintGroupStage = kNodeCurveNodeId;
-        return true;
-    case kNodeCurveNodeId:
-        if (!readLong(m_dxfConstraintNode.m_curveNodeId)) {
-            failProfile();
-            return true;
-        }
-        finishNode();
-        return true;
-    case kNodeBoundedRay: {
-        if (code != 290) {
-            failProfile();
-            return true;
-        }
-        const std::int32_t value = reader->getInt32();
-        if (value != 0 && value != 1) {
-            failProfile();
-            return true;
-        }
-        m_dxfConstraintNode.m_isRay = value != 0;
-        startPoint(5u, 10, kAfterBoundedStartPoint);
-        return true;
-    }
-    case kNodeCircleValues: {
-        if (code != 40) {
-            failProfile();
-            return true;
-        }
+
+    bool readPoint() const {
+        if (index >= 3 || code != baseCode + static_cast<int>(index) * 10)
+            return false;
         const double value = reader->getDouble();
-        if (!std::isfinite(value)) {
-            failProfile();
+        if (!std::isfinite(value))
+            return false;
+
+        DRW_Coord* field;
+        switch (target) {
+        case Point: field = &node.m_point; break;
+        case Direction: field = &node.m_direction; break;
+        case Center: field = &node.m_center; break;
+        case Normal: field = &node.m_normal; break;
+        case StartPoint: field = &node.m_startPoint; break;
+        case EndPoint: field = &node.m_endPoint; break;
+        case Distance: field = &node.m_distance; break;
+        default: return false;
+        }
+        setCoordinate(*field, index, value);
+        if (++index != 3)
             return true;
+        if (target == Point || target == Distance)
+            node.m_hasPoint = target == Point;
+        if (target == Distance)
+            node.m_hasDistance = true;
+        switch (afterPoint) {
+        case AfterLinePoint:
+            return startPoint(Direction, Finish);
+        case AfterBoundedLinePoint:
+            return startPoint(Direction, BoundedRay);
+        case AfterCircleCenter:
+            return startPoint(Normal, AfterCircleNormal);
+        case AfterCircleNormal:
+            return startPoint(Direction, CircleValues);
+        case CircleValues:
+            index = 0;
+            return advance(CircleValues);
+        case AfterArcStartPoint:
+            return node.m_dataKind == NodeKind::Arc && startPoint(EndPoint, Finish, 11);
+        case AfterBoundedStartPoint:
+            return node.m_dataKind == NodeKind::BoundedLine && startPoint(EndPoint, Finish, 11);
+        default:
+            stage = afterPoint;
+            return stage != Finish || finishNode();
         }
-        if (m_dxfConstraintGroupPointIndex == 0u)
-            m_dxfConstraintNode.m_radius = value;
-        else if (m_dxfConstraintGroupPointIndex == 1u)
-            m_dxfConstraintNode.m_startParameter = value;
-        else if (m_dxfConstraintGroupPointIndex == 2u)
-            m_dxfConstraintNode.m_endParameter = value;
-        else {
-            failProfile();
-            return true;
-        }
-        if (++m_dxfConstraintGroupPointIndex == 3u) {
-            if (m_dxfConstraintNode.m_dataKind
-                == DRW_AssociativeConstraintNode::DataKind::Arc)
-                startPoint(5u, 10, kAfterArcStartPoint);
-            else
-                finishNode();
-        }
-        return true;
     }
-    case kNodeDirectionType: {
-        if (code != 280) {
-            failProfile();
-            return true;
-        }
-        const std::int32_t value = reader->getInt32();
-        if (value < 0 || value > 255) {
-            failProfile();
-            return true;
-        }
-        m_dxfConstraintNode.m_directionType =
-            static_cast<std::uint8_t>(value);
-        if (m_dxfConstraintNode.m_directionType != 0u) {
-            m_dxfConstraintNode.m_hasDistance = true;
-            startPoint(7u, 10, kNodeFinish);
-        } else {
-            finishNode();
-        }
-        return true;
+
+    bool read() const {
+        if (stage <= NodeCount)
+            return readHeader();
+        if (stage <= Connections)
+            return readNodeHeader();
+        if ((stage >= OwnerId && stage <= RadiusDiameterMode) || stage == DirectionType)
+            return readConstraint();
+        if (stage >= RigidFlag && stage <= RigidGeometryIds)
+            return readRigidSet();
+        if (stage == NodePoint)
+            return readPoint();
+        if (stage == Finish)
+            return finishNode();
+        return readGeometry();
     }
-    case kNodeRigidFlag: {
-        if (code != 290) {
-            failProfile();
-            return true;
-        }
-        const std::int32_t value = reader->getInt32();
-        if (value != 0 && value != 1) {
-            failProfile();
-            return true;
-        }
-        m_dxfConstraintNode.m_hasRigidSetReservedFlag = true;
-        m_dxfConstraintNode.m_rigidSetReservedFlag = value != 0;
-        m_dxfConstraintGroupPointIndex = 0u;
-        m_dxfConstraintGroupStage = kNodeRigidTransform;
+};
+
+} // namespace
+
+bool DRW_AssociativeObject::parseDxfConstraintGroup(
+    int code, const std::unique_ptr<dxfReader>& reader) {
+    if (m_dxfConstraintGroupStage == DxfConstraintGroup::Failed)
         return true;
+    const DxfConstraintGroup group{
+        *this, m_dxfConstraintNode, m_dxfConstraintGroupStage,
+        m_dxfConstraintGroupActionsRemaining, m_dxfConstraintGroupNodesRemaining,
+        m_dxfConstraintGroupConnectionsRemaining, m_dxfConstraintGroupPointIndex,
+        m_dxfConstraintGroupPointTarget, m_dxfConstraintGroupPointBaseCode,
+        m_dxfConstraintGroupPointAfterStage, m_dxfConstraintGroupUnexpectedField,
+        code, reader};
+    if (!group.read()) {
+        m_dxfConstraintGroupUnexpectedField = true;
+        m_constraintGroupBodyParsed = false;
+        m_constraintActionsParsed = false;
+        m_constraintNodesParsed = false;
+        m_dxfConstraintGroupStage = DxfConstraintGroup::Failed;
     }
-    case kNodeRigidTransform: {
-        if (code != 40 || m_dxfConstraintGroupPointIndex >= 16u) {
-            failProfile();
-            return true;
-        }
-        const double value = reader->getDouble();
-        if (!std::isfinite(value)) {
-            failProfile();
-            return true;
-        }
-        m_dxfConstraintNode.m_rigidSetTransform[
-            m_dxfConstraintGroupPointIndex++] = value;
-        if (m_dxfConstraintGroupPointIndex == 16u) {
-            m_dxfConstraintNode.m_hasRigidSetTransform = true;
-            m_dxfConstraintGroupStage = kNodeRigidGeometryCount;
-        }
-        return true;
-    }
-    case kNodeRigidGeometryCount: {
-        std::int32_t count = 0;
-        if (!readLong(count) || !isValidAssocCount(count)) {
-            failProfile();
-            return true;
-        }
-        m_dxfConstraintGroupConnectionsRemaining =
-            static_cast<std::size_t>(count);
-        if (count == 0)
-            finishNode();
-        else
-            m_dxfConstraintGroupStage = kNodeRigidGeometryIds;
-        return true;
-    }
-    case kNodeRigidGeometryIds: {
-        std::int32_t geometryId = 0;
-        if (!readLong(geometryId)) {
-            failProfile();
-            return true;
-        }
-        m_dxfConstraintNode.m_rigidSetGeometryIds.push_back(geometryId);
-        if (--m_dxfConstraintGroupConnectionsRemaining == 0u)
-            finishNode();
-        return true;
-    }
-    case kNodeFinish:
-        finishNode();
-        return true;
-    case kComplete:
-        failProfile();
-        return true;
-    default:
-        failProfile();
-        return true;
-    }
-    if (m_dxfConstraintGroupStage == kNodePoint) {
-        const std::size_t coordinate = m_dxfConstraintGroupPointIndex;
-        const int expectedCode = m_dxfConstraintGroupPointBaseCode
-            + static_cast<int>(coordinate) * 10;
-        if (coordinate >= 3u || code != expectedCode) {
-            failProfile();
-            return true;
-        }
-        const double value = reader->getDouble();
-        if (!std::isfinite(value)) {
-            failProfile();
-            return true;
-        }
-        DRW_Coord* target = nullptr;
-        switch (m_dxfConstraintGroupPointTarget) {
-        case 1u: target = &m_dxfConstraintNode.m_point; break;
-        case 2u: target = &m_dxfConstraintNode.m_direction; break;
-        case 3u: target = &m_dxfConstraintNode.m_center; break;
-        case 4u: target = &m_dxfConstraintNode.m_normal; break;
-        case 5u: target = &m_dxfConstraintNode.m_startPoint; break;
-        case 6u: target = &m_dxfConstraintNode.m_endPoint; break;
-        case 7u: target = &m_dxfConstraintNode.m_distance; break;
-        default: break;
-        }
-        if (target == nullptr) {
-            failProfile();
-            return true;
-        }
-        if (coordinate == 0u)
-            target->x = value;
-        else if (coordinate == 1u)
-            target->y = value;
-        else
-            target->z = value;
-        if (++m_dxfConstraintGroupPointIndex == 3u) {
-            if (m_dxfConstraintGroupPointTarget == 1u
-                || m_dxfConstraintGroupPointTarget == 7u)
-                m_dxfConstraintNode.m_hasPoint =
-                    m_dxfConstraintGroupPointTarget == 1u;
-            if (m_dxfConstraintGroupPointTarget == 7u)
-                m_dxfConstraintNode.m_hasDistance = true;
-            const std::uint8_t after =
-                m_dxfConstraintGroupPointAfterStage;
-            if (after == kAfterLinePoint) {
-                startPoint(2u, 10, kNodeFinish);
-            } else if (after == kAfterBoundedLinePoint) {
-                startPoint(2u, 10, kNodeBoundedRay);
-            } else if (after == kAfterCircleCenter) {
-                startPoint(4u, 10, kAfterCircleNormal);
-            } else if (after == kAfterCircleNormal) {
-                startPoint(2u, 10, kNodeCircleValues);
-            } else if (after == kNodeCircleValues) {
-                m_dxfConstraintGroupPointIndex = 0u;
-                m_dxfConstraintGroupStage = kNodeCircleValues;
-            } else if (after == kAfterArcStartPoint) {
-                if (m_dxfConstraintNode.m_dataKind
-                    == DRW_AssociativeConstraintNode::DataKind::Arc)
-                    startPoint(6u, 11, kNodeFinish);
-                else
-                    failProfile();
-            } else if (after == kAfterBoundedStartPoint) {
-                if (m_dxfConstraintNode.m_dataKind
-                    == DRW_AssociativeConstraintNode::DataKind::BoundedLine)
-                    startPoint(6u, 11, kNodeFinish);
-                else
-                    failProfile();
-            } else {
-                m_dxfConstraintGroupStage = after;
-            }
-            if (m_dxfConstraintGroupStage == kNodeFinish)
-                finishNode();
-        }
-        return true;
-    }
-    return DRW_TableEntry::parseCode(code, reader);
+    return true;
 }
 
 bool DRW_AssociativeObject::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
