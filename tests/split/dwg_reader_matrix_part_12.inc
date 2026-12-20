@@ -346,7 +346,10 @@ void testMLeaderVersionEed(TestContext& t) {
     const auto append = [](DRW_MLeaderStyle& style, int code, auto value) {
         return style.addExtData(std::make_unique<DRW_Variant>(code, value));
     };
-    for (const bool supplied : {false, true}) {
+    for (const int profile : {0, 1, 2, 3}) {
+        const bool supplied = profile == 1;
+        const bool legacy = profile >= 2;
+        const bool withData = profile != 2;
         std::stringbuf output(std::ios::out | std::ios::binary);
         std::ofstream stream;
         static_cast<std::ostream&>(stream).rdbuf(&output);
@@ -358,11 +361,16 @@ void testMLeaderVersionEed(TestContext& t) {
         DRW_MLeaderStyle style;
         style.handle = 0xA900;
         style.parentHandle = dictionary.handle;
-        style.textAngleType = 1;
-        style.alwaysAlignTextLeft = true;
+        style.styleVersion = legacy ? 1 : 2;
+        style.textAngleType = legacy ? 0 : 1;
+        style.alwaysAlignTextLeft = !legacy;
+        style.textHeight = 2.5;
+        style.textDefault = "Marker control";
+        style.blockScale = {0.5, 1, 2};
+        style.breakSize = 1.25;
         dictionary.m_entries.push_back({"Standard", style.handle});
         const bool ready = writer.registerDwgNamedObjectDictionaryEntry("ACAD_MLEADERSTYLE", dictionary.handle)
-            && writer.registerMLeaderStyleObjectClass(style.handle)
+            && writer.registerMLeaderStyleObjectClass(style.handle, style.styleVersion)
             && writer.prepareDwgClassManifest() && writer.writeFileHeaderStub()
             && writer.writeDwgHeader() && writer.writeDwgClasses();
         DRW_AppId app;
@@ -372,7 +380,7 @@ void testMLeaderVersionEed(TestContext& t) {
         if (supplied) {
             t.expect(existing && append(style, 1001, marker) && append(style, 1070, 2),
                      "existing MLEADERSTYLE APPID and marker");
-        } else {
+        } else if (!legacy) {
             DRW_Textstyle invalid;
             invalid.name = "STANDARD";
             invalid.width = std::numeric_limits<double>::quiet_NaN();
@@ -383,17 +391,18 @@ void testMLeaderVersionEed(TestContext& t) {
             invalid.width = 1.0;
             t.expect(writer.addTextstyle(invalid) != 0, "corrected STANDARD retries");
         }
-        t.expect(append(style, 1001, std::string("ACAD")) && append(style, 1000, std::string("kept")),
-                 "unrelated MLEADERSTYLE EED");
+        if (withData)
+            t.expect(append(style, 1001, std::string("ACAD")) && append(style, 1000, std::string("kept")),
+                     "unrelated MLEADERSTYLE EED");
         const bool written = ready && writer.writeDwgObjects() && writer.writeDictionary(dictionary)
             && writer.writeMLeaderStyle(style) && writer.validateDwgClassInstanceCounts()
             && writer.validateDwgClassInstanceFrames() && writer.emitDeferredBlockControl()
             && writer.finalizeHeaderHandseed() && writer.writeDwgHandles()
             && writer.writeSecondHeader() && writer.finalize();
         const auto appHandle = writer.findAppIdHandle(marker);
-        t.expect(written && appHandle && (!supplied || appHandle == existing)
-                     && style.extData.size() == (supplied ? 4u : 2u),
-                 "R2007 MLEADERSTYLE publishes one marker without changing source EED");
+        t.expect(written && (appHandle != 0) == !legacy && (!supplied || appHandle == existing)
+                     && style.extData.size() == (!withData ? 0u : supplied ? 4u : 2u),
+                 "R2007 MLEADERSTYLE selects the expected marker without changing source EED");
         if (!written) continue;
         struct Sink final : dx_iface {
             Sink() { cData = &data; currentBlock = data.mBlock; }
@@ -403,12 +412,25 @@ void testMLeaderVersionEed(TestContext& t) {
         std::vector<std::uint8_t> bytes(file.begin(), file.end());
         dwgRW reader("");
         const bool read = reader.readBuffer(bytes.data(), bytes.size(), &sink, false);
-        t.expect(read && sink.data.mLeaderStyles.size() == 1u && sink.data.appIds.size() == 2u
+        t.expect(read && sink.data.mLeaderStyles.size() == 1u, "R2007 MLEADERSTYLE readback");
+        if (!read || sink.data.mLeaderStyles.size() != 1u) continue;
+        const auto& decoded = sink.data.mLeaderStyles.front();
+        t.expect(decoded.styleVersion == style.styleVersion && decoded.parentHandle == dictionary.handle
+                     && decoded.textDefault == style.textDefault && decoded.textHeight == 2.5
+                     && decoded.textAngleType == style.textAngleType && decoded.alwaysAlignTextLeft == !legacy
+                     && decoded.blockScale.x == 0.5 && decoded.blockScale.y == 1 && decoded.blockScale.z == 2
+                     && decoded.breakSize == 1.25, "R2007 text and trailing block fields stay aligned");
+        if (legacy) {
+            t.expect(sink.data.appIds.size() == 1u && decoded.extData.size() == (withData ? 2u : 0u)
+                         && (!withData || (decoded.extData[0] && decoded.extData[0]->stringEquals("ACAD")
+                             && decoded.extData[1] && decoded.extData[1]->stringEquals("kept"))),
+                     "unmarked legacy style preserves unrelated EED");
+            continue;
+        }
+        t.expect(sink.data.appIds.size() == 2u
                      && std::any_of(sink.data.appIds.begin(), sink.data.appIds.end(), [&](const auto& id) {
                          return id.name == marker && id.handle == appHandle && (!supplied || id.unknown71 == 7);
                      }), "R2007 marker resolves to the one registered APPID and preserves metadata");
-        if (sink.data.mLeaderStyles.empty()) continue;
-        const auto& decoded = sink.data.mLeaderStyles.front();
         const auto& data = decoded.extData;
         const auto m = supplied ? 0u : 2u;
         t.expect(decoded.parentHandle == dictionary.handle && decoded.textAngleType == 1

@@ -19,6 +19,17 @@ using drw_detail::maxVerifiedTableCandidateCount;
 
 namespace {
 
+// ODA §20.4.87. Only this APPID, resolved after object parsing, selects
+// the extended R2007 layout. Other applications may annotate either form.
+bool isMLeaderVersionApp(const DRW_Variant* value) {
+  constexpr char marker[] = "ACAD_MLEADERVER";
+  if (!value || value->code() != 1001 || value->type() != DRW_Variant::STRING
+      || !value->content.s || value->content.s->size() != sizeof(marker) - 1)
+    return false;
+  return std::equal(value->content.s->begin(), value->content.s->end(), marker,
+                    [](unsigned char a, char b) { return std::toupper(a) == b; });
+}
+
 std::string normalizeDwgClassToken(const std::string &value) {
   std::string token;
   token.reserve(value.size());
@@ -706,7 +717,9 @@ std::optional<bool> dwgReader::readDwgExtendedCustomObject(
     }
     if (rn == "MLEADERSTYLE") {
       DRW_MLeaderStyle e;
-      ret = parseTableEntry(e);
+      ret = parseTableEntry(e)
+          && (version != DRW::AC1021 || e.styleVersion != 1
+              || std::none_of(e.extData.begin(), e.extData.end(), isMLeaderVersionApp));
       if (ret) {
         intfa.addMLeaderStyle(&e);
         intfa.addUnsupportedObject(makeRawObject(oType, cls));

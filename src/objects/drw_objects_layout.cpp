@@ -1269,7 +1269,12 @@ struct MLeaderStyleBody {
     dwgBuffer *body, *strings;
     std::uint32_t bodyEnd, stringEnd;
 
-    bool text(UTF8STRING& value) const {
+    bool completeText = true;
+
+    bool text(UTF8STRING& value) {
+        // The general reader allows omitted trailing strings. Require both
+        // lengths before inferring an older layout from the remaining bits.
+        if (currentObjectDwgBit(strings) == stringEnd) completeText = false;
         return readVariableTextWithinBounds(body, strings, version, bodyEnd, stringEnd, value);
     }
     bool bs(std::uint16_t& value) const {
@@ -1303,7 +1308,7 @@ struct MLeaderStyleBody {
         return true;
     }
 
-    bool prefix(DRW_MLeaderStyle& s) const {
+    bool prefix(DRW_MLeaderStyle& s) {
         return (version < DRW::AC1024 || bs(s.styleVersion))
             && bs(s.contentType) && bs(s.drawMLeaderOrder) && bs(s.drawLeaderOrder)
             && bl(s.maxLeaderPoints) && bd(s.firstSegmentAngle) && bd(s.secondSegmentAngle)
@@ -1313,6 +1318,26 @@ struct MLeaderStyleBody {
             && bl(s.leaderLineWeight) && flag(s.landingEnabled) && bd(s.landingGap)
             && flag(s.autoIncludeLanding) && bd(s.landingDistance) && text(s.description)
             && bd(s.arrowHeadSize) && text(s.textDefault) && bs(s.leftAttachment) && bs(s.rightAttachment);
+    }
+
+    // R2007 has no revision word. An unmarked style normally omits both
+    // optional text fields, but older writers also emitted unmarked v2.
+    // Only select v1 on a complete body with an exact or zero-padded text
+    // trailer. A failed probe must leave both cursors usable for v2.
+    bool legacyTailFits() const {
+        auto data = body->forkIndependent();
+        auto text = strings->forkIndependent();
+        DRW_MLeaderStyle trial;
+        trial.styleVersion = 1;
+        const MLeaderStyleBody probe{version, &data, &text, bodyEnd, stringEnd};
+        if (!probe.tail(trial) || currentObjectDwgBit(&data) != bodyEnd)
+            return false;
+        const auto pos = currentObjectDwgBit(&text);
+        if (pos > stringEnd || (pos != stringEnd && (stringEnd % 8 != 7 || stringEnd - pos > 7)))
+            return false;
+        for (auto bit = pos; bit < stringEnd; ++bit)
+            if (text.getBit() || !text.isGood()) return false;
+        return true;
     }
 
     bool tail(DRW_MLeaderStyle& s) const {
@@ -1366,8 +1391,12 @@ bool DRW_MLeaderStyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint3
         if (!resolveR2007StreamBounds(version, bodyStringBuff, parsed.objSize, bodyEnd, stringEnd))
             return fail();
 
-        const MLeaderStyleBody fields{version, bodyBuf, bodySBuf, bodyEnd, stringEnd};
-        if (!fields.prefix(parsed) || !fields.tail(parsed))
+        MLeaderStyleBody fields{version, bodyBuf, bodySBuf, bodyEnd, stringEnd};
+        if (!fields.prefix(parsed))
+            return fail();
+        if (version == DRW::AC1021 && fields.completeText && bodyEnd && fields.legacyTailFits())
+            parsed.styleVersion = 1;
+        if (!fields.tail(parsed))
             return fail();
 
         // Common handle stream: parentHandle + reactors + xdic must be read
