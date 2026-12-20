@@ -978,7 +978,11 @@ bool dwgRW::writeMaterial(DRW_Material *object) {
     }
     if (object == nullptr)
         return recordWriteResult(WriteSkipKind::Object, false);
-    if (object->requiresRawDxfMaterialReplay()) {
+    // Legacy authoring supplies just the two text fields. Refuse a changed
+    // surface even if the caller ignores the per-object return value.
+    if (object->requiresRawDxfMaterialReplay()
+        || ((version == DRW::AC1015 || version == DRW::AC1018)
+            && !dxfMaterial::sameSurfaceState(*object, DRW_Material{}))) {
         markDwgWriteFailure();
         return recordWriteResult(WriteSkipKind::Object, false);
     }

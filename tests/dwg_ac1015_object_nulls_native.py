@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Check R2000 object ownership and six versions of RENDERENTRY across ODA resave."""
+"""Check Legacy ownership, MATERIAL and six versions of RENDERENTRY across ODA resave."""
 import argparse
 import json
 import math
@@ -177,6 +177,25 @@ def check_entry(entry, dictionary):
         raise ValueError("incorrect RENDERENTRY timestamps, duration or counters")
 
 
+def check_material(material, root):
+    if (root["items"]["Aggregate"][-1] != 536 or material["ownerhandle"][-1] != 12
+            or material["name"] != "Aggregate" or material["description"] != "Stone"
+            or material["specular_gloss_factor"] != 0.5 or material["opacity_percent"] != 1
+            or material["refraction_index"] != 1 or material["diffuse_color.rgb"] != 0xC2FFFFFF):
+        raise ValueError("incorrect material identity, ownership or default surface")
+    for channel in ("ambient", "diffuse", "specular"):
+        if (material[channel + "_color.flag"] != int(channel == "diffuse")
+                or material[channel + "_color.factor"] != 1):
+            raise ValueError(f"incorrect {channel} color")
+    for channel in ("diffuse", "specular", "reflection", "opacity", "bump", "refraction"):
+        prefix = channel + "map."
+        if (material[prefix + "filename"] != ""
+                or material[prefix + "transmatrix"] != [int(i % 5 == 0) for i in range(16)]
+                or any(material[prefix + k] != 1 for k in
+                       ("source", "projection", "tiling", "autotransform", "blendfactor"))):
+            raise ValueError(f"incorrect {channel} map")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--writer", required=True)
@@ -194,10 +213,12 @@ def main():
         cases = {}
         for version in ("AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"):
             for slot in (("present",) if version == "AC1015" else ("present", "missing")):
-                name = f"{version}-{slot}.dwg"
-                cases[name] = (version, slot)
-                subprocess.run([args.writer, str(source / name), "--write-entry", version, slot],
-                               check=True, timeout=30)
+                kinds = ("entry", "material") if version in ("AC1015", "AC1018") else ("entry",)
+                for kind in kinds:
+                    name = f"{kind}-{version}-{slot}.dwg"
+                    cases[name] = (kind, version, slot)
+                    subprocess.run([args.writer, str(source / name), "--write-" + kind, version, slot],
+                                   check=True, timeout=30)
         subprocess.run([args.oda_converter, str(source), str(target), "ACAD2018",
                         "DWG", "0", "0", "*.dwg"], check=True, capture_output=True, timeout=120)
         for name in (*handles, *cases):
@@ -207,18 +228,23 @@ def main():
             if check(target / name, args.dwgread, b"AC1032") != handle:
                 raise ValueError(f"ODA changed the layer handle in {name}")
         for folder in (source, target):
-            for name, (version, slot) in cases.items():
+            for name, (kind, version, slot) in cases.items():
                 path = folder / name
                 magic = version.encode("ascii") if folder == source else b"AC1032"
                 objects = read_objects(path, args.dwgread, magic)
                 root, = [o for o in objects if o.get("object") == "DICTIONARY"
                          and o["handle"][-1] == 12]
-                entry, = [o for o in objects if o.get("object") == "RENDERENTRY"]
-                check_entry(entry, root)
+                if kind == "material":
+                    record, = [o for o in objects if o.get("object") == "MATERIAL"
+                               and o["handle"][-1] == 536]
+                    check_material(record, root)
+                else:
+                    record, = [o for o in objects if o.get("object") == "RENDERENTRY"]
+                    check_entry(record, root)
+                    subprocess.run([args.writer, str(path), "--read-root-entry"], check=True, timeout=30)
                 if (folder == source and version != "AC1015"
-                        and entry["is_xdic_missing"] != int(slot == "missing")):
+                        and record["is_xdic_missing"] != int(slot == "missing")):
                     raise ValueError(f"incorrect extension dictionary flag in {name}")
-                subprocess.run([args.writer, str(path), "--read-root-entry"], check=True, timeout=30)
             subprocess.run([args.writer, str(folder / "graph.dwg"), "--read-entry"],
                            check=True, timeout=30)
 

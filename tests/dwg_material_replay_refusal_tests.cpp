@@ -98,8 +98,12 @@ struct Adapter : LC3CompatCheck {
 
 struct Capture : LC3CompatCheck {
     void addMaterial(const DRW_Material& material) override {
-        if (material.m_name == "manual-after-refusal") ++matches;
+        if (material.m_name == "manual-after-refusal") {
+            ++matches;
+            captured = material;
+        }
     }
+    DRW_Material captured;
     unsigned matches = 0;
 };
 
@@ -140,14 +144,35 @@ bool wholeFileControls(const MaterialProbe& parsed) {
         if (std::string(std::istreambuf_iterator<char>(input), {}) != "preserve-sentinel")
             return false;
     }
-    // Retry the same authored object on a supported legacy profile.
-    adapter.registered = false;
-    adapter.accepted = false;
-    if (!output.write(&adapter, DRW::AC1018, true)
-        || !adapter.registered || !adapter.accepted) return false;
-    dwgRW reader(filename.c_str());
-    Capture capture;
-    return reader.read(&capture, false) && capture.matches == 1u;
+    const DRW_Material authored = adapter.material;
+    for (auto target : {DRW::AC1015, DRW::AC1018}) {
+        adapter.material = authored;
+        adapter.material.m_opacityPercent = 0.25;
+        adapter.material.m_hasOpacityPercent = true;
+        { std::ofstream file(path, std::ios::binary); file << "preserve-sentinel"; }
+        if (output.write(&adapter, target, true) || adapter.accepted) return false;
+        { std::ifstream input(path, std::ios::binary);
+          if (std::string(std::istreambuf_iterator<char>(input), {}) != "preserve-sentinel")
+              return false; }
+        // Retry after removing the edit. Replaying the readback must preserve
+        // the six inline maps without appending a second default surface.
+        adapter.material = authored;
+        for (int pass = 0; pass < 2; ++pass) {
+            adapter.registered = adapter.accepted = false;
+            if (!output.write(&adapter, target, true)
+                || !adapter.registered || !adapter.accepted) return false;
+            dwgRW reader(filename.c_str());
+            Capture capture;
+            const auto& result = capture.captured;
+            if (!reader.read(&capture, false) || capture.matches != 1u
+                || !result.hasDwgRawData() || result.dwgRawDataVersion() != target
+                || result.dwgRawDataBitSize() != 542u
+                || (pass && result.dwgRawData() != adapter.material.dwgRawData()))
+                return false;
+            adapter.material = result;
+        }
+    }
+    return true;
 }
 
 bool dxfSummaryControls(const MaterialProbe& parsed) {

@@ -11,6 +11,40 @@ namespace drwDwgDefaultMaterial {
 
 enum class Kind { ByBlock, ByLayer, Global };
 
+// In R2000 and R2004 the six empty map names are inline. Newer
+// versions use the detached string stream, then add lighting fields.
+inline void putDefaultSurface(dwgBufferW& body, dwgBufferW& strings,
+                              bool r2013Profile) {
+    body.putRawChar8(0); // ambient color: inherited
+    body.putBitDouble(1.0);
+    body.putRawChar8(r2013Profile ? 0u : 1u); // diffuse color method
+    body.putBitDouble(1.0);
+    if (!r2013Profile)
+        body.putBitLong(-1023410177); // explicit default white
+    const auto putDefaultMap = [&](bool sceneSource = false) {
+        body.putBitDouble(1.0);
+        body.putRawChar8(1); // projection
+        body.putRawChar8(1); // tiling
+        body.putRawChar8(1); // autotransform
+        for (unsigned i = 0; i < 16; ++i)
+            body.putBitDouble(i % 5 == 0 ? 1.0 : 0.0);
+        body.putRawChar8(sceneSource ? 0u : 1u); // scene/file source
+        if (!sceneSource)
+            strings.putBitShort(0); // empty file name
+    };
+    putDefaultMap(); // diffuse
+    body.putRawChar8(0); // specular color: inherited
+    body.putBitDouble(1.0);
+    putDefaultMap(); // specular
+    body.putBitDouble(0.5); // gloss
+    putDefaultMap(); // reflection
+    body.putBitDouble(1.0); // opacity
+    putDefaultMap(); // opacity
+    putDefaultMap(); // bump
+    body.putBitDouble(1.0); // refraction index
+    putDefaultMap(r2013Profile); // refraction
+}
+
 // Exact nonprocedural default profiles witnessed in ODA-produced AC1021,
 // AC1024, AC1027, and AC1032 drawings. The selected AC1027 defaults use
 // inherited diffuse color, a scene refraction map and channel flags 127.
@@ -42,35 +76,8 @@ inline bool build(DRW::Version version, Kind kind,
     }
     strings.putBitShort(0); // description
 
-    body.putRawChar8(0); // ambient color: inherited
-    body.putBitDouble(1.0);
     const bool r2013Profile = version == DRW::AC1027;
-    body.putRawChar8(r2013Profile ? 0u : 1u); // diffuse color method
-    body.putBitDouble(1.0);
-    if (!r2013Profile)
-        body.putBitLong(-1023410177); // explicit default white
-    const auto putDefaultMap = [&](bool sceneSource = false) {
-        body.putBitDouble(1.0);
-        body.putRawChar8(1); // projection
-        body.putRawChar8(1); // tiling
-        body.putRawChar8(1); // autotransform
-        for (unsigned i = 0; i < 16; ++i)
-            body.putBitDouble(i % 5 == 0 ? 1.0 : 0.0);
-        body.putRawChar8(sceneSource ? 0u : 1u); // scene/file source
-        if (!sceneSource)
-            strings.putBitShort(0); // empty file name
-    };
-    putDefaultMap(); // diffuse
-    body.putRawChar8(0); // specular color: inherited
-    body.putBitDouble(1.0);
-    putDefaultMap(); // specular
-    body.putBitDouble(0.5); // gloss
-    putDefaultMap(); // reflection
-    body.putBitDouble(1.0); // opacity
-    putDefaultMap(); // opacity
-    putDefaultMap(); // bump
-    body.putBitDouble(1.0); // refraction index
-    putDefaultMap(r2013Profile); // refraction
+    putDefaultSurface(body, strings, r2013Profile);
     body.putBitDouble(0.0); // translucence
     body.putBitDouble(0.0); // self illumination
     body.putBitDouble(0.0); // reflectivity

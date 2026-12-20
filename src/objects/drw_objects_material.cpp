@@ -12,6 +12,7 @@
 ******************************************************************************/
 
 #include "drw_objects_detail.h"
+#include "intern/dxfmaterial.h"
 #include "drw_object_parse_failure.h"
 #include "drw_dwg_output_streams.h"
 
@@ -1597,25 +1598,33 @@ bool DRW_Material::canReplayAc1024AutoCad2016DefaultDwgBody() const noexcept {
 bool DRW_Material::encodeDwg(DRW::Version version, dwgBufferW *buf,
                              dwgBufferW *strBuf,
                              dwgBufferW *handleBuf) const {
-    if (buf == nullptr || requiresRawDxfMaterialReplay()
-        || !dwgSafety::validReactorCount(reactorCount())
-        || extensionDictionaryFlag() > 1)
+    return drw_detail::encodeMaterial(*this, version, buf, strBuf, handleBuf, false);
+}
+
+bool drw_detail::encodeMaterial(const DRW_Material& material, DRW::Version version,
+                                dwgBufferW* buf, dwgBufferW* strBuf, dwgBufferW* handleBuf,
+                                bool legacyFrame) {
+    if (buf == nullptr || material.requiresRawDxfMaterialReplay()
+        || !dwgSafety::validReactorCount(material.reactorCount())
+        || material.extensionDictionaryFlag() > 1)
         return false;
-    if (m_rawDataValid && m_rawDataVersion != DRW::UNKNOWNV
-        && version != m_rawDataVersion)
+    if (material.hasDwgRawData() && material.dwgRawDataVersion() != DRW::UNKNOWNV
+        && version != material.dwgRawDataVersion())
         return false;
     // Modern replay is limited to exact source profiles. Retained body bits
     // and the profile-specific detached strings are emitted only after all
     // typed selectors pass their profile predicate.
     if (version > DRW::AC1018
         && !((version == DRW::AC1024
-              && canReplayAc1024AutoCad2016DefaultDwgBody())
+              && material.canReplayAc1024AutoCad2016DefaultDwgBody())
              || (version == DRW::AC1027
-                 && canReplayAc1027DefaultDwgBody())))
+                 && material.canReplayAc1027DefaultDwgBody())))
         return false;
 
     try {
-        drw_detail::DwgOutputStreams streams(version, buf, strBuf, handleBuf);
+        if (legacyFrame && !dxfMaterial::sameSurfaceState(material, DRW_Material{}))
+            return false;
+        DwgOutputStreams streams(version, buf, strBuf, handleBuf);
         buf = streams.body();
         strBuf = streams.strings();
         handleBuf = streams.handles();
@@ -1624,20 +1633,25 @@ bool DRW_Material::encodeDwg(DRW::Version version, dwgBufferW *buf,
         dwgBufferW *hb = (handleBuf != nullptr && version > DRW::AC1014)
             ? handleBuf : buf;
 
-        sb->putVariableText(version, m_name);
-        sb->putVariableText(version, m_description);
+        sb->putVariableText(version, material.m_name);
+        sb->putVariableText(version, material.m_description);
+        // ODA-produced R2000/R2004 defaults carry the six maps inline.
+        // Never append defaults to retained source bits or a standalone prefix.
+        if (legacyFrame && !material.hasDwgRawData())
+            drwDwgDefaultMaterial::putDefaultSurface(*buf, *buf, false);
         if (version == DRW::AC1027) {
             // The five image-backed default maps have source=1 and carry an
             // explicit empty detached string. Refraction is scene-backed (0).
             for (unsigned i = 0u; i < 5u; ++i)
                 sb->putVariableText(version, "");
         }
-        if (m_rawDataValid
-            && !appendRawBits(m_rawData, m_rawDataBitSize, buf))
+        if (material.hasDwgRawData()
+            && !appendRawBits(material.dwgRawData(), material.dwgRawDataBitSize(), buf))
             return false;
         putCommonObjectHandlePrefix(
-            hb, static_cast<std::uint32_t>(parentHandle), reactorCount(),
-            extensionDictionaryFlag(), &reactorHandles, xDictHandle);
+            hb, static_cast<std::uint32_t>(material.parentHandle), material.reactorCount(),
+            material.extensionDictionaryFlag(), &material.reactorHandles, material.xDictHandle,
+            DRW::DwgSoftPointer, false, legacyFrame);
         if (!buf->isGood() || !sb->isGood() || !hb->isGood())
             return false;
         streams.commit();

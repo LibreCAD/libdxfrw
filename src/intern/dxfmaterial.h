@@ -443,10 +443,8 @@ inline bool sameValue(const std::array<double,16>& a, const std::array<double,16
 }
 // All public body values, including inactive payloads, are frozen against
 // callback edits. Parser cursor counters are deliberately not editable state.
-inline bool sameBodyState(const DRW_Material& a,
-                          const DRW_Material& b) noexcept {
-    if (!sameValue(a.m_name, b.m_name)) return false;
-    if (!sameValue(a.m_description, b.m_description)) return false;
+inline bool sameSurfaceState(const DRW_Material& a,
+                             const DRW_Material& b) noexcept {
     if (!sameValue(a.m_ambientColorMethod, b.m_ambientColorMethod)) return false;
     if (!sameValue(a.m_ambientColorFactor, b.m_ambientColorFactor)) return false;
     if (!sameValue(a.m_ambientColorValue, b.m_ambientColorValue)) return false;
@@ -606,6 +604,11 @@ inline bool sameBodyState(const DRW_Material& a,
     if (!sameValue(a.m_channelFlags, b.m_channelFlags)) return false;
     if (!sameValue(a.m_hasChannelFlags, b.m_hasChannelFlags)) return false;
     return true;
+}
+
+inline bool sameBodyState(const DRW_Material& a, const DRW_Material& b) noexcept {
+    return sameValue(a.m_name, b.m_name) && sameValue(a.m_description, b.m_description)
+        && sameSurfaceState(a, b);
 }
 
 inline bool sameState(const DRW_Material& a, const DRW_Material& b) noexcept {

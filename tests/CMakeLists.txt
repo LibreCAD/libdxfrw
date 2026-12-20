@@ -552,7 +552,7 @@ libdxfrw_add_test(NAME libdxfrw_dwg_ac1015_object_nulls
     LABELS "dwg;AC1015;layer;dictionary;xrecord;generated;wire-readback"
     TIMEOUT 30)
 option(LIBDXFRW_ENABLE_ODA_AC1015_OBJECT_NULLS
-    "Check R2000 objects and six RENDERENTRY versions with ODA and LibreDWG" OFF)
+    "Check legacy objects, MATERIAL and six RENDERENTRY versions with ODA and LibreDWG" OFF)
 if(LIBDXFRW_ENABLE_ODA_AC1015_OBJECT_NULLS)
     find_program(LIBDXFRW_AC1015_OBJECT_ODA NAMES ODAFileConverter)
     if(NOT LIBDXFRW_AC1015_OBJECT_ODA OR NOT LIBDXFRW_LAYER_DWGREAD)
@@ -564,7 +564,7 @@ if(LIBDXFRW_ENABLE_ODA_AC1015_OBJECT_NULLS)
             --writer $<TARGET_FILE:libdxfrw_dwg_ac1015_object_nulls_tests>
             --dwgread ${LIBDXFRW_LAYER_DWGREAD}
             --oda-converter ${LIBDXFRW_AC1015_OBJECT_ODA}
-        LABELS "dwg;AC1015;AC1018;AC1021;AC1024;AC1027;AC1032;layer;dictionary;xrecord;renderentry;native;independent-output"
+        LABELS "dwg;AC1015;AC1018;AC1021;AC1024;AC1027;AC1032;layer;dictionary;xrecord;material;renderentry;native;independent-output"
         TIMEOUT 300)
 endif()
 

@@ -87,6 +87,25 @@ struct EntrySource final : LC3CompatCheck {
     bool ok = false;
 };
 
+struct MaterialSource final : LC3CompatCheck {
+    MaterialSource(dwgRW& output, bool missing) : writer(output) {
+        material.handle = 0x218u;
+        material.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
+        material.m_name = "Aggregate";
+        material.m_description = "Stone";
+        material.setDwgCommonObjectState(0, missing ? 1 : 0, false);
+    }
+    void writeHeader(DRW_Header& h) override { h.vars.clear(); }
+    void writeDwgClasses() override {
+        ok = writer.registerDwgNamedObjectDictionaryEntry(material.m_name, material.handle)
+            && writer.registerMaterialObjectClass(&material);
+    }
+    void writeObjects() override { ok = ok && writer.writeMaterial(&material); }
+    dwgRW& writer;
+    DRW_Material material;
+    bool ok = false;
+};
+
 struct EntryReader final : LC3CompatCheck {
     std::uint32_t owner = dictionaryHandle;
     void addRenderSettings(const DRW_RenderSettings& data) override {
@@ -428,6 +447,10 @@ bool checkRoles() {
         || !writer.writeRenderSettings(graph.render)
         || !writer.links(graph.render.handle, {{4, dictionaryHandle}, {3, 0}}))
         return false;
+    MaterialSource sample(source.writer, false);
+    if (!writer.writeMaterial(sample.material)
+        || !writer.links(sample.material.handle, {{4, DRW::DwgNamedObjectsDictionaryHandle}, {3, 0}}))
+        return false;
     // A present XDic must keep its actual reference, even after reactors.
     source.record.handle++;
     source.record.reactorHandles.push_back(0x200u);
@@ -441,18 +464,26 @@ bool checkRoles() {
         && standaloneNull<DRW_RasterVariables>(graph.raster.parentHandle)
         && standaloneNull<DRW_WipeoutVariables>(graph.wipeout.parentHandle)
         && standaloneNull<DRW_VisualStyle>(dictionaryHandle)
+        && standaloneNull<DRW_Material>(dictionaryHandle)
         && standaloneNull<DRW_RenderSettings>(dictionaryHandle);
 }
 }
 
 int main(int argc, char** argv) {
     if (argc == 1) return checkRoles() && checkEntryTimeFields() ? 0 : 1;
-    if (argc == 5 && std::string(argv[2]) == "--write-entry") {
+    if (argc == 5 && (std::string(argv[2]) == "--write-entry"
+                      || std::string(argv[2]) == "--write-material")) {
         for (const auto& version : DRW::dwgVersionStrings) {
             if (version.second < DRW::AC1015 || std::string(argv[3]) != version.first)
                 continue;
             dwgRW writer(argv[1]);
-            EntrySource source(writer, std::string(argv[4]) == "missing");
+            const bool missing = std::string(argv[4]) == "missing";
+            if (std::string(argv[2]) == "--write-material") {
+                MaterialSource source(writer, missing);
+                return writer.reserveHandle(source.material.handle)
+                    && writer.write(&source, version.second, true) && source.ok ? 0 : 1;
+            }
+            EntrySource source(writer, missing);
             return writer.reserveHandle(source.entry.handle)
                 && writer.write(&source, version.second, true) && source.ok ? 0 : 1;
         }

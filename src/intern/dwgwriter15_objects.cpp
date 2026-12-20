@@ -611,7 +611,8 @@ bool dwgWriter15::emitMaterialObject(
             &appIdRefs, &layerRefs, fileCodePageId())) {
         return false;
     }
-    if (!material.encodeDwg(m_version, &body, sb, hb))
+    if (!drw_detail::encodeMaterial(material, m_version, &body, sb, hb,
+                                    m_version == DRW::AC1015 || m_version == DRW::AC1018))
         return false;
     finishObject();
     return !objectWriteFailed();

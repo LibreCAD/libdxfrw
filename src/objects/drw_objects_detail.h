@@ -354,6 +354,9 @@ bool encodeFieldList(const DRW_FieldList& list, DRW::Version version,
 bool encodeVisualStyle(const DRW_VisualStyle& style, DRW::Version version,
                        dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
                        bool typedNullXdict);
+bool encodeMaterial(const DRW_Material& material, DRW::Version version,
+                    dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
+                    bool legacyFrame);
 bool encodeRenderSettings(const DRW_RenderSettings& settings, DRW::Version version,
                           dwgBufferW* body, dwgBufferW* strings, dwgBufferW* handles,
                           bool typedNullXdict);
