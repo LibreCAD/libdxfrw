@@ -626,27 +626,12 @@ bool parseR2007TableCellOverrides(DRW::Version version,
     // ODA §20.4.96.1 specifies this cell override field order. Retain typed
     // overrides for AC1018 and for the exact classified AutoCAD 2007 profile;
     // later or unknown AC1021 producers remain semantically gated.
-    constexpr std::array<std::uint32_t, 4> borderColorFlags = {{
-        0x00000040u, 0x00000080u, 0x00000100u, 0x00000200u
-    }};
-    constexpr std::array<std::uint32_t, 4> borderLineweightFlags = {{
-        0x00000400u, 0x00000800u, 0x00001000u, 0x00002000u
-    }};
-    constexpr std::array<std::uint32_t, 4> borderVisibilityFlags = {{
-        0x00004000u, 0x00008000u, 0x00010000u, 0x00020000u
-    }};
-    constexpr std::uint32_t cellAlignmentFlag = 0x00000001u;
-    constexpr std::uint32_t backgroundFillNoneFlag = 0x00000002u;
-    constexpr std::uint32_t backgroundColorFlag = 0x00000004u;
-    constexpr std::uint32_t contentColorFlag = 0x00000008u;
-    constexpr std::uint32_t textStyleFlag = 0x00000010u;
-    constexpr std::uint32_t textHeightFlag = 0x00000020u;
     std::uint32_t representableOverrideFlags =
         cellAlignmentFlag | backgroundFillNoneFlag | backgroundColorFlag
-        | contentColorFlag | textStyleFlag | textHeightFlag;
-    for (std::size_t edge = 0u; edge < borderColorFlags.size(); ++edge)
-        representableOverrideFlags |= borderColorFlags[edge]
-            | borderLineweightFlags[edge] | borderVisibilityFlags[edge];
+        | contentColorFlag | cellTextStyleFlag | cellTextHeightFlag;
+    for (std::size_t edge = 0u; edge < cellBorderColorFlags.size(); ++edge)
+        representableOverrideFlags |= cellBorderColorFlags[edge]
+            | cellBorderLineweightFlags[edge] | cellBorderVisibilityFlags[edge];
     const bool legacyAc1018CellOverrideProfile = version == DRW::AC1018
         && cell.m_type == 1 && cell.m_overrideFlags != 0u
         && (cell.m_overrideFlags & ~representableOverrideFlags) == 0u;
@@ -726,7 +711,7 @@ bool parseR2007TableCellOverrides(DRW::Version version,
     if ((cell.m_overrideFlags & contentColorFlag) != 0u
         && !readIndexedCellColor(cell.m_textColorRgb))
         return false;
-    if (cell.m_overrideFlags & textStyleFlag) {
+    if (cell.m_overrideFlags & cellTextStyleFlag) {
         std::uint32_t textStyleHandle = 0u;
         if (!readTableHandleWithRole(
                 hdlBuf, bounds.handleEndBit, DRW::DwgHardPointer,
@@ -805,24 +790,24 @@ bool parseR2007TableCellOverrides(DRW::Version version,
         }
         return true;
     };
-    for (std::size_t edge = 0u; edge < borderColorFlags.size(); ++edge) {
-        if ((cell.m_overrideFlags & borderColorFlags[edge]) != 0u
+    for (std::size_t edge = 0u; edge < cellBorderColorFlags.size(); ++edge) {
+        if ((cell.m_overrideFlags & cellBorderColorFlags[edge]) != 0u
             && !parseBorderColor(edge))
             return false;
-        if ((cell.m_overrideFlags & borderLineweightFlags[edge]) != 0u
+        if ((cell.m_overrideFlags & cellBorderLineweightFlags[edge]) != 0u
             && !parseBorderLineweight(edge))
             return false;
-        if ((cell.m_overrideFlags & borderVisibilityFlags[edge]) != 0u
+        if ((cell.m_overrideFlags & cellBorderVisibilityFlags[edge]) != 0u
             && !parseBorderVisibility(edge))
             return false;
     }
 
     if (retainKnownCellOverrides) {
         int expectedEdgeFlags = 0;
-        for (std::size_t edge = 0u; edge < borderColorFlags.size(); ++edge) {
-            if ((cell.m_overrideFlags & (borderColorFlags[edge]
-                    | borderLineweightFlags[edge]
-                    | borderVisibilityFlags[edge])) != 0u)
+        for (std::size_t edge = 0u; edge < cellBorderColorFlags.size(); ++edge) {
+            if ((cell.m_overrideFlags & (cellBorderColorFlags[edge]
+                    | cellBorderLineweightFlags[edge]
+                    | cellBorderVisibilityFlags[edge])) != 0u)
                 expectedEdgeFlags |= 1 << edge;
         }
         expectedEdgeFlags |= cell.m_virtualEdgeFlags;

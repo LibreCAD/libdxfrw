@@ -33,22 +33,13 @@ bool validAc1018TableVirtualEdgeLayout(
     if (rows.empty() || rows.front().m_cells.empty())
         return false;
     const std::size_t columns = rows.front().m_cells.size();
-    constexpr std::array<std::uint32_t, 4> borderColorFlags = {{
-        0x00000040u, 0x00000080u, 0x00000100u, 0x00000200u
-    }};
-    constexpr std::array<std::uint32_t, 4> borderLineweightFlags = {{
-        0x00000400u, 0x00000800u, 0x00001000u, 0x00002000u
-    }};
-    constexpr std::array<std::uint32_t, 4> borderVisibilityFlags = {{
-        0x00004000u, 0x00008000u, 0x00010000u, 0x00020000u
-    }};
     constexpr std::array<std::size_t, 4> adjacentEdge = {{2u, 3u, 0u, 1u}};
 
     const auto hasBorderOverride = [&](const DRW_TableCell& cell,
                                        std::size_t edge) {
         return (cell.m_overrideFlags
-                & (borderColorFlags[edge] | borderLineweightFlags[edge]
-                   | borderVisibilityFlags[edge])) != 0u;
+                & (cellBorderColorFlags[edge] | cellBorderLineweightFlags[edge]
+                   | cellBorderVisibilityFlags[edge])) != 0u;
     };
     for (std::size_t row = 0u; row < rows.size(); ++row) {
         if (rows[row].m_cells.size() != columns)
@@ -59,7 +50,7 @@ bool validAc1018TableVirtualEdgeLayout(
                 || (cell.m_virtualEdgeFlags & ~0x0Fu) != 0u)
                 return false;
             std::uint32_t expectedEdgeFlags = cell.m_virtualEdgeFlags;
-            for (std::size_t edge = 0u; edge < borderColorFlags.size();
+            for (std::size_t edge = 0u; edge < cellBorderColorFlags.size();
                  ++edge) {
                 if (hasBorderOverride(cell, edge))
                     expectedEdgeFlags |= 1u << edge;
@@ -219,20 +210,6 @@ bool validAc1018TableRetainedOverrideRanges(
         return false;
 
     constexpr std::uint32_t supportedCellMask = 0x0003FFFFu;
-    constexpr std::uint32_t cellAlignmentFlag = 0x00000001u;
-    constexpr std::uint32_t backgroundFillNoneFlag = 0x00000002u;
-    constexpr std::uint32_t backgroundColorFlag = 0x00000004u;
-    constexpr std::uint32_t contentColorFlag = 0x00000008u;
-    constexpr std::uint32_t cellTextHeightFlag = 0x00000020u;
-    constexpr std::array<std::uint32_t, 4> cellBorderColorFlags = {{
-        0x00000040u, 0x00000080u, 0x00000100u, 0x00000200u
-    }};
-    constexpr std::array<std::uint32_t, 4> cellBorderLineweightFlags = {{
-        0x00000400u, 0x00000800u, 0x00001000u, 0x00002000u
-    }};
-    constexpr std::array<std::uint32_t, 4> cellBorderVisibilityFlags = {{
-        0x00004000u, 0x00008000u, 0x00010000u, 0x00020000u
-    }};
 
     std::uint64_t previousEndBit = 0u;
     std::size_t rangeIndex = 0u;

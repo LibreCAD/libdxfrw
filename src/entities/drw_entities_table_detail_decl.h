@@ -19,6 +19,23 @@
 
 namespace {
 
+// ODA §20.4.96.1 cell override bits, shared by the reader and writer.
+constexpr std::uint32_t cellAlignmentFlag = 0x00000001u;
+constexpr std::uint32_t backgroundFillNoneFlag = 0x00000002u;
+constexpr std::uint32_t backgroundColorFlag = 0x00000004u;
+constexpr std::uint32_t contentColorFlag = 0x00000008u;
+constexpr std::uint32_t cellTextStyleFlag = 0x00000010u;
+constexpr std::uint32_t cellTextHeightFlag = 0x00000020u;
+constexpr std::array<std::uint32_t, 4> cellBorderColorFlags = {{
+    0x00000040u, 0x00000080u, 0x00000100u, 0x00000200u
+}};
+constexpr std::array<std::uint32_t, 4> cellBorderLineweightFlags = {{
+    0x00000400u, 0x00000800u, 0x00001000u, 0x00002000u
+}};
+constexpr std::array<std::uint32_t, 4> cellBorderVisibilityFlags = {{
+    0x00004000u, 0x00008000u, 0x00010000u, 0x00020000u
+}};
+
 constexpr std::uint32_t lwpolylineCountMask = 0x3FFFFFFFu;
 
 constexpr std::uint32_t lwpolylineGrouped = 0x80000000u;
