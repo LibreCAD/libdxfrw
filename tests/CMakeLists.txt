@@ -9152,6 +9152,40 @@ if(LIBDXFRW_LIBREDWG_SPLINE_DIR)
     endforeach()
 endif()
 
+set(LIBDXFRW_LIBREDWG_COMPOUND_DIR "" CACHE PATH
+    "Optional LibreDWG test-data directory containing pinned compound ownership samples")
+set(LIBDXFRW_COMPOUND_ODA "" CACHE FILEPATH
+    "Optional ODA File Converter for compound ownership resave checks")
+if(LIBDXFRW_LIBREDWG_COMPOUND_DIR)
+    if(NOT Python3_Interpreter_FOUND OR NOT LIBDXFRW_DWGREAD_EXECUTABLE)
+        message(FATAL_ERROR "LibreDWG compound ownership witness requires Python and dwgread")
+    endif()
+    add_executable(libdxfrw_dwg_compound_owner_witness
+        ${CMAKE_CURRENT_SOURCE_DIR}/dwg_compound_owner_witness.cpp)
+    target_compile_features(libdxfrw_dwg_compound_owner_witness PRIVATE cxx_std_17)
+    target_compile_options(libdxfrw_dwg_compound_owner_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+    target_link_libraries(libdxfrw_dwg_compound_owner_witness PRIVATE dxfrw)
+    libdxfrw_add_test(NAME libdxfrw_dwg_libredwg_compound_owner_reference
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_libredwg_compound_owner_reference.py
+            --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE} --dir ${LIBDXFRW_LIBREDWG_COMPOUND_DIR}
+        LABELS "dwg;external;source;insert;attrib;ownership" TIMEOUT 300)
+    libdxfrw_add_test(NAME libdxfrw_dwg_libredwg_compound_owner_output
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_libredwg_compound_owner_reference.py
+            --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE}
+            --writer $<TARGET_FILE:libdxfrw_dwg_compound_owner_witness>
+        LABELS "dwg;external;insert;attrib;ownership;independent-output" TIMEOUT 300)
+    if(LIBDXFRW_COMPOUND_ODA)
+        libdxfrw_add_test(NAME libdxfrw_dwg_libredwg_compound_owner_native
+            COMMAND ${Python3_EXECUTABLE} -B
+                ${CMAKE_CURRENT_SOURCE_DIR}/dwg_libredwg_compound_owner_reference.py
+                --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE} --oda ${LIBDXFRW_COMPOUND_ODA}
+                --writer $<TARGET_FILE:libdxfrw_dwg_compound_owner_witness>
+            LABELS "dwg;external;insert;attrib;ownership;native" TIMEOUT 300)
+    endif()
+endif()
+
 set(LIBDXFRW_LIBREDWG_DYNAMIC_DIR "" CACHE PATH
     "Optional LibreDWG test-data directory containing 2018/Dynblocks.dwg")
 if(LIBDXFRW_LIBREDWG_DYNAMIC_DIR)

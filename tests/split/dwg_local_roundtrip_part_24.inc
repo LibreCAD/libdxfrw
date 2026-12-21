@@ -162,9 +162,9 @@ bool DwgBlockRecordXrefWireTestAccess::insertFrameBatchRollbackIsBounded() {
             || observed->fullCheckpointCalls != checkpointCallsBeforeInsert
             || observed->m_objectMap.size() != baselineObjectMap.size() + 4u
             || observed->m_modelSpaceEntityHandles.size()
-                   != baselineOwnerEntities.size() + 4u
+                   != baselineOwnerEntities.size() + 1u
             || observed->m_blockOwnedEntityHandles.size()
-                   != baselineOwnedEntityIndex.size() + 4u
+                   != baselineOwnedEntityIndex.size() + 1u
             || observed->m_userBlocks.back().insertHandles.size()
                    != baselineTargetInsertHandles.size() + 1u
             || observed->m_userBlocks.back().insertHandles.back() != insert.handle

@@ -420,6 +420,14 @@ bool dwgWriter24::encodeEntity(DRW_Entity *ent) {
 
 bool dwgWriter24::encodeEntity(DRW_Entity* ent, bool useSoftPolylineVertexPointers) {
 
+    const bool insertChild = ent != nullptr && m_insertChildPermit == ent;
+    if (insertChild) {
+        m_insertChildPermit = nullptr;
+        if ((ent->eType != DRW::ATTRIB && ent->eType != DRW::SEQEND)
+            || ent->parentHandle == DRW::NoHandle
+            || !hasEmittedDwgObjectHandle(ent->parentHandle))
+            return false;
+    }
     const bool polylineChild = (m_version == DRW::AC1021 || m_version == DRW::AC1024
         || m_version == DRW::AC1027 || m_version == DRW::AC1032) && ent != nullptr
         && m_ac1021PolylineChildPermit == ent
@@ -593,10 +601,12 @@ bool dwgWriter24::encodeEntity(DRW_Entity* ent, bool useSoftPolylineVertexPointe
     finishObject();
     if (objectWriteFailed())
         return fail();
-    if (!polylineChild && !recordBlockOwnedEntity(*ent, &checkpoint.blockOwnerHandle))
+    if (!polylineChild && !insertChild && !recordBlockOwnedEntity(*ent, &checkpoint.blockOwnerHandle))
         return fail();
     checkpoint.entityHandle = ent->handle;
-    checkpoint.blockOwnedEntityRecorded = !polylineChild;
+    checkpoint.blockOwnedEntityRecorded = !polylineChild && !insertChild;
+    if (insertChild)
+        checkpoint.compoundChildOwnerHandle = ent->parentHandle;
     if (!recordBlockInsertReference(*ent))
         return fail();
     if (const auto* insert = dynamic_cast<const DRW_Insert*>(ent)) {

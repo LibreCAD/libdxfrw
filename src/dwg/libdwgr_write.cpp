@@ -1685,9 +1685,25 @@ bool dwgRW::writeInsert(DRW_Insert *ent) {
         return fail();
 
     auto* file = legacyChain ? nullptr : dynamic_cast<dwgWriter15File*>(objectWriter);
+    const auto encodeInsertChild = [&](DRW_Entity* child, const auto& encode) {
+        struct ScopedChildPermit {
+            DRW_Entity** slot;
+            DRW_Entity* previous;
+            ~ScopedChildPermit() { if (slot != nullptr) *slot = previous; }
+        } permit{!legacyChain && objectWriter ? &objectWriter->m_insertChildPermit : nullptr,
+                 nullptr};
+        if (permit.slot != nullptr) {
+            permit.previous = *permit.slot;
+            *permit.slot = child;
+        }
+        return encode();
+    };
     for (std::size_t i = 0; i < ent->attlist.size(); ++i) {
         const auto& attrib = ent->attlist[i];
-        if (!(file ? file->encodeChild(ent->attlist, i) : writer->encodeEntity(attrib.get())))
+        if (!encodeInsertChild(attrib.get(), [&]() {
+                return file ? file->encodeChild(ent->attlist, i)
+                            : writer->encodeEntity(attrib.get());
+            }))
             return fail();
         if (useEntityFrameBatchRollback)
             frameCheckpoints.push_back(objectWriter->m_lastEntityFrameCheckpoint);
@@ -1707,7 +1723,7 @@ bool dwgRW::writeInsert(DRW_Insert *ent) {
         seqEnd.parentHandle = ent->handle;
         seqEnd.space = ent->space;
         if (consumeCompoundSeqEndFailureForTest()
-            || !writer->encodeEntity(&seqEnd))
+            || !encodeInsertChild(&seqEnd, [&]() { return writer->encodeEntity(&seqEnd); }))
             return fail();
         if (useEntityFrameBatchRollback)
             frameCheckpoints.push_back(objectWriter->m_lastEntityFrameCheckpoint);

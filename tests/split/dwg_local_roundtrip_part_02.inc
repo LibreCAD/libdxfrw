@@ -1457,11 +1457,12 @@ private:
             targetInsertHandles.push_back(paperSpaceInsertHandle_);
         }
         targetInsertHandles.push_back(insertHandle_);
+        // ODA 20.4.9 assigns ATTRIB and SEQEND to INSERT. The block
+        // owns the INSERT, as confirmed by independent source drawings.
         return exactOwner(nestedTargetBlockRecordHandle_,
                           {nestedTargetMarkerHandle_}, {nestedInsertHandle_})
             && exactOwner(insertTargetBlockRecordHandle_,
-                          {insertTargetMarkerHandle_, nestedInsertHandle_,
-                           nestedAttribHandle_, nestedSeqEndHandle_},
+                          {insertTargetMarkerHandle_, nestedInsertHandle_},
                           targetInsertHandles)
             && exactOwner(secondPaperSpaceBlockRecordHandle_,
                           secondLayoutEntityHandles_, {})
@@ -1470,7 +1471,7 @@ private:
             && exactOwner(DRW::DwgPaperSpaceBlockRecordHandle,
                           canonicalPaperSpaceEntityHandles_, {})
             && exactOwner(DRW::DwgModelSpaceBlockRecordHandle,
-                          {insertHandle_, attribHandle_, seqEndHandle_}, {});
+                          {insertHandle_}, {});
     }
 
     bool writeCanonicalPaperLayoutContent() {
@@ -1605,8 +1606,6 @@ private:
                 paperSpaceAttribHandle_ = attribute->handle;
                 paperSpaceSeqEndHandle_ = insert.seqendH.ref;
                 entityHandles.push_back(insert.handle);
-                entityHandles.push_back(attribute->handle);
-                entityHandles.push_back(insert.seqendH.ref);
             }
         }
         const bool ended = writer_->endBlockContent();

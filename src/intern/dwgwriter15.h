@@ -365,6 +365,7 @@ protected:
         DRW::DwgObjectFrameProvenance currentFrameProvenance;
         std::uint32_t entityHandle {0};
         std::uint32_t blockOwnerHandle {DRW::NoHandle};
+        std::uint32_t compoundChildOwnerHandle {DRW::NoHandle};
         std::uint32_t insertOwnerHandle {DRW::NoHandle};
         bool blockOwnedEntityRecorded {false};
         bool blockInsertReferenceRecorded {false};
@@ -374,10 +375,9 @@ protected:
     void rollbackObjectMap(std::size_t retained);
     void rollbackEntityFrame(const EntityFrameCheckpoint& checkpoint,
                              bool frameStarted);
-    /// Roll back a contiguous compound entity frame batch. Every frame must
-    /// be successfully published and owned by the same BLOCK_RECORD. A single
-    /// INSERT parent may record one reverse block-reference edge in the first
-    /// frame; validation is completed before any state is changed.
+    /// Roll back a contiguous compound frame batch. Block-owned frames must
+    /// share a BLOCK_RECORD; INSERT children must name the first frame as
+    /// their owner. Validate the entire batch before changing state.
     bool rollbackEntityFrameBatch(
         const std::vector<EntityFrameCheckpoint>& checkpoints);
     void clearLastEntityWriteCheckpoint() noexcept;
@@ -919,6 +919,8 @@ protected:
     // One-shot permission for the exact child currently emitted by the
     // AC1021 POLYLINE facade. Its owner is the polyline, not the block.
     DRW_Entity* m_ac1021PolylineChildPermit {nullptr};
+    // Exact child of the INSERT currently being written by the facade.
+    DRW_Entity* m_insertChildPermit {nullptr};
     bool m_writingAc1021PolylineVertexGroup {false};
     bool m_writingExactIndex {false};
 

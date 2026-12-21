@@ -1731,6 +1731,14 @@ bool dwgWriter15::encodeEntity(DRW_Entity *ent) {
 
 bool dwgWriter15::encodeEntityWithSurface(DRW_Entity* ent, DRW_Polyline* surface) {
 
+    const bool permittedInsertChild = ent != nullptr && m_insertChildPermit == ent;
+    if (permittedInsertChild) {
+        m_insertChildPermit = nullptr;
+        if ((ent->eType != DRW::ATTRIB && ent->eType != DRW::SEQEND)
+            || ent->parentHandle == DRW::NoHandle
+            || !hasEmittedDwgObjectHandle(ent->parentHandle))
+            return false;
+    }
     const bool modernPolylineChild = m_version == DRW::AC1018 && ent != nullptr
         && m_ac1021PolylineChildPermit == ent
         && (dynamic_cast<DRW_Vertex*>(ent) != nullptr
@@ -1980,10 +1988,13 @@ bool dwgWriter15::encodeEntityWithSurface(DRW_Entity* ent, DRW_Polyline* surface
     if (objectWriteFailed())
         return fail();
 
-    if (!plannedChild && !modernPolylineChild && !recordBlockOwnedEntity(*ent, &checkpoint.blockOwnerHandle))
+    if (!plannedChild && !modernPolylineChild && !permittedInsertChild
+        && !recordBlockOwnedEntity(*ent, &checkpoint.blockOwnerHandle))
         return fail();
     checkpoint.entityHandle = ent->handle;
-    checkpoint.blockOwnedEntityRecorded = !plannedChild && !modernPolylineChild;
+    checkpoint.blockOwnedEntityRecorded = !plannedChild && !modernPolylineChild && !permittedInsertChild;
+    if (permittedInsertChild)
+        checkpoint.compoundChildOwnerHandle = ent->parentHandle;
     if (!recordBlockInsertReference(*ent))
         return fail();
     if (const auto* insert = dynamic_cast<const DRW_Insert*>(ent)) {

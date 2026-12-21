@@ -86,10 +86,11 @@ bool dwgWriter15::rollbackEntityFrameBatch(
         if (owner != nullptr)
             ownerEntities = &owner->entityHandles;
     }
-    if (ownerEntities == nullptr || ownerEntities->size() < checkpoints.size())
+    if (ownerEntities == nullptr || !checkpoints.front().blockOwnedEntityRecorded)
         return false;
 
     std::size_t priorBufferSize = 0;
+    std::size_t recordedCount = 0;
     const EntityFrameCheckpoint* insertReference = nullptr;
     for (std::size_t index = 0; index < checkpoints.size(); ++index) {
         const EntityFrameCheckpoint& checkpoint = checkpoints[index];
@@ -97,16 +98,20 @@ bool dwgWriter15::rollbackEntityFrameBatch(
         if (checkpoint.objectMapSize != expectedMapIndex
             || checkpoint.bufferSize > m_buf.size()
             || (index != 0 && checkpoint.bufferSize <= priorBufferSize)
-            || checkpoint.blockOwnerHandle != ownerHandle
-            || !checkpoint.blockOwnedEntityRecorded
+            || (checkpoint.blockOwnedEntityRecorded
+                    ? checkpoint.blockOwnerHandle != ownerHandle
+                    : index == 0 || checkpoint.compoundChildOwnerHandle
+                        != checkpoints.front().entityHandle)
             || checkpoint.entityHandle == 0
             || m_objectMap[expectedMapIndex].first != checkpoint.entityHandle
             || m_emittedDwgObjectHandles.find(checkpoint.entityHandle)
                    == m_emittedDwgObjectHandles.end()
-            || m_blockOwnedEntityHandles.find(
+            || (checkpoint.blockOwnedEntityRecorded && m_blockOwnedEntityHandles.find(
                    std::make_pair(ownerHandle, checkpoint.entityHandle))
-                   == m_blockOwnedEntityHandles.end())
+                   == m_blockOwnedEntityHandles.end()))
             return false;
+        if (checkpoint.blockOwnedEntityRecorded)
+            ++recordedCount;
         priorBufferSize = checkpoint.bufferSize;
         if (checkpoint.blockInsertReferenceRecorded) {
             if (index != 0 || insertReference != nullptr
@@ -119,12 +124,15 @@ bool dwgWriter15::rollbackEntityFrameBatch(
         }
     }
 
-    for (std::size_t offset = 0; offset < checkpoints.size(); ++offset) {
-        const std::uint32_t expectedHandle =
-            checkpoints[checkpoints.size() - 1 - offset].entityHandle;
-        if ((*ownerEntities)[ownerEntities->size() - 1 - offset]
-            != expectedHandle)
+    if (ownerEntities->size() < recordedCount)
+        return false;
+    std::size_t offset = 0;
+    for (auto it = checkpoints.rbegin(); it != checkpoints.rend(); ++it) {
+        if (!it->blockOwnedEntityRecorded)
+            continue;
+        if ((*ownerEntities)[ownerEntities->size() - 1 - offset] != it->entityHandle)
             return false;
+        ++offset;
     }
 
     if (insertReference != nullptr) {
@@ -874,6 +882,7 @@ bool dwgWriter15::emitDeferredBlockControl() {
         };
 
     const bool implicitLinks = m_version <= DRW::AC1015 && !m_legacyModelChainActive;
+    const auto* linkedFileWriter = dynamic_cast<dwgWriter15File*>(this);
     const auto seed = highWaterHandle();
     bool advanceSeed = false;
     const auto isLegacyOptionalCustomEntity = [this](std::uint32_t handle) {
@@ -894,7 +903,8 @@ bool dwgWriter15::emitDeferredBlockControl() {
             if (handle == previous || !hasEmittedDwgObjectHandle(handle))
                 return false;
             previous = handle;
-            if (implicitLinks && owned && !isLegacyOptionalCustomEntity(handle)) {
+            if (implicitLinks && !linkedFileWriter && owned
+                && !isLegacyOptionalCustomEntity(handle)) {
                 if (previousBuiltin != 0 && handle != previousBuiltin + 1u)
                     return false;
                 previousBuiltin = handle;
@@ -929,12 +939,12 @@ bool dwgWriter15::emitDeferredBlockControl() {
             return nullptr;
         std::sort(entityHandleScratch.begin(), entityHandleScratch.end());
         if (m_version == DRW::AC1015 && !entityHandleScratch.empty()) {
-            // Keep the originally allocated tail free, including the last
-            // compound's SEQEND, before taking children out of the block.
+            // A file writer can link around compound children. Other writers
+            // still require an unused handle after the implicit chain.
             const auto last = entityHandleScratch.back();
             if (last >= std::numeric_limits<std::uint32_t>::max() - 1u
-                || hasEmittedDwgObjectHandle(last + 1u)) return nullptr;
-            advanceSeed |= last + 1u == seed;
+                || (!linkedFileWriter && hasEmittedDwgObjectHandle(last + 1u))) return nullptr;
+            advanceSeed |= last + 1u == seed && !hasEmittedDwgObjectHandle(last + 1u);
             auto* file = dynamic_cast<dwgWriter15File*>(this);
             if (file && !file->orderMembers(entityHandleScratch)) return nullptr;
         }
