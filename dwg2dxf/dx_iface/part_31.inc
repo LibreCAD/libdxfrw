@@ -741,33 +741,10 @@ bool validateLayoutGraph(const dx_data& data, DRW::Version targetVersion,
             && association->second == layout.handle
             && modelSpaceRecord != recordsByName.end()
             && modelSpaceRecord->second == blockRecordHandle;
-        if (isModelSpaceLayout) {
-            const auto target = vportsByHandle.find(handle);
-            if (target == vportsByHandle.end()) {
-                reason = "handle " + std::to_string(handle)
-                    + " does not resolve to a unique VPORT table record";
-                return false;
-            }
-            std::size_t entityMatches = 0;
-            const auto inspect = [handle, &entityMatches](
-                                     const std::list<DRW_Entity*>& entities) {
-                for (const DRW_Entity* entity : entities) {
-                    if (entity != nullptr && entity->handle == handle)
-                        ++entityMatches;
-                }
-            };
-            if (data.mBlock != nullptr)
-                inspect(data.mBlock->ent);
-            for (const dx_ifaceBlock* block : data.blocks) {
-                if (block != nullptr)
-                    inspect(block->ent);
-            }
-            if (entityMatches != 0) {
-                reason = "handle " + std::to_string(handle)
-                    + " collides with a retained entity instead of uniquely identifying a VPORT table record";
-                return false;
-            }
-            return true;
+        if (isModelSpaceLayout && vportsByHandle.count(handle) == 0u) {
+            reason = "handle " + std::to_string(handle)
+                + " does not resolve to a unique VPORT table record";
+            return false;
         }
 
         const DRW_Entity* target = nullptr;
@@ -783,13 +760,20 @@ bool validateLayoutGraph(const dx_data& data, DRW::Version targetVersion,
             }
         };
         if (data.mBlock != nullptr) {
-            const std::size_t matchesBeforeMain = matches;
             inspect(data.mBlock->ent);
-            foundInMainContainer = matches != matchesBeforeMain;
+            foundInMainContainer = matches != 0;
         }
         for (const dx_ifaceBlock* block : data.blocks) {
             if (block != nullptr)
                 inspect(block->ent);
+        }
+        if (isModelSpaceLayout) {
+            if (matches != 0) {
+                reason = "handle " + std::to_string(handle)
+                    + " collides with a retained entity instead of uniquely identifying a VPORT table record";
+                return false;
+            }
+            return true;
         }
         const auto* viewport = dynamic_cast<const DRW_Viewport*>(target);
         if (matches == 0) {
