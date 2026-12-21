@@ -1229,20 +1229,12 @@ bool DRW_XRecord::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t b
             hasValue = hasValue && std::isfinite(parsedValue);
             if (hasValue)
                 value = DRW_Variant(code, parsedValue);
-        } else if (xRecordCodeIsByte(code)) {
+        } else if (xRecordCodeIsByte(code) || xRecordCodeIsBool(code)) {
             std::uint8_t parsedValue = 0;
             hasValue = readRawCharWithinBody(
                 &item, version, static_cast<std::uint32_t>(dataEndBit),
                 parsedValue);
-            if (hasValue)
-                value = DRW_Variant(code,
-                    static_cast<std::int32_t>(parsedValue));
-        } else if (xRecordCodeIsBool(code)) {
-            std::uint8_t parsedValue = 0;
-            hasValue = readRawCharWithinBody(
-                &item, version, static_cast<std::uint32_t>(dataEndBit),
-                parsedValue);
-            if (hasValue && parsedValue > 1u) {
+            if (hasValue && xRecordCodeIsBool(code) && parsedValue > 1u) {
                 if (!preserveRawData()) return fail();
                 break;
             }
@@ -1496,14 +1488,6 @@ bool drw_detail::encodeXRecord(const DRW_XRecord& record, DRW::Version version,
 
         auto emitValue = [&](const DRW_Variant& v) -> bool {
             const int code = v.code();
-            const bool supportedCode = xRecordCodeIsHandle(code)
-                || xRecordCodeIsString(code) || xRecordCodeIsPoint3D(code)
-                || xRecordCodeIsDouble(code) || xRecordCodeIsByte(code)
-                || xRecordCodeIsBool(code) || xRecordCodeIsInt16(code)
-                || xRecordCodeIsInt32(code) || (code >= 160 && code <= 169)
-                || xRecordCodeIsBinary(code);
-            if (!supportedCode)
-                return false;
             if (xRecordCodeIsBinary(code)) {
                 if (v.type() != DRW_Variant::BINARY) return false;
                 const std::vector<std::uint8_t>* raw = v.binary();
@@ -1571,8 +1555,8 @@ bool drw_detail::encodeXRecord(const DRW_XRecord& record, DRW::Version version,
                     data.putRawLong64(static_cast<std::uint64_t>(static_cast<std::int64_t>(v.i_val())));
                 else return false;
             } else {
-                // Unhandled — emit zero bytes so the size still matches.  The
-                // parser logs the same case and bails out.
+                // The scratch data is discarded on failure.
+                return false;
             }
             return true;
         };
