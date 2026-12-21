@@ -8632,7 +8632,7 @@
           "docs/research/pr106-spline-libredwg-witness.md"
         ],
         "owner": "src/entities/drw_entities_mpolygon.cpp",
-        "reason": "Pinned fit-point samples agree with LibreDWG on ordered coordinates and bounded fields, with AutoCAD property corroboration. The 2018 dump is shared with 2013. Control-point profiles, complete fields, graph and output remain open."
+        "reason": "Pinned fit- and control-point samples agree with LibreDWG on ordered coordinates, knots and bounded fields. AutoCAD dumps corroborate the fit-point samples; the 2018 dump is shared with 2013. Weighted and nonplanar profiles, complete fields, graph and output remain open."
       }
     }
   },
@@ -8652,7 +8652,7 @@
           "docs/research/pr106-spline-libredwg-witness.md"
         ],
         "owner": "src/entities/drw_entities_mpolygon.cpp",
-        "reason": "Pinned fit-point samples agree with LibreDWG on ordered coordinates and bounded fields, with AutoCAD property corroboration. The 2018 dump is shared with 2013. Control-point profiles, complete fields, graph and output remain open."
+        "reason": "Pinned fit- and control-point samples agree with LibreDWG on ordered coordinates, knots and bounded fields. AutoCAD dumps corroborate the fit-point samples; the 2018 dump is shared with 2013. Weighted and nonplanar profiles, complete fields, graph and output remain open."
       }
     }
   }

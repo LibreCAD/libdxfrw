@@ -9141,6 +9141,15 @@ if(LIBDXFRW_LIBREDWG_SPLINE_DIR)
                 --dir ${LIBDXFRW_LIBREDWG_SPLINE_DIR} --year ${year}
             LABELS "dwg;external;source;spline" TIMEOUT 300)
     endforeach()
+    foreach(corpus IN ITEMS dynamic-blocks gh44)
+        libdxfrw_add_test(NAME libdxfrw_dwg_libredwg_spline_${corpus}
+            COMMAND ${Python3_EXECUTABLE} -B
+                ${CMAKE_CURRENT_SOURCE_DIR}/dwg_libredwg_spline_reference.py
+                --probe $<TARGET_FILE:libdxfrw_dwg_spline_witness>
+                --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE}
+                --dir ${LIBDXFRW_LIBREDWG_SPLINE_DIR} --corpus ${corpus}
+            LABELS "dwg;external;source;spline" TIMEOUT 300)
+    endforeach()
 endif()
 
 set(LIBDXFRW_LIBREDWG_DYNAMIC_DIR "" CACHE PATH

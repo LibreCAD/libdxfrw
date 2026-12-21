@@ -72,7 +72,9 @@ class Probe final : public NullInterface {
                   << ",\"degree\":" << s->degree
                   << ",\"counts\":[" << s->nknots << "," << s->ncontrol << "," << s->nfit
                   << "],\"tolerances\":[" << s->tolknot << "," << s->tolcontrol << "," << s->tolfit
-                  << "],\"knots\":";
+                  << "],\"tangents\":[[" << s->tgStart.x << "," << s->tgStart.y << "," << s->tgStart.z
+                  << "],[" << s->tgEnd.x << "," << s->tgEnd.y << "," << s->tgEnd.z
+                  << "]],\"knots\":";
         writeNumbers(s->knotslist);
         std::cout << ",\"weights\":";
         writeNumbers(s->weightlist);
