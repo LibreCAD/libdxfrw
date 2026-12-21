@@ -8615,5 +8615,45 @@
         "reason": "File callback, R2007 and earlier box metrics, the following tolerance and newer compact tails have generated readback. Isolated native resaves retained both vertices. Non-null annotation remapping and rendering remain open."
       }
     }
+  },
+  "core:ENTITY:SPLINE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_spline_witness.cpp",
+          "tests/dwg_libredwg_spline_reference.py",
+          "docs/research/pr106-spline-libredwg-witness.md"
+        ],
+        "owner": "src/entities/drw_entities_mpolygon.cpp",
+        "reason": "Pinned fit-point samples agree with LibreDWG on ordered coordinates and bounded fields, with AutoCAD property corroboration. The 2018 dump is shared with 2013. Control-point profiles, complete fields, graph and output remain open."
+      }
+    }
+  },
+  "oda:20.4.40:SPLINE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dwg_spline_witness.cpp",
+          "tests/dwg_libredwg_spline_reference.py",
+          "docs/research/pr106-spline-libredwg-witness.md"
+        ],
+        "owner": "src/entities/drw_entities_mpolygon.cpp",
+        "reason": "Pinned fit-point samples agree with LibreDWG on ordered coordinates and bounded fields, with AutoCAD property corroboration. The 2018 dump is shared with 2013. Control-point profiles, complete fields, graph and output remain open."
+      }
+    }
   }
 }

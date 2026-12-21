@@ -9121,6 +9121,28 @@ if(LIBDXFRW_LIBREDWG_POLYLINE_DIR)
         LABELS "dwg;external;source;AC1032" TIMEOUT 120)
 endif()
 
+set(LIBDXFRW_LIBREDWG_SPLINE_DIR "" CACHE PATH
+    "Optional LibreDWG test-data directory containing pinned versioned Spline samples")
+if(LIBDXFRW_LIBREDWG_SPLINE_DIR)
+    if(NOT Python3_Interpreter_FOUND OR NOT LIBDXFRW_DWGREAD_EXECUTABLE)
+        message(FATAL_ERROR "LibreDWG SPLINE witness requires Python and dwgread")
+    endif()
+    add_executable(libdxfrw_dwg_spline_witness
+        ${CMAKE_CURRENT_SOURCE_DIR}/dwg_spline_witness.cpp)
+    target_compile_features(libdxfrw_dwg_spline_witness PRIVATE cxx_std_17)
+    target_compile_options(libdxfrw_dwg_spline_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+    target_link_libraries(libdxfrw_dwg_spline_witness PRIVATE dxfrw)
+    foreach(year IN ITEMS 2010 2013 2018)
+        libdxfrw_add_test(NAME libdxfrw_dwg_libredwg_spline_${year}
+            COMMAND ${Python3_EXECUTABLE} -B
+                ${CMAKE_CURRENT_SOURCE_DIR}/dwg_libredwg_spline_reference.py
+                --probe $<TARGET_FILE:libdxfrw_dwg_spline_witness>
+                --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE}
+                --dir ${LIBDXFRW_LIBREDWG_SPLINE_DIR} --year ${year}
+            LABELS "dwg;external;source;spline" TIMEOUT 300)
+    endforeach()
+endif()
+
 set(LIBDXFRW_LIBREDWG_DYNAMIC_DIR "" CACHE PATH
     "Optional LibreDWG test-data directory containing 2018/Dynblocks.dwg")
 if(LIBDXFRW_LIBREDWG_DYNAMIC_DIR)
