@@ -1255,12 +1255,20 @@ bool DRW_Text::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     case 71:
         textgen = reader->getInt32();
         break;
-    case 72:
-        alignH = (HAlign)reader->getInt32();
+    case 72: {
+        int value = 0;
+        if (!readDxfIntInRange(reader, HLeft, HFit, value))
+            return false;
+        alignH = static_cast<HAlign>(value);
         break;
-    case 73:
-        alignV = (VAlign)reader->getInt32();
+    }
+    case 73: {
+        int value = 0;
+        if (!readDxfIntInRange(reader, VBaseLine, VTop, value))
+            return false;
+        alignV = static_cast<VAlign>(value);
         break;
+    }
     case 1:
         if (!replaceDxfRetainedStringField(
                 reader, m_dxfRetainedTextBytes, text,
@@ -1435,14 +1443,16 @@ bool DRW_Text::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
     }
     if ( !(data_flags & 0x40) ) { /* Horiz align. BS 72 present if !(DataFlags & 0x40) */
         std::uint16_t parsedAlignH = 0;
-        if (!readBoundedBitShort(*buf, bodyEndBit, parsedAlignH))
+        if (!readBoundedBitShort(*buf, bodyEndBit, parsedAlignH)
+            || parsedAlignH > HFit)
             return fail();
         alignH = static_cast<HAlign>(parsedAlignH);
         DRW_DBG(", alignH: "); DRW_DBG(alignH);
     }
     if ( !(data_flags & 0x80) ) { /* Vert align. BS 73 present if !(DataFlags & 0x80) */
         std::uint16_t parsedAlignV = 0;
-        if (!readBoundedBitShort(*buf, bodyEndBit, parsedAlignV))
+        if (!readBoundedBitShort(*buf, bodyEndBit, parsedAlignV)
+            || parsedAlignV > VTop)
             return fail();
         alignV = static_cast<VAlign>(parsedAlignV);
         DRW_DBG(", alignV: "); DRW_DBG(alignV);

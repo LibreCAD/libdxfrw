@@ -489,6 +489,7 @@ bool DRW_MText::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs)
         || !readBoundedBitDouble(*buf, bodyEndBit, parsedHeight)
         || !readBoundedBitShort(*buf, bodyEndBit, parsedAttachment)
         || !readBoundedBitShort(*buf, bodyEndBit, parsedDrawingDirection)
+        || parsedDrawingDirection > HFit
         || !readBoundedBitDouble(*buf, bodyEndBit, ignoredExtentsHeight)
         || !readBoundedBitDouble(*buf, bodyEndBit, ignoredExtentsWidth)
         || !readText(parsedText))

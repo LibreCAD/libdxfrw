@@ -1225,6 +1225,7 @@ bool parseEmbeddedMTextDwgFields(
     double ignoredExtentsWidth = 0.0;
     if (!readBoundedBitShort(*buf, bodyEndBit, textgen)
         || !readBoundedBitShort(*buf, bodyEndBit, alignH)
+        || alignH > DRW_Text::HFit
         || !readBoundedBitDouble(*buf, bodyEndBit, ignoredExtentsHeight)
         || !readBoundedBitDouble(*buf, bodyEndBit, ignoredExtentsWidth))
         return false;

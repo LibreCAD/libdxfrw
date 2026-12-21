@@ -1840,6 +1840,62 @@ int dwgObjectVectorCliCases02(int argc, char** argv) {
     return dwgObjectVectorCliCases02Part2(argc, argv);
 }
 
+void testTextAlignmentBounds(TestContext& t) {
+    for (const DRW::Version version : {DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
+        DRW_TextCodec codec;
+        codec.setVersion(version, false);
+        TextCodecProbe source;
+        source.handle = 0xAC10u;
+        source.text = "alignment control";
+        source.height = 2.0;
+        source.alignH = DRW_Text::HCenter;
+        source.alignV = DRW_Text::VMiddle;
+        EntityDwgFrame frame;
+        const bool encoded = makeEntityDwgFrame(version, source, frame);
+        t.expect(encoded, "TEXT alignment control encodes");
+        if (!encoded)
+            continue;
+        dwgBuffer wire(frame.bodyBytes.data(), frame.bodyBytes.size(), &codec);
+        if (!wire.setPosition(frame.commonPrefixBits >> 3u)) {
+            t.expect(false, "TEXT alignment prefix is readable");
+            continue;
+        }
+        wire.setBitPos(static_cast<std::uint8_t>(frame.commonPrefixBits & 7u));
+        const auto flags = wire.getRawChar8();
+        for (int i = 0; i < 3; ++i)
+            (void)wire.getRawDouble();
+        (void)wire.getDefaultDouble(source.basePoint.x);
+        (void)wire.getDefaultDouble(source.basePoint.y);
+        (void)wire.getExtrusion(true);
+        (void)wire.getThickness(true);
+        for (int i = 0; i < 4; ++i)
+            (void)wire.getRawDouble();
+        (void)wire.getBitShort(); // generation
+        const auto horizontal = wire.getPosition() * 8u + wire.getBitPos();
+        const auto h = wire.getBitShort();
+        const auto vertical = wire.getPosition() * 8u + wire.getBitPos();
+        const auto v = wire.getBitShort();
+        const bool located = wire.isGood() && flags == 0
+            && h == DRW_Text::HCenter && v == DRW_Text::VMiddle;
+        t.expect(located, "TEXT alignment fields follow the expected wire layout");
+        if (!located)
+            continue;
+        for (const auto& change : {std::make_pair(horizontal, std::uint16_t{6}),
+                                   std::make_pair(vertical, std::uint16_t{4})}) {
+            auto invalid = frame.bytes;
+            putBitShortAt(invalid, change.first, change.second);
+            dwgBuffer bad(invalid.data(), invalid.size(), &codec);
+            TextCodecProbe parsed;
+            const bool rejected = !parsed.parseDwg(version, &bad, frame.handleBits);
+            dwgBuffer good(frame.bytes.data(), frame.bytes.size(), &codec);
+            const bool retried = parsed.parseDwg(version, &good, frame.handleBits);
+            t.expect(rejected && retried && parsed.alignH == source.alignH
+                         && parsed.alignV == source.alignV,
+                     "TEXT rejects out-of-range alignment and accepts a valid retry");
+        }
+    }
+}
+
 int main(int argc, char** argv) {
     const int dwgObjectVectorCliCases00Result = dwgObjectVectorCliCases00(argc, argv);
     if (dwgObjectVectorCliCases00Result != kNoDwgObjectVectorCliCase)
@@ -1947,6 +2003,7 @@ int main(int argc, char** argv) {
     testDimstyleDimtfillCmcRetention(context);
     testR2018AttributeOuterAnnotativeVectors(context);
     testR2018OuterAnnotativeStateCopyReset(context);
+    testTextAlignmentBounds(context);
     if (context.failures != 0) {
         std::cerr << context.failures << " DWG object vector assertion(s) failed\n";
         return 1;

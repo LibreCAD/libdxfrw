@@ -1547,6 +1547,41 @@ int hardeningCliCases02(int argc, char** argv) {
     if (first != kNoHardeningCliCase) return first;
     return hardeningCliCases02Part2(argc, argv);
 }
+void testDxfTextAlignmentBounds(TestContext& t) {
+    const auto check = [&t](auto& entity, int code, int limit, const auto& field) {
+        const auto read = [&](int value) {
+            return parseDxfRecords(entity, std::to_string(code) + "\n"
+                                   + std::to_string(value) + "\n");
+        };
+        for (int invalid : {-1, limit + 1, 8, 32767}) {
+            const bool initialized = read(limit);
+            const bool rejected = !read(invalid);
+            const bool preserved = static_cast<int>(field) == limit;
+            const bool retried = read(1) && static_cast<int>(field) == 1;
+            t.expect(initialized && rejected && preserved && retried,
+                     "DXF text alignment rejects invalid group " + std::to_string(code));
+        }
+    };
+    ExposedText text;
+    ExposedMText mtext;
+    ExposedAttrib attrib;
+    ExposedAttdef definition;
+    check(text, 72, DRW_Text::HFit, text.alignH);
+    check(text, 73, DRW_Text::VTop, text.alignV);
+    check(mtext, 72, DRW_Text::HFit, mtext.alignH);
+    check(attrib, 74, DRW_Text::VTop, attrib.alignV);
+    check(definition, 74, DRW_Text::VTop, definition.alignV);
+    ExposedMText columns;
+    t.expect(parseDxfRecords(columns, "101\nEmbedded Object\n72\n32\n73\n1\n")
+                 && columns.m_r2018ColumnCount == 32
+                 && columns.m_r2018ColumnAutoHeight,
+             "MTEXT column count and auto-height retain their own domains");
+    t.expect(parseDxfRecords(attrib, "73\n999\n") && attrib.m_fieldLength == 999
+                 && parseDxfRecords(mtext, "73\n65535\n")
+                 && mtext.linespacingStyle == 65535,
+             "Attribute field length and MTEXT spacing retain their own domains");
+}
+
 int main(int argc, char** argv) {
     const int hardeningCliCases00Result = hardeningCliCases00(argc, argv);
     if (hardeningCliCases00Result != kNoHardeningCliCase)
@@ -1715,6 +1750,7 @@ int main(int argc, char** argv) {
     testUnrecognisedAcadVersionIsNotFatal(context);
     testStrayAcadVersionValueCannotDowngrade(context);
     testEmbeddedAttributeDefinitionTextRouting(context);
+    testDxfTextAlignmentBounds(context);
     if (context.failures != 0) {
         std::cerr << context.failures << " hardening assertion(s) failed\n";
         return 1;

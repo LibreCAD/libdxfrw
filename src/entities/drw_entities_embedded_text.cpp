@@ -140,6 +140,8 @@ bool readBoundedDwgTextBody(
     if (!(dataFlags & 0x80)
         && !readBoundedBitShort(body, bodyEndBit, parsedAlignV))
         return false;
+    if (parsedAlignH > DRW_Text::HFit || parsedAlignV > DRW_Text::VTop)
+        return false;
     data.textgen = parsedTextgen;
     data.alignH = static_cast<DRW_Text::HAlign>(parsedAlignH);
     data.alignV = static_cast<DRW_Text::VAlign>(parsedAlignV);
@@ -589,11 +591,15 @@ bool DRW_Attrib::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
         // alignment from AcDbText (which is code 73 in TEXT but 74 in ATTRIB).
         m_fieldLength = reader->getInt32();
         break;
-    case 74:
+    case 74: {
         // AcDbAttribute vertical alignment (code 74); TEXT uses code 73 for
         // this but ATTRIB moves it here to free code 73 for field length.
-        alignV = (VAlign)reader->getInt32();
+        int value = 0;
+        if (!readDxfIntInRange(reader, VBaseLine, VTop, value))
+            return false;
+        alignV = static_cast<VAlign>(value);
         break;
+    }
     case 280:
         // Lock position flag (R2010+ DXF group code)
         lockPosition = reader->getInt32() != 0;

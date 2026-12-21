@@ -575,6 +575,13 @@ public:
 class TextCodecProbe final : public DRW_Text {
 public:
   using DRW_Text::encodeDwg;
+  using DRW_Text::parseDwg;
+
+  bool encodeCommonPrefix(DRW::Version version, dwgBufferW* body,
+                          dwgBufferW* strings) {
+    oType = 1;
+    return encodeDwgCommon(version, body, strings);
+  }
 
   void setDwgType(std::uint16_t value) { oType = value; }
   std::uint16_t dwgType() const { return oType; }

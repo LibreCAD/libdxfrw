@@ -87,6 +87,11 @@ struct TestContext {
 // Expose the protected DXF record hooks for parser-state copy regressions.
 // These wrappers stay local to the hardening executable and do not alter the
 // installed API surface.
+class ExposedText : public DRW_Text {
+public:
+    using DRW_Text::parseCode;
+};
+
 class ExposedAttrib : public DRW_Attrib {
 public:
     using DRW_Attrib::parseCode;
