@@ -12,6 +12,7 @@ DATA = ROOT / "metrics/coverage-v2"
 OPS = ("dwg_decode", "dwg_encode", "dxf_read", "dxf_write")
 STATES = ("unknown", "blocked", "partial", "verified", "n/a")
 VERSIONS = {"AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"}
+MIN_VERIFIED_DEPTH = {"dwg_decode": 3, "dxf_read": 3, "dwg_encode": 4, "dxf_write": 4}
 DEFAULT = {"state": "unknown", "depth": 0, "versions": [], "witnesses": [],
            "reason": "Operation and version evidence not yet reviewed.", "owner": ""}
 
@@ -42,8 +43,35 @@ def validate(rows, check_files=False):
             if (state in ("partial", "verified") or depth > 0) and (
                     not cell["witnesses"] or not cell["versions"] or not cell.get("owner")):
                 raise ValueError(f"missing evidence: {key}:{op}")
+            qualification_files = []
+            if state == "verified":
+                if depth < MIN_VERIFIED_DEPTH[op]:
+                    raise ValueError(f"insufficient verified depth: {key}:{op}")
+                qualifications = cell.get("qualification", {})
+                if set(qualifications) != set(cell["versions"]):
+                    raise ValueError(f"missing version qualification: {key}:{op}")
+                for version, proof in qualifications.items():
+                    required = {"profile", "fields", "independent", "graph"}
+                    if op in ("dwg_encode", "dxf_write"):
+                        required.add("readback")
+                    if not isinstance(proof, dict) or any(
+                            not isinstance(proof.get(field), str) or not proof[field].strip()
+                            for field in required):
+                        raise ValueError(f"incomplete qualification: {key}:{op}:{version}")
+                    # A graph exclusion needs an explicit reason. All other evidence
+                    # points to a committed artifact for review.
+                    for field in required - {"profile"}:
+                        value = proof[field]
+                        if field == "graph" and value.startswith("n/a: "):
+                            if not value[5:].strip():
+                                raise ValueError(f"unjustified graph exclusion: {key}:{op}")
+                        else:
+                            qualification_files.append(value)
+                    if proof["independent"] == cell["owner"]:
+                        raise ValueError(f"independent evidence is owner: {key}:{op}")
             if check_files:
-                for witness in [*cell["witnesses"], *([cell["owner"]] if cell.get("owner") else [])]:
+                for witness in [*cell["witnesses"], *qualification_files,
+                                *([cell["owner"]] if cell.get("owner") else [])]:
                     path = ROOT / witness
                     if not path.is_file() or not path.resolve().is_relative_to(ROOT):
                         raise ValueError(f"missing witness: {witness}")
@@ -82,10 +110,17 @@ def compare(before, after):
             continue
         if old["kind"] != new["kind"] or old["name"] != new["name"]:
             errors.append(f"changed identity: {key}")
+        if old.get("source") != new.get("source"):
+            errors.append(f"changed source citation, review required: {key}")
         if not set(old["aliases"]) <= set(new["aliases"]):
             errors.append(f"removed alias: {key}")
         for op in OPS:
             a, b = old["operations"][op], new["operations"][op]
+            if a.get("owner") and a["owner"] != b.get("owner"):
+                errors.append(f"changed owner, review required: {key}:{op}")
+            if any(b.get("qualification", {}).get(v) != proof
+                   for v, proof in a.get("qualification", {}).items()):
+                errors.append(f"changed qualification, review required: {key}:{op}")
             if (b["depth"] < a["depth"]
                     or (a["state"] == "partial" and b["state"] not in ("partial", "verified"))
                     or (a["state"] == "blocked" and b["state"] == "unknown")
