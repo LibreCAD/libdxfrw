@@ -15,9 +15,8 @@ namespace {
 template<typename Reject>
 bool validateLayoutSectionRecords(
         const dx_data& data, const Reject& reject,
-        const std::unordered_set<std::uint32_t>& entityHandles,
         const std::unordered_map<std::uint32_t, const DRW_Entity*>& entitiesByHandle,
-        const std::unordered_set<std::uint32_t>& ambiguousEntityHandles,
+        const std::unordered_map<std::uint32_t, std::size_t>& ambiguousEntityHandles,
         const std::unordered_map<std::uint32_t, const DRW_UCS*>& ucsByHandle,
         const std::unordered_map<std::uint32_t, const DRW_Block_Record*>& sectionBlocksByHandle,
         const std::unordered_set<std::uint32_t>& ambiguousSectionBlockHandles,
@@ -38,7 +37,7 @@ bool validateLayoutSectionRecords(
             || !section.pendingAppIdResolutions.empty()
             || !section.pendingLayerRefResolutions.empty()
             || !sectionHandles.insert(section.handle).second
-            || entityHandles.count(section.handle) != 0u
+            || entitiesByHandle.count(section.handle) != 0u
             || sectionBlocksByHandle.count(section.handle) != 0u
             || ucsByHandle.count(section.handle) != 0u
             || section.handle == DRW::DwgNamedObjectsDictionaryHandle
@@ -198,13 +197,21 @@ bool validateLayoutSectionRecords(
     return true;
 }
 
+struct LayoutEntityIndex {
+    std::unordered_map<std::uint32_t, const DRW_Entity*> entitiesByHandle;
+    std::unordered_map<std::uint32_t, std::size_t> ambiguousEntityHandles;
+    std::unordered_set<std::uint32_t> mainContainerEntityHandles;
+    std::vector<const DRW_Viewport*> viewports;
+};
+
 template<typename Reject>
 bool validateLayoutUcsAndViewportTargets(
         const dx_data& data, const Reject& reject, DRW::Version targetVersion,
         const std::vector<std::uint32_t>& resolvedSunHandles,
         std::vector<std::uint32_t>& resolvedLiveSectionHandles,
         std::vector<std::uint32_t>& stagedLiveSectionHandles,
-        std::unordered_set<std::uint32_t>* structuralHandles) {
+        std::unordered_set<std::uint32_t>* structuralHandles,
+        LayoutEntityIndex& index) {
     std::unordered_map<std::uint32_t, const DRW_UCS*> ucsByHandle;
     std::unordered_set<std::string> ucsNames;
     for (const DRW_UCS& ucs : data.ucsList) {
@@ -256,12 +263,11 @@ bool validateLayoutUcsAndViewportTargets(
             return reject("VIEW 346 base-UCS handle is inconsistent or does not resolve uniquely to a UCS record");
     }
 
-    std::unordered_set<std::uint32_t> entityHandles;
-    std::unordered_map<std::uint32_t, const DRW_Entity*> entitiesByHandle;
-    std::unordered_set<std::uint32_t> ambiguousEntityHandles;
-    std::unordered_set<std::uint32_t> mainContainerEntityHandles;
-    std::vector<const DRW_Viewport*> viewports;
-    const auto collectEntityHandles = [&entityHandles, &entitiesByHandle,
+    auto& entitiesByHandle = index.entitiesByHandle;
+    auto& ambiguousEntityHandles = index.ambiguousEntityHandles;
+    auto& mainContainerEntityHandles = index.mainContainerEntityHandles;
+    auto& viewports = index.viewports;
+    const auto collectEntityHandles = [&entitiesByHandle,
             &ambiguousEntityHandles, &mainContainerEntityHandles,
             &viewports](const std::list<DRW_Entity*>& entities,
                         bool mainContainer) {
@@ -277,11 +283,12 @@ bool validateLayoutUcsAndViewportTargets(
             }
             if (entity->handle == 0 || entity->handle == DRW::NoHandle)
                 continue;
-            entityHandles.insert(entity->handle);
             if (mainContainer)
                 mainContainerEntityHandles.insert(entity->handle);
-            if (!entitiesByHandle.emplace(entity->handle, entity).second)
-                ambiguousEntityHandles.insert(entity->handle);
+            if (!entitiesByHandle.emplace(entity->handle, entity).second) {
+                auto& count = ambiguousEntityHandles[entity->handle];
+                count = count == 0u ? 2u : count + 1u;
+            }
         }
         return true;
     };
@@ -314,7 +321,7 @@ bool validateLayoutUcsAndViewportTargets(
             ambiguousSectionBlockHandles.insert(blockRecord.handle);
     }
     if (!validateLayoutSectionRecords(
-            data, reject, entityHandles, entitiesByHandle, ambiguousEntityHandles,
+            data, reject, entitiesByHandle, ambiguousEntityHandles,
             ucsByHandle, sectionBlocksByHandle, ambiguousSectionBlockHandles,
             sectionHandles, sectionsByHandle, settingsByHandle))
         return false;
@@ -451,7 +458,7 @@ bool validateLayoutUcsAndViewportTargets(
         }
     }
     for (const auto& ucs : ucsByHandle) {
-        if (entityHandles.count(ucs.first) != 0)
+        if (entitiesByHandle.count(ucs.first) != 0)
             return reject("UCS handle collides with an entity handle");
     }
 
@@ -571,6 +578,7 @@ bool validateLayoutGraph(const dx_data& data, DRW::Version targetVersion,
     failure = "layout graph is incomplete or ambiguous";
     resolvedLiveSectionHandles.clear();
     std::vector<std::uint32_t> stagedLiveSectionHandles;
+    LayoutEntityIndex entityIndex;
     const auto reject = [&failure](const std::string& reason) {
         failure = reason;
         return false;
@@ -578,11 +586,11 @@ bool validateLayoutGraph(const dx_data& data, DRW::Version targetVersion,
     const auto validateUcsAndViewportTargets =
         [&data, &reject, &resolvedSunHandles,
          &resolvedLiveSectionHandles, &stagedLiveSectionHandles,
-         targetVersion](std::unordered_set<std::uint32_t>* structuralHandles) {
+         &entityIndex, targetVersion](std::unordered_set<std::uint32_t>* structuralHandles) {
             return validateLayoutUcsAndViewportTargets(
                 data, reject, targetVersion, resolvedSunHandles,
                 resolvedLiveSectionHandles, stagedLiveSectionHandles,
-                structuralHandles);
+                structuralHandles, entityIndex);
         };
     // DWG space ownership is encoded through DWG header/control references,
     // not the DXF NOD/ACAD_LAYOUT dictionary. Keep that route on its own
@@ -724,7 +732,7 @@ bool validateLayoutGraph(const dx_data& data, DRW::Version targetVersion,
     // paperspaces arrive in their *Paper_Spacennnn block containers.
     const auto hasValidLastActiveViewport = [
             &data, &recordsByHandle, &recordsByName, &vportsByHandle,
-            &sourceAssociations](
+            &sourceAssociations, &entityIndex](
                 std::uint32_t handle, const DRW_Layout& layout,
                 std::string& reason) {
         const std::uint32_t blockRecordHandle =
@@ -747,45 +755,31 @@ bool validateLayoutGraph(const dx_data& data, DRW::Version targetVersion,
             return false;
         }
 
-        const DRW_Entity* target = nullptr;
-        std::size_t matches = 0;
-        bool foundInMainContainer = false;
-        const auto inspect = [handle, &target, &matches](
-                                 const std::list<DRW_Entity*>& entities) {
-            for (const DRW_Entity* entity : entities) {
-                if (entity != nullptr && entity->handle == handle) {
-                    target = entity;
-                    ++matches;
-                }
-            }
-        };
-        if (data.mBlock != nullptr) {
-            inspect(data.mBlock->ent);
-            foundInMainContainer = matches != 0;
-        }
-        for (const dx_ifaceBlock* block : data.blocks) {
-            if (block != nullptr)
-                inspect(block->ent);
-        }
+        const auto found = entityIndex.entitiesByHandle.find(handle);
+        const DRW_Entity* target = found == entityIndex.entitiesByHandle.end()
+            ? nullptr : found->second;
+        const auto duplicate = entityIndex.ambiguousEntityHandles.find(handle);
+        const bool foundInMainContainer =
+            entityIndex.mainContainerEntityHandles.count(handle) != 0u;
         if (isModelSpaceLayout) {
-            if (matches != 0) {
+            if (target != nullptr) {
                 reason = "handle " + std::to_string(handle)
                     + " collides with a retained entity instead of uniquely identifying a VPORT table record";
                 return false;
             }
             return true;
         }
-        const auto* viewport = dynamic_cast<const DRW_Viewport*>(target);
-        if (matches == 0) {
+        if (target == nullptr) {
             reason = "handle " + std::to_string(handle)
                 + " does not resolve to a retained entity";
             return false;
         }
-        if (matches != 1) {
+        if (duplicate != entityIndex.ambiguousEntityHandles.end()) {
             reason = "handle " + std::to_string(handle) + " resolves to "
-                + std::to_string(matches) + " retained entities";
+                + std::to_string(duplicate->second) + " retained entities";
             return false;
         }
+        const auto* viewport = dynamic_cast<const DRW_Viewport*>(target);
         if (viewport == nullptr) {
             reason = "handle " + std::to_string(handle)
                 + " resolves to entity type "

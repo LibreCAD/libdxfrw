@@ -557,6 +557,22 @@ struct LayoutGraphReadProfile {
             expectRejectedWithoutPublication(
                 "LAYOUT 331 pointing to another paper tab is rejected before replacing output",
                 DRW::AC1027);
+
+            auto* firstCollision = const_cast<DRW_Entity*>(
+                findEntity(adapterData, 0x710u));
+            auto* secondCollision = const_cast<DRW_Entity*>(
+                findEntity(adapterData, 0x711u));
+            if (firstCollision != nullptr && secondCollision != nullptr) {
+                firstCollision->handle = originalViewportHandle;
+                secondCollision->handle = originalViewportHandle;
+                expectRejectedWithoutPublication(
+                    "LAYOUT 331 with three retained entities at one handle is rejected",
+                    DRW::AC1027);
+                firstCollision->handle = 0x710u;
+                secondCollision->handle = 0x711u;
+            } else {
+                t.expect(false, "layout entity collision controls are available");
+            }
             sheetAForValidation->lastActiveViewportHandle.ref =
                 originalViewportHandle;
 
