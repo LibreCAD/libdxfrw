@@ -1000,6 +1000,16 @@ bool DRW_XRecord::parseCode(int code,
         }
         return true;
     };
+    // Both public views retain each typed value in source order.
+    const auto canAppendValue = [this, &reader]() {
+        return m_values.size() < dwgSafety::MaxOwnedObjectCount
+            && reader->chargeTypedVariantNode() && reader->chargeTypedVariantNode();
+    };
+    const auto appendValue = [this](DRW_Variant value) {
+        m_values.push_back(value);
+        m_dataEntries.push_back(std::move(value));
+        return true;
+    };
     if (code == 100) {
         return appendStringValue(code);
     }
@@ -1018,15 +1028,9 @@ bool DRW_XRecord::parseCode(int code,
         std::vector<std::uint8_t> bytes;
         if (!decodeXRecordBinary(reader->getStringView(), bytes))
             return false;
-        if (m_values.size() >= dwgSafety::MaxOwnedObjectCount)
+        if (!canAppendValue())
             return false;
-        if (!reader->chargeTypedVariantNode()
-            || !reader->chargeTypedVariantNode())
-            return false;
-        DRW_Variant value(code, std::move(bytes));
-        m_values.push_back(value);
-        m_dataEntries.push_back(std::move(value));
-        return true;
+        return appendValue(DRW_Variant(code, std::move(bytes)));
     }
     if (coordinate) {
         const double value = reader->getDouble();
@@ -1080,15 +1084,9 @@ bool DRW_XRecord::parseCode(int code,
         return appendStringValue(code);
     }
     if (xRecordCodeIsDouble(code) || applicationKind == DxfValueKind::Dbl) {
-        if (m_values.size() >= dwgSafety::MaxOwnedObjectCount)
+        if (!canAppendValue())
             return false;
-        if (!reader->chargeTypedVariantNode()
-            || !reader->chargeTypedVariantNode())
-            return false;
-        DRW_Variant value(code, reader->getDouble());
-        m_values.push_back(value);
-        m_dataEntries.push_back(std::move(value));
-        return true;
+        return appendValue(DRW_Variant(code, reader->getDouble()));
     }
     if (xRecordCodeIsBool(code) || xRecordCodeIsByte(code)
         || xRecordCodeIsInt16(code) || xRecordCodeIsInt32(code)
@@ -1101,27 +1099,15 @@ bool DRW_XRecord::parseCode(int code,
         if (applicationKind == DxfValueKind::Bln && !xRecordCodeIsBool(code)
             && value != 0 && value != 1)
             return false;
-        if (m_values.size() >= dwgSafety::MaxOwnedObjectCount)
+        if (!canAppendValue())
             return false;
-        if (!reader->chargeTypedVariantNode()
-            || !reader->chargeTypedVariantNode())
-            return false;
-        DRW_Variant entry(code, static_cast<std::int32_t>(value));
-        m_values.push_back(entry);
-        m_dataEntries.push_back(std::move(entry));
-        return true;
+        return appendValue(DRW_Variant(code, static_cast<std::int32_t>(value)));
     }
     if (code >= 160 && code <= 169) {
-        if (m_values.size() >= dwgSafety::MaxOwnedObjectCount)
+        if (!canAppendValue())
             return false;
-        if (!reader->chargeTypedVariantNode()
-            || !reader->chargeTypedVariantNode())
-            return false;
-        DRW_Variant value(code, static_cast<std::int64_t>(
-            reader->getInt64()));
-        m_values.push_back(value);
-        m_dataEntries.push_back(std::move(value));
-        return true;
+        return appendValue(DRW_Variant(code, static_cast<std::int64_t>(
+            reader->getInt64())));
     }
     return false;
 }
