@@ -939,12 +939,15 @@ bool dwgWriter15::emitDeferredBlockControl() {
             return nullptr;
         std::sort(entityHandleScratch.begin(), entityHandleScratch.end());
         if (m_version == DRW::AC1015 && !entityHandleScratch.empty()) {
-            // A file writer can link around compound children. Other writers
-            // still require an unused handle after the implicit chain.
-            const auto last = entityHandleScratch.back();
+            // Children removed from BLOCK_RECORD still occupy handles. Check
+            // the slot after the final compound, preserving the legacy
+            // refusal when it aliases an unrelated object.
+            const auto last = linkedFileWriter
+                ? linkedFileWriter->compoundTail(entityHandleScratch.back())
+                : entityHandleScratch.back();
             if (last >= std::numeric_limits<std::uint32_t>::max() - 1u
-                || (!linkedFileWriter && hasEmittedDwgObjectHandle(last + 1u))) return nullptr;
-            advanceSeed |= last + 1u == seed && !hasEmittedDwgObjectHandle(last + 1u);
+                || hasEmittedDwgObjectHandle(last + 1u)) return nullptr;
+            advanceSeed |= last + 1u == seed;
             auto* file = dynamic_cast<dwgWriter15File*>(this);
             if (file && !file->orderMembers(entityHandleScratch)) return nullptr;
         }

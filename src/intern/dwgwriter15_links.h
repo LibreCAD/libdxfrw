@@ -3,6 +3,7 @@
 #define DWGWRITER15_LINKS_H
 
 #include "dwgwriter15.h"
+#include <limits>
 
 // R2000 file callbacks may supply an entity's successor much later. Retain
 // positions, never caller-owned objects. A physical receipt copied out of the
@@ -13,6 +14,15 @@ public:
     bool encodeEntity(DRW_Entity* entity) override;
     bool writeDwgHandles() override;
     bool orderMembers(std::vector<std::uint32_t>& handles);
+    std::uint32_t compoundTail(std::uint32_t parent) const {
+        auto tail = parent;
+        while (tail < std::numeric_limits<std::uint32_t>::max()) {
+            const auto child = links.find(tail + 1u);
+            if (child == links.end() || child->second.owner != parent) break;
+            ++tail;
+        }
+        return tail;
+    }
     template<class Children>
     bool encodeChild(const Children& children, std::size_t index) {
         auto* child = children[index].get();
