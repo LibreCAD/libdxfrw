@@ -614,6 +614,74 @@ bool sameR2010TableExceptCount(
     return samePrefix && sameBodyTail && sameStrings && sameHandles;
 }
 
+void testInsertScaleWireVectors(TestContext& t) {
+    struct ScaleCase {
+        std::uint8_t mode;
+        double x, y, z;
+    };
+    const ScaleCase cases[] = {
+        {3, 1.0, 1.0, 1.0}, {2, 2.5, 2.5, 2.5},
+        {1, 1.0, 2.25, 0.75}, {0, 2.25, 3.5, 4.75},
+        {1, 1.0, -0.0, 0.0}, {0, -0.0, 0.0, 2.0}
+    };
+    for (const auto& scale : cases) {
+        // Construct the expected wire fields independently of the shared codec.
+        dwgBufferW expected;
+        expected.put2Bits(scale.mode);
+        if (scale.mode == 0 || scale.mode == 2)
+            expected.putRawDouble(scale.x);
+        if (scale.mode == 0 || scale.mode == 1) {
+            expected.putDefaultDouble(scale.x, scale.y);
+            expected.putDefaultDouble(scale.x, scale.z);
+        }
+        dwgBufferW actual;
+        drw_detail::writeInsertScale(actual, scale.x, scale.y, scale.z);
+        const auto endBit = expected.bitCount();
+        const std::string label = "INSERT scale mode " + std::to_string(scale.mode);
+        t.expect(actual.isGood() && expected.isGood()
+                     && actual.bitCount() == endBit && actual.data() == expected.data(),
+                 label + " encodes the independent wire vector");
+        expected.putBitLong(kTablePlacementTailSentinel);
+        dwgBuffer input(expected.data().data(), expected.data().size());
+        double x = 0.0, y = 0.0, z = 0.0;
+        const bool parsed = drw_detail::readInsertScale(
+            input, endBit, DRW::AC1024, x, y, z);
+        t.expect(parsed && input.isGood() && cursorBit(input) == endBit
+                     && drw_detail::sameStoredDouble(x, scale.x)
+                     && drw_detail::sameStoredDouble(y, scale.y)
+                     && drw_detail::sameStoredDouble(z, scale.z)
+                     && input.getBitLong() == kTablePlacementTailSentinel,
+                 label + " decodes values and preserves the following field");
+        dwgBuffer truncated(expected.data().data(), expected.data().size());
+        t.expect(!drw_detail::readInsertScale(
+                     truncated, endBit - 1u, DRW::AC1024, x, y, z)
+                     && cursorBit(truncated) <= endBit - 1u,
+                 label + " respects the enclosing bit boundary");
+    }
+
+    dwgBufferW legacy;
+    legacy.putBitDouble(1.0);
+    legacy.putBitDouble(-2.5);
+    legacy.putBitDouble(0.0);
+    const auto legacyEnd = legacy.bitCount();
+    legacy.putBitLong(kTablePlacementTailSentinel);
+    for (const auto version : {DRW::AC1012, DRW::AC1014}) {
+        dwgBuffer input(legacy.data().data(), legacy.data().size());
+        double x = 0.0, y = 0.0, z = 1.0;
+        const bool parsed = drw_detail::readInsertScale(
+            input, legacyEnd, version, x, y, z);
+        t.expect(parsed && input.isGood() && cursorBit(input) == legacyEnd
+                     && x == 1.0 && y == -2.5 && z == 0.0
+                     && input.getBitLong() == kTablePlacementTailSentinel,
+                 "R13/R14 INSERT scale uses three bit doubles");
+        dwgBuffer truncated(legacy.data().data(), legacy.data().size());
+        t.expect(!drw_detail::readInsertScale(
+                     truncated, legacyEnd - 1u, version, x, y, z)
+                     && cursorBit(truncated) <= legacyEnd - 1u,
+                 "R13/R14 INSERT scale respects the enclosing bit boundary");
+    }
+}
+
 void testTablePlacementVectors(TestContext& t) {
     const auto close = [](double actual, double expected) {
         return std::isfinite(actual) && std::fabs(actual - expected) < 1e-12;

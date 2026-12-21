@@ -890,6 +890,52 @@ bool sameStoredDouble(double a, double b){
     return std::memcmp(&a, &b, sizeof a) == 0;
 }
 
+bool readInsertScale(dwgBuffer& buffer, std::uint64_t endBit, DRW::Version version,
+                     double& x, double& y, double& z) {
+    x = y = z = 1.0;
+    if (version < DRW::AC1015)
+        return readBoundedBitDouble(buffer, endBit, x)
+            && readBoundedBitDouble(buffer, endBit, y)
+            && readBoundedBitDouble(buffer, endBit, z);
+    if (!proxyEntityHasBits(buffer, endBit, 2))
+        return false;
+    const auto flags = buffer.get2Bits();
+    if (!buffer.isGood())
+        return false;
+    if (flags == 3)
+        return true;
+    if (flags == 1)
+        return readBoundedDefaultDouble(buffer, endBit, 1.0, y)
+            && readBoundedDefaultDouble(buffer, endBit, 1.0, z);
+    if (!readBoundedRawDouble(buffer, endBit, x))
+        return false;
+    if (flags == 2) {
+        y = z = x;
+        return true;
+    }
+    return readBoundedDefaultDouble(buffer, endBit, x, y)
+        && readBoundedDefaultDouble(buffer, endBit, x, z);
+}
+
+void writeInsertScale(dwgBufferW& buffer, double x, double y, double z) {
+    if (sameStoredDouble(x, 1.0) && sameStoredDouble(y, 1.0)
+        && sameStoredDouble(z, 1.0)) {
+        buffer.put2Bits(3);
+    } else if (sameStoredDouble(x, y) && sameStoredDouble(y, z)) {
+        buffer.put2Bits(2);
+        buffer.putRawDouble(x);
+    } else if (sameStoredDouble(x, 1.0)) {
+        buffer.put2Bits(1);
+        buffer.putDefaultDouble(1.0, y);
+        buffer.putDefaultDouble(1.0, z);
+    } else {
+        buffer.put2Bits(0);
+        buffer.putRawDouble(x);
+        buffer.putDefaultDouble(x, y);
+        buffer.putDefaultDouble(x, z);
+    }
+}
+
 void putDwgReference(dwgBufferW *buf, std::uint8_t code,
                      std::uint32_t ref){
     dwgHandle h;

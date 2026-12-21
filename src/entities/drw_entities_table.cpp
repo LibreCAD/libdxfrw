@@ -171,38 +171,9 @@ bool DRW_Insert::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
     DRW_DBG("insertion point: ");
     DRW_DBGPT(parsedBasePoint.x, parsedBasePoint.y, parsedBasePoint.z);
     DRW_DBG("\n");
-    if (version < DRW::AC1015) {//14-
-        if (!readBoundedBitDouble(*buf, bodyEndBit, parsedXScale)
-            || !readBoundedBitDouble(*buf, bodyEndBit, parsedYScale)
-            || !readBoundedBitDouble(*buf, bodyEndBit, parsedZScale))
-            return fail();
-    } else {
-        if (!proxyEntityHasBits(*buf, bodyEndBit, 2))
-            return fail();
-        const std::uint8_t dataFlags = buf->get2Bits();
-        if (!buf->isGood())
-            return fail();
-        if (dataFlags == 3) {
-            //none default value 1,1,1
-        } else if (dataFlags == 1) { //x default value 1, y & z use DD(1)
-            if (!readBoundedDefaultDouble(*buf, bodyEndBit, 1.0,
-                                           parsedYScale)
-                || !readBoundedDefaultDouble(*buf, bodyEndBit, 1.0,
-                                              parsedZScale))
-                return fail();
-        } else if (dataFlags == 2) {
-            if (!readBoundedRawDouble(*buf, bodyEndBit, parsedXScale))
-                return fail();
-            parsedYScale = parsedZScale = parsedXScale;
-        } else { //dataFlags == 0
-            if (!readBoundedRawDouble(*buf, bodyEndBit, parsedXScale)
-                || !readBoundedDefaultDouble(*buf, bodyEndBit, parsedXScale,
-                                              parsedYScale)
-                || !readBoundedDefaultDouble(*buf, bodyEndBit, parsedXScale,
-                                              parsedZScale))
-                return fail();
-        }
-    }
+    if (!drw_detail::readInsertScale(*buf, bodyEndBit, version,
+                                     parsedXScale, parsedYScale, parsedZScale))
+        return fail();
     if (!readBoundedBitDouble(*buf, bodyEndBit, parsedAngle)
         || !readBoundedExtrusion(*buf, bodyEndBit, false, parsedExtPoint)
         || !readBoundedBit(*buf, bodyEndBit, hasAttrib))
@@ -850,23 +821,7 @@ bool DRW_Table::encodeDwgWithExtension(DRW::Version version, dwgBufferW *buf,
         if (!encodeDwgCommon(version, &stagedBody))
             return false;
         stagedBody.put3BitDouble(basePoint);
-        if (sameStoredDouble(xscale, 1.0) && sameStoredDouble(yscale, 1.0)
-            && sameStoredDouble(zscale, 1.0)) {
-            stagedBody.put2Bits(3);
-        } else if (sameStoredDouble(xscale, yscale)
-                   && sameStoredDouble(yscale, zscale)) {
-            stagedBody.put2Bits(2);
-            stagedBody.putRawDouble(xscale);
-        } else if (sameStoredDouble(xscale, 1.0)) {
-            stagedBody.put2Bits(1);
-            stagedBody.putDefaultDouble(1.0, yscale);
-            stagedBody.putDefaultDouble(1.0, zscale);
-        } else {
-            stagedBody.put2Bits(0);
-            stagedBody.putRawDouble(xscale);
-            stagedBody.putDefaultDouble(xscale, yscale);
-            stagedBody.putDefaultDouble(xscale, zscale);
-        }
+        drw_detail::writeInsertScale(stagedBody, xscale, yscale, zscale);
         stagedBody.putBitDouble(angle);
         stagedBody.putExtrusion(extPoint, false);
         stagedBody.putBit(false); // this bounded profile excludes owned ATTRIBs
@@ -1103,41 +1058,9 @@ bool DRW_Table::parseDwgWithR21Profile(DRW::Version version, dwgBuffer *buf,
     double parsedXScale = 1.0;
     double parsedYScale = 1.0;
     double parsedZScale = 1.0;
-    std::uint8_t dataFlags = 0;
-    if (version < DRW::AC1015) {
-        // ODA v5.4.1 §20.4.96.1: R13/R14 use three BD scale fields,
-        // not the R2000+ two-bit scale selector and DD payload.
-        if (!readBoundedBitDouble(*buf, bodyEndBit, parsedXScale)
-            || !readBoundedBitDouble(*buf, bodyEndBit, parsedYScale)
-            || !readBoundedBitDouble(*buf, bodyEndBit, parsedZScale))
-            return fail();
-    } else {
-        if (!proxyEntityHasBits(*buf, bodyEndBit, 2))
-            return fail();
-        dataFlags = buf->get2Bits();
-        if (!buf->isGood())
-            return fail();
-        if (dataFlags == 3) {
-            // default scale 1,1,1
-        } else if (dataFlags == 1) {
-            if (!readBoundedDefaultDouble(*buf, bodyEndBit, parsedXScale,
-                                          parsedYScale)
-                || !readBoundedDefaultDouble(*buf, bodyEndBit, parsedXScale,
-                                             parsedZScale))
-                return fail();
-        } else if (dataFlags == 2) {
-            if (!readBoundedRawDouble(*buf, bodyEndBit, parsedXScale))
-                return fail();
-            parsedYScale = parsedZScale = parsedXScale;
-        } else {
-            if (!readBoundedRawDouble(*buf, bodyEndBit, parsedXScale)
-                || !readBoundedDefaultDouble(*buf, bodyEndBit, parsedXScale,
-                                              parsedYScale)
-                || !readBoundedDefaultDouble(*buf, bodyEndBit, parsedXScale,
-                                             parsedZScale))
-                return fail();
-        }
-    }
+    if (!drw_detail::readInsertScale(*buf, bodyEndBit, version,
+                                     parsedXScale, parsedYScale, parsedZScale))
+        return fail();
 
     double parsedAngle = 0.0;
     DRW_Coord parsedExtPoint;

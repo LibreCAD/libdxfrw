@@ -299,6 +299,9 @@ bool readBoundedCmColor(dwgBuffer& buffer, dwgBuffer *stringBuffer,
                         std::uint8_t *outFlags = nullptr,
                         std::uint16_t *outIndex = nullptr);
 bool sameStoredDouble(double a, double b);
+bool readInsertScale(dwgBuffer& buffer, std::uint64_t endBit, DRW::Version version,
+                     double& x, double& y, double& z);
+void writeInsertScale(dwgBufferW& buffer, double x, double y, double z);
 void putDwgReference(dwgBufferW *buf, std::uint8_t code,
                      std::uint32_t ref);
 void putHardPointerHandle(dwgBufferW *buf, std::uint32_t ref);

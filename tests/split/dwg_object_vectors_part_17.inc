@@ -1931,6 +1931,7 @@ int main(int argc, char** argv) {
     testDimensionAssociationAc1018Readback(context);
     testLayoutVectors(context);
     testR2007TableCellTypeReaderVectors(context);
+    testInsertScaleWireVectors(context);
     testTablePlacementVectors(context);
     testCommonEntityMaterialPlotStyleHandleVectors(context);
     testEntityDwgSpaceRawValidation(context);

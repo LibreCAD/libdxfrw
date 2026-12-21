@@ -1403,33 +1403,7 @@ bool DRW_Insert::encodeDwg(DRW::Version version, dwgBufferW *buf,
     buf->putBitDouble(basePoint.y);
     buf->putBitDouble(basePoint.z);
 
-    // dataFlags: pick the most compact form based on actual scales.
-    //   3 → all scales default to 1.0 (no emit)
-    //   2 → uniform scale (xscale RD only; yscale=zscale=xscale)
-    //   1 → xscale defaults to 1, yscale/zscale as DD against xscale
-    //   0 → xscale RD; yscale/zscale as DD against xscale
-    if (sameStoredDouble(xscale, 1.0) && sameStoredDouble(yscale, 1.0) &&
-        sameStoredDouble(zscale, 1.0)) {
-      buf->put2Bits(3);
-    } else if (sameStoredDouble(xscale, yscale) &&
-               sameStoredDouble(yscale, zscale)) {
-      buf->put2Bits(2);
-      buf->putRawDouble(xscale);
-    } else if (sameStoredDouble(xscale, 1.0)) {
-      // xscale is exactly 1.0 (parseDwg leaves it at its 1.0 default and
-      // never reads it in this branch), so it can be omitted; y and z are
-      // independent and go through the same DD-against-1.0 path parseDwg
-      // reads them with.
-      buf->put2Bits(1);
-      buf->putDefaultDouble(1.0, yscale);
-      buf->putDefaultDouble(1.0, zscale);
-    } else {
-      // Use dataFlags=0 (general case): RD x + DD y + DD z.
-      buf->put2Bits(0);
-      buf->putRawDouble(xscale);
-      buf->putDefaultDouble(xscale, yscale);
-      buf->putDefaultDouble(xscale, zscale);
-    }
+    drw_detail::writeInsertScale(*buf, xscale, yscale, zscale);
 
     buf->putBitDouble(angle); // radians
     buf->putExtrusion(extPoint, /*b_R2000_style=*/false);

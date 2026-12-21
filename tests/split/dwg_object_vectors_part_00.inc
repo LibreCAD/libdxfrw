@@ -26,6 +26,7 @@
 #include "libdxfrw.h"
 #include "libdwgr.h"
 #undef private
+#include "entities/drw_entities_detail.h"
 #include "intern/dxfwriter.h"
 #include "intern/dwgreader.h"
 #include "intern/dwgobjectframe.h"
