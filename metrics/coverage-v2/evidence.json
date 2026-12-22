@@ -8889,5 +8889,65 @@
         "reason": "AC1015 bounded TEXT and MTEXT controls check values, positions, heights and named styles in a named block and paper space. LibreDWG verifies ownership and legacy links and checks the ODA AC1032 resave. Other fields and general graph closure remain open."
       }
     }
-  }
+  },
+    "core:ENTITY:SEQEND": {
+      "operations": {
+        "dwg_decode": {
+          "state": "partial",
+          "depth": 0,
+          "versions": [
+            "AC1015"
+          ],
+          "owner": "src/entities/drw_entities_geometry.cpp",
+          "witnesses": [
+            "tests/dwg_legacy_insert_chain_tests.cpp"
+          ],
+          "reason": "Generated attributed INSERT readback exercises the bounded SEQEND parser and parent ownership. Independent producer decoding, malformed terminators and other versions remain unqualified."
+        },
+        "dwg_encode": {
+          "state": "partial",
+          "depth": 0,
+          "versions": [
+            "AC1015"
+          ],
+          "owner": "src/dwg/libdwgr_write.cpp",
+          "witnesses": [
+            "tests/dwg_legacy_insert_chain_tests.cpp",
+            "tests/dwg_legacy_polyline_chain_tests.cpp",
+            "tests/dwg_legacy_compound_oda.py"
+          ],
+          "reason": "Preplanned model-space INSERT and POLYLINE output emits distinct SEQEND handles. LibreDWG checks ownership before and after ODA resave and null neighbors in the source. General owners, other versions and full common fields remain unqualified."
+        }
+      }
+    },
+    "oda:20.4.8:SEQEND": {
+      "operations": {
+        "dwg_decode": {
+          "state": "partial",
+          "depth": 0,
+          "versions": [
+            "AC1015"
+          ],
+          "owner": "src/entities/drw_entities_geometry.cpp",
+          "witnesses": [
+            "tests/dwg_legacy_insert_chain_tests.cpp"
+          ],
+          "reason": "Generated attributed INSERT readback exercises the bounded SEQEND parser and parent ownership. Independent producer decoding, malformed terminators and other versions remain unqualified."
+        },
+        "dwg_encode": {
+          "state": "partial",
+          "depth": 0,
+          "versions": [
+            "AC1015"
+          ],
+          "owner": "src/dwg/libdwgr_write.cpp",
+          "witnesses": [
+            "tests/dwg_legacy_insert_chain_tests.cpp",
+            "tests/dwg_legacy_polyline_chain_tests.cpp",
+            "tests/dwg_legacy_compound_oda.py"
+          ],
+          "reason": "Preplanned model-space INSERT and POLYLINE output emits distinct SEQEND handles. LibreDWG checks ownership before and after ODA resave and null neighbors in the source. General owners, other versions and full common fields remain unqualified."
+        }
+      }
+    }
 }
