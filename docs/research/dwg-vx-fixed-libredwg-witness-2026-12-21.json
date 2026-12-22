@@ -1,0 +1,72 @@
+{
+  "scope": "Fixed DWG type 71, AC1015 callback identity and fields only",
+  "reference": "LibreDWG 0.15 minJSON",
+  "source_commit": "c2d9f1694eb6bc0cfd2b1234b959dc85edaf0483",
+  "samples": [
+    {
+      "source": "https://github.com/LibreDWG/libredwg/blob/c2d9f1694eb6bc0cfd2b1234b959dc85edaf0483/test/test-data/example_2000.dwg",
+      "sha256": "34574244d7556d1ef7b437443d9b3d1ad8662e1c669c42d80cff6a8a19799be9",
+      "records": [
+        {
+          "handle": 722,
+          "owner": 721,
+          "on": true,
+          "xref": 0,
+          "viewport": 0,
+          "previous": 0,
+          "name_utf8_hex": ""
+        },
+        {
+          "handle": 723,
+          "owner": 721,
+          "on": true,
+          "xref": 0,
+          "viewport": 136,
+          "previous": 0,
+          "name_utf8_hex": "31"
+        }
+      ],
+      "native_resave": {
+        "sha256": "518baff7d0562ddc4724d5e16d04a4633e0086c965a3646b5a00b8afa9323c56",
+        "records": 2,
+        "differences": [
+          "resave changed fixed type-71 records: 722: enabled True -> False"
+        ]
+      }
+    },
+    {
+      "source": "https://github.com/LibreDWG/libredwg/blob/c2d9f1694eb6bc0cfd2b1234b959dc85edaf0483/test/test-data/2000/PolyLine2D.dwg",
+      "sha256": "205fdde72c1d18259b072531a4f5aed45a664b9efb9b4638ad6162cd1825d15f",
+      "records": [
+        {
+          "handle": 874,
+          "owner": 873,
+          "on": false,
+          "xref": 0,
+          "viewport": 0,
+          "previous": 0,
+          "name_utf8_hex": ""
+        },
+        {
+          "handle": 875,
+          "owner": 873,
+          "on": true,
+          "xref": 0,
+          "viewport": 527,
+          "previous": 0,
+          "name_utf8_hex": "31"
+        }
+      ],
+      "native_resave": {
+        "sha256": "ee87db3bcc2de4ea9078a13526c4980f13c8195a13c3ef44fcce94be2feaf890",
+        "records": 2,
+        "differences": []
+      }
+    }
+  ],
+  "limitations": [
+    "Source producer provenance is unverified.",
+    "No custom AcDbVxTableRecord, output, resave or graph closure qualification."
+  ],
+  "native_resave_tool": "ODA File Converter 27.1.0.0, ACAD2000 DWG"
+}

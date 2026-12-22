@@ -3147,6 +3147,30 @@ if(Python3_Interpreter_FOUND AND LIBDXFRW_DWGREAD_EXECUTABLE)
         TIMEOUT 120)
 endif()
 
+add_executable(libdxfrw_dwg_vx_reference_probe
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_vx_reference_probe.cpp)
+target_compile_features(libdxfrw_dwg_vx_reference_probe PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_vx_reference_probe PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_vx_reference_probe PRIVATE
+    ${CMAKE_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(libdxfrw_dwg_vx_reference_probe PRIVATE dxfrw)
+if(Python3_Interpreter_FOUND)
+    libdxfrw_add_test(NAME libdxfrw_dwg_vx_reference_comparator
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_vx_reference.py --self-test
+        LABELS "dwg;vx;reference")
+    set(LIBDXFRW_VX_REFERENCE_DWG "" CACHE FILEPATH
+        "Optional external DWG with fixed type-71 records")
+    if(LIBDXFRW_DWGREAD_EXECUTABLE AND LIBDXFRW_VX_REFERENCE_DWG)
+        libdxfrw_add_test(NAME libdxfrw_dwg_vx_libredwg_reference
+            COMMAND ${Python3_EXECUTABLE} -B
+                ${CMAKE_CURRENT_SOURCE_DIR}/dwg_vx_reference.py
+                --probe $<TARGET_FILE:libdxfrw_dwg_vx_reference_probe>
+                --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE} ${LIBDXFRW_VX_REFERENCE_DWG}
+            LABELS "dwg;vx;external" TIMEOUT 120)
+    endif()
+endif()
+
 add_executable(libdxfrw_dwg_xrecord_oracle_dump
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_xrecord_oracle_dump.cpp)
 target_compile_features(libdxfrw_dwg_xrecord_oracle_dump PRIVATE cxx_std_17)
