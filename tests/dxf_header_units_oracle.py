@@ -64,23 +64,30 @@ def inspect(path, mode, version):
 
 
 def main():
-    if len(sys.argv) != 2 or ezdxf.__version__ != "1.4.4":
+    global KEYS
+    flags = len(sys.argv) == 3 and sys.argv[2] == "--flags"
+    if (len(sys.argv) != 2 and not flags) or ezdxf.__version__ != "1.4.4":
         raise SystemExit("requires ezdxf 1.4.4 and header test executable")
+    if flags:
+        KEYS = ("$ORTHOMODE", "$REGENMODE", "$FILLMODE", "$QTEXTMODE",
+                "$MIRRTEXT", "$LIMCHECK", "$ATTMODE")
+    profiles = (((0, 1, 0, 1, 0, 1, 0), (1, 0, 1, 0, 1, 0, 1),
+                 (0, 0, 1, 1, 1, 0, 2), (1, 1, 0, 0, 0, 1, 2)) if flags else
+                ((2, 4, 0, 2), (1, 0, 1, 8), (3, 8, 2, 0), (4, 1, 3, 7),
+                 (5, 7, 4, 1), (2, 2, 0, 6), (3, 3, 1, 5), (4, 5, 2, 4), (5, 6, 3, 3)))
     with tempfile.TemporaryDirectory(prefix="header-units-") as directory:
         source, output = (Path(directory) / name for name in ("input.dxf", "output.dxf"))
         count = 0
         for version in VERSIONS:
-            # Each legal unit and precision value occurs at least once.
-            for values in ((2, 4, 0, 2), (1, 0, 1, 8), (3, 8, 2, 0),
-                           (4, 1, 3, 7), (5, 7, 4, 1), (2, 2, 0, 6),
-                           (3, 3, 1, 5), (4, 5, 2, 4), (5, 6, 3, 3)):
+            # Each legal value occurs at least once.
+            for values in profiles:
                 expected = dict(zip(KEYS, values))
                 for input_mode in ("ascii", "binary"):
                     generate(source, version, input_mode, values)
                     if inspect(source, input_mode, version) != expected:
                         raise AssertionError("producer changed values")
                     for output_mode in ("ascii", "binary"):
-                        run = subprocess.run([sys.argv[1], "--convert-unit-header", version,
+                        run = subprocess.run([sys.argv[1], "--convert-flag-header" if flags else "--convert-unit-header", version,
                                               input_mode, output_mode, source, output],
                                              check=True, capture_output=True, text=True)
                         decoded = dict(line.split("=", 1) for line in run.stdout.splitlines())
@@ -89,7 +96,7 @@ def main():
                         if inspect(output, output_mode, version) != expected:
                             raise AssertionError(("encode", version, output_mode))
                         count += 1
-        print(f"{count} independent HEADER unit and precision conversions passed")
+        print(f"{count} independent HEADER conversions passed")
 
 
 if __name__ == "__main__":

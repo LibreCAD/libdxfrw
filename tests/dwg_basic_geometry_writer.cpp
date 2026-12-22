@@ -594,21 +594,31 @@ bool boundaries(const std::string& directory) {
 
 // Exercise HEADER values through the complete DWG file writer and reader.
 struct UnitHeaderSource final : GeometrySource {
-    UnitHeaderSource(dwgRW& output, const int* values)
-        : GeometrySource(output), units(values) {}
+    UnitHeaderSource(dwgRW& output, const int* values, bool flagProfile = false)
+        : GeometrySource(output), units(values), flags(flagProfile) {}
     void writeHeader(DRW_Header& header) override {
         header.vars.clear();
-        const char* names[] = {"LUNITS", "LUPREC", "AUNITS", "AUPREC"};
-        for (unsigned i = 0; i < 4; ++i) header.addInt(names[i], units[i], 70);
+        const char* unitsNames[] = {"LUNITS", "LUPREC", "AUNITS", "AUPREC"};
+        const char* flagNames[] = {"ORTHOMODE", "REGENMODE", "FILLMODE", "QTEXTMODE",
+                                   "MIRRTEXT", "LIMCHECK", "ATTMODE"};
+        const char* const* names = flags ? flagNames : unitsNames;
+        for (unsigned i = 0; i < (flags ? 7u : 4u); ++i) header.addInt(names[i], units[i], 70);
     }
     const int* units;
+    bool flags;
 };
 
 struct UnitHeaderReader final : LC3CompatCheck {
+    explicit UnitHeaderReader(bool flagProfile = false) : flags(flagProfile) {}
     bool received = false;
+    bool flags;
     void addHeader(const DRW_Header* header) override {
-        const char* names[] = {"LUNITS", "LUPREC", "AUNITS", "AUPREC"};
-        for (const char* name : names) {
+        const char* unitsNames[] = {"LUNITS", "LUPREC", "AUNITS", "AUPREC"};
+        const char* flagNames[] = {"ORTHOMODE", "REGENMODE", "FILLMODE", "QTEXTMODE",
+                                   "MIRRTEXT", "LIMCHECK", "ATTMODE"};
+        const char* const* names = flags ? flagNames : unitsNames;
+        for (unsigned i = 0; i < (flags ? 7u : 4u); ++i) {
+            const char* name = names[i];
             auto found = header->vars.find(name);
             if (found == header->vars.end()) found = header->vars.find(std::string("$") + name);
             if (found == header->vars.end() || !found->second
@@ -620,23 +630,28 @@ struct UnitHeaderReader final : LC3CompatCheck {
 };
 
 int main(int argc, char** argv) {
-    if (argc == 3 && std::string(argv[1]) == "--unit-header-read") {
+    if (argc == 3 && (std::string(argv[1]) == "--unit-header-read"
+                      || std::string(argv[1]) == "--flag-header-read")) {
         dwgRW reader(argv[2]);
-        UnitHeaderReader source;
+        UnitHeaderReader source(std::string(argv[1]) == "--flag-header-read");
         return reader.read(&source, true) && source.received ? 0 : 1;
     }
-    if (argc == 3 && std::string(argv[1]) == "--unit-header-write") {
+    if (argc == 3 && (std::string(argv[1]) == "--unit-header-write"
+                      || std::string(argv[1]) == "--flag-header-write")) {
+        const bool flags = std::string(argv[1]) == "--flag-header-write";
         const DRW::Version versions[] = {DRW::AC1015, DRW::AC1018, DRW::AC1021,
                                         DRW::AC1024, DRW::AC1027, DRW::AC1032};
         const char* names[] = {"AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"};
         const int units[][4] = {{2, 4, 0, 2}, {1, 0, 1, 8}, {3, 8, 2, 0},
             {4, 1, 3, 7}, {5, 7, 4, 1}, {2, 2, 0, 6}, {3, 3, 1, 5},
             {4, 5, 2, 4}, {5, 6, 3, 3}};
+        const int flagValues[][7] = {{0, 1, 0, 1, 0, 1, 0}, {1, 0, 1, 0, 1, 0, 1},
+            {0, 0, 1, 1, 1, 0, 2}, {1, 1, 0, 0, 0, 1, 2}};
         for (unsigned i = 0; i < 6; ++i) {
-            for (unsigned j = 0; j < 9; ++j) {
+            for (unsigned j = 0; j < (flags ? 4u : 9u); ++j) {
                 const auto path = std::string(argv[2]) + "/" + names[i] + "-" + std::to_string(j) + ".dwg";
                 dwgRW writer(path.c_str());
-                UnitHeaderSource source(writer, units[j]);
+                UnitHeaderSource source(writer, flags ? flagValues[j] : units[j], flags);
                 if (!writer.write(&source, versions[i], true) || !source.ok) return 1;
             }
         }

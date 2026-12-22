@@ -35,3 +35,19 @@ Configure with `LIBDXFRW_ENABLE_DWG_HEADER_UNITS_ORACLE=ON` and set
 ODA File Converter and LibreDWG executables. Run
 `ctest -R libdxfrw_dwg_header_units_native --output-on-failure`.
 The test checks 54 generated files and 54 same-version resaves.
+
+# Drafting flags and attribute display mode
+
+The same independent controls also cover ORTHOMODE, REGENMODE, FILLMODE,
+QTEXTMODE, MIRRTEXT, LIMCHECK and ATTMODE. The first six are single bits in
+ODA section 9 and group 70 in DXF. ATTMODE is BS in DWG and group 70 in DXF.
+Four asymmetric profiles cover both values of each bit and all three
+ATTMODE values. The DXF test checks 96 conversions across six versions and
+four encoding combinations. The DWG test checks 24 generated files and
+24 same-version ODA resaves with LibreDWG and libdxfrw.
+
+Append `--flags` to either test command above to run these profiles directly,
+or run the `libdxfrw_independent_header_flags` and
+`libdxfrw_dwg_header_flags_native` CTest cases with their respective options
+enabled. ODA resaves derive from generated files and carry the same provenance
+limit as the unit controls.

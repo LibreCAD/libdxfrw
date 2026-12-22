@@ -9769,5 +9769,1713 @@
         "reason": "Planned model-space 2D and 3D vertices have independently checked coordinates and ownership before and after ODA resave. Other owners, versions and full field parity remain unqualified."
       }
     }
+  },
+  "header:$ORTHOMODE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_basic_geometry_writer.cpp",
+          "tests/dwg_header_units_native.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER ORTHOMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER ORTHOMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER ORTHOMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER ORTHOMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER ORTHOMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER ORTHOMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_basic_geometry_writer.cpp",
+          "tests/dwg_header_units_native.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER ORTHOMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER ORTHOMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER ORTHOMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER ORTHOMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER ORTHOMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER ORTHOMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp",
+          "tests/dxf_header_units_oracle.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER ORTHOMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER ORTHOMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER ORTHOMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER ORTHOMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER ORTHOMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER ORTHOMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp",
+          "tests/dxf_header_units_oracle.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER ORTHOMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER ORTHOMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER ORTHOMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER ORTHOMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER ORTHOMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER ORTHOMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          }
+        }
+      }
+    }
+  },
+  "header:$REGENMODE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_basic_geometry_writer.cpp",
+          "tests/dwg_header_units_native.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER REGENMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER REGENMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER REGENMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER REGENMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER REGENMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER REGENMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_basic_geometry_writer.cpp",
+          "tests/dwg_header_units_native.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER REGENMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER REGENMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER REGENMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER REGENMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER REGENMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER REGENMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp",
+          "tests/dxf_header_units_oracle.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER REGENMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER REGENMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER REGENMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER REGENMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER REGENMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER REGENMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp",
+          "tests/dxf_header_units_oracle.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER REGENMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER REGENMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER REGENMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER REGENMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER REGENMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER REGENMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          }
+        }
+      }
+    }
+  },
+  "header:$FILLMODE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_basic_geometry_writer.cpp",
+          "tests/dwg_header_units_native.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER FILLMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER FILLMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER FILLMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER FILLMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER FILLMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER FILLMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_basic_geometry_writer.cpp",
+          "tests/dwg_header_units_native.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER FILLMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER FILLMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER FILLMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER FILLMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER FILLMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER FILLMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp",
+          "tests/dxf_header_units_oracle.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER FILLMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER FILLMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER FILLMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER FILLMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER FILLMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER FILLMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp",
+          "tests/dxf_header_units_oracle.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER FILLMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER FILLMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER FILLMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER FILLMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER FILLMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER FILLMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          }
+        }
+      }
+    }
+  },
+  "header:$QTEXTMODE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_basic_geometry_writer.cpp",
+          "tests/dwg_header_units_native.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER QTEXTMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER QTEXTMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER QTEXTMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER QTEXTMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER QTEXTMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER QTEXTMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_basic_geometry_writer.cpp",
+          "tests/dwg_header_units_native.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER QTEXTMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER QTEXTMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER QTEXTMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER QTEXTMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER QTEXTMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER QTEXTMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp",
+          "tests/dxf_header_units_oracle.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER QTEXTMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER QTEXTMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER QTEXTMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER QTEXTMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER QTEXTMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER QTEXTMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp",
+          "tests/dxf_header_units_oracle.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER QTEXTMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER QTEXTMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER QTEXTMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER QTEXTMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER QTEXTMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER QTEXTMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          }
+        }
+      }
+    }
+  },
+  "header:$MIRRTEXT": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_basic_geometry_writer.cpp",
+          "tests/dwg_header_units_native.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER MIRRTEXT scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER MIRRTEXT scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER MIRRTEXT scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER MIRRTEXT scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER MIRRTEXT scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER MIRRTEXT scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_basic_geometry_writer.cpp",
+          "tests/dwg_header_units_native.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER MIRRTEXT scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER MIRRTEXT scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER MIRRTEXT scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER MIRRTEXT scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER MIRRTEXT scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER MIRRTEXT scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp",
+          "tests/dxf_header_units_oracle.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER MIRRTEXT scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER MIRRTEXT scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER MIRRTEXT scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER MIRRTEXT scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER MIRRTEXT scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER MIRRTEXT scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp",
+          "tests/dxf_header_units_oracle.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER MIRRTEXT scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER MIRRTEXT scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER MIRRTEXT scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER MIRRTEXT scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER MIRRTEXT scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER MIRRTEXT scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          }
+        }
+      }
+    }
+  },
+  "header:$LIMCHECK": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_basic_geometry_writer.cpp",
+          "tests/dwg_header_units_native.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER LIMCHECK scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER LIMCHECK scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER LIMCHECK scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER LIMCHECK scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER LIMCHECK scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER LIMCHECK scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_basic_geometry_writer.cpp",
+          "tests/dwg_header_units_native.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER LIMCHECK scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER LIMCHECK scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER LIMCHECK scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER LIMCHECK scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER LIMCHECK scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER LIMCHECK scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp",
+          "tests/dxf_header_units_oracle.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER LIMCHECK scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER LIMCHECK scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER LIMCHECK scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER LIMCHECK scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER LIMCHECK scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER LIMCHECK scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp",
+          "tests/dxf_header_units_oracle.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER LIMCHECK scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER LIMCHECK scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER LIMCHECK scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER LIMCHECK scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER LIMCHECK scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER LIMCHECK scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          }
+        }
+      }
+    }
+  },
+  "header:$ATTMODE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_basic_geometry_writer.cpp",
+          "tests/dwg_header_units_native.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER ATTMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER ATTMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER ATTMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER ATTMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER ATTMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER ATTMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_basic_geometry_writer.cpp",
+          "tests/dwg_header_units_native.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER ATTMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER ATTMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER ATTMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER ATTMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER ATTMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER ATTMODE scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp",
+          "tests/dxf_header_units_oracle.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER ATTMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER ATTMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER ATTMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER ATTMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER ATTMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER ATTMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/dwg_modern_header_default_tests.cpp",
+          "tests/dxf_header_units_oracle.py",
+          "docs/qualification/header-units.md"
+        ],
+        "reason": "Independent six-version controls cover each legal value and the physical field encoding.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER ATTMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER ATTMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER ATTMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER ATTMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER ATTMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER ATTMODE scalar",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          }
+        }
+      }
+    }
   }
 }
