@@ -641,7 +641,7 @@ raw XDATA valid UTF-8 pairs are not decoded by either DXF input policy	pass	fail
 text beyond Windows-1252 survives a save as pre-R2007 DXF	pass	fail	lc_dxf_pre2007_codepage_tests.cpp	filter.fileExport(graphic, QString::fromStdString(out), RS2::FormatDXFRW2000)	false
 texts sharing a source handle get handles of their own	pass	pass	lc_attribute_export_tests.cpp	-	-
 the DXF export registers the application of every XDATA it writes, once	pass	fail	lc_dxf_xdata_appid_tests.cpp	lc::test::exportDrawing(graphic, out, dxf.m_type)	false
-the MTEXT of an attribute keeps line-spacing style 2 and never stores 0	pass	fail	lc_attribute_export_tests.cpp	only<RS_MText>(reopened, RS2::EntityMText)->getLineSpacingStyle() == row.m_style	0 == 1
+the MTEXT of an attribute keeps line-spacing style 2 and never stores 0	pass	pass	lc_attribute_export_tests.cpp	-	-
 the MTEXT of an attribute saved to DWG 2018 refers to records of the saved file	pass	fail	lc_attribute_export_tests.cpp	shown->getStyle().compare(kAttributeStyle, Qt::CaseInsensitive) == 0	7 == 0
 the background of an attribute's MTEXT keeps its true colour	pass	fail	lc_attribute_export_tests.cpp	lc::test::sameValues(source.embedded(code), record.embedded(code))	false
 the content and the attachment point of a multi-line attribute are saved as a pair	pass	fail	lc_attribute_export_tests.cpp	actual.getLineSpacingStyle() == expected.getLineSpacingStyle()	0 == 1

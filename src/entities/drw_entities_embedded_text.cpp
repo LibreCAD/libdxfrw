@@ -380,7 +380,7 @@ static bool encodeEmbeddedMTextDwg(DRW::Version version, dwgBufferW *buf,
   buf->putBitDouble(mtext.m_r2018ExtentsWidth);
   (strBuf ? strBuf : buf)->putVariableText(version, mtext.text);
 
-  buf->putBitShort(0); // linespacing style
+  buf->putBitShort(mtext.linespacingStyle); // line spacing style
   buf->putBitDouble(mtext.interlin);
   buf->putBit(0);
   buf->putBitLong(mtext.m_backgroundFlags);

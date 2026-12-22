@@ -1281,10 +1281,9 @@ bool parseEmbeddedMTextDwgFields(
         return false;
 
     if (version > DRW::AC1014) {
-        std::uint16_t ignoredLineSpacingStyle = 0;
         bool ignoredLineSpacingUnknown = false;
         if (!readBoundedBitShort(*buf, bodyEndBit,
-                                 ignoredLineSpacingStyle)
+                                 mtext.linespacingStyle)
             || !readBoundedBitDouble(*buf, bodyEndBit, mtext.interlin)
             || !readBoundedBit(*buf, bodyEndBit,
                                ignoredLineSpacingUnknown))

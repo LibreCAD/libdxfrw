@@ -59,17 +59,38 @@ bool wireOrder() {
 class Author final : public LC3CompatCheck {
 public:
     explicit Author(dwgRW& writer) : writer_(writer) {}
+    void writeBlocks() override {
+        block_ = writer_.defineBlock("SPACING", DRW_Coord{}, 0);
+    }
     void writeEntities() override {
         auto t = sample();
         DRW_Line line;
         line.basePoint = {21, 22, 23};
         line.secPoint = {31, 32, 33};
-        ok = writer_.writeMText(&t) && writer_.writeLine(&line);
+        DRW_Insert insert;
+        insert.name = "SPACING";
+        insert.blockRecH.ref = block_;
+        for (std::uint16_t style : {0u, 1u, 2u}) {
+            auto attribute = std::make_shared<DRW_Attrib>();
+            attribute->tag = "TAG" + std::to_string(style);
+            attribute->text = "fallback";
+            attribute->height = 2.5;
+            attribute->m_attributeType = 2;
+            attribute->mtext = std::make_unique<DRW_MText>();
+            attribute->mtext->text = "embedded" + std::to_string(style);
+            attribute->mtext->height = 2.5;
+            attribute->mtext->linespacingStyle = style;
+            attribute->mtext->interlin = 1.25;
+            insert.attlist.push_back(attribute);
+        }
+        ok = block_ != 0 && writer_.writeMText(&t) && writer_.writeInsert(&insert)
+            && writer_.writeLine(&line);
     }
     bool finalizeDwgWrite() override { return ok; }
     bool ok = false;
 private:
     dwgRW& writer_;
+    std::uint32_t block_ = 0;
 };
 
 class Reader final : public LC3CompatCheck {
@@ -87,29 +108,46 @@ public:
             std::cerr << "extents read: width=" << t.m_r2018ExtentsWidth
                       << " height=" << t.m_r2018ExtentsHeight << '\n';
     }
+    void addInsert(const DRW_Insert& insert) override {
+        if (insert.attlist.size() != 3) return;
+        for (std::size_t i = 0; i < insert.attlist.size(); ++i) {
+            const auto& attribute = insert.attlist[i];
+            if (!attribute || !attribute->mtext
+                || attribute->mtext->linespacingStyle != i
+                || attribute->mtext->interlin != 1.25
+                || attribute->mtext->text != "embedded" + std::to_string(i))
+                return;
+        }
+        ++spacingGroups;
+    }
     void addLine(const DRW_Line& line) override {
         if (line.basePoint.x == 21 && line.secPoint.z == 33) ++lines;
     }
     int texts = 0;
+    int spacingGroups = 0;
     int lines = 0;
     bool correct = false;
 };
 }
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc != 1 && (argc != 3 || std::string(argv[1]) != "--output")) return 2;
     if (!wireOrder()) { std::cerr << "R2018 context wire order failed\n"; return 1; }
-    const auto path = std::filesystem::temp_directory_path()
-        / ("mtext-extents-" + std::to_string(
-            std::chrono::steady_clock::now().time_since_epoch().count()) + ".dwg");
+    const auto path = argc == 3 ? std::filesystem::path(argv[2])
+        : std::filesystem::temp_directory_path()
+            / ("mtext-extents-" + std::to_string(
+                std::chrono::steady_clock::now().time_since_epoch().count()) + ".dwg");
+    if (std::filesystem::exists(path)) return 2;
     struct Cleanup {
         std::filesystem::path path;
-        ~Cleanup() { std::error_code e; std::filesystem::remove(path, e); }
-    } cleanup{path};
+        bool remove;
+        ~Cleanup() { if (remove) { std::error_code e; std::filesystem::remove(path, e); } }
+    } cleanup{path, argc == 1};
     dwgRW writer(path.string().c_str());
     Author author(writer);
     if (!writer.write(&author, DRW::AC1032, true) || !author.ok) return 1;
     dwgRW reader(path.string().c_str());
     Reader capture;
     return reader.read(&capture, false) && capture.texts == 1
-        && capture.lines == 1 && capture.correct ? 0 : 1;
+        && capture.lines == 1 && capture.spacingGroups == 1 && capture.correct ? 0 : 1;
 }
