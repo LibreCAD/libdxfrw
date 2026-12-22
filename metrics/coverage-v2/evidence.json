@@ -3675,7 +3675,7 @@
           "tests/dwg_ac1015_object_nulls_tests.cpp",
           "tests/dwg_ac1015_object_nulls_native.py"
         ],
-        "reason": "Bundled and local controls plus 4/5169/10 Tika AC1024/AC1027/AC1032 records match identity, owner, cloning and ordered typed values. Tika AC1027/AC1032 cover 14080/607 values. Opaque replay and graph closure remain unqualified. A generated record retains text, binary data and the group 330 line reference in all six versions and after ODA resave. ODA drops the separate untagged handle. General graph fidelity remains open."
+        "reason": "Bundled and local controls plus 4/5169/10 Tika AC1024/AC1027/AC1032 records match identity, owner, cloning and ordered typed values. Tika AC1027/AC1032 cover 14080/607 values. Six-version generated pairs vary tagged group 330 and a separate handle independently. Typed readback and LibreDWG check the values and handle placement. ODA resaves retained the tagged reference and dropped the separate handle in all 22 cases with that handle. Opaque replay and graph closure remain open."
       },
       "dwg_encode": {
         "state": "partial",
@@ -3693,7 +3693,41 @@
           "tests/dwg_ac1015_object_nulls_tests.cpp",
           "tests/dwg_ac1015_object_nulls_native.py"
         ],
-        "reason": "AC1015 writer checks the extension dictionary null role and caller state. LibreDWG verifies the nested XRECORD identity, dictionary owner and single text value before and after ODA resave. Other value types, raw replay, versions and general graph closure remain open. A generated record retains text, binary data and the group 330 line reference in all six versions and after ODA resave. ODA drops the separate untagged handle. General graph fidelity remains open."
+        "reason": "AC1015 writer checks the extension dictionary null role and caller state. LibreDWG verifies the nested XRECORD identity, dictionary owner and single text value before and after ODA resave. Six-version generated pairs vary tagged group 330 and a separate handle independently. Typed readback and LibreDWG check the values and handle placement. ODA resaves retained the tagged reference and dropped the separate handle in all 22 cases with that handle. Opaque replay and graph closure remain open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_raw_objects.cpp",
+        "witnesses": [
+          "tests/split/dxf_fixture_part_28.inc"
+        ],
+        "reason": "ASCII and binary round trips check point 18, scalar groups 38 and 39, cloning and ordered values from each construction path across six versions. Independent interoperability and graph closure remain open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_sections.cpp",
+        "witnesses": [
+          "tests/split/dxf_fixture_part_28.inc"
+        ],
+        "reason": "ASCII and binary round trips check point 18, scalar groups 38 and 39, cloning and ordered values from each construction path across six versions. Independent interoperability and graph closure remain open."
       }
     }
   },
@@ -3718,7 +3752,7 @@
           "tests/dwg_ac1015_object_nulls_tests.cpp",
           "tests/dwg_ac1015_object_nulls_native.py"
         ],
-        "reason": "LibreDWG comparison checks identity, owner, cloning and ordered typed data values on the bundled AC1015 fixture and nine local AC1024 files. Other versions, opaque replay and graph closure remain unqualified. A generated record retains text, binary data and the group 330 line reference in all six versions and after ODA resave. ODA drops the separate untagged handle. General graph fidelity remains open."
+        "reason": "LibreDWG comparison checks identity, owner, cloning and ordered typed data values on the bundled AC1015 fixture and nine local AC1024 files. Six-version generated pairs vary tagged group 330 and a separate handle independently. Typed readback and LibreDWG check the values and handle placement. ODA resaves retained the tagged reference and dropped the separate handle in all 22 cases with that handle. Opaque replay and graph closure remain open."
       },
       "dwg_encode": {
         "state": "partial",
@@ -3736,7 +3770,7 @@
           "tests/dwg_ac1015_object_nulls_tests.cpp",
           "tests/dwg_ac1015_object_nulls_native.py"
         ],
-        "reason": "AC1015 writer checks the extension dictionary null role and caller state. LibreDWG verifies the nested XRECORD identity, dictionary owner and single text value before and after ODA resave. Other value types, raw replay, versions and general graph closure remain open. A generated record retains text, binary data and the group 330 line reference in all six versions and after ODA resave. ODA drops the separate untagged handle. General graph fidelity remains open."
+        "reason": "AC1015 writer checks the extension dictionary null role and caller state. LibreDWG verifies the nested XRECORD identity, dictionary owner and single text value before and after ODA resave. Six-version generated pairs vary tagged group 330 and a separate handle independently. Typed readback and LibreDWG check the values and handle placement. ODA resaves retained the tagged reference and dropped the separate handle in all 22 cases with that handle. Opaque replay and graph closure remain open."
       }
     }
   },
@@ -8653,6 +8687,48 @@
         ],
         "owner": "src/entities/drw_entities_mpolygon.cpp",
         "reason": "Pinned fit- and control-point samples agree with LibreDWG on ordered coordinates, knots and bounded fields. AutoCAD dumps corroborate the fit-point samples; the 2018 dump is shared with 2013. Weighted and nonplanar profiles, complete fields, graph and output remain open."
+      }
+    }
+  },
+  "core:ENTITY:LINE": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_geometry.cpp",
+        "witnesses": [
+          "tests/split/dxf_whole_source_part_01.inc"
+        ],
+        "reason": "ASCII and binary callbacks check visibility for group 60 values 0, 1, 2 and -2 across six versions. This covers only the common visibility field."
+      }
+    }
+  },
+  "core:ENTITY:PROXY_ENTITY": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_raw_delivery.cpp",
+        "witnesses": [
+          "tests/split/dxf_whole_source_part_01.inc"
+        ],
+        "reason": "ASCII and binary callbacks check visibility for group 60 values 0, 1, 2 and -2 across six versions. This covers only the common visibility field."
       }
     }
   }
