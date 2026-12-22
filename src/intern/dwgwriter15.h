@@ -330,6 +330,15 @@ protected:
         dwgHandle handle;
         std::uint8_t flags;
     };
+    struct ScopedTextStyleHandle {
+        ScopedTextStyleHandle(DRW_Text* text, std::uint32_t handle) noexcept;
+        ~ScopedTextStyleHandle();
+        DRW_Text* text;
+        dwgHandle original{};
+    };
+    // Resolve before starting the frame so allocation failure leaves it unchanged.
+    bool resolveEntityTextStyle(DRW_Entity& entity, DRW_Text*& text,
+                                std::uint32_t& handle) const;
     struct ScopedEntityDimensionStyle {
         ~ScopedEntityDimensionStyle();
         DRW_Dimension* dimension{nullptr};

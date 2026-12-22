@@ -446,28 +446,10 @@ bool dwgWriter24::encodeEntity(DRW_Entity* ent, bool useSoftPolylineVertexPointe
         return false;
     }
 
-    // The case-folding allocation must happen before writer or caller state
-    // changes so an allocation failure permits an unchanged retry.
     DRW_Text* resolvedText = nullptr;
     std::uint32_t resolvedTextStyle = 0u;
-    if (ent != nullptr && ent->eType == DRW::TEXT
-        && dynamic_cast<DRW_RText*>(ent) == nullptr
-        && dynamic_cast<DRW_ArcAlignedText*>(ent) == nullptr
-        && dynamic_cast<DRW_Attrib*>(ent) == nullptr
-        && dynamic_cast<DRW_MText*>(ent) == nullptr) {
-        auto* text = dynamic_cast<DRW_Text*>(ent);
-        if (text != nullptr && text->styleH.ref == 0u && text->styleH.ref64 == 0u
-            && !text->style.empty()) {
-            const auto styleIt = m_writingCtx.styleMap.find(
-                drw_detail::toUpperCase(text->style));
-            if (styleIt != m_writingCtx.styleMap.end()) {
-                if (styleTargetKind(styleIt->second) == StyleTargetKind::Shape)
-                    return false;
-                resolvedText = text;
-                resolvedTextStyle = styleIt->second;
-            }
-        }
-    }
+    if (!resolveEntityTextStyle(*ent, resolvedText, resolvedTextStyle))
+        return false;
 
     m_lastEntityWriteCheckpointValid = false;
     m_lastEntityWriteUsesCompoundCheckpoint = false;
@@ -519,19 +501,7 @@ bool dwgWriter24::encodeEntity(DRW_Entity* ent, bool useSoftPolylineVertexPointe
                 mline->styleHandle = styleIt->second;
         }
     }
-    // Resolve a TEXT style name only when the caller did not supply a
-    // handle. The handle is drawing-local, so restore caller state on every
-    // return, including exceptions and failed staged writes.
-    struct ScopedTextStyleHandle {
-        DRW_Text* text{nullptr};
-        dwgHandle original{};
-        ~ScopedTextStyleHandle() { if (text != nullptr) text->styleH = original; }
-    } textStyleScope;
-    if (resolvedText != nullptr) {
-        textStyleScope.text = resolvedText;
-        textStyleScope.original = resolvedText->styleH;
-        resolvedText->styleH.ref = resolvedTextStyle;
-    }
+    ScopedTextStyleHandle textStyleScope(resolvedText, resolvedTextStyle);
     prepareBlockOwnedEntity(*ent);
     if (!canRecordBlockOwnedEntity(*ent))
         return fail();

@@ -1651,6 +1651,41 @@ bool dwgWriter15::resolveEntityLayer(DRW_Entity &entity) {
     return row != m_pendingLayers.cend() && row->first == target;
 }
 
+dwgWriter15::ScopedTextStyleHandle::ScopedTextStyleHandle(
+        DRW_Text* value, std::uint32_t handle) noexcept : text(value) {
+    if (text != nullptr) {
+        original = text->styleH;
+        text->styleH.ref = handle;
+    }
+}
+
+dwgWriter15::ScopedTextStyleHandle::~ScopedTextStyleHandle() {
+    if (text != nullptr)
+        text->styleH = original;
+}
+
+bool dwgWriter15::resolveEntityTextStyle(
+        DRW_Entity& entity, DRW_Text*& text, std::uint32_t& handle) const {
+    if (entity.eType != DRW::TEXT
+        || dynamic_cast<DRW_RText*>(&entity) != nullptr
+        || dynamic_cast<DRW_ArcAlignedText*>(&entity) != nullptr
+        || dynamic_cast<DRW_Attrib*>(&entity) != nullptr
+        || dynamic_cast<DRW_MText*>(&entity) != nullptr)
+        return true;
+    auto* candidate = dynamic_cast<DRW_Text*>(&entity);
+    if (candidate == nullptr || candidate->styleH.ref != 0u
+        || candidate->styleH.ref64 != 0u || candidate->style.empty())
+        return true;
+    const auto style = m_writingCtx.styleMap.find(toUpperCase(candidate->style));
+    if (style == m_writingCtx.styleMap.end())
+        return true;
+    if (styleTargetKind(style->second) == StyleTargetKind::Shape)
+        return false;
+    text = candidate;
+    handle = style->second;
+    return true;
+}
+
 dwgWriter15::ScopedEntityLinetype::ScopedEntityLinetype(DRW_Entity &value) noexcept
     : entity(value), handle(value.lTypeH), flags(value.ltFlags) {}
 
@@ -1844,27 +1879,10 @@ bool dwgWriter15::encodeEntityWithSurface(DRW_Entity* ent, DRW_Polyline* surface
         return false;
     }
 
-    // The case-folding allocation must happen before writer or caller state
-    // changes so an allocation failure permits an unchanged retry.
     DRW_Text* resolvedText = nullptr;
     std::uint32_t resolvedTextStyle = 0u;
-    if (ent != nullptr && ent->eType == DRW::TEXT
-        && dynamic_cast<DRW_RText*>(ent) == nullptr
-        && dynamic_cast<DRW_ArcAlignedText*>(ent) == nullptr
-        && dynamic_cast<DRW_Attrib*>(ent) == nullptr
-        && dynamic_cast<DRW_MText*>(ent) == nullptr) {
-        auto* text = dynamic_cast<DRW_Text*>(ent);
-        if (text != nullptr && text->styleH.ref == 0u && text->styleH.ref64 == 0u
-            && !text->style.empty()) {
-            const auto styleIt = m_writingCtx.styleMap.find(toUpperCase(text->style));
-            if (styleIt != m_writingCtx.styleMap.end()) {
-                if (styleTargetKind(styleIt->second) == StyleTargetKind::Shape)
-                    return false;
-                resolvedText = text;
-                resolvedTextStyle = styleIt->second;
-            }
-        }
-    }
+    if (!resolveEntityTextStyle(*ent, resolvedText, resolvedTextStyle))
+        return false;
 
     m_lastEntityWriteCheckpointValid = false;
     m_lastEntityWriteUsesCompoundCheckpoint = false;
@@ -1927,19 +1945,7 @@ bool dwgWriter15::encodeEntityWithSurface(DRW_Entity* ent, DRW_Polyline* surface
                 mline->styleHandle = styleIt->second;
         }
     }
-    // Resolve a TEXT style name only when the caller did not supply a
-    // handle. The handle is drawing-local, so restore caller state on every
-    // return, including exceptions and failed staged writes.
-    struct ScopedTextStyleHandle {
-        DRW_Text* text{nullptr};
-        dwgHandle original{};
-        ~ScopedTextStyleHandle() { if (text != nullptr) text->styleH = original; }
-    } textStyleScope;
-    if (resolvedText != nullptr) {
-        textStyleScope.text = resolvedText;
-        textStyleScope.original = resolvedText->styleH;
-        resolvedText->styleH.ref = resolvedTextStyle;
-    }
+    ScopedTextStyleHandle textStyleScope(resolvedText, resolvedTextStyle);
     prepareBlockOwnedEntity(*ent);
     // R2000+ INSERT records must identify an existing BLOCK_RECORD. The
     // legacy name-only representation is retained for R14 and earlier, but
