@@ -61,17 +61,8 @@ std::uint32_t getRL(const std::uint8_t* data) {
         | (static_cast<std::uint32_t>(data[3]) << 24);
 }
 
-void putRL(std::vector<std::uint8_t>& bytes, std::uint32_t value) {
-    bytes.push_back(static_cast<std::uint8_t>(value));
-    bytes.push_back(static_cast<std::uint8_t>(value >> 8));
-    bytes.push_back(static_cast<std::uint8_t>(value >> 16));
-    bytes.push_back(static_cast<std::uint8_t>(value >> 24));
-}
-
-void putRLL(std::vector<std::uint8_t>& bytes, std::uint64_t value) {
-    putRL(bytes, static_cast<std::uint32_t>(value));
-    putRL(bytes, static_cast<std::uint32_t>(value >> 32));
-}
+using drw_detail::putRL;
+using drw_detail::putRLL;
 
 std::vector<std::uint8_t> buildR2007PageMap(
         const std::vector<R2007Page>& pages) {

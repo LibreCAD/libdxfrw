@@ -56,29 +56,10 @@ static const std::uint8_t kMagicNumEnd18[0x14] = {
 
 // --- little-endian helpers ---------------------------------------------------
 
-static void putRL(std::vector<std::uint8_t>& v, std::uint32_t x) {
-    v.push_back(static_cast<std::uint8_t>(x));
-    v.push_back(static_cast<std::uint8_t>(x >> 8));
-    v.push_back(static_cast<std::uint8_t>(x >> 16));
-    v.push_back(static_cast<std::uint8_t>(x >> 24));
-}
-
-static void putRS(std::vector<std::uint8_t>& v, std::uint16_t x) {
-    v.push_back(static_cast<std::uint8_t>(x));
-    v.push_back(static_cast<std::uint8_t>(x >> 8));
-}
-
-static void putRLL(std::vector<std::uint8_t>& v, std::uint64_t x) {
-    putRL(v, static_cast<std::uint32_t>(x));
-    putRL(v, static_cast<std::uint32_t>(x >> 32));
-}
-
-static void patchRL(std::vector<std::uint8_t>& v, size_t offset, std::uint32_t x) {
-    v[offset+0] = static_cast<std::uint8_t>(x);
-    v[offset+1] = static_cast<std::uint8_t>(x >> 8);
-    v[offset+2] = static_cast<std::uint8_t>(x >> 16);
-    v[offset+3] = static_cast<std::uint8_t>(x >> 24);
-}
+using drw_detail::putRS;
+using drw_detail::putRL;
+using drw_detail::putRLL;
+using drw_detail::patchRL;
 
 // SummaryInfo contains version-bound strings and dates, without object handles.
 // Check the complete known prefix before allowing an opaque same-version replay.

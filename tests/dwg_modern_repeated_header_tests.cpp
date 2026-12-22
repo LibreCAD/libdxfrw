@@ -13,11 +13,35 @@
 #include <vector>
 #ifdef DWG_LAYOUT_VALIDATION_TESTS
 #include "intern/dwgwriterlayoutvalidation.h"
+#include "intern/dwgwriter_helpers.h"
 #include "intern/dwgutil.h"
 #endif
 
 namespace {
 #ifdef DWG_LAYOUT_VALIDATION_TESTS
+bool littleEndianFieldControls() {
+    using namespace drw_detail;
+    std::vector<std::uint8_t> bytes;
+    putRS(bytes, 0x1234u);
+    putRL(bytes, 0x89abcdefu);
+    putRLL(bytes, UINT64_C(0x0123456789abcdef));
+    const std::vector<std::uint8_t> expected{
+        0x34, 0x12, 0xef, 0xcd, 0xab, 0x89,
+        0xef, 0xcd, 0xab, 0x89, 0x67, 0x45, 0x23, 0x01};
+    if (bytes != expected) return false;
+    patchRL(bytes, 2, 0x10203040u);
+    patchRLL(bytes, 6, UINT64_C(0xfedcba9876543210));
+    const std::vector<std::uint8_t> patched{
+        0x34, 0x12, 0x40, 0x30, 0x20, 0x10,
+        0x10, 0x32, 0x54, 0x76, 0x98, 0xba, 0xdc, 0xfe};
+    std::array<std::uint8_t, 10> direct{};
+    direct.front() = 0x5a;
+    direct.back() = 0xa5;
+    putRLL(direct.data() + 1, UINT64_C(0xfedcba9876543210));
+    return bytes == patched && direct.front() == 0x5a && direct.back() == 0xa5
+        && std::equal(patched.begin() + 6, patched.end(), direct.begin() + 1);
+}
+
 bool previewPageControls() {
     using namespace dwgWriterLayoutValidation;
     R2007Section section;
@@ -148,7 +172,7 @@ bool verify(const std::vector<std::uint8_t>& bytes) {
 
 int main(int argc, char** argv) {
 #ifdef DWG_LAYOUT_VALIDATION_TESTS
-    if (!previewPageControls()) return 1;
+    if (!littleEndianFieldControls() || !previewPageControls()) return 1;
 #endif
     const bool keep = argc == 3 && std::string(argv[1]) == "--keep";
     if (argc != 1 && !keep) return 2;

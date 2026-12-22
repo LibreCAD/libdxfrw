@@ -115,21 +115,8 @@ std::uint32_t dataPageCapacityFor(const char* name) {
     return kR2007DataPageCapacity;
 }
 
-void putRLL(std::vector<std::uint8_t>& bytes, std::uint64_t value) {
-    for (unsigned int i = 0; i < 8; ++i)
-        bytes.push_back(static_cast<std::uint8_t>(value >> (i * 8)));
-}
-
-void patchRLL(std::vector<std::uint8_t>& bytes, std::size_t offset,
-             std::uint64_t value) {
-    for (unsigned int i = 0; i < 8; ++i)
-        bytes[offset + i] = static_cast<std::uint8_t>(value >> (i * 8));
-}
-
-void putRLL(std::uint8_t* bytes, std::uint64_t value) {
-    for (unsigned int i = 0; i < 8; ++i)
-        bytes[i] = static_cast<std::uint8_t>(value >> (i * 8));
-}
+using drw_detail::putRLL;
+using drw_detail::patchRLL;
 
 std::uint64_t rotateR2007CheckValue(std::uint64_t value,
                                     std::uint64_t control) {

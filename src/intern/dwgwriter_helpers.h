@@ -61,6 +61,45 @@ static inline double headerDoubleVar(const DRW_Header *header,
     return it->second->d_val();
 }
 
+// Fixed-width little-endian fields used by the DWG page and section maps.
+template <typename UInt>
+static inline void writeLittleEndian(std::uint8_t* bytes, UInt value) {
+    for (std::size_t i = 0; i < sizeof(UInt); ++i)
+        bytes[i] = static_cast<std::uint8_t>(value >> (8u * i));
+}
+
+template <typename UInt>
+static inline void appendLittleEndian(std::vector<std::uint8_t>& bytes, UInt value) {
+    for (std::size_t i = 0; i < sizeof(UInt); ++i)
+        bytes.push_back(static_cast<std::uint8_t>(value >> (8u * i)));
+}
+
+static inline void putRS(std::vector<std::uint8_t>& bytes, std::uint16_t value) {
+    appendLittleEndian(bytes, value);
+}
+
+static inline void putRL(std::vector<std::uint8_t>& bytes, std::uint32_t value) {
+    appendLittleEndian(bytes, value);
+}
+
+static inline void putRLL(std::vector<std::uint8_t>& bytes, std::uint64_t value) {
+    appendLittleEndian(bytes, value);
+}
+
+static inline void putRLL(std::uint8_t* bytes, std::uint64_t value) {
+    writeLittleEndian(bytes, value);
+}
+
+static inline void patchRL(std::vector<std::uint8_t>& bytes, std::size_t offset,
+                           std::uint32_t value) {
+    writeLittleEndian(bytes.data() + offset, value);
+}
+
+static inline void patchRLL(std::vector<std::uint8_t>& bytes, std::size_t offset,
+                            std::uint64_t value) {
+    writeLittleEndian(bytes.data() + offset, value);
+}
+
 template <typename PutLong>
 static inline
 bool putAuxDate(std::vector<std::uint8_t>& bytes, double stored,
