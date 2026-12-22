@@ -35,6 +35,36 @@ struct LayoutEntityIndex {
     }
 };
 
+struct ViewportLocation {
+    const DRW_Viewport* viewport = nullptr;
+    const dx_ifaceBlock* block = nullptr;
+    std::size_t count = 0u;
+};
+
+bool locateViewport(const dx_data& data, std::uint32_t handle, ViewportLocation& location) {
+    const auto visit = [&](const dx_ifaceBlock* block) {
+        if (block == nullptr)
+            return true;
+        for (const DRW_Entity* entity : block->ent) {
+            if (entity == nullptr || entity->handle != handle)
+                continue;
+            const auto* viewport = dynamic_cast<const DRW_Viewport*>(entity);
+            if (viewport == nullptr)
+                return false;
+            location.viewport = viewport;
+            location.block = block;
+            ++location.count;
+        }
+        return true;
+    };
+    if (!visit(data.mBlock))
+        return false;
+    for (const dx_ifaceBlock* block : data.blocks)
+        if (!visit(block))
+            return false;
+    return true;
+}
+
 bool layoutCountMatches(int count, int limit, std::size_t actual) {
     return count >= 0 && count <= limit && actual == static_cast<std::size_t>(count);
 }
@@ -1151,30 +1181,11 @@ bool dx_iface::inspectDwgViewportXrecords(
         };
         std::map<std::uint32_t, ExpectedXrecord> expected;
         for (std::size_t index = 0u; index < viewportHandles.size(); ++index) {
-            const DRW_Viewport* viewport = nullptr;
-            std::size_t viewportCount = 0u;
-            const auto findViewport = [&](const dx_ifaceBlock* block) {
-                if (block == nullptr)
-                    return true;
-                for (const DRW_Entity* entity : block->ent) {
-                    if (entity == nullptr
-                        || entity->handle != viewportHandles[index])
-                        continue;
-                    const auto* candidate =
-                        dynamic_cast<const DRW_Viewport*>(entity);
-                    if (candidate == nullptr)
-                        return false;
-                    viewport = candidate;
-                    ++viewportCount;
-                }
+            ViewportLocation location;
+            if (!locateViewport(*cData, viewportHandles[index], location))
                 return true;
-            };
-            if (!findViewport(cData->mBlock))
-                return true;
-            for (const dx_ifaceBlock* block : cData->blocks)
-                if (!findViewport(block))
-                    return true;
-            if (viewportCount != 1u || viewport == nullptr
+            const DRW_Viewport* viewport = location.viewport;
+            if (location.count != 1u || viewport == nullptr
                 || viewport->xDictHandle == 0u
                 || viewport->xDictHandle == DRW::NoHandle)
                 return true;
@@ -1430,30 +1441,12 @@ bool dx_iface::finalizeDwgViewportOutputQualifications() noexcept {
             return false;
         }
 
-        const DRW_Viewport* viewport = nullptr;
-        const dx_ifaceBlock* containingBlock = nullptr;
-        std::size_t viewportCount = 0u;
-        const auto findViewport = [&](const dx_ifaceBlock* block) {
-            if (block == nullptr)
-                return true;
-            for (const DRW_Entity* entity : block->ent) {
-                if (entity == nullptr || entity->handle != item.handle)
-                    continue;
-                const auto* candidate =
-                    dynamic_cast<const DRW_Viewport*>(entity);
-                if (candidate == nullptr)
-                    return false;
-                viewport = candidate;
-                containingBlock = block;
-                ++viewportCount;
-            }
-            return true;
-        };
-        if (!findViewport(cData->mBlock))
+        ViewportLocation location;
+        if (!locateViewport(*cData, item.handle, location))
             return false;
-        for (const dx_ifaceBlock* block : cData->blocks)
-            if (!findViewport(block))
-                return false;
+        const DRW_Viewport* viewport = location.viewport;
+        const dx_ifaceBlock* containingBlock = location.block;
+        const std::size_t viewportCount = location.count;
         if (viewportCount != 1u || viewport == nullptr
             || containingBlock == nullptr
             || viewport->space != DRW::PaperSpace
