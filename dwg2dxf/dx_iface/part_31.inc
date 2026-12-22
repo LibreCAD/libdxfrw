@@ -1368,57 +1368,46 @@ bool dx_iface::finalizeDwgViewportOutputQualifications() noexcept {
         {0x2DEu, 2, 2, "Screening 50%"},
         {0x2E4u, 1, 1, "Screening 75%"},
         {0x2E5u, 2, 2, "Screening 75%"}}};
-    const auto matchesProfile = [&type34Entities](const auto& profile) {
-        return type34Entities.size() == profile.size()
-            && std::all_of(profile.begin(), profile.end(),
-                [&type34Entities](const ExpectedViewport& item) {
-                    return type34Entities.count(item.handle) == 1u;
-                });
+    enum class ProfileRole { Viewport, Xrecord, TitleBlock };
+    struct Profile {
+        const ExpectedViewport* items;
+        std::size_t count;
+        DRW::Version version;
+        ProfileRole role;
     };
-    const bool ac1021Source = cData->sourceVersion == DRW::AC1021
-        && matchesProfile(ac1021Profile);
-    const bool ac1021LineweightsSource =
-        cData->sourceVersion == DRW::AC1021
-        && matchesProfile(ac1021LineweightsProfile);
-    const bool ac1021TabletSource = cData->sourceVersion == DRW::AC1021
-        && matchesProfile(ac1021TabletProfile);
-    const bool ac1021ColorwhSource = cData->sourceVersion == DRW::AC1021
-        && matchesProfile(ac1021ColorwhProfile);
-    const bool ac1021TrueTypeSource = cData->sourceVersion == DRW::AC1021
-        && matchesProfile(ac1021TrueTypeProfile);
-    const bool ac1021PlotScreeningSource =
-        cData->sourceVersion == DRW::AC1021
-        && matchesProfile(ac1021PlotScreeningProfile);
-    const bool mechanicalSource = cData->sourceVersion == DRW::AC1024
-        && matchesProfile(mechanicalProfile);
-    const bool titleBlockSource = matchesProfile(titleBlockProfile);
-    // Do not generalize from oType alone. The single-title-viewport route is
-    // accepted only without an extension dictionary; that would add an
-    // unqualified child graph and must stay refused until separately proved.
-    if (!ac1021Source && !ac1021LineweightsSource
-        && !ac1021TabletSource && !ac1021ColorwhSource
-        && !ac1021TrueTypeSource && !ac1021PlotScreeningSource
-        && !mechanicalSource && !titleBlockSource)
+    const auto profile = [](const auto& items, DRW::Version version, ProfileRole role) {
+        return Profile{items.data(), items.size(), version, role};
+    };
+    const std::array<Profile, 8> profiles{{
+        profile(ac1021Profile, DRW::AC1021, ProfileRole::Xrecord),
+        profile(ac1021LineweightsProfile, DRW::AC1021, ProfileRole::Viewport),
+        profile(ac1021TabletProfile, DRW::AC1021, ProfileRole::Viewport),
+        profile(ac1021ColorwhProfile, DRW::AC1021, ProfileRole::Viewport),
+        profile(ac1021TrueTypeProfile, DRW::AC1021, ProfileRole::Viewport),
+        profile(ac1021PlotScreeningProfile, DRW::AC1021, ProfileRole::Viewport),
+        profile(mechanicalProfile, DRW::AC1024, ProfileRole::Xrecord),
+        profile(titleBlockProfile, cData->sourceVersion, ProfileRole::TitleBlock)
+    }};
+    const Profile* selected = nullptr;
+    for (const auto& candidate : profiles) {
+        if (candidate.version != cData->sourceVersion
+            || candidate.count != type34Entities.size())
+            continue;
+        if (std::all_of(candidate.items, candidate.items + candidate.count,
+            [&type34Entities](const ExpectedViewport& item) {
+                return type34Entities.count(item.handle) == 1u;
+            })) {
+            selected = &candidate;
+            break;
+        }
+    }
+    // A matching type alone cannot qualify an unobserved source profile.
+    if (!selected)
         return true;
-    const ExpectedViewport* expected = ac1021Source
-        ? ac1021Profile.data()
-        : ac1021LineweightsSource ? ac1021LineweightsProfile.data()
-        : ac1021TabletSource ? ac1021TabletProfile.data()
-        : ac1021ColorwhSource ? ac1021ColorwhProfile.data()
-        : ac1021TrueTypeSource ? ac1021TrueTypeProfile.data()
-        : ac1021PlotScreeningSource ? ac1021PlotScreeningProfile.data()
-        : mechanicalSource ? mechanicalProfile.data()
-                           : titleBlockProfile.data();
-    const std::size_t expectedCount = ac1021Source
-        ? ac1021Profile.size()
-        : ac1021LineweightsSource ? ac1021LineweightsProfile.size()
-        : ac1021TabletSource ? ac1021TabletProfile.size()
-        : ac1021ColorwhSource ? ac1021ColorwhProfile.size()
-        : ac1021TrueTypeSource ? ac1021TrueTypeProfile.size()
-        : ac1021PlotScreeningSource ? ac1021PlotScreeningProfile.size()
-        : mechanicalSource ? mechanicalProfile.size()
-                           : titleBlockProfile.size();
-    const bool xrecordSource = ac1021Source || mechanicalSource;
+    const auto* expected = selected->items;
+    const auto expectedCount = selected->count;
+    const bool titleBlockSource = selected->role == ProfileRole::TitleBlock;
+    const bool xrecordSource = selected->role == ProfileRole::Xrecord;
     if (xrecordSource
         && !m_dwgViewportXrecordsInspected)
         return true;
