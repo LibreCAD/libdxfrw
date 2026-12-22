@@ -34,6 +34,7 @@ EXTRA_DIST = \
     docs/SOURCE_RELEASE.md \
     docs/STATUS.md \
     docs/UPGRADE_SUPPORT.md \
+    docs/research/dwg-vx-fixed-libredwg-witness-2026-12-21.json \
     docs/research/pr106-ac1024-class-witness.md \
     docs/research/pr106-dictionaryvar-libredwg-witness.json \
     docs/research/pr106-dynamic-block-witness.md \
@@ -905,6 +906,8 @@ EXTRA_DIST = \
     tests/dwg_view_table_witness.py \
     tests/dwg_viewport_angle_units_tests.cpp \
     tests/dwg_vport_angle_units_tests.cpp \
+    tests/dwg_vx_reference.py \
+    tests/dwg_vx_reference_probe.cpp \
     tests/dwg_xrecord_oracle_dump.cpp \
     tests/dwg_xrecord_reference.py \
     tests/dwg_xrecord_verified_source_tests.cpp \
