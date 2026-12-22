@@ -5,7 +5,7 @@
 
 class CompoundOwnerWriter final : public LC3CompatCheck {
 public:
-    CompoundOwnerWriter(dwgRW& output, int year) : output_(output), year_(year) {}
+    explicit CompoundOwnerWriter(dwgRW& output) : output_(output) {}
 
     void writeBlocks() override {
         block_ = output_.defineBlock("COMPOUND_OWNER", DRW_Coord{}, 0);
@@ -24,17 +24,13 @@ public:
             insert.attlist.push_back(attribute);
         }
         inserted_ = block_ != 0 && output_.writeInsert(&insert);
-        if (year_ <= 2010) {
-            DRW_Polyline polyline;
-            for (int i = 0; i < 3; ++i) {
-                auto vertex = std::make_shared<DRW_Vertex>();
-                vertex->basePoint = DRW_Coord(i + 2.0, i + 3.0, 0.0);
-                polyline.vertlist.push_back(vertex);
-            }
-            polyline_ = output_.writePolyline(&polyline);
-        } else {
-            polyline_ = true;
+        DRW_Polyline polyline;
+        for (int i = 0; i < 3; ++i) {
+            auto vertex = std::make_shared<DRW_Vertex>();
+            vertex->basePoint = DRW_Coord(i + 2.0, i + 3.0, 0.0);
+            polyline.vertlist.push_back(vertex);
         }
+        polyline_ = output_.writePolyline(&polyline);
         DRW_Line line;
         line.basePoint = DRW_Coord(0.0, 0.0, 0.0);
         line.secPoint = DRW_Coord(1.0, 1.0, 0.0);
@@ -45,7 +41,6 @@ public:
 
 private:
     dwgRW& output_;
-    int year_;
     std::uint32_t block_ = 0;
     bool inserted_ = false;
     bool polyline_ = false;
@@ -67,6 +62,6 @@ int main(int argc, char** argv) {
     default: return 2;
     }
     dwgRW output(argv[1]);
-    CompoundOwnerWriter source(output, year);
+    CompoundOwnerWriter source(output);
     return output.write(&source, version, true) && source.complete() ? 0 : 1;
 }

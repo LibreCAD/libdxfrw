@@ -90,9 +90,9 @@ def check_generated(writer, dwgread):
             target, = [o for o in blocks if o["name"] == "COMPOUND_OWNER"]
             insert, = [o for o in objects if o.get("entity") == "INSERT"]
             line, = [o for o in objects if o.get("entity") == "LINE"]
-            polyline = check_polyline(objects, by_handle, year) if year <= 2010 else None
+            polyline = check_polyline(objects, by_handle, year)
             handle, line_handle = insert["handle"][-1], line["handle"][-1]
-            polyline_handle = polyline["handle"][-1] if polyline else None
+            polyline_handle = polyline["handle"][-1]
             require(insert["block_header"][-1] == target["handle"][-1]
                     and [h[-1] for h in target["inserts"]] == [handle],
                     f"{year}: INSERT target or reverse reference differs")
@@ -104,7 +104,7 @@ def check_generated(writer, dwgread):
                         and line["prev_entity"][-1] == polyline_handle, f"{year}: block chain differs")
                 attributes = [insert["first_attrib"][-1], insert["last_attrib"][-1]]
             else:
-                expected = [handle] + ([polyline_handle] if polyline else []) + [line_handle]
+                expected = [handle, polyline_handle, line_handle]
                 require([h[-1] for h in model["entities"]] == expected,
                         f"{year}: BLOCK_RECORD contains child entities or misses a parent")
                 attributes = [h[-1] for h in insert["attribs"]]
@@ -139,9 +139,9 @@ def check_native(writer, dwgread, oda):
             model, = [o for o in objects if o.get("object") == "BLOCK_HEADER" and o["name"] == "*Model_Space"]
             insert, = [o for o in objects if o.get("entity") == "INSERT"]
             line, = [o for o in objects if o.get("entity") == "LINE"]
-            polyline = check_polyline(objects, by_handle, 2018) if year <= 2010 else None
+            polyline = check_polyline(objects, by_handle, 2018)
             handle = insert["handle"][-1]
-            expected = [handle] + ([polyline["handle"][-1]] if polyline else []) + [line["handle"][-1]]
+            expected = [handle, polyline["handle"][-1], line["handle"][-1]]
             require([h[-1] for h in model["entities"]] == expected,
                     f"{year}: native block membership differs")
             attributes = [by_handle[h[-1]] for h in insert["attribs"]]

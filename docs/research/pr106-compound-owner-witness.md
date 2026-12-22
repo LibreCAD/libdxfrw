@@ -15,13 +15,20 @@ check also verifies the reverse INSERT reference, ordered attributes, their
 text and tags, and the following LINE. An optional ODA resave checks the same
 ownership and attribute content for the generated six-version profile.
 This does not qualify arbitrary compound entities or other native CAD workflows.
-The generated 2000–2010 drawings also place a three-vertex POLYLINE after
+All six generated drawings place a three-vertex POLYLINE after
 the INSERT and before a LINE to check the surrounding entity links and
-vertex ownership. The 2013 and 2018 checks cover INSERT and LINE only.
+vertex ownership. ODA §§20.4.16–17 specify hard ownership of vertices
+for R2004 and later and of SEQEND across versions. The R2013 and R2018
+controls exposed duplicate membership of those children in the block list.
+The corrected lists contain the three top-level entities in emission order.
 
 The six writer-control hashes changed. Independent LibreDWG decoding showed
-that the 2004–2018 block lists lost only INSERT-owned ATTRIB and SEQEND
-entries. For 2000 the writer also leaves a handle gap after the INSERT.
+that the INSERT change removed only its ATTRIB and SEQEND entries from
+2004–2018 block lists. A second comparison for 2013 and 2018 showed that
+each file retained all record handles in order. Only the model and named
+block headers changed, removing 516 VERTEX records and three SEQENDs
+from their lists. Each remained owned and referenced by its POLYLINE.
+For 2000 the writer also leaves a handle gap after the INSERT.
 Comparing records in emission order after mapping the new handles to the
 previous handles preserved every decoded field, apart from frame sizes and
 indices. The original 30 committed and 29 local input-specific golden results

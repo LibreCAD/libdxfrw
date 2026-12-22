@@ -2052,7 +2052,8 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
         && std::all_of(ent->vertlist.cbegin(), ent->vertlist.cend(), [](const auto& vertex) {
             return vertex && typeid(*vertex) == typeid(DRW_Vertex);
         });
-    const bool modernChildProfile = (version == DRW::AC1018 || version == DRW::AC1024)
+    const bool modernChildProfile = (version == DRW::AC1018 || version == DRW::AC1024
+        || version == DRW::AC1027 || version == DRW::AC1032)
         && objectWriter != nullptr && !legacyChain
         && (ent->flags & (16 | 64)) == 0 && (modelScope || paperScope || namedScope);
     const bool guardedChildProfile = ac1021ChildProfile || modernChildProfile || surfaceChildProfile;
