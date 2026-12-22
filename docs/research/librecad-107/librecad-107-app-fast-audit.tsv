@@ -16,12 +16,12 @@ AutoCAD's sample attribute opens with its text	pass	pass	lc_attribute_export_tes
 Blanks around a linetype name string add no second record	pass	pass	dxf_roundtrip_tests.cpp	-	-
 ByLayer and Continuous DIMSTYLE linetypes survive a DXF round trip	pass	pass	dxf_roundtrip_tests.cpp	-	-
 DWG EED accepts checked hexadecimal XDATA binary chunks	pass	fail	lc_dxf_xdata_appid_tests.cpp	valid	false
-DWG SHAPE export remaps a block owner and a structural source handle	pass	fail	lc_dxf_shape_name_tests.cpp	filter.fileExport(graphic, out, format)	false
-DWG SHAPE export respects ownerless paper-space metadata	pass	fail	lc_dxf_shape_name_tests.cpp	filter.fileExport(graphic, out, format)	false
+DWG SHAPE export remaps a block owner and a structural source handle	pass	pass	lc_dxf_shape_name_tests.cpp	-	-
+DWG SHAPE export respects ownerless paper-space metadata	pass	pass	lc_dxf_shape_name_tests.cpp	-	-
 DWG export does not move a directory out of its way	pass	pass	dxf_roundtrip_tests.cpp	-	-
 DWG export keeps a built-in's dashes when the file's record has none	pass	pass	dxf_roundtrip_tests.cpp	-	-
 DWG export keeps the linetype record a native MLEADER refers to	pass	pass	dxf_roundtrip_tests.cpp	-	-
-DWG export preserves SHAPE indices and unnamed shape-file STYLEs	pass	fail	lc_dxf_shape_name_tests.cpp	filter.fileExport(graphic, out, format)	false
+DWG export preserves SHAPE indices and unnamed shape-file STYLEs	pass	pass	lc_dxf_shape_name_tests.cpp	-	-
 DWG export re-emits metadata CAMERA entities	pass	pass	dxf_roundtrip_tests.cpp	-	-
 DWG export re-emits metadata TVDEVICEPROPERTIES objects	pass	pass	dxf_roundtrip_tests.cpp	-	-
 DWG export re-emits metadata VX objects	pass	pass	dxf_roundtrip_tests.cpp	-	-
@@ -551,7 +551,7 @@ R12 binary DXF writer emits native and escaped group codes	pass	pass	dxf_attribu
 RS_EntityContainer::updateDimensions(true) forces a dimension back to its auto text position	pass	pass	dxf_roundtrip_tests.cpp	-	-
 Round-trip: toDxfString(toNativeString(x)) is identity for ASCII without escape sequences	pass	pass	dxf_string_codec_tests.cpp	-	-
 SHAPE export keeps a local SHX reachable from a different directory	pass	pass	lc_dxf_shape_name_tests.cpp	-	-
-SHAPE space ownership is resolved before structural handle aliases	pass	fail	lc_dxf_shape_name_tests.cpp	writer.fileExport(graphic, out, format)	false
+SHAPE space ownership is resolved before structural handle aliases	pass	pass	lc_dxf_shape_name_tests.cpp	-	-
 SHX shape names are bounded by the indexed records	pass	pass	lc_dxf_shape_name_tests.cpp	-	-
 Single-line strings: MTEXT markup is ordinary text	pass	pass	dxf_string_codec_tests.cpp	-	-
 Single-line strings: a line feed is a control character, not \P	pass	pass	dxf_string_codec_tests.cpp	-	-

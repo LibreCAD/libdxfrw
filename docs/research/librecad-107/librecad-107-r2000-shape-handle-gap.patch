@@ -1,0 +1,71 @@
+--- a/librecad/src/lib/filters/rs_filterdxfrw.cpp
++++ b/librecad/src/lib/filters/rs_filterdxfrw.cpp
+@@ -15930,14 +15930,23 @@
+       if (m_writeFailed)
+         return;
+     }
++    std::uint32_t lastShapeHandle = 0;
+     for (const DRW_Shape *shape : ownerShapes) {
+       const std::uint32_t emittedHandle = m_dwgW->allocNextHandle();
+       if (emittedHandle == 0) {
+         m_writeFailed = true;
+         return;
+       }
++      lastShapeHandle = emittedHandle;
+       noteDwgWriteSourceKind(shape->handle, DwgWriteSourceKind::Entity);
+       m_dwgWriteHandleRemap[shape->handle] = emittedHandle;
++    }
++    // R2000 uses an implicit successor after the final SHAPE. Keep its
++    // slot free before later tables or objects allocate their handles.
++    if (lastShapeHandle != 0) {
++      const std::uint32_t gap = m_dwgW->allocNextHandle();
++      if (gap == 0 || gap != lastShapeHandle + 1u)
++        m_writeFailed = true;
+     }
+   };
+ 
+--- a/librecad/src/lib/filters/tests/lc_dxf_shape_name_tests.cpp
++++ b/librecad/src/lib/filters/tests/lc_dxf_shape_name_tests.cpp
+@@ -810,3 +810,42 @@
+           == graphic.dwgAdvancedMetadata().shapes().front().shapeIndex);
+ }
+ #endif
++
++#ifdef DWGSUPPORT
++TEST_CASE("DWG SHAPE groups retain named-block and paper-space ownership",
++          "[dwg][filter][shape][roundtrip]") {
++    ensureSettings();
++    const auto format = GENERATE(RS2::FormatDWG, RS2::FormatDWG2013);
++    QTemporaryDir dir;
++    REQUIRE(dir.isValid());
++    RS_Graphic graphic;
++    graphic.initForNewDocument();
++    auto *block = new RS_Block(&graphic, RS_BlockData("Symbols", RS_Vector(0., 0.), false));
++    block->setSourceHandle(0xA50);
++    graphic.addBlock(block);
++    addShapeFileStyle(graphic, "missing.shx");
++    addNumberedShape(graphic, 0xA51, 0x887, block->sourceHandle());
++    addNumberedShape(graphic, 0xA52, 0x887, block->sourceHandle());
++    addNumberedShape(graphic, 0xA53, 0x887, 0, DRW::PaperSpace);
++    addNumberedShape(graphic, 0xA54, 0x887, 0, DRW::PaperSpace);
++    const QString out = dir.filePath("shape-groups.dwg");
++    RS_FilterDXFRW writer;
++    REQUIRE(writer.fileExport(graphic, out, format));
++    CHECK(writer.exportReport().isEmpty());
++    RS_Graphic reopened;
++    RS_FilterDXFRW reader;
++    REQUIRE(reader.fileImport(reopened, out, format));
++    const auto &shapes = reopened.dwgAdvancedMetadata().shapes();
++    REQUIRE(shapes.size() == 4);
++    CHECK(std::count_if(shapes.cbegin(), shapes.cend(), [](const auto &shape) {
++        return shape.ownerBlockName == "Symbols";
++    }) == 2);
++    CHECK(std::count_if(shapes.cbegin(), shapes.cend(), [](const auto &shape) {
++        return shape.space == DRW::PaperSpace;
++    }) == 2);
++    for (const auto &shape : shapes) {
++        CHECK(shape.shapeIndex == 130);
++        CHECK(shape.insertionPoint.x == 15.25);
++    }
++}
++#endif

@@ -40,7 +40,7 @@ on a bundled-provider checkout. It removes four unavailable enum mappings
 and excludes the 64-case metadata test file. The
 [case audit](librecad-107-app-fast-audit.tsv) covers 671 common cases with
 unchanged assertions. The bundled build passed 671 and the candidate now passes
-508. The private DWG safety suite still fails to compile against the
+512. The private DWG safety suite still fails to compile against the
 standalone provider. Full application qualification remains open.
 
 The supplemental embedded-height patch preserves the presence and value of group 46 in the attribute MTEXT sidecar. It reads the previous sidecar schema as well. On the 735-case fast target, two previously failing attribute import/export cases recovered with no passing cases lost, raising the result from 556 to 558. The 138-case round-trip target passed 102. The case audit above describes the earlier 556-pass prototype.
@@ -77,3 +77,14 @@ The full fast target passes 573/736 and the round-trip target 106/139,
 including the new regression in both targets. Three existing fast cases
 recovered without regressions. The common audit now has 508/671 passes
 and 163 differences. The private DWG suite remains unqualified.
+
+
+Apply `librecad-107-r2000-shape-handle-gap.patch` after the raw plot patch.
+The R2000 adapter leaves one unused handle after each SHAPE group so later
+records cannot occupy its implicit successor. The allocation is checked
+for adjacency. No library encoder policy changes are required.
+
+The new named-block and paper-space group test fails without the patch
+and passes with it for R2000 and R2013. Fast passes 578/737 and round-trip
+106/139, with no regressions. The common audit passes 512/671, leaving
+159 differences. The gap is allocated only for R2000 SHAPE groups.
