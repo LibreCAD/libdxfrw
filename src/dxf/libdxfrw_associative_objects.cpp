@@ -310,19 +310,16 @@ bool dxfRW::writeDimensionAssociation(DRW_DimensionAssociation *ent) {
     return true;
 }
 
-bool dxfRW::writeAssociativeDependency(DRW_AssociativeObject *ent) {
-    if (!preflightTableEntry(ent) || ent == nullptr || writer == nullptr
-        || version != DRW::AC1024 || !ent->m_dependencyFieldsParsed
-        || !ent->m_dependencyWireComplete
-        || ent->handle == 0 || ent->handle == DRW::NoHandle
-        || ent->m_classVersion > 3u
-        || (ent->m_writeDependencyHandle != 0u
-            && ent->m_dependencyNodeHandle != 0u
-            && ent->m_writeDependencyHandle != ent->m_dependencyNodeHandle)
-        || (!ent->m_dependencyNamePresent
-            && !ent->m_dependencyName.empty()))
-        return failDxfWrite();
+namespace {
+struct AssociativeDependencyProfile {
+    const char* recordName;
+    bool geomDependency;
+    bool edgeSubentity;
+    bool valueDependency;
+};
 
+bool selectAssociativeDependencyProfile(const DRW_AssociativeObject* ent,
+                                        AssociativeDependencyProfile& profile) {
     const char* recordName = nullptr;
     const bool geomDependency = dxfKeywordEquals(
         ent->m_recordName, "ACDBASSOCGEOMDEPENDENCY");
@@ -354,7 +351,7 @@ bool dxfRW::writeAssociativeDependency(DRW_AssociativeObject *ent) {
                          <= std::numeric_limits<std::uint16_t>::max())))
         recordName = "ACDBASSOCGEOMDEPENDENCY";
     else
-        return failDxfWrite();
+        return false;
 
     if (valueDependency
         && (!ent->m_valueDependencyFieldsParsed
@@ -368,7 +365,30 @@ bool dxfRW::writeAssociativeDependency(DRW_AssociativeObject *ent) {
                     ? ent->m_valueDependencyValueKind
                         != DRW_AssociativeObject::EvalVariantKind::Int32
                     : true)))
+        return false;
+
+    profile = {recordName, geomDependency, edgeSubentity, valueDependency};
+    return true;
+}
+} // namespace
+
+bool dxfRW::writeAssociativeDependency(DRW_AssociativeObject *ent) {
+    if (!preflightTableEntry(ent) || ent == nullptr || writer == nullptr
+        || version != DRW::AC1024 || !ent->m_dependencyFieldsParsed
+        || !ent->m_dependencyWireComplete
+        || ent->handle == 0 || ent->handle == DRW::NoHandle
+        || ent->m_classVersion > 3u
+        || (ent->m_writeDependencyHandle != 0u
+            && ent->m_dependencyNodeHandle != 0u
+            && ent->m_writeDependencyHandle != ent->m_dependencyNodeHandle)
+        || (!ent->m_dependencyNamePresent
+            && !ent->m_dependencyName.empty()))
         return failDxfWrite();
+
+    AssociativeDependencyProfile profile{};
+    if (!selectAssociativeDependencyProfile(ent, profile))
+        return failDxfWrite();
+    const auto [recordName, geomDependency, edgeSubentity, valueDependency] = profile;
 
     const std::uint32_t sourceHandle = ent->handle;
     const std::uint32_t emittedHandle = remapObjectHandle(sourceHandle);
@@ -686,14 +706,13 @@ bool dxfRW::writeAssociativeNetwork(DRW_AssociativeObject *ent) {
     return true;
 }
 
-bool dxfRW::writeAssociativeVariable(DRW_AssociativeObject *ent) {
+namespace {
+bool validAssociativeVariableProfile(const DRW_AssociativeObject* ent) {
     constexpr std::size_t kMaxAssociativeReferences = 100000u;
     const auto validString = [](const UTF8STRING& value) {
         return value.size() <= DRW::kMaxDxfBinaryPayloadBytes;
     };
-    if (!preflightTableEntry(ent) || ent == nullptr || writer == nullptr
-        || version != DRW::AC1024
-        || !dxfKeywordEquals(ent->m_recordName, "ACDBASSOCVARIABLE")
+    if (!dxfKeywordEquals(ent->m_recordName, "ACDBASSOCVARIABLE")
         || !ent->m_associativeVariableFieldsParsed
         || !ent->m_associativeVariableWireComplete
         || !ent->m_variableOwnedDependenciesParsed
@@ -726,7 +745,7 @@ bool dxfRW::writeAssociativeVariable(DRW_AssociativeObject *ent) {
         || ent->handle == 0u || ent->handle == DRW::NoHandle
         || static_cast<std::uint32_t>(ent->parentHandle) == DRW::NoHandle
         || ent->m_prefixStatuses.size() != 2u) {
-        return failDxfWrite();
+        return false;
     }
 
     const DRW_AssociativePrefixStatus& actionStatus =
@@ -770,8 +789,17 @@ bool dxfRW::writeAssociativeVariable(DRW_AssociativeObject *ent) {
                 != DRW_AssociativeObject::EvalVariantKind::Int32)
         || (ent->m_variableValueCode != 40
             && ent->m_variableValueCode != 90)) {
-        return failDxfWrite();
+        return false;
     }
+
+    return true;
+}
+} // namespace
+
+bool dxfRW::writeAssociativeVariable(DRW_AssociativeObject *ent) {
+    if (!preflightTableEntry(ent) || ent == nullptr || writer == nullptr
+        || version != DRW::AC1024 || !validAssociativeVariableProfile(ent))
+        return failDxfWrite();
 
     const std::uint32_t sourceHandle = ent->handle;
     const std::uint32_t sourceOwner =
