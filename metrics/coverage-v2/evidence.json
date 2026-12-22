@@ -9511,9 +9511,29 @@
         ],
         "owner": "src/entities/drw_entities_geometry.cpp",
         "witnesses": [
-          "tests/split/dxf_whole_source_part_01.inc"
+          "tests/split/dxf_whole_source_part_01.inc",
+          "tests/dxf_basic_geometry_oracle.py"
         ],
-        "reason": "ASCII and binary callbacks check visibility for group 60 values 0, 1, 2 and -2 across six versions. This covers only the common visibility field."
+        "reason": "ASCII and binary callbacks check visibility for group 60 values 0, 1, 2 and -2 across six versions. This covers only the common visibility field. Independent geometry callbacks and projected output also cover two profiles with fresh layer and model-space identities."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
+        "owner": "src/dxf/libdxfrw_block_write.cpp"
       }
     }
   },
@@ -13671,6 +13691,342 @@
             "readback": "tests/dxf_header_units_oracle.py"
           }
         }
+      }
+    }
+  },
+  "core:ENTITY:POINT": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
+        "owner": "src/entities/drw_entities_common_writer.cpp"
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
+        "owner": "src/dxf/libdxfrw_block_write.cpp"
+      }
+    }
+  },
+  "core:ENTITY:CIRCLE": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
+        "owner": "src/entities/drw_entities_basic.cpp"
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
+        "owner": "src/dxf/libdxfrw_block_write.cpp"
+      }
+    }
+  },
+  "core:ENTITY:ARC": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
+        "owner": "src/entities/drw_entities_basic.cpp"
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
+        "owner": "src/dxf/libdxfrw_block_write.cpp"
+      }
+    }
+  },
+  "core:ENTITY:ELLIPSE": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
+        "owner": "src/entities/drw_entities_basic.cpp"
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
+        "owner": "src/dxf/libdxfrw_block_write.cpp"
+      }
+    }
+  },
+  "core:ENTITY:RAY": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
+        "owner": "src/entities/drw_entities_basic.cpp"
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
+        "owner": "src/dxf/libdxfrw_block_write.cpp"
+      }
+    }
+  },
+  "core:ENTITY:XLINE": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
+        "owner": "src/entities/drw_entities_basic.cpp"
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
+        "owner": "src/dxf/libdxfrw_block_write.cpp"
+      }
+    }
+  },
+  "core:ENTITY:SOLID": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
+        "owner": "src/entities/drw_entities_basic.cpp"
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
+        "owner": "src/dxf/libdxfrw_block_write.cpp"
+      }
+    }
+  },
+  "core:ENTITY:_3DFACE": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
+        "owner": "src/entities/drw_entities_basic.cpp"
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
+        "owner": "src/dxf/libdxfrw_block_write.cpp"
       }
     }
   }

@@ -5188,6 +5188,16 @@ libdxfrw_add_test(NAME libdxfrw_field_retained_owner_budget
     TIMEOUT 30)
 
 if(LIBDXFRW_ENABLE_INDEPENDENT_DXF_ORACLE)
+add_executable(libdxfrw_dxf_basic_geometry_projection
+    ${CMAKE_CURRENT_SOURCE_DIR}/dxf_basic_geometry_projection.cpp)
+target_compile_features(libdxfrw_dxf_basic_geometry_projection PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dxf_basic_geometry_projection PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dxf_basic_geometry_projection PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dxf_basic_geometry_projection PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_independent_basic_geometry
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B ${CMAKE_CURRENT_SOURCE_DIR}/dxf_basic_geometry_oracle.py $<TARGET_FILE:libdxfrw_dxf_basic_geometry_projection> $<TARGET_FILE:libdxfrw_dwg_basic_geometry_witness>
+    LABELS "advisory;independent;dxf;geometry;ownership" TIMEOUT 90)
+
 libdxfrw_add_test(NAME libdxfrw_independent_header_units
     COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B ${CMAKE_CURRENT_SOURCE_DIR}/dxf_header_units_oracle.py $<TARGET_FILE:libdxfrw_dwg_modern_header_defaults_tests>
     LABELS "advisory;independent;dxf;header;units"

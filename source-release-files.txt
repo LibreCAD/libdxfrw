@@ -32,6 +32,7 @@ docs/DWG_SUMMARY_INFO.md
 docs/SOURCE_RELEASE.md
 docs/STATUS.md
 docs/UPGRADE_SUPPORT.md
+docs/qualification/basic-dxf-geometry.md
 docs/qualification/header-units.md
 docs/research/dwg-vx-fixed-libredwg-witness-2026-12-21.json
 docs/research/dwg-xrecord-ac1024-native-resave-2026-12-22.json
@@ -927,6 +928,8 @@ tests/dx_batch_output_names_tests.cpp
 tests/dxf_3d_entity_version_allocation_tests.cpp
 tests/dxf_ascii_group10_truncated_real_security_tests.cpp
 tests/dxf_attrib_version_allocation_tests.cpp
+tests/dxf_basic_geometry_oracle.py
+tests/dxf_basic_geometry_projection.cpp
 tests/dxf_cellstylemap_allocation_tests.cpp
 tests/dxf_compact_material_graph_tests.cpp
 tests/dxf_datatable_read_tests.cpp
