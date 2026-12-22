@@ -3171,6 +3171,36 @@ if(Python3_Interpreter_FOUND)
     endif()
 endif()
 
+add_executable(libdxfrw_dwg_spatial_index_oracle_dump
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_spatial_index_oracle_dump.cpp)
+target_compile_features(libdxfrw_dwg_spatial_index_oracle_dump PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_spatial_index_oracle_dump PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_spatial_index_oracle_dump PRIVATE
+    ${CMAKE_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(libdxfrw_dwg_spatial_index_oracle_dump PRIVATE dxfrw)
+set(LIBDXFRW_SPATIAL_INDEX_WITNESS "" CACHE FILEPATH
+    "Optional pinned public AC1014 spatial index witness")
+set(LIBDXFRW_SPATIAL_INDEX_DWGREAD "" CACHE FILEPATH
+    "Optional LibreDWG executable for spatial index leaf identity checks")
+if(Python3_Interpreter_FOUND)
+    libdxfrw_add_test(NAME libdxfrw_dwg_spatial_index_reference_controls
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_spatial_index_reference.py --self-test
+        LABELS "dwg;spatial-index;fast" TIMEOUT 30)
+    if(LIBDXFRW_SPATIAL_INDEX_WITNESS)
+        set(_spatial_dwgread_args)
+        if(LIBDXFRW_SPATIAL_INDEX_DWGREAD)
+            list(APPEND _spatial_dwgread_args --dwgread ${LIBDXFRW_SPATIAL_INDEX_DWGREAD})
+        endif()
+        libdxfrw_add_test(NAME libdxfrw_dwg_spatial_index_public_witness
+            COMMAND ${Python3_EXECUTABLE} -B
+                ${CMAKE_CURRENT_SOURCE_DIR}/dwg_spatial_index_reference.py
+                --source ${LIBDXFRW_SPATIAL_INDEX_WITNESS}
+                --probe $<TARGET_FILE:libdxfrw_dwg_spatial_index_oracle_dump> ${_spatial_dwgread_args}
+            LABELS "dwg;spatial-index;external" TIMEOUT 120)
+    endif()
+endif()
+
 add_executable(libdxfrw_dwg_xrecord_oracle_dump
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_xrecord_oracle_dump.cpp)
 target_compile_features(libdxfrw_dwg_xrecord_oracle_dump PRIVATE cxx_std_17)

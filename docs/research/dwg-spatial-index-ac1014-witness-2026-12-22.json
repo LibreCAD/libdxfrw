@@ -1,0 +1,180 @@
+{
+  "body_bits_preserved": 6060,
+  "bounds": [
+    429444307.1991456,
+    -0.0003661829982490872,
+    429483622.64997864,
+    -0.0002746372486868154,
+    429404999.1955149,
+    -0.001525820700358338
+  ],
+  "common_handles_preserved": true,
+  "crc16": "7a92",
+  "extension_dictionary": 0,
+  "first_leaf_provisional": {
+    "bounds": [
+      0,
+      20734,
+      0,
+      20734,
+      0,
+      20734
+    ],
+    "entry_handle_deltas": [
+      78,
+      1,
+      1
+    ],
+    "entry_handles": [
+      78,
+      79,
+      80
+    ],
+    "flags": [
+      0,
+      8,
+      8
+    ],
+    "section_suffix": "5418"
+  },
+  "libredwg_leaf_entities": [
+    {
+      "handle": 78,
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "type": "POINT"
+    },
+    {
+      "handle": 79,
+      "position": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "type": "POINT"
+    },
+    {
+      "handle": 80,
+      "position": [
+        2.0,
+        2.0,
+        2.0
+      ],
+      "type": "POINT"
+    },
+    {
+      "handle": 81,
+      "position": [
+        3.0,
+        3.0,
+        3.0
+      ],
+      "type": "POINT"
+    },
+    {
+      "handle": 82,
+      "position": [
+        4.0,
+        4.0,
+        4.0
+      ],
+      "type": "POINT"
+    },
+    {
+      "handle": 83,
+      "position": [
+        5.0,
+        5.0,
+        5.0
+      ],
+      "type": "POINT"
+    },
+    {
+      "handle": 84,
+      "position": [
+        6.0,
+        6.0,
+        6.0
+      ],
+      "type": "POINT"
+    },
+    {
+      "handle": 85,
+      "position": [
+        7.0,
+        7.0,
+        7.0
+      ],
+      "type": "POINT"
+    },
+    {
+      "handle": 86,
+      "position": [
+        8.0,
+        8.0,
+        8.0
+      ],
+      "type": "POINT"
+    },
+    {
+      "handle": 87,
+      "position": [
+        9.0,
+        9.0,
+        9.0
+      ],
+      "type": "POINT"
+    },
+    {
+      "handle": 88,
+      "position": [
+        10.0,
+        10.0,
+        10.0
+      ],
+      "type": "POINT"
+    }
+  ],
+  "object_handle": 88,
+  "owner": 90,
+  "reactors": [
+    90
+  ],
+  "scope": "same-version opaque replay; full tree graph unqualified",
+  "source_sha256": "dffa13e6853d5c4c570619ccac0919638ecb1ee7fee0977edcc3747bee3134d7",
+  "source_url": "https://github.com/user-attachments/files/35679553/SPATIAL_INDEX.dwg.gz",
+  "timestamps": [
+    2461374,
+    83606744
+  ],
+  "tree_bytes": 512,
+  "tree_provisional": {
+    "entry_handles": [
+      78,
+      79,
+      80,
+      81,
+      82,
+      83,
+      84,
+      85,
+      86,
+      87,
+      88
+    ],
+    "max_depth": 2,
+    "nodes": 27,
+    "nodes_by_depth": {
+      "0": 1,
+      "1": 6,
+      "2": 20
+    },
+    "padding_bytes": 1
+  },
+  "tree_sha256": "c26d7d2dfbc49faa9a76ed9d76f5fb0469422eace80f9305f59b5665b7269cd0",
+  "unknown_bytes": 182,
+  "version": "AC1014"
+}
