@@ -868,6 +868,18 @@ if(LIBDXFRW_COMPOUND_LINK_DWGREAD)
         TIMEOUT 60)
 endif()
 
+add_executable(libdxfrw_dwg_facade_attribute_ownership_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_facade_attribute_ownership_tests.cpp)
+target_compile_features(libdxfrw_dwg_facade_attribute_ownership_tests PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_facade_attribute_ownership_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_facade_attribute_ownership_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_facade_attribute_ownership_tests PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_dwg_facade_attribute_ownership
+    COMMAND libdxfrw_dwg_facade_attribute_ownership_tests
+    LABELS "dwg;fast;ownership;attribute"
+    TIMEOUT 30)
+
+
 add_executable(libdxfrw_dwg_facade_rollback_receipt_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_facade_rollback_receipt_tests.cpp)
 target_compile_features(libdxfrw_dwg_facade_rollback_receipt_tests PRIVATE cxx_std_17)

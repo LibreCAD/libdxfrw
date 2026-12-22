@@ -13,6 +13,11 @@ The public-facade equivalent of the bundled test named
 caller-handle restoration, successful retry and a single readback entity for
 AC1015 through AC1032. Its sanitizer selection also passes.
 
+The bundled “DWG writer rejects standalone attribute entities” case is
+also covered by `tests/dwg_facade_attribute_ownership_tests.cpp`. The
+public test checks both ATTRIB and out-of-block ATTDEF across six versions
+and verifies that a failed write preserves the existing destination.
+
 Continue mapping private cases to observable behavior before replacing the
 bundled test target. Block-walk and disowned-child tests need equivalent
 publication and ownership assertions. The old per-reason `leftOut()` map
