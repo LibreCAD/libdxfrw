@@ -935,6 +935,31 @@ void DRW_Circle::resetDwgState() {
     radious = 0.0;
 }
 
+namespace {
+// ARC and CIRCLE share the ODA 20.4.18/20.4.20 geometry prefix.
+// The caller retains responsibility for common handles and publication.
+struct DwgCircleGeometry {
+    DRW_Coord center;
+    DRW_Coord extrusion;
+    double radius = 0.0;
+    double thickness = 0.0;
+};
+
+bool readDwgCircleGeometry(dwgBuffer& body, std::uint64_t endBit,
+                           DRW::Version version, DwgCircleGeometry& geometry) {
+    return readBoundedBitCoord(body, endBit, geometry.center)
+        && readBoundedBitDouble(body, endBit, geometry.radius)
+        && readBoundedThickness(body, endBit, version > DRW::AC1014,
+                                geometry.thickness)
+        && readBoundedExtrusion(body, endBit, version > DRW::AC1014,
+                                geometry.extrusion)
+        && isFiniteDwgCoord(geometry.center)
+        && std::isfinite(geometry.radius) && geometry.radius > 0.0
+        && std::isfinite(geometry.thickness)
+        && isFiniteDwgCoord(geometry.extrusion);
+}
+} // namespace
+
 bool DRW_Circle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
     drw_detail::DwgBodyReader body(buf, [this] { resetDwgState(); });
     if (!body.good())
@@ -945,25 +970,8 @@ bool DRW_Circle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
         || !bodyProbe.isGood())
         return false;
     const std::uint64_t bodyEndBit = dwgDataEndBit;
-    DRW_Coord parsedCenter;
-    DRW_Coord parsedExtrusion;
-    double parsedRadius = 0.0;
-    double parsedThickness = 0.0;
-    if (!readBoundedBitCoord(bodyProbe, bodyEndBit, parsedCenter)
-        || !readBoundedBitDouble(bodyProbe, bodyEndBit, parsedRadius)
-        || !readBoundedThickness(bodyProbe, bodyEndBit,
-                                  version > DRW::AC1014, parsedThickness)
-        || !readBoundedExtrusion(bodyProbe, bodyEndBit,
-                                 version > DRW::AC1014, parsedExtrusion)
-        || !std::isfinite(parsedCenter.x)
-        || !std::isfinite(parsedCenter.y)
-        || !std::isfinite(parsedCenter.z)
-        || !std::isfinite(parsedRadius)
-        || parsedRadius <= 0.0
-        || !std::isfinite(parsedThickness)
-        || !std::isfinite(parsedExtrusion.x)
-        || !std::isfinite(parsedExtrusion.y)
-        || !std::isfinite(parsedExtrusion.z))
+    DwgCircleGeometry geometry;
+    if (!readDwgCircleGeometry(bodyProbe, bodyEndBit, version, geometry))
         return false;
 
     std::uint64_t handleEndBit = 0;
@@ -976,10 +984,10 @@ bool DRW_Circle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
         || !handleProbe.isGood())
         return false;
 
-    basePoint = parsedCenter;
-    radious = parsedRadius;
-    thickness = parsedThickness;
-    extPoint = parsedExtrusion;
+    basePoint = geometry.center;
+    radious = geometry.radius;
+    thickness = geometry.thickness;
+    extPoint = geometry.extrusion;
     return body.commit(handleProbe);
 }
 
@@ -1034,29 +1042,12 @@ bool DRW_Arc::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
         || !bodyProbe.isGood())
         return false;
     const std::uint64_t bodyEndBit = dwgDataEndBit;
-    DRW_Coord parsedCenter;
-    DRW_Coord parsedExtrusion;
-    double parsedRadius = 0.0;
-    double parsedThickness = 0.0;
+    DwgCircleGeometry geometry;
     double parsedStartAngle = 0.0;
     double parsedEndAngle = 0.0;
-    if (!readBoundedBitCoord(bodyProbe, bodyEndBit, parsedCenter)
-        || !readBoundedBitDouble(bodyProbe, bodyEndBit, parsedRadius)
-        || !readBoundedThickness(bodyProbe, bodyEndBit,
-                                  version > DRW::AC1014, parsedThickness)
-        || !readBoundedExtrusion(bodyProbe, bodyEndBit,
-                                 version > DRW::AC1014, parsedExtrusion)
+    if (!readDwgCircleGeometry(bodyProbe, bodyEndBit, version, geometry)
         || !readBoundedBitDouble(bodyProbe, bodyEndBit, parsedStartAngle)
         || !readBoundedBitDouble(bodyProbe, bodyEndBit, parsedEndAngle)
-        || !std::isfinite(parsedCenter.x)
-        || !std::isfinite(parsedCenter.y)
-        || !std::isfinite(parsedCenter.z)
-        || !std::isfinite(parsedRadius)
-        || parsedRadius <= 0.0
-        || !std::isfinite(parsedThickness)
-        || !std::isfinite(parsedExtrusion.x)
-        || !std::isfinite(parsedExtrusion.y)
-        || !std::isfinite(parsedExtrusion.z)
         || !std::isfinite(parsedStartAngle)
         || !std::isfinite(parsedEndAngle))
         return false;
@@ -1071,10 +1062,10 @@ bool DRW_Arc::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
         || !handleProbe.isGood())
         return false;
 
-    basePoint = parsedCenter;
-    radious = parsedRadius;
-    thickness = parsedThickness;
-    extPoint = parsedExtrusion;
+    basePoint = geometry.center;
+    radious = geometry.radius;
+    thickness = geometry.thickness;
+    extPoint = geometry.extrusion;
     staangle = parsedStartAngle;
     endangle = parsedEndAngle;
     return body.commit(handleProbe);
