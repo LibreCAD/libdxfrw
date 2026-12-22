@@ -1,0 +1,21 @@
+# Private DWG safety test migration
+
+The bundled LibreCAD suite cannot compile unchanged against the standalone
+provider. A syntax-only compile with the error limit disabled reports 153
+errors. Of these, 95 refer to the old block-walk outcome type, 38 to the
+old disowned-child set, and 10 to writer omission accounting. The remaining
+errors concern explicit link flags, reader helpers and expressions whose
+return types changed. These are diagnostic counts, not counts of lost tests.
+
+The public-facade equivalent of the bundled test named
+“DWG writer rollback invalidates its last frame receipt” is
+`tests/dwg_facade_rollback_receipt_tests.cpp`. It checks receipt invalidation,
+caller-handle restoration, successful retry and a single readback entity for
+AC1015 through AC1032. Its sanitizer selection also passes.
+
+Continue mapping private cases to observable behavior before replacing the
+bundled test target. Block-walk and disowned-child tests need equivalent
+publication and ownership assertions. The old per-reason `leftOut()` map
+is intentionally empty in the standalone facade, so omission tests need
+an explicit decision about equivalent public diagnostics and retained data.
+The remaining private suite has yet to compile or qualify.
