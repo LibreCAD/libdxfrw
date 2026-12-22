@@ -49,6 +49,54 @@ void drwThrowNextLegacyBlockEntityForTest() { g_throwNextLegacyBlockEntityForTes
 void drwThrowNextLegacyBlockEntityLateForTest() { g_throwNextLegacyBlockEntityLateForTest = true; }
 void drwThrowNextFixedObjectAfterFrameForTest() { g_throwNextFixedObjectAfterFrameForTest = true; }
 
+// Restore compound writer and caller state only while unwinding. The
+// checkpoint and snapshots outlive this guard at each call site.
+struct dwgRW::DwgExceptionRollback {
+    dwgRW& owner;
+    dwgWriter::CompoundWriteCheckpoint& checkpoint;
+    std::vector<DwgEntityWriteState>& mutations;
+    bool enabled;
+    bool clearSuccessfulHandle;
+    bool tracksMutations;
+    std::size_t originalMutationCount;
+    int exceptionDepth;
+
+    DwgExceptionRollback(dwgRW& owner,
+                         dwgWriter::CompoundWriteCheckpoint& checkpoint,
+                         std::vector<DwgEntityWriteState>& mutations,
+                         bool enabled, bool clearSuccessfulHandle = false)
+        : owner(owner), checkpoint(checkpoint), mutations(mutations),
+          enabled(enabled), clearSuccessfulHandle(clearSuccessfulHandle),
+          tracksMutations(enabled && !owner.m_dwgWriteTransactions.empty()
+              && owner.m_dwgWriteTransactions.back()->trackCallerMutations),
+          originalMutationCount(tracksMutations
+              ? owner.m_dwgWriteTransactions.back()->entityMutations.size() : 0u),
+          exceptionDepth(std::uncaught_exceptions()) {}
+
+    DwgExceptionRollback(const DwgExceptionRollback&) = delete;
+    DwgExceptionRollback& operator=(const DwgExceptionRollback&) = delete;
+
+    ~DwgExceptionRollback() noexcept {
+        if (!enabled || std::uncaught_exceptions() <= exceptionDepth)
+            return;
+        try { owner.writer->rollbackCompoundWrite(checkpoint); }
+        catch (...) { owner.writer->markObjectWriteFailure(); }
+        owner.restoreCompoundEntityWriteStatesOnException(mutations);
+        if (tracksMutations && !owner.m_dwgWriteTransactions.empty()) {
+            auto& tracked = owner.m_dwgWriteTransactions.back()->entityMutations;
+            if (tracked.size() >= originalMutationCount)
+                tracked.resize(originalMutationCount);
+        }
+        owner.m_lastWriteTransaction.reset();
+        owner.m_lastDwgObjectFrame = {};
+        owner.m_lastDwgObjectFrameValid = false;
+        owner.m_lastDwgCompoundEntityWriteReceipt = {};
+        if (clearSuccessfulHandle)
+            owner.m_lastSuccessfulEntityHandle = 0;
+        owner.markDwgWriteFailure();
+    }
+};
+
 dwgRW::DwgEntityWriteState dwgRW::captureEntityWriteState(
     DRW_Entity *entity) const {
     DwgEntityWriteState state;
@@ -746,31 +794,8 @@ bool dwgRW::encodeEntityForWrite(DRW_Entity *ent,
     const bool legacyBlock = native != nullptr && native->legacyBlockContentWriting();
     dwgWriter::CompoundWriteCheckpoint legacyCheckpoint;
     if (legacyBlock) legacyCheckpoint = writer->checkpointCompoundWrite();
-    const bool tracksMutations = legacyBlock && !m_dwgWriteTransactions.empty()
-        && m_dwgWriteTransactions.back()->trackCallerMutations;
-    const std::size_t originalMutationCount = tracksMutations
-        ? m_dwgWriteTransactions.back()->entityMutations.size() : 0u;
-    const auto undoLegacyException = [&]() noexcept {
-        try { writer->rollbackCompoundWrite(legacyCheckpoint); }
-        catch (...) { writer->markObjectWriteFailure(); }
-        restoreCompoundEntityWriteStatesOnException(mutations);
-        if (tracksMutations && !m_dwgWriteTransactions.empty()) {
-            auto& tracked = m_dwgWriteTransactions.back()->entityMutations;
-            if (tracked.size() >= originalMutationCount) tracked.resize(originalMutationCount);
-        }
-        m_lastWriteTransaction.reset();
-        m_lastDwgObjectFrame = {};
-        m_lastDwgObjectFrameValid = false;
-        m_lastDwgCompoundEntityWriteReceipt = {};
-        m_lastSuccessfulEntityHandle = 0;
-        markDwgWriteFailure();
-    };
-    struct LegacyBlockExceptionGuard {
-        const decltype(undoLegacyException)& undo; bool enabled; int depth;
-        ~LegacyBlockExceptionGuard() noexcept {
-            if (enabled && std::uncaught_exceptions() > depth) undo();
-        }
-    } exceptionGuard{undoLegacyException, legacyBlock, std::uncaught_exceptions()};
+    DwgExceptionRollback exceptionGuard(*this, legacyCheckpoint, mutations,
+                                         legacyBlock, true);
     const bool usesWriterEntityRollback =
         writer->supportsLastEntityWriteRollback();
     dwgWriter::CompoundWriteCheckpoint checkpoint;
@@ -1472,30 +1497,7 @@ bool dwgRW::writeInsert(DRW_Insert *ent) {
         checkpoint = writer->checkpointCompoundWrite();
         hasCheckpoint = true;
     }
-    const bool tracksMutations = legacyChain && !m_dwgWriteTransactions.empty()
-        && m_dwgWriteTransactions.back()->trackCallerMutations;
-    const std::size_t originalMutationCount = tracksMutations
-        ? m_dwgWriteTransactions.back()->entityMutations.size() : 0u;
-    const auto undoLegacyException = [&]() noexcept {
-        try { writer->rollbackCompoundWrite(checkpoint); }
-        catch (...) { writer->markObjectWriteFailure(); }
-        restoreCompoundEntityWriteStatesOnException(mutations);
-        if (tracksMutations && !m_dwgWriteTransactions.empty()) {
-            auto& tracked = m_dwgWriteTransactions.back()->entityMutations;
-            if (tracked.size() >= originalMutationCount) tracked.resize(originalMutationCount);
-        }
-        m_lastWriteTransaction.reset();
-        m_lastDwgObjectFrame = {};
-        m_lastDwgObjectFrameValid = false;
-        m_lastDwgCompoundEntityWriteReceipt = {};
-        markDwgWriteFailure();
-    };
-    struct LegacyExceptionGuard {
-        const decltype(undoLegacyException)& undo; bool enabled; int depth;
-        ~LegacyExceptionGuard() noexcept {
-            if (enabled && std::uncaught_exceptions() > depth) undo();
-        }
-    } exceptionGuard{undoLegacyException, legacyChain, std::uncaught_exceptions()};
+    DwgExceptionRollback exceptionGuard(*this, checkpoint, mutations, legacyChain);
     const auto fail = [&]() {
         if (useEntityFrameBatchRollback) {
             if (!frameCheckpoints.empty()
@@ -2015,35 +2017,7 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
         checkpointSet = true;
     }
     const bool guardedPolyline = legacyChain || guardedChildProfile;
-    const bool tracksMutations = guardedPolyline && !m_dwgWriteTransactions.empty()
-        && m_dwgWriteTransactions.back()->trackCallerMutations;
-    const std::size_t originalMutationCount = tracksMutations
-        ? m_dwgWriteTransactions.back()->entityMutations.size() : 0u;
-    const auto undoPolylineException = [&]() noexcept {
-        try { writer->rollbackCompoundWrite(checkpoint); }
-        catch (...) { writer->markObjectWriteFailure(); }
-        // POLYLINE/VERTEX snapshots contain no image or INSERT state. Move
-        // their saved EED vectors aside so primitive restoration needs no
-        // allocation, then swap the complete original raw references back.
-        restoreCompoundEntityWriteStatesOnException(mutations);
-        if (tracksMutations && !m_dwgWriteTransactions.empty()) {
-            auto& tracked = m_dwgWriteTransactions.back()->entityMutations;
-            if (tracked.size() >= originalMutationCount) tracked.resize(originalMutationCount);
-        }
-        m_lastWriteTransaction.reset();
-        m_lastDwgObjectFrame = {};
-        m_lastDwgObjectFrameValid = false;
-        m_lastDwgCompoundEntityWriteReceipt = {};
-        markDwgWriteFailure();
-    };
-    struct PolylineExceptionGuard {
-        const decltype(undoPolylineException)& undo;
-        bool enabled;
-        int depth;
-        ~PolylineExceptionGuard() noexcept {
-            if (enabled && std::uncaught_exceptions() > depth) undo();
-        }
-    } exceptionGuard{undoPolylineException, guardedPolyline, std::uncaught_exceptions()};
+    DwgExceptionRollback exceptionGuard(*this, checkpoint, mutations, guardedPolyline);
     std::vector<dwgWriter15::EntityFrameCheckpoint> frameCheckpoints;
     if (useEntityFrameBatchRollback)
         frameCheckpoints.reserve(ent->vertlist.size() + 2u);

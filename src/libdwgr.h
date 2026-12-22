@@ -1099,6 +1099,7 @@ private:
         DRW_Entity *ent, DRW_Entity *mutationTarget = nullptr);
     LIBDXFRW_NODISCARD bool registerTableEntityClassForWrite(DRW_Table *table);
     struct DwgEntityWriteState;
+    struct DwgExceptionRollback;
     struct DwgTableWriteState;
     LIBDXFRW_NODISCARD DwgEntityWriteState captureEntityWriteState(
         DRW_Entity *entity) const;
