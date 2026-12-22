@@ -4,6 +4,7 @@
 #include "intern/dxfreader.h"
 #include "intern/dxfwriter.h"
 
+#include <array>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -13,6 +14,7 @@
 #include <sstream>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace {
 
@@ -159,6 +161,46 @@ int invalidViewportFieldIsToleratedAndRefused(
         : (readback.viewport.shadePlotMode == correctedValue ? 0 : 16);
 }
 
+bool referenceResolutionOrder(const std::filesystem::path& directory, bool binary) {
+    using Member = std::uint32_t DRW_Viewport::*;
+    const std::array<Member, 7> members{{
+        &DRW_Viewport::backgroundHandle, &DRW_Viewport::shadePlotHandle,
+        &DRW_Viewport::clipBoundaryHandle, &DRW_Viewport::namedUcsHandle,
+        &DRW_Viewport::baseUcsHandle, &DRW_Viewport::visualStyleHandle,
+        &DRW_Viewport::m_sunHandle}};
+    const auto path = directory / (binary ? "references-b.dxf" : "references-a.dxf");
+    for (const bool fail : {true, false}) {
+        std::ofstream(path, std::ios::binary | std::ios::trunc) << "sentinel";
+        dxfRW output(path.string().c_str());
+        output.setResolvedBackgroundHandles(std::vector<std::uint32_t>{0x101u});
+        output.setResolvedSunHandles(std::vector<std::uint32_t>{0x107u});
+        std::vector<std::uint32_t> calls;
+        output.setReferenceResolver([&](std::uint32_t handle) {
+            if (handle < 0x101u || handle > 0x107u) return handle;
+            calls.push_back(handle);
+            return fail && handle == 0x103u ? 0u : handle + 0x100u;
+        });
+        ViewportExport adapter(output);
+        for (std::size_t i = 0; i < members.size(); ++i)
+            adapter.viewport.*members[i] = 0x101u + static_cast<std::uint32_t>(i);
+        const bool written = output.write(&adapter, DRW::AC1027, binary);
+        const std::vector<std::uint32_t> expected{0x101u, 0x102u, 0x103u, 0x104u,
+                                                  0x105u, 0x106u, 0x107u};
+        if (written == fail || adapter.writeSucceeded == fail || calls != expected)
+            return false;
+        if (fail) {
+            if (readFile(path) != "sentinel") return false;
+            continue;
+        }
+        dxfRW input(path.string().c_str());
+        ViewportCapture capture;
+        if (!input.read(&capture, false) || capture.count != 1) return false;
+        for (std::size_t i = 0; i < members.size(); ++i)
+            if (capture.viewport.*members[i] != 0x201u + i) return false;
+    }
+    return true;
+}
+
 } // namespace
 
 int main() {
@@ -176,6 +218,7 @@ int main() {
     } cleanup{directory};
 
     for (const bool binary : {false, true}) {
+        if (!referenceResolutionOrder(directory, binary)) return 20;
         for (const int status : {-1, 0, 1, 32767})
             for (const int shadePlotMode : {0, 1, 2, 3})
                 if (!roundTrip(directory, binary, status, shadePlotMode))

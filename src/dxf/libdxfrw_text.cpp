@@ -1364,35 +1364,20 @@ bool dxfRW::writeOleFrame(DRW_OleFrame *ent) {
     return !writer->hasWriteError();
 }
 
-bool dxfRW::writeViewport(DRW_Viewport *ent) {
-    if (!preflightDxfWrite())
-        return false;
-    const auto emittedReference = [this](std::uint32_t source) {
-        if (source == 0u)
-            return 0u;
-        return m_referenceResolver ? resolveReference(source)
-                                   : remapObjectHandle(source);
-    };
-    // The typed DXF facade has no graph context. Only references whose target
-    // was registered by a validating adapter are safe to emit; direct codec
-    // callers remain fail-closed by default.
-    if (ent == nullptr || writer == nullptr || !ent->validateDxf()
-        || (ent->backgroundHandle != 0
-            && std::find(m_resolvedBackgroundHandles.begin(),
-                         m_resolvedBackgroundHandles.end(),
-                         ent->backgroundHandle)
-                == m_resolvedBackgroundHandles.end())
-        || (ent->m_sunHandle != 0
-            && (version < DRW::AC1021
-                || std::find(m_resolvedSunHandles.begin(),
-                             m_resolvedSunHandles.end(), ent->m_sunHandle)
-                    == m_resolvedSunHandles.end()))) {
-        m_writeError = true;
-        return false;
-    }
-    // Refuse a target revision when it has no DXF groups for caller-provided
-    // viewport state. The previous code silently omitted these fields below,
-    // turning an otherwise successful write into data loss.
+namespace {
+struct ViewportDxfReferences {
+    std::uint32_t emittedBackgroundHandle = 0u;
+    std::uint32_t emittedShadePlotHandle = 0u;
+    std::uint32_t emittedClipBoundaryHandle = 0u;
+    std::uint32_t emittedNamedUcsHandle = 0u;
+    std::uint32_t emittedBaseUcsHandle = 0u;
+    std::uint32_t emittedVisualStyleHandle = 0u;
+    std::uint32_t emittedSunHandle = 0u;
+    std::vector<std::pair<int, std::uint32_t>> emittedLayerOverrideReferences;
+    std::vector<std::uint32_t> emittedFrozenLayerHandles;
+};
+
+bool viewportNeedsNewerDxf(DRW::Version version, const DRW_Viewport* ent) {
     const DRW_Viewport r12Defaults;
     const auto sameCoord = [](const DRW_Coord& first,
                               const DRW_Coord& second) {
@@ -1441,73 +1426,51 @@ bool dxfRW::writeViewport(DRW_Viewport *ent) {
             || !ent->ambientColorName.empty()
             || ent->backgroundHandle != 0u || ent->shadePlotHandle != 0u
             || ent->visualStyleHandle != 0u || ent->m_sunHandle != 0u);
-    if (losesPostR12State
+    return losesPostR12State
         || (version <= DRW::AC1018 && ent->majorGridLines != 0)
         || (version <= DRW::AC1015 && ent->shadePlotMode != 0)
         || losesPreR2007State
         || (version <= DRW::AC1014
             && (ent->clipBoundaryHandle != 0u
                 || ent->namedUcsHandle != 0u || ent->baseUcsHandle != 0u))
-        || (version <= DRW::AC1009 && !ent->frozenLayerHandles.empty())) {
-        m_writeError = true;
-        return false;
-    }
-    const std::uint32_t emittedBackgroundHandle =
-        version > DRW::AC1018 && ent->backgroundHandle != 0u
-            ? emittedReference(ent->backgroundHandle) : 0u;
-    const std::uint32_t emittedShadePlotHandle =
-        version > DRW::AC1018 && ent->shadePlotHandle != 0u
-            ? emittedReference(ent->shadePlotHandle) : 0u;
-    const std::uint32_t emittedClipBoundaryHandle =
-        version > DRW::AC1014 && ent->clipBoundaryHandle != 0u
-            ? emittedReference(ent->clipBoundaryHandle) : 0u;
-    const std::uint32_t emittedNamedUcsHandle =
-        version > DRW::AC1014 && ent->namedUcsHandle != 0u
-            ? emittedReference(ent->namedUcsHandle) : 0u;
-    const std::uint32_t emittedBaseUcsHandle =
-        version > DRW::AC1014 && ent->baseUcsHandle != 0u
-            ? emittedReference(ent->baseUcsHandle) : 0u;
-    const std::uint32_t emittedVisualStyleHandle =
-        version > DRW::AC1018 && ent->visualStyleHandle != 0u
-            ? emittedReference(ent->visualStyleHandle) : 0u;
-    const std::uint32_t emittedSunHandle =
-        version > DRW::AC1018 && ent->m_sunHandle != 0u
-            ? emittedReference(ent->m_sunHandle) : 0u;
-    const auto isResolvedOptional = [](std::uint32_t source,
-                                       std::uint32_t emitted) {
-        return source == 0u
-            || (source != DRW::NoHandle && emitted != 0u
-                && emitted != DRW::NoHandle);
+        || (version <= DRW::AC1009 && !ent->frozenLayerHandles.empty());
+}
+
+template <typename ReferenceResolver, typename LayerResolver>
+bool prepareViewportDxfReferences(DRW::Version version, const DRW_Viewport* ent,
+                                  const ReferenceResolver& emittedReference,
+                                  const LayerResolver& emittedLayerReference,
+                                  ViewportDxfReferences& references) {
+    struct ReferenceSlot {
+        std::uint32_t DRW_Viewport::*source;
+        DRW::Version minimumVersion;
+        std::uint32_t* emitted;
     };
-    if ((version > DRW::AC1018
-         && !isResolvedOptional(ent->backgroundHandle,
-                                emittedBackgroundHandle))
-        || (version > DRW::AC1018
-            && !isResolvedOptional(ent->shadePlotHandle,
-                                   emittedShadePlotHandle))
-        || (version > DRW::AC1014
-            && !isResolvedOptional(ent->clipBoundaryHandle,
-                                   emittedClipBoundaryHandle))
-        || (version > DRW::AC1014
-            && !isResolvedOptional(ent->namedUcsHandle,
-                                   emittedNamedUcsHandle))
-        || (version > DRW::AC1014
-            && !isResolvedOptional(ent->baseUcsHandle,
-                                   emittedBaseUcsHandle))
-        || (version > DRW::AC1018
-            && !isResolvedOptional(ent->visualStyleHandle,
-                                   emittedVisualStyleHandle))
-        || (version > DRW::AC1018
-            && !isResolvedOptional(ent->m_sunHandle, emittedSunHandle)))
-        return failDxfWrite();
-    std::vector<std::pair<int, std::uint32_t>>
-        emittedLayerOverrideReferences;
+    const ReferenceSlot slots[] = {
+        {&DRW_Viewport::backgroundHandle, DRW::AC1018, &references.emittedBackgroundHandle},
+        {&DRW_Viewport::shadePlotHandle, DRW::AC1018, &references.emittedShadePlotHandle},
+        {&DRW_Viewport::clipBoundaryHandle, DRW::AC1014, &references.emittedClipBoundaryHandle},
+        {&DRW_Viewport::namedUcsHandle, DRW::AC1014, &references.emittedNamedUcsHandle},
+        {&DRW_Viewport::baseUcsHandle, DRW::AC1014, &references.emittedBaseUcsHandle},
+        {&DRW_Viewport::visualStyleHandle, DRW::AC1018, &references.emittedVisualStyleHandle},
+        {&DRW_Viewport::m_sunHandle, DRW::AC1018, &references.emittedSunHandle}
+    };
+    // Resolve every applicable slot before checking failures, preserving
+    // resolver callback order even when a later reference is invalid.
+    for (const auto& slot : slots)
+        if (version > slot.minimumVersion && ent->*slot.source != 0u)
+            *slot.emitted = emittedReference(ent->*slot.source);
+    for (const auto& slot : slots)
+        if (version > slot.minimumVersion && ent->*slot.source != 0u
+            && (ent->*slot.source == DRW::NoHandle || *slot.emitted == 0u
+                || *slot.emitted == DRW::NoHandle))
+            return false;
     if (!ent->layerOverrideReferences.empty()) {
         if (version <= DRW::AC1009
             || !DRW::reserve(
-                emittedLayerOverrideReferences,
+                references.emittedLayerOverrideReferences,
                 static_cast<int>(ent->layerOverrideReferences.size())))
-            return failDxfWrite();
+            return false;
         for (const DRW_Viewport::LayerOverrideReference& reference :
                 ent->layerOverrideReferences) {
             if ((reference.groupCode != 335 && reference.groupCode != 343
@@ -1516,36 +1479,76 @@ bool dxfRW::writeViewport(DRW_Viewport *ent) {
                 || reference.handle == DRW::NoHandle
                 || reference.handle
                     > std::numeric_limits<std::uint32_t>::max())
-                return failDxfWrite();
+                return false;
             const std::uint32_t sourceHandle =
                 static_cast<std::uint32_t>(reference.handle);
-            const std::uint32_t plannedEntityHandle =
-                remapEntityHandle(sourceHandle);
-            const std::uint32_t emittedHandle = m_referenceResolver
-                ? resolveReference(sourceHandle)
-                : (plannedEntityHandle != sourceHandle
-                    ? plannedEntityHandle : emittedReference(sourceHandle));
+            const std::uint32_t emittedHandle = emittedLayerReference(sourceHandle);
             if (emittedHandle == 0u || emittedHandle == DRW::NoHandle)
-                return failDxfWrite();
-            emittedLayerOverrideReferences.emplace_back(
+                return false;
+            references.emittedLayerOverrideReferences.emplace_back(
                 reference.groupCode, emittedHandle);
         }
     }
-    std::vector<std::uint32_t> emittedFrozenLayerHandles;
     if (version > DRW::AC1009) {
-        if (!DRW::reserve(emittedFrozenLayerHandles,
+        if (!DRW::reserve(references.emittedFrozenLayerHandles,
                           static_cast<int>(ent->frozenLayerHandles.size())))
-            return failDxfWrite();
+            return false;
         for (const std::uint32_t source : ent->frozenLayerHandles) {
             if (source == 0u)
                 continue;
             const std::uint32_t emitted = emittedReference(source);
             if (source == DRW::NoHandle || emitted == 0u
                 || emitted == DRW::NoHandle)
-                return failDxfWrite();
-            emittedFrozenLayerHandles.push_back(emitted);
+                return false;
+            references.emittedFrozenLayerHandles.push_back(emitted);
         }
     }
+    return true;
+}
+}
+
+bool dxfRW::writeViewport(DRW_Viewport *ent) {
+    if (!preflightDxfWrite())
+        return false;
+    const auto emittedReference = [this](std::uint32_t source) {
+        if (source == 0u)
+            return 0u;
+        return m_referenceResolver ? resolveReference(source)
+                                   : remapObjectHandle(source);
+    };
+    // The typed DXF facade has no graph context. Only references whose target
+    // was registered by a validating adapter are safe to emit; direct codec
+    // callers remain fail-closed by default.
+    if (ent == nullptr || writer == nullptr || !ent->validateDxf()
+        || (ent->backgroundHandle != 0
+            && std::find(m_resolvedBackgroundHandles.begin(),
+                         m_resolvedBackgroundHandles.end(),
+                         ent->backgroundHandle)
+                == m_resolvedBackgroundHandles.end())
+        || (ent->m_sunHandle != 0
+            && (version < DRW::AC1021
+                || std::find(m_resolvedSunHandles.begin(),
+                             m_resolvedSunHandles.end(), ent->m_sunHandle)
+                    == m_resolvedSunHandles.end()))) {
+        m_writeError = true;
+        return false;
+    }
+    // Refuse a target revision when it has no DXF groups for caller-provided
+    // viewport state. The previous code silently omitted these fields below,
+    // turning an otherwise successful write into data loss.
+    if (viewportNeedsNewerDxf(version, ent)) {
+        m_writeError = true;
+        return false;
+    }
+    const auto emittedLayerReference = [this, &emittedReference](std::uint32_t source) {
+        const std::uint32_t planned = remapEntityHandle(source);
+        return m_referenceResolver ? resolveReference(source)
+            : (planned != source ? planned : emittedReference(source));
+    };
+    ViewportDxfReferences references;
+    if (!prepareViewportDxfReferences(version, ent, emittedReference,
+                                       emittedLayerReference, references))
+        return failDxfWrite();
     EntityRecordScope scope(*this, ent);
     if (!writer->writeString(0, "VIEWPORT")) {
         m_writeError = true;
@@ -1605,7 +1608,7 @@ bool dxfRW::writeViewport(DRW_Viewport *ent) {
         writer->writeDouble(132, ent->ucsYAxis.z);
         writer->writeDouble(146, ent->ucsElevation);
         writer->writeInt16(79, ent->ucsOrthographicType);
-        for (const std::uint32_t ref : emittedFrozenLayerHandles)
+        for (const std::uint32_t ref : references.emittedFrozenLayerHandles)
             writer->writeString(331, toHexStr(ref));
     }
     if (version > DRW::AC1015)
@@ -1621,25 +1624,25 @@ bool dxfRW::writeViewport(DRW_Viewport *ent) {
         if (!ent->ambientColorName.empty())
             writer->writeUtf8String(431, ent->ambientColorName);
         if (ent->backgroundHandle != 0)
-            writer->writeString(332, toHexStr(emittedBackgroundHandle));
+            writer->writeString(332, toHexStr(references.emittedBackgroundHandle));
         if (ent->shadePlotHandle != 0)
-            writer->writeString(333, toHexStr(emittedShadePlotHandle));
+            writer->writeString(333, toHexStr(references.emittedShadePlotHandle));
     }
     if (version > DRW::AC1014) {
         if (ent->clipBoundaryHandle != 0)
-            writer->writeString(340, toHexStr(emittedClipBoundaryHandle));
+            writer->writeString(340, toHexStr(references.emittedClipBoundaryHandle));
         if (ent->namedUcsHandle != 0)
-            writer->writeString(345, toHexStr(emittedNamedUcsHandle));
+            writer->writeString(345, toHexStr(references.emittedNamedUcsHandle));
         if (ent->baseUcsHandle != 0)
-            writer->writeString(346, toHexStr(emittedBaseUcsHandle));
+            writer->writeString(346, toHexStr(references.emittedBaseUcsHandle));
     }
     if (version > DRW::AC1018) {
         if (ent->visualStyleHandle != 0)
-            writer->writeString(348, toHexStr(emittedVisualStyleHandle));
+            writer->writeString(348, toHexStr(references.emittedVisualStyleHandle));
         if (ent->m_sunHandle != 0)
-            writer->writeString(361, toHexStr(emittedSunHandle));
+            writer->writeString(361, toHexStr(references.emittedSunHandle));
     }
-    for (const auto& reference : emittedLayerOverrideReferences)
+    for (const auto& reference : references.emittedLayerOverrideReferences)
         writer->writeString(reference.first, toHexStr(reference.second));
     if (!ent->extData.empty())
         result = writeExtData(ent->extData) && result;
