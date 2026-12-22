@@ -259,6 +259,13 @@ std::uint32_t dxfRW::remapObjectHandle(std::uint32_t handle) const noexcept {
         ? handle : source->second;
 }
 
+bool dxfRW::remapOptionalReference(std::uint32_t source,
+                                  std::uint32_t& emitted) const {
+    emitted = source == 0u ? 0u
+        : (m_referenceResolver ? resolveReference(source) : remapObjectHandle(source));
+    return source == 0u || (emitted != 0u && emitted != DRW::NoHandle);
+}
+
 std::uint32_t dxfRW::resolveReference(std::uint32_t handle) const {
     if (handle == 0 || !m_referenceResolver)
         return handle;

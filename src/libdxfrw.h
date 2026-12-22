@@ -2182,6 +2182,7 @@ public:
     bool writeExtDataRange(const Range& values, GetPointer getPointer);
     std::uint32_t resolveReference(std::uint32_t handle) const;
     std::uint32_t remapObjectHandle(std::uint32_t handle) const noexcept;
+    bool remapOptionalReference(std::uint32_t source, std::uint32_t& emitted) const;
 
     bool setError(const DRW::error lastError);
     bool failDxfReadBudget();

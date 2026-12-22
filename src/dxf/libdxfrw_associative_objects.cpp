@@ -390,28 +390,18 @@ bool dxfRW::writeAssociativeDependency(DRW_AssociativeObject *ent) {
     if (!reserveHandle(emittedHandle)
         || !bindDxfWriteSourceObjectHandle(sourceHandle, emittedHandle))
         return failDxfWrite();
-
-    const auto remapReference = [this](std::uint32_t source,
-                                       std::uint32_t& emitted) {
-        emitted = source == 0u
-            ? 0u
-            : (m_referenceResolver ? resolveReference(source)
-                                   : remapObjectHandle(source));
-        return source == 0u
-            || (emitted != 0u && emitted != DRW::NoHandle);
-    };
     std::uint32_t emittedDependencyHandle = 0u;
     std::uint32_t emittedReadDependencyHandle = 0u;
     std::uint32_t emittedNodeHandle = 0u;
     std::uint32_t emittedDependencyBodyHandle = 0u;
     try {
-        if (!remapReference(ent->m_dependencyHandle,
-                            emittedDependencyHandle)
-            || !remapReference(ent->m_readDependencyHandle,
-                               emittedReadDependencyHandle)
-            || !remapReference(sourceNodeHandle, emittedNodeHandle)
-            || !remapReference(ent->m_dependencyBodyHandle,
-                               emittedDependencyBodyHandle))
+        if (!remapOptionalReference(ent->m_dependencyHandle,
+                                    emittedDependencyHandle)
+            || !remapOptionalReference(ent->m_readDependencyHandle,
+                                       emittedReadDependencyHandle)
+            || !remapOptionalReference(sourceNodeHandle, emittedNodeHandle)
+            || !remapOptionalReference(ent->m_dependencyBodyHandle,
+                                       emittedDependencyBodyHandle))
             return failDxfWrite();
     } catch (...) {
         return failDxfWrite();
@@ -633,25 +623,16 @@ bool dxfRW::writeAssociativeNetwork(DRW_AssociativeObject *ent) {
             || !bindDxfWriteSourceObjectHandle(sourceHandle,
                                                 emittedHandle))
             return failAt("planned identity binding");
-
-        const auto remapReference = [this](std::uint32_t source,
-                                           std::uint32_t& emitted) {
-            emitted = source == 0u
-                ? 0u : (m_referenceResolver ? resolveReference(source)
-                                            : remapObjectHandle(source));
-            return source == 0u
-                || (emitted != 0u && emitted != DRW::NoHandle);
-        };
         std::uint32_t emittedOwningNetwork = 0u;
-        if (!remapReference(ent->m_owningNetworkHandle,
-                            emittedOwningNetwork))
+        if (!remapOptionalReference(ent->m_owningNetworkHandle,
+                                    emittedOwningNetwork))
             return failAt("owning-network reference");
 
         std::vector<std::uint32_t> emittedReactors;
         emittedReactors.reserve(ent->reactorHandles.size());
         for (const std::uint32_t reactor : ent->reactorHandles) {
             std::uint32_t emittedReactor = 0u;
-            if (!remapReference(reactor, emittedReactor)
+            if (!remapOptionalReference(reactor, emittedReactor)
                 || emittedReactor == 0u)
                 return failAt("reactor reference");
             emittedReactors.push_back(emittedReactor);
@@ -661,7 +642,7 @@ bool dxfRW::writeAssociativeNetwork(DRW_AssociativeObject *ent) {
         emittedActions.reserve(ent->m_actions.size());
         for (const DRW_AssociativeHandleRef& action : ent->m_actions) {
             std::uint32_t emittedAction = 0u;
-            if (!remapReference(action.m_handle, emittedAction))
+            if (!remapOptionalReference(action.m_handle, emittedAction))
                 return failAt("action reference");
             emittedActions.push_back(emittedAction);
         }
@@ -796,28 +777,20 @@ bool dxfRW::writeAssociativeVariable(DRW_AssociativeObject *ent) {
     const std::uint32_t sourceOwner =
         static_cast<std::uint32_t>(ent->parentHandle);
     const std::uint32_t emittedHandle = remapObjectHandle(sourceHandle);
-    const auto remapReference = [this](std::uint32_t source,
-                                       std::uint32_t& emitted) {
-        emitted = source == 0u
-            ? 0u : (m_referenceResolver ? resolveReference(source)
-                                        : remapObjectHandle(source));
-        return source == 0u
-            || (emitted != 0u && emitted != DRW::NoHandle);
-    };
     std::uint32_t emittedOwner = 0u;
     std::uint32_t emittedNetwork = 0u;
     std::vector<std::uint32_t> emittedReactors;
     try {
         if (sourceOwner != 0u
-            && !remapReference(sourceOwner, emittedOwner))
+            && !remapOptionalReference(sourceOwner, emittedOwner))
             return failDxfWrite();
-        if (!remapReference(ent->m_owningNetworkHandle, emittedNetwork)
+        if (!remapOptionalReference(ent->m_owningNetworkHandle, emittedNetwork)
             || emittedNetwork == 0u)
             return failDxfWrite();
         emittedReactors.reserve(ent->reactorHandles.size());
         for (const std::uint32_t reactor : ent->reactorHandles) {
             std::uint32_t emittedReactor = 0u;
-            if (!remapReference(reactor, emittedReactor)
+            if (!remapOptionalReference(reactor, emittedReactor)
                 || emittedReactor == 0u)
                 return failDxfWrite();
             emittedReactors.push_back(emittedReactor);
