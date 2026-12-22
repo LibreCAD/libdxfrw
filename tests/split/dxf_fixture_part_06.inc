@@ -1585,7 +1585,10 @@ void testEmbeddedMTextOrientation(TestContext& t, bool binary,
     int id = 0;
     for (const auto* text : texts) {
         const int order = id++ % 4;
-        sourceValid = text->angle == (order == 0 || order == 2 ? 30 : 90) && sourceValid;
+        sourceValid = text->angle == (order == 0 || order == 2 ? 30 : 90)
+            && (order != 2 || (text->secPoint.x == 0.0 && text->secPoint.y == 0.0
+                               && text->secPoint.z == 0.0))
+            && sourceValid;
     }
     t.expect(sourceValid && embeddedAttributeFieldsMatch(data, longMText),
              embeddedMarker == 101
