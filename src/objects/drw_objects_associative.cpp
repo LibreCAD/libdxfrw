@@ -1,0 +1,1978 @@
+/******************************************************************************
+**  libDXFrw - Library to read/write DXF files (ascii & binary)              **
+**                                                                           **
+**  Copyright (C) 2016-2022 A. Stebich (librecad@mail.lordofbikes.de)        **
+**  Copyright (C) 2011-2015 José F. Soriano, rallazz@gmail.com               **
+**                                                                           **
+**  This library is free software, licensed under the terms of the GNU       **
+**  General Public License as published by the Free Software Foundation,     **
+**  either version 2 of the License, or (at your option) any later version.  **
+**  You should have received a copy of the GNU General Public License        **
+**  along with this program.  If not, see <http://www.gnu.org/licenses/>.    **
+******************************************************************************/
+
+#include "drw_dwg_output_streams.h"
+#include "drw_object_parse_failure.h"
+#include "drw_objects_detail.h"
+
+using drw_detail::Kind;
+using drw_detail::colorBookEntryName;
+using drw_detail::currentObjectDwgBit;
+using drw_detail::isAssociativeConstrainedArc;
+using drw_detail::isAssociativeConstrainedBoundedLine;
+using drw_detail::isAssociativeConstrainedCircle;
+using drw_detail::isAssociativeConstrainedDatumLine;
+using drw_detail::isAssociativeConstrainedImplicitPoint;
+using drw_detail::isAssociativeConstrainedRigidSet;
+using drw_detail::isAssociativeDistanceConstraint;
+using drw_detail::isAssociativeHorizontalConstraint;
+using drw_detail::isAssociativeRadiusDiameterConstraint;
+using drw_detail::isAssociativeVerticalConstraint;
+using drw_detail::isValidAssocCount;
+using drw_detail::isPlainAssociativeGeometricalConstraint;
+using drw_detail::kMaxCadValueBytes;
+using drw_detail::objectBodyDataEnd;
+using drw_detail::objectBodyFitsSize;
+using drw_detail::objectHandleStreamEndBit;
+using drw_detail::prepareDwgCmcColor;
+using drw_detail::putCommonObjectHandlePrefix;
+using drw_detail::readBitDoubleWithinBody;
+using drw_detail::readBitLongWithinBody;
+using drw_detail::readBitShortWithinBody;
+using drw_detail::readBitWithinBody;
+using drw_detail::readBoundedObjectId;
+using drw_detail::readCmColorWithinBounds;
+using drw_detail::readObjectCommonHandles;
+using drw_detail::readRawBytesWithinBody;
+using drw_detail::readRawCharWithinBody;
+using drw_detail::readVariableTextWithinBounds;
+using drw_detail::resolveR2007StreamBounds;
+using drw_detail::seekObjectHandleStream;
+
+namespace {
+
+std::uint64_t proxyCurrentBit(const dwgBuffer& buffer) {
+    return buffer.getPosition() * 8u + buffer.getBitPos();
+}
+
+std::uint64_t proxyEndBit(const dwgBuffer& buffer, std::uint32_t objSize) {
+    if (objSize != 0)
+        return objSize;
+    return buffer.size() > std::numeric_limits<std::uint64_t>::max() / 8u
+        ? std::numeric_limits<std::uint64_t>::max()
+        : buffer.size() * 8u;
+}
+
+bool proxyObjectDataBounds(const dwgBuffer& stringBuffer,
+                           DRW::Version version, std::uint32_t objSize,
+                           std::uint64_t& bodyEndBit,
+                           std::uint64_t& stringEndBit) {
+    if (version <= DRW::AC1018 || objSize == 0) {
+        bodyEndBit = proxyEndBit(stringBuffer, objSize);
+        stringEndBit = bodyEndBit;
+        return true;
+    }
+
+    std::uint64_t stringStartBit = 0;
+    if (!stringBuffer.getR2007StringStreamBounds(
+            objSize, stringStartBit, stringEndBit)
+        || stringStartBit > stringEndBit || stringEndBit > objSize
+        || proxyCurrentBit(stringBuffer) != stringStartBit) {
+        return false;
+    }
+    bodyEndBit = stringStartBit;
+    return true;
+}
+
+bool proxyHasBits(const dwgBuffer& buffer, std::uint64_t endBit,
+                  std::uint64_t count) {
+    const std::uint64_t current = proxyCurrentBit(buffer);
+    return current <= endBit && count <= endBit - current;
+}
+
+// Proxy metadata fields are encoded as ordinary BL/B values with no presence
+// marker.  The object-size boundary is therefore the only reliable optional
+// field boundary; a prefix that promises bytes beyond it is malformed.
+bool readProxyOptionalBitLong(dwgBuffer& buffer, std::uint64_t endBit,
+                              bool& present, std::int32_t& value) {
+    present = false;
+    if (!proxyHasBits(buffer, endBit, 2))
+        return true;
+
+    const std::uint8_t prefix = buffer.get2Bits();
+    if (!buffer.isGood())
+        return false;
+    if (prefix == 0) {
+        if (!proxyHasBits(buffer, endBit, 32))
+            return false;
+        value = static_cast<std::int32_t>(buffer.getRawLong32());
+    } else if (prefix == 1) {
+        if (!proxyHasBits(buffer, endBit, 8))
+            return false;
+        value = static_cast<std::int32_t>(buffer.getRawChar8());
+    } else if (prefix == 2) {
+        value = 0;
+    } else {
+        return false; // ODA §2.3 reserves BITLONG selector 11.
+    }
+    present = buffer.isGood();
+    return present;
+}
+
+bool copyProxyBitRange(const dwgBuffer& source, std::uint64_t startBit,
+                       std::uint64_t endBit, std::vector<std::uint8_t>& data) {
+    data.clear();
+    if (endBit <= startBit)
+        return true;
+    if (endBit > proxyEndBit(source, 0))
+        return false;
+
+    const std::uint64_t startByte = startBit >> 3;
+    const std::uint64_t bitCount = endBit - startBit;
+    const std::uint64_t byteCount = bitCount / 8u
+        + ((bitCount & 7u) != 0 ? 1u : 0u);
+    const std::uint64_t sourceEndByte =
+        (endBit >> 3) + ((endBit & 7u) != 0);
+    const std::uint64_t sourceByteCount = sourceEndByte - startByte;
+    if (sourceEndByte < startByte
+        || sourceByteCount > std::numeric_limits<std::size_t>::max()
+        || sourceByteCount
+               > static_cast<std::uint64_t>(std::numeric_limits<int>::max())
+        || byteCount > sourceByteCount
+        || !DRW::resize(data, static_cast<int>(sourceByteCount)))
+        return false;
+    dwgBuffer copy = source;
+    if (!copy.setPosition(startByte)
+        || (startBit & 7u) != 0) {
+        if ((startBit & 7u) == 0)
+            return false;
+        copy.setBitPos(static_cast<std::uint8_t>(startBit & 7u));
+        if (!copy.isGood())
+            return false;
+    }
+    if (data.empty())
+        return true;
+    if (!copy.getBytes(data.data(), data.size()) || !copy.isGood())
+        return false;
+    data.resize(static_cast<std::size_t>(byteCount));
+    // The DWG bit range may end inside a byte shared with the following
+    // stream. DXF proxy code 161 declares the significant bits; clear the
+    // unused low bits instead of leaking adjacent DWG bits into group 310.
+    if ((bitCount & 7u) != 0)
+        data.back() &= static_cast<std::uint8_t>(
+            0xFFu << (8u - (bitCount & 7u)));
+    return true;
+}
+
+int proxyDxfCode(std::uint8_t handleCode) {
+    // ODA DWG spec §2.13 / §20.4.90: proxy objids are typed handles.
+    // Autodesk DXF reference: 330 soft pointer, 340 hard pointer,
+    // 350 soft owner, 360 hard owner.
+    switch (handleCode) {
+    case 2:
+        return 350;
+    case 3:
+        return 360;
+    case 5:
+        return 340;
+    case 4:
+    case 6:
+    case 8:
+    case 10:
+    case 12:
+        return 330;
+    default:
+        return 330;
+    }
+}
+
+} // namespace
+
+bool DRW_VbaProject::parseDwg(DRW::Version version, dwgBuffer *buf,
+                              std::uint32_t bs) {
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
+    if (buf == nullptr || version < DRW::AC1015)
+        return fail();
+
+    try {
+    reset();
+    dwgBuffer stringBuffer = *buf;
+    dwgBuffer *stringBuf = version > DRW::AC1018 ? &stringBuffer : buf;
+    if (!DRW_TableEntry::parseDwg(version, buf, stringBuf, bs))
+        return fail();
+
+    dwgBuffer bodyBuff = *buf;
+    dwgBuffer *bodyBuf = &bodyBuff;
+    std::uint32_t bodyEnd = objSize;
+    if (version > DRW::AC1018
+        && !objectBodyDataEnd(version, stringBuf, objSize, bodyEnd))
+        return fail();
+
+    std::int32_t dataSize = 0;
+    if (!readBitLongWithinBody(bodyBuf, version, bodyEnd, dataSize)
+        || dataSize < 0
+        || static_cast<std::uint64_t>(dataSize) > dwgSafety::MaxBufferSize) {
+        return fail();
+    }
+
+    std::vector<std::uint8_t> data;
+    if (!DRW::resize(data, dataSize))
+        return fail();
+    if (!readRawBytesWithinBody(bodyBuf, version, bodyEnd, data.data(),
+                                data.size()))
+        return fail();
+
+    dwgBuffer handleBuffer = *buf;
+    std::uint64_t handleEndBit = 0;
+    if (!objectHandleStreamEndBit(*buf, version, objSize, bs, handleEndBit))
+        return fail();
+    seekObjectHandleStream(version, &handleBuffer, objSize,
+                           /*includeLegacyObjectSize=*/true);
+    std::uint32_t parsedParentHandle = 0;
+    std::vector<std::uint32_t> parsedReactors;
+    std::uint32_t parsedXDictHandle = 0;
+    if (!handleBuffer.isGood()
+        || !readObjectCommonHandles(&handleBuffer, version, handle, numReactors,
+                                    xDictFlag, &parsedParentHandle,
+                                    &parsedReactors, &parsedXDictHandle,
+                                    handleEndBit)
+        || !bodyBuf->isGood() || !stringBuf->isGood()
+        || !handleBuffer.isGood())
+        return fail();
+
+    m_dataSize = static_cast<std::uint32_t>(data.size());
+    m_data = std::move(data);
+    parentHandle = parsedParentHandle;
+    reactorHandles = std::move(parsedReactors);
+    xDictHandle = parsedXDictHandle;
+    return true;
+    } catch (...) {
+        return fail();
+    }
+}
+
+bool DRW_VbaProject::encodeDwg(DRW::Version version, dwgBufferW *buf,
+                               dwgBufferW *strBuf,
+                               dwgBufferW *handleBuf) const {
+    if (buf == nullptr || version < DRW::AC1015
+        || m_data.size() > dwgSafety::MaxBufferSize
+        || m_dataSize != m_data.size()
+        || !dwgSafety::validReactorCount(numReactors)
+        || reactorHandles.size() > dwgSafety::MaxReactorCount
+        || xDictFlag > 1) {
+        return false;
+    }
+
+    DRW_UNUSED(strBuf);
+    try {
+        drw_detail::DwgOutputStreams streams(version, buf, nullptr, handleBuf);
+        buf = streams.body();
+        dwgBufferW *hb = streams.handles();
+        buf->putBitLong(static_cast<std::int32_t>(m_dataSize));
+        if (!m_data.empty())
+            buf->putBytes(m_data.data(), m_data.size());
+        putCommonObjectHandlePrefix(hb,
+                                    static_cast<std::uint32_t>(parentHandle),
+                                    numReactors, xDictFlag, &reactorHandles,
+                                    xDictHandle);
+        if (!buf->isGood() || !hb->isGood())
+            return false;
+        streams.commit();
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
+bool DRW_ProxyObject::parseDwg(DRW::Version version, dwgBuffer *buf,
+                               std::uint32_t bs) {
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
+    if (buf == nullptr || version < DRW::AC1015)
+        return fail();
+
+    try {
+    reset();
+    dwgBuffer stringBuffer = *buf;
+    dwgBuffer *stringBuf = version > DRW::AC1018 ? &stringBuffer : buf;
+    if (!DRW_TableEntry::parseDwg(version, buf, stringBuf, bs))
+        return fail();
+
+    std::uint64_t dataEndBit = 0;
+    std::uint64_t stringEndBit = 0;
+    if (objSize == 0
+        || !proxyObjectDataBounds(*stringBuf, version, objSize,
+                                  dataEndBit, stringEndBit)
+        || dataEndBit > proxyEndBit(*buf, 0))
+        return fail();
+
+    bool present = false;
+    std::int32_t value = 0;
+    if (!readProxyOptionalBitLong(*buf, dataEndBit, present, value))
+        return fail();
+    if (present) {
+        // DXF group 90 is the fixed internal DWG object typecode (0x1F3 for
+        // ACAD_PROXY_OBJECT); the DWG object's class ID is serialized here
+        // and maps to DXF group 91.
+        m_hasProxyClassId = true;
+        m_proxyClassId = value;
+    }
+    m_hasProxyCarrierId = true;
+    m_proxyCarrierId = kDwgType;
+
+    if (version >= DRW::AC1018 && proxyHasBits(*stringBuf, stringEndBit, 2)) {
+        if (dataEndBit > std::numeric_limits<std::uint32_t>::max()
+            || stringEndBit > std::numeric_limits<std::uint32_t>::max()
+            || !readVariableTextWithinBounds(
+                buf, stringBuf, version, static_cast<std::uint32_t>(dataEndBit),
+                static_cast<std::uint32_t>(stringEndBit), m_proxySubclass))
+            return fail();
+    }
+
+    if (version >= DRW::AC1032) {
+        bool hasDwgVersion = false;
+        bool hasMaintenanceVersion = false;
+        std::int32_t dwgVersion = 0;
+        std::int32_t maintenanceVersion = 0;
+        if (!readProxyOptionalBitLong(*buf, dataEndBit, hasDwgVersion,
+                                      dwgVersion)
+            || !readProxyOptionalBitLong(*buf, dataEndBit,
+                                         hasMaintenanceVersion,
+                                         maintenanceVersion)) {
+            return fail();
+        }
+        if (hasDwgVersion || hasMaintenanceVersion) {
+            m_hasProxyDrawingFormat = true;
+            m_proxyDwgVersion = static_cast<std::uint16_t>(dwgVersion);
+            m_proxyMaintenanceVersion =
+                static_cast<std::uint16_t>(maintenanceVersion);
+            m_proxyDrawingFormat =
+                (static_cast<std::uint32_t>(m_proxyMaintenanceVersion) << 16u)
+                | static_cast<std::uint16_t>(m_proxyDwgVersion);
+        }
+    } else {
+        if (!readProxyOptionalBitLong(*buf, dataEndBit, present, value))
+            return fail();
+        if (present) {
+            m_hasProxyDrawingFormat = true;
+            m_proxyDrawingFormat = static_cast<std::uint32_t>(value);
+            m_proxyDwgVersion = static_cast<std::uint16_t>(value);
+            m_proxyMaintenanceVersion =
+                static_cast<std::uint16_t>(static_cast<std::uint32_t>(value)
+                                           >> 16u);
+        }
+    }
+
+    if (version >= DRW::AC1015 && proxyHasBits(*buf, dataEndBit, 1)) {
+        if (dataEndBit > std::numeric_limits<std::uint32_t>::max()
+            || !readBitWithinBody(buf, version,
+                                  static_cast<std::uint32_t>(dataEndBit),
+                                  m_fromDxf))
+            return fail();
+        m_hasFromDxf = true;
+    }
+
+    const std::uint64_t payloadStartBit = proxyCurrentBit(*buf);
+    if (payloadStartBit > dataEndBit
+        || !copyProxyBitRange(*buf, payloadStartBit, dataEndBit,
+                              m_objectData))
+        return fail();
+    m_objectDataBitSize = static_cast<std::uint32_t>(dataEndBit
+                                                     - payloadStartBit);
+    m_hasObjectDataBitSize = true;
+
+    dwgBuffer handleBuffer = *buf;
+    seekObjectHandleStream(version, &handleBuffer, objSize,
+                           /*includeLegacyObjectSize=*/true);
+    std::uint64_t handleEndBit = 0;
+    if (!objectHandleStreamEndBit(*buf, version, objSize, bs,
+                                  handleEndBit))
+        return fail();
+    std::uint32_t parsedParentHandle = 0;
+    std::vector<std::uint32_t> parsedReactors;
+    std::uint32_t parsedXDictHandle = 0;
+    if (!handleBuffer.isGood()
+        || !readObjectCommonHandles(&handleBuffer, version, handle, numReactors,
+                                    xDictFlag, &parsedParentHandle,
+                                    &parsedReactors, &parsedXDictHandle,
+                                    handleEndBit))
+        return fail();
+
+    dwgBuffer objectIdBuffer = handleBuffer.forkIndependent();
+    std::vector<DRW_ProxyObjectIdRef> parsedObjectIdRefs;
+    while (proxyHasBits(objectIdBuffer, handleEndBit, 8)) {
+        dwgHandle rawHandle;
+        dwgHandle resolvedHandle;
+        if (!readBoundedObjectId(objectIdBuffer, handleEndBit, handle,
+                                 rawHandle, resolvedHandle))
+            return fail();
+        if (rawHandle.code == 0 && rawHandle.ref64 == 0)
+            break;
+
+        DRW_ProxyObjectIdRef ref;
+        ref.m_dxfCode = proxyDxfCode(rawHandle.code);
+        ref.m_handleCode = rawHandle.code;
+        ref.m_handle = resolvedHandle.ref64;
+        ref.m_rawHandle = rawHandle.ref64;
+        parsedObjectIdRefs.push_back(ref);
+    }
+    if (!objectIdBuffer.isGood())
+        return fail();
+    handleBuffer = objectIdBuffer;
+
+    parentHandle = parsedParentHandle;
+    reactorHandles = std::move(parsedReactors);
+    xDictHandle = parsedXDictHandle;
+    m_objectIdRefs = std::move(parsedObjectIdRefs);
+    return buf->isGood() && stringBuf->isGood() && handleBuffer.isGood()
+        ? true : fail();
+    } catch (...) {
+        return fail();
+    }
+}
+
+bool DRW_Sun::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
+    switch (code) {
+    case 90:
+        m_classVersion = reader->getInt32();
+        break;
+    case 290:
+        m_isOn = reader->getBool();
+        break;
+    case 63:
+        // Preserve a separately supplied group 421 regardless of tag order;
+        // typed DXF output must continue to reject this unqualified field.
+        m_color = reader->getInt32();
+        m_colorCmc = DRW_DwgCmcColorMetadata{};
+        m_colorName.clear();
+        break;
+    case 421:
+        m_color24 = reader->getInt32();  // 24-bit true color (optional)
+        m_colorCmc = DRW_DwgCmcColorMetadata{};
+        m_colorName.clear();
+        break;
+    case 40:
+        m_intensity = reader->getDouble();
+        break;
+    case 291:
+        m_hasShadow = reader->getBool();
+        break;
+    case 91:
+        m_julianDay = reader->getInt32();
+        break;
+    case 92:
+        m_milliseconds = reader->getInt32();
+        break;
+    case 292:
+        m_isDaylightSavings = reader->getBool();
+        break;
+    case 70:
+        m_shadowType = reader->getInt32();
+        break;
+    case 71:
+        m_shadowMapSize = reader->getInt32();
+        break;
+    case 280:
+        m_shadowSoftness = reader->getInt32();
+        break;
+    default:
+        return DRW_TableEntry::parseCode(code, reader);
+    }
+    return true;
+}
+
+bool DRW_Sun::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
+    const auto fail = drw_detail::makeDwgObjectParseFailure(
+        buf, [this]() { reset(); });
+    if (buf == nullptr)
+        return fail();
+    try {
+    reset();
+    dwgBuffer sBuff = *buf;
+    dwgBuffer *sBuf = version > DRW::AC1018 ? &sBuff : buf;
+    if (!DRW_TableEntry::parseDwg(version, buf, sBuf, bs))
+        return fail();
+    DRW_DBG("\n***************************** parsing SUN *******************************\n");
+
+    dwgBuffer bodyBuff = *buf;
+    dwgBuffer bodyStringBuff = *sBuf;
+    dwgBuffer *bodyBuf = version > DRW::AC1018 ? &bodyBuff : buf;
+    dwgBuffer *bodyStringBuf = version > DRW::AC1018
+        ? &bodyStringBuff : sBuf;
+    std::uint32_t bodyEnd = 0;
+    std::uint32_t stringEnd = 0;
+    if (!resolveR2007StreamBounds(version, bodyStringBuff, objSize, bodyEnd, stringEnd))
+        return fail();
+    dwgBuffer hBuff = *buf;
+    std::int32_t classVersion = 0;
+    bool isOn = false;
+    if (!readBitLongWithinBody(bodyBuf, version, bodyEnd, classVersion)
+        || !readBitWithinBody(bodyBuf, version, bodyEnd, isOn))
+        return fail();
+
+    std::int32_t color24 = -1;
+    bool hasRgbColor = false;
+    std::uint8_t colorMethod = 0u;
+    std::uint8_t colorFlags = 0u;
+    std::uint16_t colorRawIndex = 0u;
+    UTF8STRING colorName;
+    UTF8STRING colorBookName;
+    dwgBuffer* colorStringBuf = bodyStringBuf;
+    std::uint32_t color = 0;
+    if (!readCmColorWithinBounds(bodyBuf, colorStringBuf, version, bodyEnd,
+                                 stringEnd, color, &color24, &colorName,
+                                 &colorBookName, &hasRgbColor,
+                                 &colorMethod, &colorFlags,
+                                 &colorRawIndex))
+        return fail();
+
+    double intensity = 0.0;
+    bool hasShadow = false;
+    std::int32_t julianDay = 0;
+    std::int32_t milliseconds = 0;
+    bool isDaylightSavings = false;
+    std::int32_t shadowType = 0;
+    std::int32_t shadowMapSize = 0;
+    std::uint8_t shadowSoftness = 0;
+    if (!readBitDoubleWithinBody(bodyBuf, version, bodyEnd, intensity)
+        || !readBitWithinBody(bodyBuf, version, bodyEnd, hasShadow)
+        || !readBitLongWithinBody(bodyBuf, version, bodyEnd, julianDay)
+        || !readBitLongWithinBody(bodyBuf, version, bodyEnd, milliseconds)
+        || !readBitWithinBody(bodyBuf, version, bodyEnd, isDaylightSavings)
+        || !readBitLongWithinBody(bodyBuf, version, bodyEnd, shadowType)
+        || !readBitShortWithinBody(bodyBuf, version, bodyEnd, shadowMapSize)
+        || !readRawCharWithinBody(bodyBuf, version, bodyEnd, shadowSoftness))
+        return fail();
+
+    const std::uint64_t bodyBitOffset = currentObjectDwgBit(bodyBuf);
+    if (!bodyBuf->isGood() || !sBuf->isGood()
+        || classVersion < 0 || classVersion > 10
+        || shadowType < 0 || shadowType > 2 || shadowMapSize > 3968
+        || !std::isfinite(intensity)
+        || !objectBodyFitsSize(bodyBitOffset, bodyEnd)
+        || !objectBodyFitsSize(currentObjectDwgBit(bodyStringBuf), stringEnd))
+        return fail();
+
+    std::uint64_t handleEndBit = 0;
+    if (!objectHandleStreamEndBit(*buf, version, objSize, bs, handleEndBit))
+        return fail();
+    if (version <= DRW::AC1018 && objSize == 0)
+        hBuff = *bodyBuf;
+    seekObjectHandleStream(version, &hBuff, objSize,
+                           /*includeLegacyObjectSize=*/true);
+    std::uint32_t parsedParentHandle = 0;
+    std::vector<std::uint32_t> parsedReactors;
+    std::uint32_t parsedXDictHandle = 0;
+    if (!hBuff.isGood()
+        || !readObjectCommonHandles(&hBuff, version, handle, numReactors, xDictFlag,
+                                    &parsedParentHandle, &parsedReactors,
+                                    &parsedXDictHandle, handleEndBit))
+        return fail();
+
+    if (!hBuff.isGood())
+        return fail();
+
+    parentHandle = parsedParentHandle;
+    reactorHandles = std::move(parsedReactors);
+    xDictHandle = parsedXDictHandle;
+    m_classVersion = static_cast<std::uint32_t>(classVersion);
+    m_isOn = isOn;
+    m_color = color;
+    m_color24 = hasRgbColor ? color24 : -1;
+    m_colorCmc.present = version >= DRW::AC1018;
+    m_colorCmc.method = colorMethod;
+    m_colorCmc.flags = colorFlags;
+    m_colorCmc.rawIndex = colorRawIndex;
+    m_colorCmc.colorName = std::move(colorName);
+    m_colorCmc.bookName = std::move(colorBookName);
+    m_colorName = colorBookEntryName(m_colorCmc.bookName,
+                                     m_colorCmc.colorName,
+                                     !m_colorCmc.bookName.empty());
+    m_intensity = intensity;
+    m_hasShadow = hasShadow;
+    m_julianDay = julianDay;
+    m_milliseconds = milliseconds;
+    m_isDaylightSavings = isDaylightSavings;
+    m_shadowType = static_cast<std::uint32_t>(shadowType);
+    m_shadowMapSize = shadowMapSize;
+    m_shadowSoftness = shadowSoftness;
+
+    DRW_DBG("SUN on: "); DRW_DBG(m_isOn ? 1 : 0); DRW_DBG("\n");
+    return true;
+    } catch (...) {
+        return fail();
+    }
+}
+
+bool DRW_Sun::encodeDwg(DRW::Version version, dwgBufferW *buf,
+                        dwgBufferW *handleBuf,
+                        dwgBufferW *strBuf) const {
+    if (buf == nullptr || version < DRW::AC1021
+        || m_classVersion > 10 || m_shadowType > 2
+        || m_shadowMapSize > 3968
+        || !std::isfinite(m_intensity)
+        || m_color > std::numeric_limits<std::uint16_t>::max()
+        || m_color24 < -1 || m_color24 > 0x00FFFFFF
+        || m_colorName.size() > kMaxCadValueBytes
+        || m_colorCmc.colorName.size() > kMaxCadValueBytes
+        || m_colorCmc.bookName.size() > kMaxCadValueBytes
+        || !dwgSafety::validReactorCount(reactorCount())
+        || reactorHandles.size() > dwgSafety::MaxReactorCount
+        || extensionDictionaryFlag() > 1)
+        return false;
+
+    try {
+        std::uint8_t colorMethod = 0u;
+        std::uint8_t colorFlags = 0u;
+        std::uint16_t colorIndex = 0u;
+        UTF8STRING colorName;
+        UTF8STRING colorBookName;
+        if (!prepareDwgCmcColor(m_colorCmc, m_color, m_color24,
+                                m_colorName, colorMethod, colorIndex,
+                                colorName, colorBookName, colorFlags))
+            return false;
+        dwgBufferW *const stringDest = strBuf ? strBuf : buf;
+        if (colorFlags != 0u && (version > DRW::AC1018)
+            && (strBuf == nullptr || stringDest == buf))
+            return false;
+
+        dwgBufferW *const handleDest =
+            (handleBuf != nullptr && version > DRW::AC1018)
+                ? handleBuf : buf;
+        const bool separateStrings = stringDest != buf;
+        const bool separateHandles =
+            handleDest != buf && handleDest != stringDest;
+        dwgBufferW stagedBody;
+        dwgBufferW stagedStrings;
+        dwgBufferW stagedHandles;
+        stagedBody = *buf;
+        if (separateStrings)
+            stagedStrings = *stringDest;
+        if (separateHandles)
+            stagedHandles = *handleDest;
+
+        dwgBufferW *const bodyOut = &stagedBody;
+        dwgBufferW *const stringOut = separateStrings
+            ? &stagedStrings : bodyOut;
+        dwgBufferW *const handleOut = handleDest == buf ? bodyOut
+            : handleDest == stringDest ? stringOut : &stagedHandles;
+        bodyOut->putBitLong(static_cast<std::int32_t>(m_classVersion));
+        bodyOut->putBit(m_isOn ? 1 : 0);
+        bodyOut->putCmColorWithFlags(
+            version, colorMethod, colorIndex, m_color24,
+            colorName, colorBookName, colorFlags, stringOut);
+        bodyOut->putBitDouble(m_intensity);
+        bodyOut->putBit(m_hasShadow ? 1 : 0);
+        bodyOut->putBitLong(m_julianDay);
+        bodyOut->putBitLong(m_milliseconds);
+        bodyOut->putBit(m_isDaylightSavings ? 1 : 0);
+        bodyOut->putBitLong(static_cast<std::int32_t>(m_shadowType));
+        bodyOut->putBitShort(static_cast<std::int16_t>(m_shadowMapSize));
+        bodyOut->putRawChar8(m_shadowSoftness);
+
+        putCommonObjectHandlePrefix(
+            handleOut, static_cast<std::uint32_t>(parentHandle),
+            reactorCount(), extensionDictionaryFlag(), &reactorHandles,
+            xDictHandle);
+        if (!bodyOut->isGood() || !stringOut->isGood()
+            || !handleOut->isGood())
+            return false;
+
+        buf->swap(stagedBody);
+        if (separateStrings)
+            stringDest->swap(stagedStrings);
+        if (separateHandles)
+            handleDest->swap(stagedHandles);
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
+void DRW_AssociativeObject::reset() {
+    DRW_TableEntry::reset();
+    tType = DRW::ASSOCIATIVEOBJECT;
+    m_classVersion = 0;
+    m_dependencyBodyVersion = 0;
+    m_dimBaseVersion = 0;
+    m_dimensionDependencyBodyParsed = false;
+    m_constraintGroupBodyParsed = false;
+    m_constraintGroupVersion = 0;
+    m_constraintGroupFlag = false;
+    m_constraintWorkplane = {};
+    m_constraintGroupReference = 0;
+    m_constraintActionCount = 0;
+    m_constraintActionsParsed = false;
+    m_constraintActions.clear();
+    m_constraintNextNodeIdRead = false;
+    m_constraintNextNodeId = 0;
+    m_constraintNodeCount = 0;
+    m_constraintNodesParsed = false;
+    m_constraintNodes.clear();
+    m_constraintNodes.clear();
+    m_geometryStatus = 0;
+    m_owningNetworkHandle = 0;
+    m_actionBodyHandle = 0;
+    m_actionIndex = 0;
+    m_maxDependencyIndex = 0;
+    m_dependencies.clear();
+    m_actions.clear();
+    m_ownedParams.clear();
+    m_ownedActions.clear();
+    m_networkVersion = 0;
+    m_networkActionIndex = 0;
+    m_actionPrefixParsed = false;
+    m_networkFieldsParsed = false;
+    m_geomDependencyFieldsParsed = false;
+    m_geomClassVersion = 0;
+    m_geomEnabled = false;
+    m_geomPersistentSubentityClassName.clear();
+    m_geomPersistentSubentityFieldsParsed = false;
+    m_geomPersistentSubentityClassVersion = 0;
+    m_geomPersistentSubentityIndex1 = 0;
+    m_geomPersistentSubentityIndex2 = 0;
+    m_geomDependentOnCompoundObject = false;
+    m_associativeVariableFieldsParsed = false;
+    m_associativeVariableWireComplete = false;
+    m_variableOwnedDependenciesParsed = false;
+    m_variableOwnedDependencies.clear();
+    m_variableSuffixMarkerPresent = false;
+    m_variableSuffixMarker = 0;
+    m_variableClassVersion = 0;
+    m_variableName.clear();
+    m_variableExpression.clear();
+    m_variableEvaluator.clear();
+    m_variableDescription.clear();
+    m_variableValueParsed = false;
+    m_variableValueCode = 0;
+    m_variableValueKind = DRW_AssociativeObject::EvalVariantKind::Missing;
+    m_variableValueReal = 0.0;
+    m_variableValueInt32 = 0;
+    m_variableHasT78 = false;
+    m_variableT78.clear();
+    m_variableB290 = false;
+    m_dxfVariableNameBytes = 0u;
+    m_dxfVariableExpressionBytes = 0u;
+    m_dxfVariableEvaluatorBytes = 0u;
+    m_dxfVariableDescriptionBytes = 0u;
+    m_dxfVariableT78Bytes = 0u;
+    m_dxfDependencyNameBytes = 0u;
+    m_dxfValueDependencyNameBytes = 0u;
+    m_persistentSubentityCount = 0;
+    m_persistentSubentityHandles.clear();
+    m_persistentUnknown0 = 0;
+    m_persistentUnknown2 = 0;
+    m_persistentAssocStepCount = 0;
+    m_persistentAssocSubentityCount = 0;
+    m_persistentSteps.clear();
+    m_persistentSubentityIds.clear();
+    m_valueParamCount = 0;
+    m_ownedParamPrefixCount = 0;
+    m_valueParamsParsed = false;
+    m_actionParamPrefixParsed = false;
+    m_singleDependencyActionParamParsed = false;
+    m_compoundActionParamParsed = false;
+    m_dependencyHandle = 0;
+    m_readDependencyHandle = 0;
+    m_writeDependencyHandle = 0;
+    m_dependencyFieldsParsed = false;
+    m_dependencyWireComplete = false;
+    m_valueDependencyFieldsParsed = false;
+    m_valueDependencyClassVersion = 0;
+    m_valueDependencyName.clear();
+    m_valueDependencyValueCode = 0;
+    m_valueDependencyValueKind = EvalVariantKind::Missing;
+    m_valueDependencyValueReal = 0.0;
+    m_valueDependencyValueInt32 = 0;
+    m_dependencyIsRead = false;
+    m_dependencyIsWrite = false;
+    m_dependencyIsAttachedToObject = false;
+    m_dependencyIsDelegatingToOwningAction = false;
+    m_dependencyOrder = 0;
+    m_dependencyNamePresent = false;
+    m_dependencyName.clear();
+    m_dependencyNodeHandle = 0;
+    m_dependencyBodyHandle = 0;
+    m_dependencyBodyId = 0;
+    m_rNodeHandle = 0;
+    m_dNodeHandle = 0;
+    m_status = 0;
+    m_osnapMode = 0;
+    m_parameter = 0.0;
+    m_point = DRW_Coord();
+    m_prefixStatuses.clear();
+    m_dxfPersistentSubentityBody = false;
+    m_dxfAssociativeGeomSubclass = 0;
+    m_dxfAssociativeActionSubclass = false;
+    m_dxfAssociativeNetworkSubclass = false;
+    m_dxfAssociativeVariableSubclass = false;
+    m_dxfAssociativeDependencySubclass = false;
+    m_dxfAssociativeActionIntIndex = 0;
+    m_dxfAssociativeActionOwnerSeen = false;
+    m_dxfAssociativeActionBodySeen = false;
+    m_dxfAssociativeActionUnexpectedField = false;
+    m_dxfAssociativeActionDependencyCount = -1;
+    m_dxfAssociativeNetworkIntIndex = 0;
+    m_dxfAssociativeNetworkActionCount = -1;
+    m_dxfAssociativeNetworkOwnedActionCount = -1;
+    m_dxfAssociativeNetworkUnexpectedField = false;
+    m_dxfAssociativeVariableStringIndex = 0;
+    m_dxfAssociativeVariableClassVersionSeen = false;
+    m_dxfAssociativeVariableDiscriminatorSeen = false;
+    m_dxfAssociativeVariableBoolIndex = 0;
+    m_dxfAssociativeVariableUnexpectedField = false;
+    m_dxfAssociativeConstraintGroupSubclass = false;
+    m_dxfConstraintGroupStage = 0u;
+    m_dxfConstraintGroupActionsRemaining = 0u;
+    m_dxfConstraintGroupNodesRemaining = 0u;
+    m_dxfConstraintGroupConnectionsRemaining = 0u;
+    m_dxfConstraintGroupPointIndex = 0u;
+    m_dxfConstraintGroupPointTarget = 0u;
+    m_dxfConstraintGroupPointBaseCode = 10;
+    m_dxfConstraintGroupPointAfterStage = 0u;
+    m_dxfConstraintNode = {};
+    m_dxfConstraintGroupUnexpectedField = false;
+    m_dxfAssociativeDependencyIntIndex = 0;
+    m_dxfAssociativeDependencyBoolIndex = 0;
+    m_dxfAssociativeDependencyHandleIndex = 0;
+    m_dxfAssociativeDependencyNameSeen = false;
+    m_dxfAssociativeDependencyBodyHandleSeen = false;
+    m_dxfAssociativeDependencyUnexpectedField = false;
+    m_dxfAssociativeDimDependencyBodyStage = 0u;
+    m_dxfAssociativeDimDependencyBodyUnexpectedField = false;
+    m_dxfAssociativeValueDependencySubclass = false;
+    m_dxfAssociativeValueDependencyIntIndex = 0u;
+    m_dxfAssociativeValueDependencyNameSeen = false;
+    m_dxfAssociativeValueDependencyValueSeen = false;
+    m_dxfAssociativeValueDependencyUnexpectedField = false;
+    m_dxfGeomClassVersionPresent = false;
+    m_dxfGeomEnabledPresent = false;
+    m_dxfGeomSubentityClassNamePresent = false;
+    m_dxfGeomSubentityTailCount = 0u;
+    m_dxfGeomSubentityUnexpectedField = false;
+    m_dxfGeomDependentOnCompoundObjectPresent = false;
+}
+
+namespace {
+
+using AssocValueKind = DRW_AssociativeObject::EvalVariantKind;
+
+bool assocDxfVersion(std::int32_t value) {
+    return value >= 0 && value <= (std::numeric_limits<std::uint16_t>::max)();
+}
+
+bool readDimDependencyBody(DRW_AssociativeObject& object, std::uint8_t& stage,
+                           bool& unexpected, int code, dxfReader& reader) {
+    if (code == 100) {
+        const auto subclass = reader.getStringView();
+        if (stage == 0 && subclass == "AcDbAssocDependencyBody") {
+            object.m_dependencyBodyVersion = object.m_dimBaseVersion = object.m_classVersion = 0;
+            object.name.clear();
+            object.m_dimensionDependencyBodyParsed = false;
+            stage = 1;
+            return true;
+        }
+        if ((stage == 2 && subclass == "AcDbImpAssocDimDependencyBodyBase")
+            || (stage == 5 && subclass == "AcDbAssocDimDependencyBody")) {
+            ++stage;
+            return true;
+        }
+    } else if (unexpected) {
+        return true;
+    } else if (code == 90 && assocDxfVersion(reader.getInt32())) {
+        const auto value = static_cast<std::uint16_t>(reader.getInt32());
+        switch (stage) {
+        case 1: object.m_dependencyBodyVersion = value; break;
+        case 3: object.m_dimBaseVersion = value; break;
+        case 6:
+            object.m_classVersion = value;
+            object.m_dimensionDependencyBodyParsed = true;
+            break;
+        default: unexpected = true; break;
+        }
+        if (!unexpected) {
+            ++stage;
+            return true;
+        }
+    } else if (code == 1 && stage == 4) {
+        object.name = reader.getUtf8String();
+        ++stage;
+        return true;
+    }
+    unexpected = true;
+    object.m_dimensionDependencyBodyParsed = false;
+    return true;
+}
+
+// These cursors bind one group's private parse state to the published fields.
+// Only the active subclass consumes a group. Non-subclass codes can still
+// belong to the common table entry.
+struct DxfAssocAction {
+    DRW_AssociativeObject& object;
+    std::uint8_t& integers;
+    bool& owner;
+    bool& body;
+    bool& unexpected;
+    std::int32_t& dependencies;
+
+    void begin() const {
+        integers = 0;
+        owner = body = unexpected = false;
+        dependencies = -1;
+        object.m_dependencies.clear();
+        object.m_actionPrefixParsed = object.m_networkFieldsParsed = false;
+    }
+
+    bool complete() const {
+        return integers == 5 && owner && body && !unexpected
+            && dependencies == 0 && object.m_dependencies.empty();
+    }
+
+    bool read(int code, dxfReader& reader) const {
+        if (code == 90) {
+            const auto value = reader.getInt32();
+            switch (integers) {
+            case 0:
+                if (assocDxfVersion(value))
+                    object.m_classVersion = static_cast<std::uint16_t>(value);
+                break;
+            case 1: object.m_geometryStatus = value; break;
+            case 2: object.m_actionIndex = value; break;
+            case 3: object.m_maxDependencyIndex = value; break;
+            case 4: dependencies = isValidAssocCount(value) ? value : -2; break;
+            default:
+                // Preserve the published prefix until the next status update.
+                unexpected = true;
+                return true;
+            }
+            ++integers;
+        } else {
+            if (!reader.isValidHandleString())
+                return false;
+            const auto reference = reader.getHandleString();
+            if (code == 330 && !owner) {
+                object.m_owningNetworkHandle = reference;
+                owner = true;
+            } else if (code == 360 && !body) {
+                object.m_actionBodyHandle = reference;
+                body = true;
+            } else if (dependencies >= 0
+                       && object.m_dependencies.size() < static_cast<std::size_t>(dependencies)) {
+                object.m_dependencies.push_back({code == 360, reference});
+            } else {
+                unexpected = true;
+            }
+        }
+        object.m_actionPrefixParsed = complete();
+        return true;
+    }
+};
+
+struct DxfAssocNetwork {
+    DRW_AssociativeObject& object;
+    std::uint8_t& integers;
+    std::int32_t& actions;
+    std::int32_t& owned;
+    bool& unexpected;
+
+    void begin() const {
+        integers = 0;
+        actions = owned = -1;
+        unexpected = false;
+        object.m_actions.clear();
+        object.m_ownedActions.clear();
+        object.m_networkFieldsParsed = false;
+    }
+
+    bool actionsComplete() const {
+        return actions >= 0 && object.m_actions.size() == static_cast<std::size_t>(actions);
+    }
+
+    bool read(int code, dxfReader& reader, const DxfAssocAction& action) const {
+        if (code == 90) {
+            const auto value = reader.getInt32();
+            switch (integers) {
+            case 0: object.m_networkVersion = value; break;
+            case 1: object.m_networkActionIndex = value; break;
+            case 2: actions = isValidAssocCount(value) ? value : -2; break;
+            case 3: owned = isValidAssocCount(value) && actionsComplete() ? value : -2; break;
+            default:
+                unexpected = true;
+                object.m_networkFieldsParsed = false;
+                return true;
+            }
+            ++integers;
+        } else {
+            if (!reader.isValidHandleString())
+                return false;
+            const auto reference = reader.getHandleString();
+            if (actions >= 0 && object.m_actions.size() < static_cast<std::size_t>(actions))
+                object.m_actions.push_back({code == 360, reference});
+            else if (owned >= 0 && object.m_ownedActions.size() < static_cast<std::size_t>(owned))
+                object.m_ownedActions.push_back(reference);
+            else
+                unexpected = true;
+        }
+        object.m_actionPrefixParsed = action.complete();
+        object.m_networkFieldsParsed = object.m_actionPrefixParsed && integers == 4
+            && !unexpected && actionsComplete() && owned >= 0
+            && object.m_ownedActions.size() == static_cast<std::size_t>(owned);
+        return true;
+    }
+};
+
+struct DxfAssocVariable {
+    DRW_AssociativeObject& object;
+    std::uint8_t& strings;
+    bool& version;
+    bool& discriminator;
+    std::uint8_t& booleans;
+    bool& unexpected;
+
+    void begin() const {
+        strings = booleans = 0;
+        version = discriminator = unexpected = false;
+        object.m_associativeVariableFieldsParsed = object.m_variableValueParsed = false;
+        object.m_variableValueKind = AssocValueKind::Missing;
+        object.m_variableValueCode = 0;
+    }
+
+    template<class SetText>
+    bool read(int code, dxfReader& reader, SetText setText) const {
+        if (code == 90 && !version) {
+            object.m_variableClassVersion = reader.getInt32();
+            version = true;
+        } else if (code == 70) {
+            if (discriminator)
+                unexpected = true;
+            object.m_variableValueCode = reader.getInt32();
+            discriminator = true;
+            if (object.m_variableValueCode != 40 && object.m_variableValueCode != 90)
+                object.m_variableValueKind = AssocValueKind::Unsupported;
+        } else if (code == 40 || code == 90) {
+            if (!discriminator || object.m_variableValueCode != code || object.m_variableValueParsed) {
+                unexpected = true;
+            } else if (code == 90) {
+                object.m_variableValueInt32 = reader.getInt32();
+                object.m_variableValueKind = AssocValueKind::Int32;
+                object.m_variableValueParsed = true;
+            } else {
+                object.m_variableValueReal = reader.getDouble();
+                object.m_variableValueKind = AssocValueKind::Real;
+                object.m_variableValueParsed = std::isfinite(object.m_variableValueReal);
+            }
+        } else if (code == 290) {
+            if (booleans == 0)
+                object.m_variableHasT78 = reader.getBool();
+            else if (booleans == 1)
+                object.m_variableB290 = reader.getBool();
+            else
+                unexpected = true;
+            if (booleans < 2)
+                ++booleans;
+        } else if (code == 1) {
+            auto value = reader.getUtf8String();
+            if (strings >= 5)
+                unexpected = true;
+            else if (!setText(strings, std::move(value)))
+                return false;
+            else
+                ++strings;
+        } else {
+            unexpected = true;
+        }
+        object.m_associativeVariableFieldsParsed = !unexpected && version && strings == 5
+            && discriminator && object.m_variableValueParsed && booleans == 2;
+        return true;
+    }
+};
+
+struct DxfAssocValueDependency {
+    DRW_AssociativeObject& object;
+    std::uint8_t& integers;
+    bool& name;
+    bool& value;
+    bool& unexpected;
+
+    void begin() const {
+        integers = 0;
+        name = value = unexpected = false;
+        object.m_valueDependencyFieldsParsed = object.m_dependencyWireComplete = false;
+        object.m_valueDependencyClassVersion = 0;
+        object.m_valueDependencyName.clear();
+        object.m_valueDependencyValueCode = 0;
+        object.m_valueDependencyValueKind = AssocValueKind::Missing;
+        object.m_valueDependencyValueReal = 0.0;
+        object.m_valueDependencyValueInt32 = 0;
+    }
+
+    template<class SetName>
+    bool read(int code, dxfReader& reader, SetName setName) const {
+        if (code == 90 && integers == 0 && !name) {
+            object.m_valueDependencyClassVersion = reader.getInt32();
+        } else if (code == 40 || code == 90) {
+            if (!name || value) {
+                unexpected = true;
+            } else {
+                object.m_valueDependencyValueCode = code;
+                if (code == 40) {
+                    object.m_valueDependencyValueKind = AssocValueKind::Real;
+                    object.m_valueDependencyValueReal = reader.getDouble();
+                } else {
+                    object.m_valueDependencyValueKind = AssocValueKind::Int32;
+                    object.m_valueDependencyValueInt32 = reader.getInt32();
+                }
+                value = true;
+            }
+        } else if (code == 1 && integers == 1 && !name && !value) {
+            if (!setName())
+                return false;
+            name = true;
+        } else {
+            unexpected = true;
+        }
+        if (code == 90) {
+            if (integers < (std::numeric_limits<std::uint8_t>::max)())
+                ++integers;
+            else
+                unexpected = true;
+        }
+        const bool valueValid = object.m_valueDependencyValueCode == 40
+            ? object.m_valueDependencyValueKind == AssocValueKind::Real
+                && std::isfinite(object.m_valueDependencyValueReal)
+            : object.m_valueDependencyValueCode == 90
+                && object.m_valueDependencyValueKind == AssocValueKind::Int32;
+        object.m_valueDependencyFieldsParsed = !unexpected && integers >= 1 && name
+            && value && object.m_valueDependencyClassVersion == 0 && valueValid;
+        object.m_dependencyWireComplete = object.m_dependencyFieldsParsed
+            && object.m_valueDependencyFieldsParsed;
+        return true;
+    }
+};
+
+struct DxfAssocDependency {
+    DRW_AssociativeObject& object;
+    std::uint8_t& integers;
+    std::uint8_t& booleans;
+    std::uint8_t& handles;
+    bool& name;
+    bool& body;
+    bool& unexpected;
+
+    void begin() const {
+        integers = booleans = handles = 0;
+        name = body = unexpected = false;
+        object.m_dependencyFieldsParsed = object.m_dependencyWireComplete = false;
+        object.m_dependencyName.clear();
+        object.m_dependencyNamePresent = false;
+    }
+
+    bool referencesComplete() const {
+        return booleans == 5 && handles == 3 && name == object.m_dependencyNamePresent;
+    }
+
+    void integer(std::int32_t value) const {
+        switch (integers) {
+        case 0:
+            if (value < 0 || value > 3)
+                unexpected = true;
+            else
+                object.m_classVersion = static_cast<std::uint16_t>(value);
+            break;
+        case 1: object.m_status = value; break;
+        case 2:
+            if (booleans != 4)
+                unexpected = true;
+            object.m_dependencyOrder = value;
+            break;
+        case 3:
+            if (!referencesComplete() || !body)
+                unexpected = true;
+            object.m_dependencyBodyId = value;
+            break;
+        default:
+            unexpected = true;
+            return;
+        }
+        ++integers;
+    }
+
+    void boolean(bool value) const {
+        if (booleans < 4 && integers == 2) {
+            bool* flags[] = {&object.m_dependencyIsRead, &object.m_dependencyIsWrite,
+                &object.m_dependencyIsAttachedToObject, &object.m_dependencyIsDelegatingToOwningAction};
+            *flags[booleans] = value;
+        } else if (booleans == 4 && integers == 3 && handles == 1) {
+            object.m_dependencyNamePresent = value;
+        } else {
+            unexpected = true;
+        }
+        if (booleans < 5)
+            ++booleans;
+    }
+
+    void reference(std::uint32_t handle) const {
+        if (integers != 3) {
+            unexpected = true;
+        } else if (handles == 0 && booleans == 4) {
+            object.m_dependencyHandle = handle;
+        } else if (booleans == 5 && (handles == 1 || handles == 2)
+                   && (!object.m_dependencyNamePresent || name)) {
+            if (handles == 1)
+                object.m_readDependencyHandle = handle;
+            else
+                object.m_dependencyNodeHandle = object.m_writeDependencyHandle = handle;
+        } else {
+            unexpected = true;
+        }
+        if (!unexpected)
+            ++handles;
+    }
+
+    template<class SetName>
+    bool read(int code, dxfReader& reader, SetName setName) const {
+        if (code == 90) {
+            integer(reader.getInt32());
+        } else if (code == 290) {
+            boolean(reader.getBool());
+        } else if (code == 330 || code == 360) {
+            if (!reader.isValidHandleString())
+                return false;
+            if (code == 330) {
+                reference(reader.getHandleString());
+            } else if (integers == 3 && referencesComplete() && !body) {
+                object.m_dependencyBodyHandle = reader.getHandleString();
+                body = true;
+            } else {
+                unexpected = true;
+            }
+        } else if (code == 1 && integers == 3 && booleans == 5 && handles == 1
+                   && object.m_dependencyNamePresent && !name) {
+            if (!setName())
+                return false;
+            name = true;
+        } else {
+            unexpected = true;
+            if (code != 1)
+                object.m_dependencyWireComplete = false;
+        }
+        object.m_dependencyFieldsParsed = !unexpected && integers == 4 && body
+            && referencesComplete() && (name || object.m_dependencyName.empty());
+        if (object.m_recordName == "ACDBASSOCDEPENDENCY")
+            object.m_dependencyWireComplete = object.m_dependencyFieldsParsed;
+        return true;
+    }
+};
+
+struct DxfAssocGeometry {
+    DRW_AssociativeObject& object;
+    bool& version;
+    bool& enabled;
+    bool& subentity;
+    std::uint8_t& tail;
+    bool& unexpected;
+    bool& compound;
+
+    bool edge() const {
+        return object.m_geomPersistentSubentityClassName == "AcDbAssocEdgePersSubentId";
+    }
+
+    bool invalid() const {
+        unexpected = true;
+        object.m_geomDependencyFieldsParsed = false;
+        object.m_dependencyWireComplete = false;
+        return true;
+    }
+
+    bool read(bool geometry, int code, dxfReader& reader) const {
+        if (geometry) {
+            if (code == 90) {
+                object.m_geomClassVersion = reader.getInt32();
+                version = true;
+            } else {
+                object.m_geomEnabled = reader.getBool();
+                enabled = true;
+            }
+        } else if (code == 1) {
+            if (subentity)
+                return invalid();
+            object.m_geomPersistentSubentityClassName = reader.getUtf8String();
+            subentity = true;
+        } else if (code == 90) {
+            const auto value = reader.getInt32();
+            if (!edge() || tail >= 3 || (tail == 0 && !assocDxfVersion(value)))
+                return invalid();
+            std::int32_t* fields[] = {&object.m_geomPersistentSubentityClassVersion,
+                &object.m_geomPersistentSubentityIndex1, &object.m_geomPersistentSubentityIndex2};
+            *fields[tail++] = value;
+        } else {
+            if (!subentity || tail != (edge() ? 3 : 0) || compound)
+                return invalid();
+            object.m_geomDependentOnCompoundObject = reader.getBool();
+            compound = true;
+        }
+        const bool complete = !unexpected && tail == (edge() ? 3 : 0);
+        object.m_geomDependencyFieldsParsed = version && enabled && subentity && compound && complete;
+        object.m_geomPersistentSubentityFieldsParsed = edge() && complete;
+        if (object.m_geomDependencyFieldsParsed)
+            object.m_dependencyWireComplete = object.m_dependencyFieldsParsed;
+        return true;
+    }
+};
+
+} // namespace
+
+bool DRW_AssociativeObject::parseCode(
+    int code, const std::unique_ptr<dxfReader>& reader) {
+    if ((m_recordName == "ACDBASSOCDIMDEPENDENCYBODY" || m_recordName == "ASSOCDIMDEPENDENCYBODY")
+        && (code == 100 || m_dxfAssociativeDimDependencyBodyStage != 0))
+        return readDimDependencyBody(*this, m_dxfAssociativeDimDependencyBodyStage,
+                                     m_dxfAssociativeDimDependencyBodyUnexpectedField, code, *reader);
+
+    const DxfAssocAction action{*this, m_dxfAssociativeActionIntIndex, m_dxfAssociativeActionOwnerSeen,
+        m_dxfAssociativeActionBodySeen, m_dxfAssociativeActionUnexpectedField,
+        m_dxfAssociativeActionDependencyCount};
+    const DxfAssocNetwork network{*this, m_dxfAssociativeNetworkIntIndex,
+        m_dxfAssociativeNetworkActionCount, m_dxfAssociativeNetworkOwnedActionCount,
+        m_dxfAssociativeNetworkUnexpectedField};
+    const DxfAssocVariable variable{*this, m_dxfAssociativeVariableStringIndex,
+        m_dxfAssociativeVariableClassVersionSeen, m_dxfAssociativeVariableDiscriminatorSeen,
+        m_dxfAssociativeVariableBoolIndex, m_dxfAssociativeVariableUnexpectedField};
+    const DxfAssocDependency dependency{*this, m_dxfAssociativeDependencyIntIndex,
+        m_dxfAssociativeDependencyBoolIndex, m_dxfAssociativeDependencyHandleIndex,
+        m_dxfAssociativeDependencyNameSeen, m_dxfAssociativeDependencyBodyHandleSeen,
+        m_dxfAssociativeDependencyUnexpectedField};
+    const DxfAssocValueDependency valueDependency{*this, m_dxfAssociativeValueDependencyIntIndex,
+        m_dxfAssociativeValueDependencyNameSeen, m_dxfAssociativeValueDependencyValueSeen,
+        m_dxfAssociativeValueDependencyUnexpectedField};
+    if (code == 100) {
+        const auto subclass = reader->getStringView();
+        m_dxfAssociativeActionSubclass = subclass == "AcDbAssocAction";
+        m_dxfAssociativeNetworkSubclass = subclass == "AcDbAssocNetwork";
+        m_dxfAssociativeVariableSubclass = subclass == "AcDbAssocVariable";
+        m_dxfAssociativeDependencySubclass = subclass == "AcDbAssocDependency";
+        m_dxfAssociativeValueDependencySubclass = subclass == "AcDbAssocValueDependency";
+        m_dxfAssociativeConstraintGroupSubclass = false;
+        m_dxfPersistentSubentityBody = subclass == "AcDbPersSubentManager";
+        m_dxfAssociativeGeomSubclass = 0;
+        if (m_dxfAssociativeActionSubclass)
+            action.begin();
+        else if (m_dxfAssociativeNetworkSubclass)
+            network.begin();
+        else if (m_dxfAssociativeVariableSubclass)
+            variable.begin();
+        else if (m_dxfAssociativeDependencySubclass)
+            dependency.begin();
+        else if (m_dxfAssociativeValueDependencySubclass)
+            valueDependency.begin();
+        else if (subclass == "AcDbAssoc2dConstraintGroup")
+            startDxfConstraintGroup(false);
+        else if (subclass == "AcDbAssocGeomDependency")
+            m_dxfAssociativeGeomSubclass = 1;
+        else if (subclass == "AcDbAssocPersSubentId") {
+            m_dxfAssociativeGeomSubclass = 2;
+            m_dxfGeomSubentityTailCount = 0;
+            m_dxfGeomSubentityUnexpectedField = false;
+            m_geomPersistentSubentityFieldsParsed = false;
+            m_geomPersistentSubentityClassVersion = 0;
+            m_geomPersistentSubentityIndex1 = m_geomPersistentSubentityIndex2 = 0;
+        }
+        return true;
+    }
+
+    // The emitted constraint group can follow AcDbAssocAction directly.
+    // Its first group 90 arrives after the five action integers.
+    if (!m_dxfAssociativeConstraintGroupSubclass && m_dxfAssociativeActionSubclass
+        && m_recordName == "ACDBASSOC2DCONSTRAINTGROUP" && action.integers == 5 && code == 90) {
+        m_dxfAssociativeActionSubclass = false;
+        startDxfConstraintGroup(!action.complete());
+        if (m_dxfConstraintGroupUnexpectedField) {
+            m_dxfConstraintGroupStage = 0xFFu;
+            return true;
+        }
+    }
+    if (m_dxfAssociativeConstraintGroupSubclass)
+        return parseDxfConstraintGroup(code, reader);
+    if (m_dxfAssociativeActionSubclass) {
+        if (code == 90 || code == 330 || code == 360)
+            return action.read(code, *reader);
+        action.unexpected = true;
+        m_actionPrefixParsed = false;
+    }
+    if (m_dxfAssociativeNetworkSubclass) {
+        if (code == 90 || code == 330 || code == 360)
+            return network.read(code, *reader, action);
+        network.unexpected = true;
+        m_networkFieldsParsed = false;
+    }
+    if (m_dxfAssociativeVariableSubclass) {
+        const auto setText = [&](std::uint8_t index, UTF8STRING text) {
+            struct Field { std::size_t& bytes; UTF8STRING& value; };
+            const Field fields[] = {{m_dxfVariableNameBytes, m_variableName},
+                {m_dxfVariableExpressionBytes, m_variableExpression},
+                {m_dxfVariableEvaluatorBytes, m_variableEvaluator},
+                {m_dxfVariableDescriptionBytes, m_variableDescription},
+                {m_dxfVariableT78Bytes, m_variableT78}};
+            return replaceDxfRetainedStringField(reader, fields[index].bytes,
+                                                 fields[index].value, std::move(text));
+        };
+        return variable.read(code, *reader, setText);
+    }
+    if (m_dxfAssociativeValueDependencySubclass)
+        return valueDependency.read(code, *reader, [&]() {
+            return replaceDxfRetainedStringField(reader, m_dxfValueDependencyNameBytes,
+                                                 m_valueDependencyName, reader->getUtf8String());
+        });
+    if (m_dxfAssociativeDependencySubclass) {
+        if (code >= 1000 && code <= 1071)
+            return DRW_TableEntry::parseCode(code, reader);
+        return dependency.read(code, *reader, [&]() {
+            return replaceDxfRetainedStringField(reader, m_dxfDependencyNameBytes,
+                                                 m_dependencyName, reader->getUtf8String());
+        });
+    }
+    if ((m_dxfAssociativeGeomSubclass == 1 && (code == 90 || code == 290))
+        || (m_dxfAssociativeGeomSubclass == 2 && (code == 1 || code == 90 || code == 290))) {
+        const DxfAssocGeometry geometry{*this, m_dxfGeomClassVersionPresent, m_dxfGeomEnabledPresent,
+            m_dxfGeomSubentityClassNamePresent, m_dxfGeomSubentityTailCount,
+            m_dxfGeomSubentityUnexpectedField, m_dxfGeomDependentOnCompoundObjectPresent};
+        return geometry.read(m_dxfAssociativeGeomSubclass == 1, code, *reader);
+    }
+    // Keep the persistent subentity manager body raw. Its 330 is not the
+    // common owner and its 90 has no qualified class-version interpretation.
+    return m_dxfPersistentSubentityBody || DRW_TableEntry::parseCode(code, reader);
+}
+
+void DRW_AssociativeObject::startDxfConstraintGroup(bool unexpected) {
+    m_dxfAssociativeConstraintGroupSubclass = true;
+    m_dxfConstraintGroupStage = 1u;
+    m_dxfConstraintGroupActionsRemaining = 0u;
+    m_dxfConstraintGroupNodesRemaining = 0u;
+    m_dxfConstraintGroupConnectionsRemaining = 0u;
+    m_dxfConstraintGroupPointIndex = 0u;
+    m_dxfConstraintGroupPointTarget = 0u;
+    m_dxfConstraintGroupPointBaseCode = 10;
+    m_dxfConstraintGroupPointAfterStage = 0u;
+    m_dxfConstraintGroupUnexpectedField = unexpected;
+    m_constraintGroupBodyParsed = false;
+    m_constraintActionsParsed = false;
+    m_constraintActions.clear();
+    m_constraintNodesParsed = false;
+    m_constraintNodes.clear();
+}
+
+namespace {
+
+// One DXF group advances the existing cursor. False means that the profile
+// was rejected, while the enclosing record can still consume further groups.
+struct DxfConstraintGroup {
+    using Node = DRW_AssociativeConstraintNode;
+    using NodeKind = Node::DataKind;
+    // Preserve the stored cursor values, including the unused stage 16.
+    enum Stage : std::uint8_t {
+        GroupVersion = 1, GroupFlag, Workplane, GroupReference, ActionCount,
+        Actions, NextNodeId, NodeCount, NodeClass, NodeOwner, NodeId,
+        ConnectionCount, Connections, GeometryHandle, GeometryId,
+        OwnerId = 17, Implied, ActivePlaceholder, DatumLineIndex, ValueDependency,
+        DimensionDependency, RadiusDiameterMode, NodePoint, OptionalPointOrType,
+        PointType, PointIndex, CurveNodeId, BoundedRay, CircleValues, DirectionType,
+        RigidFlag, RigidTransform, RigidGeometryCount, RigidGeometryIds, Finish,
+        AfterLinePoint, AfterBoundedLinePoint, AfterCircleCenter, AfterCircleNormal,
+        AfterArcStartPoint, AfterBoundedStartPoint, Complete, Failed = 0xFF
+    };
+    enum Target : std::uint8_t {
+        Point = 1, Direction, Center, Normal, StartPoint, EndPoint, Distance
+    };
+
+    DRW_AssociativeObject& object;
+    Node& node;
+    std::uint8_t& stage;
+    std::size_t& actionsLeft;
+    std::size_t& nodesLeft;
+    std::size_t& connectionsLeft;
+    std::size_t& index;
+    std::uint8_t& target;
+    int& baseCode;
+    std::uint8_t& afterPoint;
+    bool& unexpected;
+    int code;
+    const std::unique_ptr<dxfReader>& reader;
+
+    bool advance(Stage next) const {
+        stage = next;
+        return true;
+    }
+
+    bool readLong(std::int32_t& value) const {
+        if (code != 90)
+            return false;
+        value = reader->getInt32();
+        return true;
+    }
+
+    bool readCount(std::size_t& remaining) const {
+        std::int32_t count;
+        if (!readLong(count) || !isValidAssocCount(count))
+            return false;
+        remaining = static_cast<std::size_t>(count);
+        return true;
+    }
+
+    bool readFlag(bool& flag, int expected = 290) const {
+        if (code != expected)
+            return false;
+        const auto value = reader->getInt32();
+        if (value != 0 && value != 1)
+            return false;
+        flag = value != 0;
+        return true;
+    }
+
+    bool readByte(std::uint8_t& byte) const {
+        if (code != 280)
+            return false;
+        const auto value = reader->getInt32();
+        if (value < 0 || value > 255)
+            return false;
+        byte = static_cast<std::uint8_t>(value);
+        return true;
+    }
+
+    bool readHandle(std::uint32_t& value, int expected) const {
+        if (code != expected || !reader->isValidHandleString())
+            return false;
+        value = reader->getHandleString();
+        return true;
+    }
+
+    static void setCoordinate(DRW_Coord& point, std::size_t axis, double value) {
+        if (axis == 0)
+            point.x = value;
+        else if (axis == 1)
+            point.y = value;
+        else
+            point.z = value;
+    }
+
+    bool complete() const {
+        object.m_constraintNodesParsed = true;
+        object.m_constraintGroupBodyParsed = true;
+        return advance(Complete);
+    }
+
+    bool finishNode() const {
+        object.m_constraintNodes.push_back(node);
+        if (nodesLeft == 0) {
+            unexpected = true;
+            object.m_constraintNodesParsed = false;
+            object.m_constraintGroupBodyParsed = false;
+            return advance(Failed);
+        }
+        if (--nodesLeft == 0)
+            return complete();
+        node = {};
+        return advance(NodeClass);
+    }
+
+    bool readHeader() const {
+        switch (stage) {
+        case GroupVersion:
+            if (code != 90 || reader->getInt32() != 2)
+                return false;
+            object.m_constraintGroupVersion = 2;
+            return advance(GroupFlag);
+        case GroupFlag:
+            if (!readFlag(object.m_constraintGroupFlag, 70))
+                return false;
+            index = 0;
+            return advance(Workplane);
+        case Workplane: {
+            const auto point = index / 3;
+            const auto axis = index % 3;
+            if (point >= object.m_constraintWorkplane.size()
+                || code != 10 + static_cast<int>(axis) * 10)
+                return false;
+            setCoordinate(object.m_constraintWorkplane[point], axis, reader->getDouble());
+            if (++index == 9)
+                stage = GroupReference;
+            return true;
+        }
+        case GroupReference:
+            return readHandle(object.m_constraintGroupReference, 360) && advance(ActionCount);
+        case ActionCount:
+            if (!readCount(actionsLeft))
+                return false;
+            object.m_constraintActionCount = static_cast<std::int32_t>(actionsLeft);
+            if (actionsLeft == 0)
+                object.m_constraintActionsParsed = true;
+            return advance(actionsLeft == 0 ? NextNodeId : Actions);
+        case Actions: {
+            std::uint32_t action;
+            if (!readHandle(action, 360) || action == 0 || action == DRW::NoHandle)
+                return false;
+            object.m_constraintActions.push_back(action);
+            if (--actionsLeft == 0) {
+                object.m_constraintActionsParsed = true;
+                stage = NextNodeId;
+            }
+            return true;
+        }
+        case NextNodeId:
+            if (!readLong(object.m_constraintNextNodeId) || object.m_constraintNextNodeId < 0)
+                return false;
+            object.m_constraintNextNodeIdRead = true;
+            return advance(NodeCount);
+        case NodeCount:
+            if (!readCount(nodesLeft))
+                return false;
+            object.m_constraintNodeCount = static_cast<std::int32_t>(nodesLeft);
+            return nodesLeft == 0 ? complete() : advance(NodeClass);
+        default:
+            return false;
+        }
+    }
+
+    static NodeKind nodeKind(const UTF8STRING& className) {
+        if (isPlainAssociativeGeometricalConstraint(className))
+            return NodeKind::Geometrical;
+        if (isAssociativeHorizontalConstraint(className))
+            return NodeKind::Horizontal;
+        if (isAssociativeVerticalConstraint(className))
+            return NodeKind::Vertical;
+        if (isAssociativeRadiusDiameterConstraint(className))
+            return NodeKind::RadiusDiameter;
+        if (isAssociativeConstrainedDatumLine(className))
+            return NodeKind::Line;
+        if (isAssociativeConstrainedImplicitPoint(className))
+            return NodeKind::ImplicitPoint;
+        if (isAssociativeConstrainedBoundedLine(className))
+            return NodeKind::BoundedLine;
+        if (isAssociativeConstrainedCircle(className))
+            return NodeKind::Circle;
+        if (isAssociativeConstrainedArc(className))
+            return NodeKind::Arc;
+        if (isAssociativeDistanceConstraint(className))
+            return NodeKind::Distance;
+        if (isAssociativeConstrainedRigidSet(className))
+            return NodeKind::RigidSet;
+        return NodeKind::Unsupported;
+    }
+
+    bool beginNodeData() const {
+        switch (node.m_dataKind) {
+        case NodeKind::Geometrical:
+        case NodeKind::Horizontal:
+        case NodeKind::Vertical:
+        case NodeKind::RadiusDiameter:
+        case NodeKind::Distance:
+            return advance(OwnerId);
+        case NodeKind::Line:
+        case NodeKind::ImplicitPoint:
+        case NodeKind::BoundedLine:
+        case NodeKind::Circle:
+        case NodeKind::Arc:
+        case NodeKind::RigidSet:
+            return advance(GeometryHandle);
+        case NodeKind::Unsupported:
+            unexpected = true;
+            return advance(Failed);
+        }
+        return false;
+    }
+
+    bool readNodeHeader() const {
+        switch (stage) {
+        case NodeClass: {
+            if (code != 1)
+                return false;
+            const auto name = reader->getUtf8String();
+            const auto kind = nodeKind(name);
+            if (kind == NodeKind::Unsupported)
+                return false;
+            node = {};
+            node.m_className = name;
+            node.m_dataKind = kind;
+            node.m_classDataParsed = true;
+            return advance(NodeOwner);
+        }
+        case NodeOwner: {
+            std::uint32_t owner;
+            return readHandle(owner, 330) && owner == object.handle && advance(NodeId);
+        }
+        case NodeId:
+            return readLong(node.m_nodeId) && node.m_nodeId >= 0 && advance(ConnectionCount);
+        case ConnectionCount:
+            if (!readCount(connectionsLeft))
+                return false;
+            return connectionsLeft == 0 ? beginNodeData() : advance(Connections);
+        case Connections: {
+            std::int32_t connection;
+            if (!readLong(connection) || connection < 0)
+                return false;
+            node.m_connections.push_back(connection);
+            return --connectionsLeft != 0 || beginNodeData();
+        }
+        default:
+            return false;
+        }
+    }
+
+    bool startPoint(Target field, Stage after, int base = 10) const {
+        target = field;
+        baseCode = base;
+        index = 0;
+        afterPoint = after;
+        return advance(NodePoint);
+    }
+
+    bool readConstraint() const {
+        switch (stage) {
+        case OwnerId:
+            return readLong(node.m_ownerId) && advance(Implied);
+        case Implied:
+            return readFlag(node.m_isImplied) && advance(ActivePlaceholder);
+        case ActivePlaceholder:
+            if (code != 290 || reader->getInt32() != 0)
+                return false;
+            switch (node.m_dataKind) {
+            case NodeKind::Geometrical:
+                return finishNode();
+            case NodeKind::Horizontal:
+            case NodeKind::Vertical:
+                return advance(DatumLineIndex);
+            case NodeKind::RadiusDiameter:
+            case NodeKind::Distance:
+                return advance(ValueDependency);
+            default:
+                return false;
+            }
+        case DatumLineIndex:
+            if (!readLong(node.m_datumLineIndex))
+                return false;
+            node.m_hasDatumLineIndex = true;
+            return finishNode();
+        case ValueDependency:
+        case DimensionDependency: {
+            std::uint32_t dependency;
+            if (!readHandle(dependency, 340))
+                return false;
+            if (stage == ValueDependency) {
+                node.m_hasValueDependencyHandle = true;
+                node.m_valueDependencyCode = DRW::DwgHardPointer;
+                node.m_valueDependencyHandle = dependency;
+                return advance(DimensionDependency);
+            }
+            node.m_hasDimensionDependencyHandle = true;
+            node.m_dimensionDependencyCode = DRW::DwgHardPointer;
+            node.m_dimensionDependencyHandle = dependency;
+            return advance(node.m_dataKind == NodeKind::RadiusDiameter
+                ? RadiusDiameterMode : DirectionType);
+        }
+        case RadiusDiameterMode:
+            return readByte(node.m_radiusDiameterMode) && finishNode();
+        case DirectionType:
+            if (!readByte(node.m_directionType))
+                return false;
+            if (node.m_directionType == 0)
+                return finishNode();
+            node.m_hasDistance = true;
+            return startPoint(Distance, Finish);
+        default:
+            return false;
+        }
+    }
+
+    bool readGeometry() const {
+        switch (stage) {
+        case GeometryHandle: {
+            std::uint32_t dependency;
+            if (!readHandle(dependency, 330))
+                return false;
+            node.m_hasGeometryDependency = true;
+            node.m_geometryDependencyCode = DRW::DwgSoftPointer;
+            node.m_geometryDependencyHandle = dependency;
+            return advance(GeometryId);
+        }
+        case GeometryId:
+            if (!readLong(node.m_geometryNodeId))
+                return false;
+            switch (node.m_dataKind) {
+            case NodeKind::Line:
+                return startPoint(Point, AfterLinePoint);
+            case NodeKind::ImplicitPoint:
+                return advance(OptionalPointOrType);
+            case NodeKind::BoundedLine:
+                return startPoint(Point, AfterBoundedLinePoint);
+            case NodeKind::Circle:
+            case NodeKind::Arc:
+                return startPoint(Center, AfterCircleCenter);
+            case NodeKind::RigidSet:
+                return advance(RigidFlag);
+            default:
+                return false;
+            }
+        case OptionalPointOrType:
+            if (code == 10) {
+                startPoint(Point, PointType);
+                node.m_hasPoint = true;
+                return readPoint();
+            }
+            [[fallthrough]];
+        case PointType:
+            return readByte(node.m_pointType) && advance(PointIndex);
+        case PointIndex:
+            return readLong(node.m_pointIndex) && advance(CurveNodeId);
+        case CurveNodeId:
+            return readLong(node.m_curveNodeId) && finishNode();
+        case BoundedRay:
+            return readFlag(node.m_isRay) && startPoint(StartPoint, AfterBoundedStartPoint);
+        case CircleValues: {
+            if (code != 40)
+                return false;
+            const double value = reader->getDouble();
+            if (!std::isfinite(value))
+                return false;
+            switch (index) {
+            case 0: node.m_radius = value; break;
+            case 1: node.m_startParameter = value; break;
+            case 2: node.m_endParameter = value; break;
+            default: return false;
+            }
+            if (++index != 3)
+                return true;
+            return node.m_dataKind == NodeKind::Arc
+                ? startPoint(StartPoint, AfterArcStartPoint) : finishNode();
+        }
+        default:
+            return false;
+        }
+    }
+
+    bool readRigidSet() const {
+        switch (stage) {
+        case RigidFlag:
+            if (!readFlag(node.m_rigidSetReservedFlag))
+                return false;
+            node.m_hasRigidSetReservedFlag = true;
+            index = 0;
+            return advance(RigidTransform);
+        case RigidTransform: {
+            if (code != 40 || index >= node.m_rigidSetTransform.size())
+                return false;
+            const double value = reader->getDouble();
+            if (!std::isfinite(value))
+                return false;
+            node.m_rigidSetTransform[index++] = value;
+            if (index == node.m_rigidSetTransform.size()) {
+                node.m_hasRigidSetTransform = true;
+                stage = RigidGeometryCount;
+            }
+            return true;
+        }
+        case RigidGeometryCount:
+            if (!readCount(connectionsLeft))
+                return false;
+            return connectionsLeft == 0 ? finishNode() : advance(RigidGeometryIds);
+        case RigidGeometryIds: {
+            std::int32_t id;
+            if (!readLong(id))
+                return false;
+            node.m_rigidSetGeometryIds.push_back(id);
+            return --connectionsLeft != 0 || finishNode();
+        }
+        default:
+            return false;
+        }
+    }
+
+    bool readPoint() const {
+        if (index >= 3 || code != baseCode + static_cast<int>(index) * 10)
+            return false;
+        const double value = reader->getDouble();
+        if (!std::isfinite(value))
+            return false;
+
+        DRW_Coord* field;
+        switch (target) {
+        case Point: field = &node.m_point; break;
+        case Direction: field = &node.m_direction; break;
+        case Center: field = &node.m_center; break;
+        case Normal: field = &node.m_normal; break;
+        case StartPoint: field = &node.m_startPoint; break;
+        case EndPoint: field = &node.m_endPoint; break;
+        case Distance: field = &node.m_distance; break;
+        default: return false;
+        }
+        setCoordinate(*field, index, value);
+        if (++index != 3)
+            return true;
+        if (target == Point || target == Distance)
+            node.m_hasPoint = target == Point;
+        if (target == Distance)
+            node.m_hasDistance = true;
+        switch (afterPoint) {
+        case AfterLinePoint:
+            return startPoint(Direction, Finish);
+        case AfterBoundedLinePoint:
+            return startPoint(Direction, BoundedRay);
+        case AfterCircleCenter:
+            return startPoint(Normal, AfterCircleNormal);
+        case AfterCircleNormal:
+            return startPoint(Direction, CircleValues);
+        case CircleValues:
+            index = 0;
+            return advance(CircleValues);
+        case AfterArcStartPoint:
+            return node.m_dataKind == NodeKind::Arc && startPoint(EndPoint, Finish, 11);
+        case AfterBoundedStartPoint:
+            return node.m_dataKind == NodeKind::BoundedLine && startPoint(EndPoint, Finish, 11);
+        default:
+            stage = afterPoint;
+            return stage != Finish || finishNode();
+        }
+    }
+
+    bool read() const {
+        if (stage <= NodeCount)
+            return readHeader();
+        if (stage <= Connections)
+            return readNodeHeader();
+        if ((stage >= OwnerId && stage <= RadiusDiameterMode) || stage == DirectionType)
+            return readConstraint();
+        if (stage >= RigidFlag && stage <= RigidGeometryIds)
+            return readRigidSet();
+        if (stage == NodePoint)
+            return readPoint();
+        if (stage == Finish)
+            return finishNode();
+        return readGeometry();
+    }
+};
+
+} // namespace
+
+bool DRW_AssociativeObject::parseDxfConstraintGroup(
+    int code, const std::unique_ptr<dxfReader>& reader) {
+    if (m_dxfConstraintGroupStage == DxfConstraintGroup::Failed)
+        return true;
+    const DxfConstraintGroup group{
+        *this, m_dxfConstraintNode, m_dxfConstraintGroupStage,
+        m_dxfConstraintGroupActionsRemaining, m_dxfConstraintGroupNodesRemaining,
+        m_dxfConstraintGroupConnectionsRemaining, m_dxfConstraintGroupPointIndex,
+        m_dxfConstraintGroupPointTarget, m_dxfConstraintGroupPointBaseCode,
+        m_dxfConstraintGroupPointAfterStage, m_dxfConstraintGroupUnexpectedField,
+        code, reader};
+    if (!group.read()) {
+        m_dxfConstraintGroupUnexpectedField = true;
+        m_constraintGroupBodyParsed = false;
+        m_constraintActionsParsed = false;
+        m_constraintNodesParsed = false;
+        m_dxfConstraintGroupStage = DxfConstraintGroup::Failed;
+    }
+    return true;
+}
+
+bool DRW_AssociativeObject::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
+    return parseDwgConstraintCandidate(version, buf, bs, nullptr, nullptr);
+}

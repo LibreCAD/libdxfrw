@@ -16,17 +16,26 @@
 
 #include "../drw_entities.h"
 #include "../drw_objects.h"
+#include "../drw_datastorage.h"
 #include "../libdwgr.h"
 #include "drw_textcodec.h"
 #include "dwgbuffer.h"
+#include "dwgappinfo.h"
+#include "dwgobjectframe.h"
+#include "dwg_ac1024_ltype_member_wire.h"
+#include "dwg_xrecord_verified_source.h"
+#include "dwg_verified_line_layer_source.h"
 #include "dwgsafety.h"
 #include "dwgutil.h"
 #include <algorithm>
+#include <array>
 #include <limits>
 #include <list>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
+#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -46,6 +55,48 @@ public:
   std::uint64_t sourceOrdinal{0};
   DRW_DwgFrameOffsetSpace sourceOffsetSpace{DRW_DwgFrameOffsetSpace::Unknown};
 };
+
+namespace dwgReaderDetail {
+
+/// Class/version pairs whose CELLSTYLEMAP body is retained raw-only when its
+/// typed decoder refuses it. These are narrowly observed compatibility
+/// profiles; the caller must still validate the common object shell before
+/// publishing the frame.
+inline bool isCellStyleMapRawOnlyProfile(DRW::Version version,
+                                         const DRW_Class *objectClass) {
+  return objectClass != nullptr
+      && objectClass->recName == "CELLSTYLEMAP"
+      && objectClass->className == "AcDbCellStyleMap"
+      && (version == DRW::AC1012 || version == DRW::AC1014 || version == DRW::AC1015
+          || version == DRW::AC1018);
+}
+
+/// Legacy dictionary-with-default records may fall back to raw retention if
+/// their typed body is unrecognized. The common object shell must still pass.
+inline bool isLegacyDictionaryWithDefaultRawOnlyProfile(
+    DRW::Version version, const DRW_Class *objectClass) {
+  return objectClass != nullptr && (version == DRW::AC1012 || version == DRW::AC1014)
+      && objectClass->recName == "ACDBDICTIONARYWDFLT"
+      && objectClass->className == "AcDbDictionaryWithDefault";
+}
+
+/// Observed R14 render classes may carry newer, unmodeled bodies. Preserve
+/// their bounded source frames when typed decoding fails, without qualifying
+/// their fields or output.
+inline bool isR14RenderRawOnlyProfile(DRW::Version version,
+                                      const DRW_Class *objectClass) {
+  return version == DRW::AC1014 && objectClass != nullptr
+      && ((objectClass->recName == "RAPIDRTRENDERSETTINGS"
+           && objectClass->className == "AcDbRapidRTRenderSettings")
+          || (objectClass->recName == "MENTALRAYRENDERSETTINGS"
+              && objectClass->className == "AcDbMentalRayRenderSettings")
+          || (objectClass->recName == "RENDERGLOBAL"
+              && objectClass->className == "AcDbRenderGlobal"));
+}
+
+} // namespace dwgReaderDetail
+
+#include "dwgreader_ownership_detail.h"
 
 /// File-level code-page identity captured from the DWG metadata envelope.
 /// `present` distinguishes a missing field from an explicit undefined id;
@@ -104,8 +155,19 @@ std::uint16_t dwgCodePageId(const char *name);
 /// it. Otherwise fall back to the file-level @p fallback decoder. Empty input
 /// returns empty. R2007+ entity-EED strings are UTF-16LE and bypass this
 /// helper entirely (caller handles them inline).
+/// When a fallback codec exists, merge per-value decode and unknown/aliased
+/// selection issues into its accumulated envelope without changing its file
+/// codec or last primary-conversion snapshot on the named-codec path. Empty
+/// values retain their declared-profile observation. This is not exhaustive
+/// codepage/table qualification; no read/decoding policy is made stricter.
+/// Observed R13/R14 EED codepage 45 is UTF-8. Pass the source revision only
+/// for common EED; an unknown revision keeps the legacy unknown-page behavior.
+/// Legacy XRECORD application strings also use this value conversion for a
+/// nonzero RC codepage, but retain their separate application-body framing
+/// and established zero/file-default convention.
 std::string decodeEedString(std::uint16_t cp, const std::string &raw,
-                            DRW_TextCodec *fallback);
+                            DRW_TextCodec *fallback,
+                            DRW::Version eedVersion = DRW::UNKNOWNV);
 
 struct DwgEedHandleRef {
   std::size_t itemIndex{0};
@@ -125,6 +187,13 @@ struct DwgEedChunk {
 readDwgEed(DRW::Version version, dwgBuffer &buffer,
            std::vector<DwgEedChunk> &chunks,
            std::uint64_t endBit = (std::numeric_limits<std::uint64_t>::max)());
+
+/// Coalesce physical EED chunks that belong to the same APPID into one
+/// logical application group for DRW::extData. Preserve first-seen APPID
+/// order and each application's item order; DXF permits one XDATA group per
+/// APPID on a record. This does not change readDwgEed's physical-chunk API.
+[[nodiscard]] bool coalesceDwgEedChunksByApp(
+    std::vector<DwgEedChunk> &chunks);
 
 /// Read one or more handle references without publishing a partial result.
 /// `offset` selects the DWG relative-handle transformation used by common
@@ -216,22 +285,51 @@ public:
   void reset() {
     DRW_TableEntry::reset();
     handlesList.clear();
+    phantomHandles.clear();
+    orderedHandleSlots.clear();
+    orderedHandleRoles.clear();
+    historicalAppIdControlRead = false;
+    unclaimedObjectDataBits = 0;
   }
   bool parseDwg(DRW::Version version, dwgBuffer *buf,
                 std::uint32_t bs = 0) override;
   std::list<std::uint32_t> handlesList;
+  std::list<std::uint32_t> phantomHandles;
+  // Declared table-entry references in wire order, preserving null handles.
+  // Phantom entries, when present, follow the declared entries.
+  std::vector<std::uint32_t> orderedHandleSlots;
+  // Original four-bit H codes for orderedHandleSlots. Offset references are
+  // normalized in dwgHandle::code, so retain rawCode for source graph checks.
+  std::vector<std::uint8_t> orderedHandleRoles;
+  // Narrow tolerant read profile for historical LibreCAD APPID_CONTROL
+  // frames. Any object-data bits left outside the understood fields are
+  // surfaced as an integrity error by readDwgTables.
+  bool historicalAppIdControlRead{false};
+  std::uint32_t unclaimedObjectDataBits{0};
 };
 
 class DwgCodePageTestAccess;
+
+namespace drw_detail { struct DwgTableDescriptor; }
 
 class dwgReader {
   // friend the real class (not the legacy `using dwgR = dwgRW;` alias —
   // C++ does not allow `friend class <typedef-name>;`).
   friend class dwgRW;
   friend class DwgCodePageTestAccess;
+  friend class DwgReadObservationTestAccess;
 
 public:
   using DwgObjectMap = std::unordered_map<std::uint32_t, objHandle>;
+
+  struct StagedTableMapEntry {
+    DwgObjectMap::node_type node;
+    DwgSourceFrameId source;
+    DRW_DwgFrameDisposition disposition{DRW_DwgFrameDisposition::Pending};
+    DRW_DwgFrameCoverageReason reason{DRW_DwgFrameCoverageReason::None};
+    std::uint32_t publicationCount{0};
+    bool hasCoverage{false};
+  };
 
   /// Internal, bounded failure attribution used by DWG fixture tests. This
   /// deliberately does not surface through dwgRW's public read API.
@@ -251,6 +349,9 @@ public:
     std::int16_t type{-1};
     std::uint32_t blockRecordHandle{DRW::NoHandle};
     DwgEntityFailurePhase phase{DwgEntityFailurePhase::None};
+    bool handleMismatch{false};
+    bool ownerMismatch{false};
+    std::uint32_t missingOwnerRecordHandle{DRW::NoHandle};
   };
 
   dwgReader(std::unique_ptr<dwgBuffer> buffer, dwgRW *p)
@@ -258,6 +359,15 @@ public:
         m_readObjectBudget{p != nullptr
                                ? p->dwgReadObjectBudget()
                                : dwgSafety::MaxDwgReadObjectCount} {
+    std::size_t ownerMapBucketBytes = 0u;
+    if (polylineOwnerMapBucketBytes(ownerMapBucketBytes) &&
+        ownerMapBucketBytes <= dwgSafety::MaxPolylineStagingBytes) {
+      m_polylineStagingBytes = ownerMapBucketBytes;
+    } else {
+      m_polylineStagingBytes = (std::numeric_limits<std::size_t>::max)();
+      m_dwgFrameCoverageIntegrityViolation = true;
+    }
+    if (p != nullptr) m_eedLayerByteOrder = p->dwgEedLayerByteOrder();
     decoder.setVersion(DRW::AC1021, false); // default 2007 in utf8(no convert)
     decoder.setCodePage("UTF-16", false);
     //        blockCtrl=0; //RLZ: temporary
@@ -273,6 +383,88 @@ public:
     return m_readObjectCount;
   }
 
+private:
+  // Only dwgRW may flush after successful whole-read completion.
+  void deliverVerifiedXRecord(DRW_Interface& target) noexcept;
+  void deliverVerifiedTableCandidates(DRW_Interface& target) noexcept;
+  void deliverPhysicalSourceEvidence() noexcept;
+  void deliverContinuousLtypeEvidence(DRW_Interface &target) noexcept;
+  dwg_ac1024_ltype_member_wire::LiveEvidence m_continuousLtypeEvidence{};
+  bool m_continuousLtypeEvidencePresent{false};
+  bool m_continuousLtypeEvidenceFailed{false};
+  DRW_DwgPhysicalSourceEvidenceHandler *m_physicalSourceSink{nullptr};
+  std::optional<DRW_DwgPhysicalSourceEvidence> m_physicalSourceEvidence;
+  bool m_physicalSourceFailed{false};
+  void deliverVerifiedTableCacheSources(DRW_Interface& target) noexcept;
+  struct PlanarSourcePending {
+    DRW_DwgAc1024PlanarSource::Kind kind;
+    DwgSourceFrameId source;
+    std::uint32_t bodyBitSize{0};
+    std::vector<std::uint8_t> body;
+    std::optional<DRW_DwgFramePublication> linePublication;
+    std::unique_ptr<DRW_Line> line;
+    std::unique_ptr<DRW_Block_Record> blockRecord;
+  };
+  DRW_DwgAc1024PlanarSourceHandler *m_planarSourceSink{nullptr};
+  std::vector<PlanarSourcePending> m_planarSources;
+  bool m_planarSourceFailed{false};
+  struct PlanarBlockControlSource {
+    bool present{false}, generated{false};
+    DwgSourceFrameId source{};
+    std::array<std::uint8_t, 10> body{};
+    std::array<std::uint8_t, 14> generatedBody{};
+    std::uint32_t model{0u}, paper{0u};
+  } m_planarBlockControl;
+  std::optional<DRW_DwgBlockReachability> m_planarBlockReachability;
+  void stagePlanarSource(const objHandle &object, const DwgObjectFrame &frame,
+                         const DRW_Line &line) noexcept;
+  void stagePlanarSource(const objHandle &object, const DwgObjectFrame &frame,
+                         const DRW_Block_Record &record) noexcept;
+  void deliverPlanarSources(bool readSucceeded) noexcept;
+  struct VerifiedXRecordPending {
+    DRW::Version version{DRW::UNKNOWNV};
+    std::uint32_t handle{0u}, offset{0u};
+    std::uint64_t ordinal{0u};
+    DRW_DwgFrameOffsetSpace space{DRW_DwgFrameOffsetSpace::Unknown};
+    DwgObjectFrame frame;
+  };
+  std::vector<VerifiedXRecordPending> m_verifiedXRecordPending;
+  std::size_t m_verifiedXRecordPendingBytes{0u};
+  bool m_verifiedXRecordPendingFailed{false};
+  struct VerifiedTableCandidatePending {
+    DwgVerifiedTableCandidateKind kind{DwgVerifiedTableCandidateKind::TableContent};
+    DRW::Version version{DRW::UNKNOWNV};
+    std::uint16_t classNumber{0u};
+    std::uint32_t handle{0u},offset{0u};
+    std::uint64_t ordinal{0u};
+    DRW_DwgFrameOffsetSpace space{DRW_DwgFrameOffsetSpace::Unknown};
+    DwgObjectFrame frame;
+    std::shared_ptr<const DRW_Table> tableModel;
+    std::shared_ptr<const DRW_LType> ltypeModel;
+    std::shared_ptr<const DRW_Textstyle> styleModel;
+  };
+  std::shared_ptr<const DRW_Table> m_verifiedTableParsedModel;
+  std::vector<std::uint8_t> m_verifiedTableParsedBody;
+  std::uint32_t m_verifiedTableParsedHandle{0u},m_verifiedTableParsedOffset{0u};
+  std::uint64_t m_verifiedTableParsedOrdinal{0u};
+  DRW_DwgFrameOffsetSpace m_verifiedTableParsedSpace{DRW_DwgFrameOffsetSpace::Unknown};
+  std::uint16_t m_verifiedTableParsedClass{0u};
+  std::vector<VerifiedTableCandidatePending> m_verifiedTableCandidates;
+  std::size_t m_verifiedTableCandidateBytes{0u};
+  bool m_verifiedTableCandidateFailed{false};
+  struct VerifiedTableCacheSourcePending {
+    DwgVerifiedTableCacheSourceKind kind{DwgVerifiedTableCacheSourceKind::BlockRecord};
+    DRW::Version version{DRW::UNKNOWNV};
+    std::uint32_t handle{0u}, offset{0u};
+    std::uint64_t ordinal{0u};
+    DRW_DwgFrameOffsetSpace space{DRW_DwgFrameOffsetSpace::Unknown};
+    DwgObjectFrame frame;
+    std::shared_ptr<const DRW_Block_Record> blockRecordModel;
+    std::shared_ptr<const DRW_Block> blockModel;
+  };
+  std::vector<VerifiedTableCacheSourcePending> m_verifiedTableCacheSources;
+  std::size_t m_verifiedTableCacheSourceBytes{0u};
+  bool m_verifiedTableCacheSourceFailed{false};
 protected:
   struct DwgSourceFrameLease;
   struct DwgFramePublicationArtifacts {
@@ -303,8 +495,8 @@ protected:
     const DRW_DwgFieldPayloadReceipt *fieldPayloadReceipt;
   };
 
-  // FIELD-family callbacks require a parser-validated receipt. Keep both
-  // typed carriers and their raw peer behind one publication boundary.
+  // FIELD-family callbacks keep typed carriers and their raw peer behind one
+  // publication boundary.
   struct DwgFieldFamilyPublicationOutputs {
     constexpr DwgFieldFamilyPublicationOutputs(
         const DRW_Field *fieldOutput = nullptr,
@@ -346,16 +538,25 @@ protected:
 
     virtual ~DwgEntityOutput();
 
+    void appendValue(
+        const DRW_UnsupportedObject &value,
+        void (DRW_Interface::*callback)(const DRW_UnsupportedObject &));
+
     template <typename T, typename Callback>
     void appendValue(const T &value, Callback callback);
+    void appendUnsupportedObject(DRW_UnsupportedObject &&value);
+    void appendModelerGeometry(DRW_ModelerGeometry &&value);
+    [[nodiscard]] bool appendProxySubentityMarker(
+        std::uint32_t sourceHostHandle, std::uint32_t marker);
     [[nodiscard]] SourceScope
     bindSource(const DwgSourceFrameId &source) noexcept;
-    [[nodiscard]] bool appendEndBlock();
+    [[nodiscard]] bool appendEndBlock(const DRW_Block &data);
     [[nodiscard]] bool
     appendFramePublication(dwgReader &reader,
                            const DRW_DwgFramePublication &publication,
                            DwgFramePublicationArtifacts artifacts =
-                               DwgFramePublicationArtifacts());
+                               DwgFramePublicationArtifacts(),
+                           bool incompleteEntity = false);
     [[nodiscard]] bool appendFrameCompletion();
 
   protected:
@@ -523,26 +724,70 @@ protected:
   }
 
   [[nodiscard]] virtual bool readMetaData() = 0;
-  [[nodiscard]] virtual bool readPreview() { return false; }
+  [[nodiscard]] bool readPreview(std::vector<DRW_DwgPreviewChunk>* output = nullptr);
+  [[nodiscard]] virtual bool readRawDwgSummaryInfo(DRW_RawDwgSection&) { return false; }
   [[nodiscard]] virtual bool readFileHeader() = 0;
   [[nodiscard]] virtual bool readDwgHeader(DRW_Header &hdr) = 0;
+  [[nodiscard]] virtual bool readDwgTemplate(DRW_Header&) { return true; }
   [[nodiscard]] virtual bool readDwgClasses() = 0;
   [[nodiscard]] virtual bool readDwgHandles() = 0;
   [[nodiscard]] virtual bool readDwgTables(DRW_Header &hdr) = 0;
   [[nodiscard]] virtual bool readDwgBlocks(DRW_Interface &intfa) = 0;
   [[nodiscard]] virtual bool readDwgEntities(DRW_Interface &intfa) = 0;
   [[nodiscard]] virtual bool readDwgObjects(DRW_Interface &intfa) = 0;
+  [[nodiscard]] bool entitySweepFailureContained() const noexcept {
+    return m_entitySweepContained;
+  }
 
   [[nodiscard]] virtual bool
   readDwgEntity(dwgBuffer *dbuf, objHandle &obj, DRW_Interface &intfa,
                 bool *frameFailure = nullptr,
                 DwgIntegrityAddressSpace offsetSpace =
                     DwgIntegrityAddressSpace::DecodedBuffer);
+  class ProxyOutputSink;
+  DRW_UnsupportedObject makeDwgRawEntity(
+      const objHandle &obj, std::uint32_t bs, std::size_t size,
+      const std::vector<std::uint8_t> &body,
+      int rawType, const DRW_Class *cls, bool hasDataStorage, std::uint32_t parentHandle,
+      const DRW_Entity *commonEntity, bool typedPeer,
+      const std::vector<std::uint8_t> *rawFrame);
+  bool deferDwgEntityObject(const objHandle &candidate, bool &ret);
+  bool validateDwgEntityOwner(dwgBuffer &buff, std::uint32_t bs,
+                              std::int16_t oType, objHandle &obj,
+                              bool *frameFailure, DwgIntegrityAddressSpace offsetSpace);
+  bool decodeProxyGraphics(const DRW_Entity &host, DwgEntityOutput &output,
+                           std::size_t carrierAndReceiptEventCount);
   [[nodiscard]] bool
   readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj, DRW_Interface &intfa,
                           DwgEntityOutput &output, bool *frameFailure = nullptr,
                           DwgIntegrityAddressSpace offsetSpace =
                               DwgIntegrityAddressSpace::DecodedBuffer);
+  void clearDwgTableState();
+  [[nodiscard]] bool restoreDwgTableObjects(std::vector<StagedTableMapEntry>& erasedObjectHandles);
+  [[nodiscard]] bool finishDwgTables(
+      std::vector<DRW_UnsupportedObject>& rawControls,
+      std::vector<DRW_DwgFramePublication>& publications,
+      const std::vector<std::uint32_t>& absentBlockRecords,
+      std::vector<StagedTableMapEntry>& erasedObjectHandles,
+      dwgBuffer* dbuf, DwgIntegrityAddressSpace offsetSpace);
+  [[nodiscard]] bool readDwgTableRecord(
+      const objHandle& object, const drw_detail::DwgTableDescriptor& descriptor,
+      DRW_TableEntry* record, const DRW_Header& hdr, dwgBuffer* dbuf,
+      DwgIntegrityAddressSpace offsetSpace,
+      const std::vector<StagedTableMapEntry>& erasedObjectHandles,
+      const std::vector<std::uint32_t>& verifiedLtypeRows, bool captureMlinePreviewLtypes);
+  [[nodiscard]] bool stageDwgTableControlReceipt(
+      const objHandle& object, const drw_detail::DwgTableDescriptor& descriptor,
+      const DRW_ObjControl& control, const DwgSourceFrameId& source,
+      std::vector<DRW_DwgFramePublication>& publications, dwgBuffer* dbuf);
+  template <typename ParseEntry, typename ParseTable, typename Publish,
+            typename MakeRaw, typename RecordSkipped>
+  std::optional<bool> readDwgExtendedCustomObject(
+      const DRW_Class* cls, dwgBuffer& buff, std::uint32_t bs, objHandle& obj,
+      DRW_Interface& intfa, std::int16_t oType, DRW_Dictionary& commonObject,
+      DRW_DwgFramePublication& publication, const ParseEntry& parseDwgEntry,
+      const ParseTable& parseTableEntry, const Publish& publishTypedObject,
+      const MakeRaw& makeRawObject, const RecordSkipped& recordSkippedCustomClass);
   [[nodiscard]] bool readDwgObject(dwgBuffer *dbuf, objHandle &obj,
                                    DRW_Interface &intfa,
                                    bool *frameFailure = nullptr,
@@ -561,6 +806,21 @@ protected:
   void finalizeDwgFrameCoverageNoThrow(DRW_Interface &intfa,
                                        bool readCompleted) noexcept;
   void beginDwgClassCoverage() noexcept;
+  void prepareDwgClassSource(DRW_DwgClassSourceHandler *handler) noexcept;
+  void prepareDwgStyleEedSource(
+      DRW_DwgStyleEedSourceHandler *handler) noexcept;
+  void prepareVerifiedTableCandidateSink(
+      DwgVerifiedTableCandidateSink *sink) noexcept;
+  void publishDwgStyleEedSource(const DRW_Textstyle &style) noexcept;
+  void captureDwgClassSource(const std::uint8_t *bytes, std::uint64_t size,
+                            std::int32_t descriptor, std::uint64_t declaredSize) noexcept;
+  void capturePhysicalDwgClassSource(dwgBuffer &buffer, std::uint64_t base,
+                                    std::uint64_t size, std::int32_t descriptor) noexcept;
+  void finalizeDwgClassSourceNoThrow(bool classReadCompleted) noexcept;
+  [[nodiscard]] std::shared_ptr<std::vector<std::uint8_t>>
+  allocateDwgClassSource(std::uint64_t size, std::int32_t descriptor,
+                        DRW_DwgFrameOffsetSpace space, std::uint64_t base,
+                        std::uint64_t declaredSize, bool backingValid) noexcept;
   void finalizeDwgClassCoverage(DRW_Interface &intfa, bool classReadCompleted);
   void finalizeDwgClassCoverageNoThrow(DRW_Interface &intfa,
                                        bool classReadCompleted) noexcept;
@@ -573,6 +833,10 @@ protected:
   [[nodiscard]] DRW_DwgClassCoverageEntry
   makeDwgClassCoverageEntry(const DRW_Class &value,
                             std::int32_t sectionDescriptorId) const;
+  [[nodiscard]] bool stageDwgClassRecords(
+      dwgBuffer &data, dwgBuffer &strings, std::uint64_t dataEndBit,
+      std::uint64_t stringEndBit, std::uint32_t maxClassNum,
+      std::int32_t sectionId, std::vector<DwgStagedClass> &stagedClasses);
   [[nodiscard]] static bool
   dwgClassBitPosition(const dwgBuffer &buffer,
                       std::uint64_t &position) noexcept;
@@ -598,9 +862,23 @@ protected:
   reportDwgFrameTransitionFailure(const DwgSourceFrameId &source,
                                   std::uint64_t offset = 0,
                                   bool hasOffset = false) noexcept;
+  void diagnoseMInsertBlockReference(const dwgHandle& reference,
+                                      const objHandle& object,
+                                      DwgIntegrityAddressSpace space) noexcept;
+  void diagnoseSingleLineEedAppId(const DwgObjectFrame& frame,
+                                    const objHandle& object,
+                                    DwgIntegrityAddressSpace space) noexcept;
+  void diagnoseTextStyleReference(const dwgHandle& reference, const objHandle& object,
+                                  DwgIntegrityAddressSpace space) noexcept;
+  void diagnoseLinearDimensionBlockRole(const dwgHandle& reference,
+                                        const objHandle& object,
+                                        DwgIntegrityAddressSpace space) noexcept;
   void parseAttribs(DRW_Entity *e);
   void parseAttribs(DRW_TableEntry *e);
+  void resolveLayerLineTypeReference(DRW_Layer *layer) noexcept;
   std::string findTableName(DRW::TTYPE table, std::int32_t handle);
+  void resolveDimensionTableReferences(DRW_Dimension &dimension);
+  std::string findAppIdName(std::uint32_t handle) const;
 
   void setCodePage(const std::string &c) { decoder.setCodePage(c, false); }
   std::string getCodePage() { return decoder.getCodePage(); }
@@ -625,7 +903,38 @@ protected:
   bool recordSourceCodePage(std::uint16_t id, bool present,
                             bool applyPrimaryCodec);
   [[nodiscard]] bool readDwgHeader(DRW_Header &hdr, dwgBuffer *buf,
-                                   dwgBuffer *hBuf);
+                                   dwgBuffer *hBuf,
+                                   DwgIntegrityAddressSpace offsetSpace =
+                                       DwgIntegrityAddressSpace::DecodedBuffer,
+                                   std::int32_t sectionId = -1,
+                                   std::uint64_t sectionOffset = 0);
+  /// Resolve the source HEADER current-table handles after all table maps
+  /// have been loaded, before publishing the header to the consumer.
+  void resolveDwgHeaderCurrentReferences(DRW_Header& hdr);
+  void validateDwgHeaderMLineStyle();
+  const DRW_DwgAc1027LayerSource* ac1027DefaultLayerSource() const noexcept {
+    return m_ac1027DefaultLayerSource ? &*m_ac1027DefaultLayerSource : nullptr;
+  }
+  const std::vector<DRW_DwgAc1024LayerSource>&
+  ac1024LayerSources() const noexcept { return m_ac1024LayerSources; }
+  void setAc1024LayerCaptureEnabled(bool enabled) noexcept {
+    m_ac1024LayerCaptureEnabled = enabled;
+  }
+  std::optional<dwgHandle> ac1027HeaderMaterialSource() const noexcept {
+    if (version != DRW::AC1027 || !m_haveDwgHeaderCurrentReferences
+        || !m_dwgHeaderMaterialCrcValidated) return std::nullopt;
+    return m_dwgHeaderCurrentReferences[4];
+  }
+  std::optional<dwgHandle> ac1024HeaderMaterialSource() const noexcept {
+    if (version != DRW::AC1024 || !m_haveDwgHeaderCurrentReferences
+        || !m_dwgHeaderMaterialCrcValidated) return std::nullopt;
+    return m_dwgHeaderCurrentReferences[4];
+  }
+  [[nodiscard]] bool decodeDwgTemplate(DRW_Header& hdr,
+                                       const std::uint8_t* data,
+                                       std::size_t size,
+                                       std::int32_t sectionId);
+  [[nodiscard]] bool missingDwgTemplate();
   [[nodiscard]] bool readDwgHandles(
       dwgBuffer *dbuf, std::uint64_t offset, std::uint64_t size,
       std::uint64_t locationLimit = (std::numeric_limits<std::uint64_t>::max)(),
@@ -640,6 +949,29 @@ protected:
     return true;
   }
   void addIntegrityDiagnostic(DwgIntegrityDiagnostic diagnostic) noexcept;
+  /// Record a bounded public read diagnostic from a version-specific reader.
+  /// The legacy error enum still reports the enclosing section failure; this
+  /// detail identifies semantic input that cannot be converted losslessly.
+  void recordReadDiagnostic(DRW::OperationPhase phase,
+                            DRW::OperationCause cause, const char *code,
+                            const char *message, std::uint64_t offset = 0,
+                            bool hasOffset = false) noexcept {
+    if (parent == nullptr)
+      return;
+    try {
+      parent->recordOperationDiagnostic(phase, cause, code, message, offset,
+                                        hasOffset);
+    } catch (...) {
+      // Diagnostic allocation must never replace the legacy read result.
+    }
+  }
+  void recordPageReadFailure(
+      DwgIntegrityCheckKind kind, DwgIntegrityPhase phase,
+      std::int32_t logicalSectionId = -1, std::int32_t sectionDescriptorId = -1,
+      std::uint64_t pageId = 0, bool hasPageId = false,
+      std::uint64_t offset = 0, bool hasOffset = false,
+      std::uint64_t expected = 0, std::uint64_t observed = 0,
+      bool hasValues = false) noexcept;
   void recordIntegrityDiagnostic(
       DwgIntegritySeverity severity, DwgIntegrityAddressSpace offsetSpace,
       DwgIntegrityPhase phase, DwgIntegrityCheckKind kind,
@@ -651,19 +983,48 @@ protected:
       bool hasValues = false) noexcept;
   void recordObjectFrameFailure(const objHandle &object,
                                 DwgIntegrityAddressSpace offsetSpace) noexcept;
+  void recordDanglingControlHandle(std::uint32_t controlHandle,
+                                   std::uint32_t recordHandle) noexcept;
+  /// Preserve tolerant LTYPE callbacks while recording strict-output errors
+  /// for null member slots or mismatched source ownership roles.
+  void recordLtypeControlMemberRoleError(
+      const objHandle &source, const DRW_ObjControl &control,
+      DwgIntegrityAddressSpace offsetSpace) noexcept;
+  /// Preserve tolerant BLOCK_CONTROL imports while recording non-ODA member
+  /// roles as strict-output errors.
+  void recordBlockControlMemberRoleError(
+      const objHandle &source, const DRW_ObjControl &control,
+      DwgIntegrityAddressSpace offsetSpace) noexcept;
+  void recordOrphanedEntity(const objHandle &object,
+                            std::uint32_t ownerHandle,
+                            DwgIntegrityAddressSpace offsetSpace) noexcept;
+  void recordErasedBlockReference(const objHandle &object,
+                                  std::uint32_t blockRecordHandle,
+                                  DwgIntegrityAddressSpace offsetSpace) noexcept;
+  bool hasUsableDwgNodReference() const noexcept;
+  void warnDwgNodReference(std::uint64_t expected, std::uint64_t observed,
+                          const objHandle *object = nullptr,
+                          DwgIntegrityAddressSpace offsetSpace =
+                              DwgIntegrityAddressSpace::None) noexcept;
   void
   recordEntityFailure(const objHandle &object, std::int16_t type,
                       DwgEntityFailurePhase phase,
-                      std::uint32_t blockRecordHandle = DRW::NoHandle) noexcept;
+                      std::uint32_t blockRecordHandle = DRW::NoHandle,
+                      bool handleMismatch = false,
+                      bool ownerMismatch = false,
+                      std::uint32_t missingOwnerRecordHandle =
+                          DRW::NoHandle) noexcept;
   [[nodiscard]] bool readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
                                    DwgIntegrityAddressSpace offsetSpace =
                                        DwgIntegrityAddressSpace::DecodedBuffer);
   bool checkSentinel(dwgBuffer *buf, enum secEnum::DWGSection, bool start);
   //! Advance over the version-dependent bytes between the CLASSES CRC and
-  //! its closing sentinel.  Real-world R18/R2007 files use both the legacy
+  //! its closing sentinel. Real-world R18/R2007 files use both the legacy
   //! two-byte/no-tail layout and the newer eight-byte layout emitted by our
-  //! writer.
-  [[nodiscard]] bool readDwgClassesTail(dwgBuffer &buffer);
+  //! writer. A missing or incomplete sentinel is reported as a warning and
+  //! left for the caller to skip without reading beyond the decoded section.
+  [[nodiscard]] bool readDwgClassesTail(dwgBuffer &buffer,
+                                        bool &hasCompleteSentinel);
   [[nodiscard]] bool
   publishDwgClasses(std::vector<DwgStagedClass> &stagedClasses);
 
@@ -831,10 +1192,28 @@ protected:
     StagedAttribState &operator=(StagedAttribState &&) noexcept = default;
   };
 
+  struct StagedAttributeLocation {
+    std::uint32_t owner{DRW::NoHandle};
+    std::size_t index{0u};
+  };
+
+  struct LegacyTableDelivery {
+    DRW_Table entity;
+    std::optional<DRW_UnsupportedObject> raw;
+    bool splitGrid{false};
+    bool gridRequested{false};
+  };
+
   struct PendingInsertState {
     DRW_Insert entity;
+    std::shared_ptr<LegacyTableDelivery> table;
+    bool deferCommit{false};
     DwgStagedFrame frame;
     std::vector<StagedAttribState> attributes;
+    // Modern INSERT membership is checked through a sorted, unique projection
+    // built once when the owner arrives. The original handle order remains in
+    // entity.attribHandles and continues to define callback ordering.
+    std::vector<std::uint32_t> expectedAttributeHandles;
 
     PendingInsertState() = default;
     PendingInsertState(const PendingInsertState &) = delete;
@@ -879,6 +1258,9 @@ protected:
     DRW_Polyline entity;
     DwgStagedFrame frame;
     std::vector<StagedVertexState> vertices;
+    std::vector<std::pair<std::uint32_t, std::size_t>> declaredChildIndex;
+    std::vector<std::uint8_t> stagedChildSlots;
+    std::size_t retainedBytes{0};
 
     PendingPolylineState() = default;
     PendingPolylineState(const PendingPolylineState &) = delete;
@@ -889,6 +1271,8 @@ protected:
 
   struct OrphanPolylineVertexState {
     std::vector<StagedVertexState> vertices;
+    std::set<std::uint32_t> childHandles;
+    std::size_t retainedBytes{0};
 
     OrphanPolylineVertexState() = default;
     OrphanPolylineVertexState(const OrphanPolylineVertexState &) = delete;
@@ -964,7 +1348,12 @@ protected:
   [[nodiscard]] DwgMappedEntityOutcome
   stagePendingInsert(DRW_Insert &&insert,
                      const DRW_DwgFramePublication &publication,
-                     DRW_Interface &intfa);
+                     DRW_Interface &intfa,
+                     std::shared_ptr<LegacyTableDelivery> table = nullptr,
+                     bool deferCommit = false);
+  [[nodiscard]] bool stageDeclaredCompoundChild(
+      dwgBuffer *dbuf, std::uint32_t handle, DRW_Interface &intfa,
+      DwgIntegrityAddressSpace offsetSpace);
   [[nodiscard]] DwgMappedEntityOutcome
   stageMappedInsertAggregate(DRW_Insert &&insert,
                              const DRW_DwgFramePublication &publication,
@@ -974,7 +1363,8 @@ protected:
   stageLegacyInsertAggregate(DRW_Insert &&insert,
                              const DRW_DwgFramePublication &publication,
                              dwgBuffer *dbuf, DRW_Interface &intfa,
-                             DwgIntegrityAddressSpace offsetSpace);
+                             DwgIntegrityAddressSpace offsetSpace,
+                             std::shared_ptr<LegacyTableDelivery> table = nullptr);
   [[nodiscard]] DwgMappedEntityOutcome
   stageMappedPolylineAggregate(DRW_Polyline &&polyline,
                                const DRW_DwgFramePublication &publication,
@@ -1035,9 +1425,34 @@ protected:
                               DwgInsertTerminalReason reason);
   void abandonPendingInsertState(std::uint32_t handle);
   void terminalizeOrphanAttribOwner(std::uint32_t owner);
+  void eraseStagedAttributeIndex(
+      std::uint32_t owner,
+      const std::vector<StagedAttribState> &attributes) noexcept;
+  void releaseInsertExpectedAttributeCount(
+      const PendingInsertState &pending) noexcept;
   void terminalizePendingPolylineState(std::uint32_t handle,
                                        DwgInsertTerminalReason reason);
   void terminalizeOrphanPolylineVertexOwner(std::uint32_t owner);
+  [[nodiscard]] bool polylineOwnerMapBucketBytes(
+      std::size_t &bytes) const noexcept;
+  [[nodiscard]] bool reservePendingPolylineOwnerMapForOneMore(
+      std::size_t stagedAdditionalBytes) noexcept;
+  [[nodiscard]] bool reserveOrphanPolylineOwnerMapForOneMore(
+      std::size_t stagedAdditionalBytes) noexcept;
+  void releasePolylineStagingBytes(std::size_t &bytes) noexcept;
+  bool addPolylineDeclaredClaims(
+      std::uint32_t owner,
+      const std::vector<std::pair<std::uint32_t, std::size_t>> &declaredIndex)
+      noexcept;
+  void removePolylineDeclaredClaims(
+      std::uint32_t owner,
+      const std::vector<std::pair<std::uint32_t, std::size_t>> &declaredIndex)
+      noexcept;
+  bool addPolylineOrphanClaim(std::uint32_t owner,
+                              std::uint32_t child) noexcept;
+  void removePolylineOrphanClaims(
+      std::uint32_t owner,
+      const std::set<std::uint32_t> &children) noexcept;
   [[nodiscard]] bool
   readMappedDwgEntity(dwgBuffer *dbuf, DwgFrameMapLease &lease,
                       DRW_Interface &intfa, bool *frameFailure,
@@ -1056,28 +1471,43 @@ public:
   DwgObjectMap remainingMap; // debug-only unconsumed records
   std::vector<DRW_UnsupportedObject> m_deferredRawObjects;
   std::vector<DRW_DwgFramePublication> m_deferredTableFramePublications;
+  std::optional<DRW_DwgAc1024LayerControlSource> m_ac1024LayerControlSource;
+  std::optional<DRW_DwgAc1024AppIdSource> m_ac1024AppIdSource;
+  std::optional<DRW_DwgAc1024AppIdControlSource>
+      m_ac1024AppIdControlSource;
   std::unordered_map<std::uint32_t, DRW_LType *> ltypemap;
   std::unordered_map<std::uint32_t, DRW_Layer *> layermap;
-  /// Layer / linetype names in file storage order (the handlesList iteration
-  /// order). This is the index space the proxy-graphics ATTRIBUTE_LAYER(16) /
-  /// ATTRIBUTE_LINETYPE(18) opcodes reference; each slot is index-aligned with
-  /// the control's handlesList (empty string for a missing record). Verified
-  /// byte-identical to the dwgread/LibreDWG layer order. See
+  /// Layer names in declared LAYER_CONTROL slot order, retaining null slots;
+  /// source proxy ATTRIBUTE_LAYER indices address this space. Linetype order
+  /// remains the existing compact non-null control-handle order because the
+  /// effect of legal null LTYPE_CONTROL slots on proxy indices is unqualified.
+  /// See
   /// DRW_ProxyGraphicDecoder::decode.
   std::vector<std::string> m_layerNameOrder;
   std::vector<std::string> m_ltypeNameOrder;
   std::unordered_map<std::uint32_t, DRW_Block *> blockmap;
   std::unordered_map<std::uint32_t, DRW_Textstyle *> stylemap;
+  struct DwgStyleEedSourceReferences {
+    std::vector<DRW_TableEntry::PendingHandleRef> appIds;
+    bool allAppIdsResolve{false};
+  };
+  std::unordered_map<std::uint32_t, DwgStyleEedSourceReferences>
+      m_dwgStyleEedSourceReferences;
+  DRW_DwgStyleEedSourceHandler *m_dwgStyleEedSourceHandler{nullptr};
+  DwgVerifiedTableCandidateSink *m_verifiedTableCandidateSink{nullptr};
   std::unordered_map<std::uint32_t, DRW_Dimstyle *> dimstylemap;
   std::unordered_map<std::uint32_t, DRW_Vport *> vportmap;
   std::unordered_map<std::uint32_t, DRW_Block_Record *> blockRecordmap;
 
   /// Resolved DBCOLOR (AcDbColor) lookup, populated as the OBJECTS section
-  /// is decoded.  Key: handle of the AcDbColor object.  Value: pair of
-  /// (24-bit RGB, display name) — entities referencing this handle (via
-  /// ENC flag 0x40) get color24 + colorName patched from this map after
-  /// their parseDwg returns.  Names are formatted as "BOOK$ENTRY" when a
-  /// book name is present, otherwise just the entry name.
+  /// is decoded. Key: handle of the AcDbColor object. Value: pair of
+  /// (24-bit RGB, display name) — an entity parsed after its referenced
+  /// object is available (via ENC flag 0x40) gets color24 + colorName patched
+  /// after parseDwg returns. Normal DWG callback order delivers entities
+  /// before OBJECTS, so consumers must also reconcile late addDbColor
+  /// callbacks by handle when they need the resolved appearance. Names are
+  /// formatted as "BOOK$ENTRY" when a book name is present, otherwise just
+  /// the entry name.
   std::unordered_map<std::uint32_t, std::pair<std::int32_t, std::string>>
       dbColorMap;
   /// MLINESTYLE handle → style name. Populated as MLINESTYLE objects are
@@ -1085,6 +1515,46 @@ public:
   /// styleName onto each MLINE entity post-parse (DXF code 2 / DWG 340
   /// resolves to a name only after the OBJECTS section is read).
   std::unordered_map<std::uint32_t, std::string> mlineStyleNameMap;
+  // Bounded previews are attached to MLINE events and never consume a style
+  // object or alter its ordinary OBJECTS publication.
+  struct MLinePreviewCacheEntry {
+    const std::uint8_t* backing{nullptr};
+    std::uint64_t sourceSize{0u}, offset{0u};
+    DRW::Version sourceVersion{DRW::UNKNOWNV};
+    std::uint32_t bodyBits{0u}, objectBits{0u};
+    std::uint8_t elementCount{0u};
+    std::string codePage, byteCodePage;
+    DRW_CodePageKind byteCodePageKind{DRW_CodePageKind::Unspecified};
+    std::vector<std::uint8_t> body;
+    std::shared_ptr<const DRW_MLineStyle> style;
+  };
+  // The decoded OBJECTS allocation used for the successful TABLES pass.
+  const std::uint8_t* m_mlinePreviewTablesBacking{nullptr};
+  std::uint64_t m_mlinePreviewTablesSize{0u};
+  std::size_t m_mlinePreviewLtypeChecks{0u};
+  std::size_t m_mlinePreviewLtypeSourceBytes{0u};
+  std::unordered_map<std::uint32_t, std::vector<std::uint8_t>>
+      m_mlinePreviewLtypeSources;
+  struct MLinePreviewLtypeControl {
+    std::uint32_t handle{0u};
+    std::uint64_t offset{0u};
+    std::vector<std::uint8_t> frame;
+    std::vector<std::uint32_t> slots;
+    std::vector<std::uint8_t> roles;
+  };
+  // Optional, bounded AC1032 distinct-target owner and membership evidence.
+  MLinePreviewLtypeControl m_mlinePreviewLtypeControl;
+  std::size_t m_mlineStylePreviewAttempts{0u};
+  std::size_t m_mlineStylePreviewMisses{0u};
+  // Cumulative admitted snapshot/storage charge; not refunded on cache
+  // replacement because journal events may still own displaced snapshots.
+  std::size_t m_mlineStylePreviewAccountedBytes{0u};
+  static bool addMLinePreviewCharge(std::size_t& total, std::size_t count,
+                                    std::size_t width) noexcept;
+  std::unordered_map<std::uint32_t, MLinePreviewCacheEntry> m_mlineStylePreviewCache;
+  std::shared_ptr<const DRW_MLineStyle> probeMLineStylePreview(
+      dwgBuffer* source, std::uint32_t entityHandle,
+      std::uint32_t styleHandle, std::uint8_t expectedElements) noexcept;
 
   /// SCALE (AcDbScale) handle → entry. Populated as SCALE objects are
   /// parsed in the OBJECTS section. Foundation for per-viewport-scale
@@ -1093,12 +1563,15 @@ public:
   /// chain.  scaleFactor() == drawingUnits / paperUnits.
   std::unordered_map<std::uint32_t, DRW_Scale> scaleMap;
 
-  /// Per-entity parseDwg failures accumulated across readDwgBlocks /
-  /// readDwgEntities and walkBlockRecordEntities.
+  /// Failed or incomplete typed entity decodes accumulated across
+  /// readDwgBlocks / readDwgEntities and walkBlockRecordEntities.
   /// These are reported as warnings — they do not fail the section.
   /// Section-level (structural) failures still propagate via the
   /// bool return from each section method.
   size_t m_entityParseFailures = 0;
+  std::unordered_set<std::uint32_t> m_danglingBlockRecords;
+  std::uint64_t m_orphanedEntityRejections{0};
+  bool m_entitySweepContained{false};
   /// Per-object parseDwg failures accumulated in readDwgObjects. Mirrors
   /// m_entityParseFailures — non-fatal warnings tracked for caller reporting.
   size_t m_objectParseFailures = 0;
@@ -1126,6 +1599,9 @@ public:
   /// AC1027+ DataStorage records not referenced by a parsed modeler/surface
   /// entity. This is a non-fatal diagnostic.
   size_t m_dataStorageOrphanRecords = 0;
+  /// Payload bytes copied from the retained AcDs record index onto unique
+  /// entity records. Bounded independently from the section's source copies.
+  std::size_t m_dataStorageLinkedPayloadBytes{0};
   /// Custom-class entities (oType >= 500, recName not in our hardcoded
   /// dwgType map) that fell through readDwgEntity's default branch and
   /// got stuffed into objObjectMap.  Keyed by the DXF recName (eg
@@ -1144,6 +1620,17 @@ public:
   /// as reactors, filters, TABLECONTENT, dynamic-block graphs, etc.
   std::unordered_map<std::string, size_t> m_skippedUnsupportedObjects;
   std::vector<DRW_RawDwgSection> m_rawDwgSections;
+  std::optional<dwgHandle> m_dwgNodReference;
+  std::array<dwgHandle, 20> m_dwgHeaderCurrentReferences{};
+  std::unique_ptr<DRW_MLineStyle> m_dwgHeaderCurrentMLineStyle;
+  bool m_haveDwgHeaderCurrentReferences{false};
+  bool m_dwgHeaderMaterialCrcValidated{false};
+  DwgVerifiedLineLayerRead::HeaderLayerWitness m_ac1024HeaderLayerWitness{};
+  std::optional<DRW_DwgAc1027LayerSource> m_ac1027DefaultLayerSource;
+  std::vector<DRW_DwgAc1024LayerSource> m_ac1024LayerSources;
+  bool m_ac1024LayerCaptureEnabled{true};
+  bool m_dwgNodPublished{false};
+  bool m_dwgNodFailureReported{false};
   //! Typed AcDb:AcDsPrototype_1b index (PR-2a). Parallel to raw section store.
   std::vector<DRW_DataStorageSection> m_dataStorageSections;
   //! Preferred DataStorage records successfully linked while the entity
@@ -1180,6 +1667,12 @@ public:
   bool m_dwgFrameCoverageIntegrityViolation{false};
   bool m_dwgFrameCoveragePublished{false};
   DRW_DwgClassCoverageReport m_dwgClassCoverageReport;
+  DRW_DwgClassSourceHandler *m_dwgClassSourceHandler{nullptr};
+  DRW_DwgClassSourceReport m_dwgClassSourceReport;
+  std::size_t m_dwgClassSourceByteLimit{DRW::kMaxDwgClassSourceBytes};
+  bool m_dwgClassSourceRequested{false};
+  bool m_dwgClassSourceRequestFailed{false};
+  bool m_dwgClassSourceDelivered{false};
   //    std::uint32_t currBlock;
   std::uint8_t maintenanceVersion{0};
   // Application maintenance release version (file-header byte 0x12). This —
@@ -1194,15 +1687,31 @@ protected:
   std::unique_ptr<dwgBuffer> fileBuf;
   dwgRW *parent{nullptr};
   DRW::Version version{DRW::UNKNOWNV};
+  // AC1021 spans multiple AutoCAD releases. Unknown producer metadata must
+  // not select the pre-2008 TABLE cell layout.
+  dwgAppInfo::R21ProducerProfile m_dwgTableProducerProfile{
+      dwgAppInfo::R21ProducerProfile::Unknown};
 
   // A compound child owns its parsed representation, coverage receipt, and
   // detached source node together until one parent reaches a terminal result.
   std::unordered_map<std::uint32_t, PendingInsertState> m_pendingInsertStates;
   std::unordered_map<std::uint32_t, OrphanAttribState> m_orphanAttribStates;
+  // One deterministic logarithmic lookup per staged ATTRIB. Its size is
+  // admitted against MaxDwgReadObjectCount before every insertion.
+  std::map<std::uint32_t, StagedAttributeLocation> m_stagedAttributeIndex;
+  // Aggregate count of retained sorted expected-handle projections. Bounding
+  // this as well as staged child nodes prevents many malformed INSERT owners
+  // from multiplying per-owner index allocations.
+  std::size_t m_stagedInsertExpectedAttributeCount{0u};
   std::unordered_map<std::uint32_t, PendingPolylineState>
       m_pendingPolylineStates;
   std::unordered_map<std::uint32_t, OrphanPolylineVertexState>
       m_orphanPolylineVertexStates;
+  dwgReaderDetail::PolylineDeclaredClaimIndex<> m_polylineDeclaredClaims;
+  // Inverse index for staged child-first POLYLINE vertices. A later-arriving
+  // parent can detect foreign ownership without walking all orphan vectors.
+  dwgReaderDetail::PolylineDeclaredClaimIndex<> m_polylineOrphanClaims;
+  std::size_t m_polylineStagingBytes{0};
   std::unordered_map<std::uint32_t, StagedSeqEndState> m_stagedSeqEnds;
   DwgTerminalizerFailurePoint m_terminalizerFailurePointForTest{
       DwgTerminalizerFailurePoint::None};
@@ -1226,7 +1735,7 @@ protected:
   std::vector<DwgFramePhaseSnapshot> m_dwgFramePhaseSnapshots;
 
   // seeker (position) for the beginning sentinel of the image data (R13 to R15)
-  std::uint32_t previewImagePos;
+  std::uint32_t previewImagePos{0u};
 
   // sections map
   std::unordered_map<int, dwgSectionInfo> sections;
@@ -1248,6 +1757,7 @@ protected:
   std::unordered_map<std::uint32_t, std::uint64_t> m_dwgClassNumberOrdinals;
   bool m_dwgClassCoveragePublished{false};
   bool m_dwgClassCoverageCaptureFailed{false};
+  DRW::DwgEedLayerByteOrder m_eedLayerByteOrder{DRW::DwgEedLayerByteOrder::LegacyLittleEndian};
   DRW_TextCodec decoder;
   DwgSourceCodePage m_sourceCodePage;
 
@@ -1269,6 +1779,14 @@ protected:
   // Model/paper-space ownership is identified by the BLOCK_RECORD name, not
   // by format-specific handle values.
   bool ownerlessSpaceWalk{false};
+  // Once a typed entity has passed the active block-owner check, derive the
+  // DXF space flag from its containing BLOCK_RECORD. DWG entmode alone does
+  // not identify entities in every numbered paper-space layout.
+  void normalizeEntitySpaceFromCurrentBlock(DRW_Entity &entity);
+  // Compound INSERT/ATTRIB and POLYLINE/VERTEX children inherit their
+  // validated parent's space when the aggregate is ready for delivery.
+  void inheritCompoundEntitySpace(DRW_Entity &child,
+                                  const DRW_Entity &parent) noexcept;
   // ObjectMap key currently being decoded; typed entity callbacks must not
   // publish a body carrying a different object handle.
   std::uint32_t expectedParsedEntityHandle{DRW::NoHandle};
@@ -1280,7 +1798,27 @@ protected:
     bool typedViewParsed = false;
     bool rawViewIssued = false;
     bool rawViewHasTypedPeer = false;
+
+    bool materialize(DRW_DwgFramePublication& result) const {
+      if (!typedViewParsed && !rawViewIssued)
+        return false;
+      result = publication;
+      result.m_carrier = rawViewIssued
+          ? (rawViewHasTypedPeer ? DRW_DwgFramePublication::Carrier::TypedAndRaw
+                                 : DRW_DwgFramePublication::Carrier::Raw)
+          : DRW_DwgFramePublication::Carrier::Typed;
+      return true;
+    }
   };
+  void readDwgCompoundEntity(
+      int oType, dwgBuffer* dbuf, dwgBuffer& buff, std::uint32_t bs,
+      objHandle& obj, DRW_Interface& intfa, DwgEntityOutput& output,
+      DwgIntegrityAddressSpace offsetSpace,
+      DwgEntityFramePublicationCapture& framePublication, bool& ret,
+      bool& compoundFrameHandled);
+  void publishDwgLine(DRW_Line &line, const DwgObjectFrame &frame,
+                      const objHandle &obj, DwgEntityFramePublicationCapture &capture,
+                      DwgEntityOutput &output, DwgIntegrityAddressSpace offsetSpace);
   DwgEntityFramePublicationCapture *m_activeEntityFrameCapture{nullptr};
   DwgFrameMapLease *m_activeEntityFrameLease{nullptr};
   DwgMappedEntityOutcome *m_activeMappedEntityOutcome{nullptr};
@@ -1305,6 +1843,27 @@ private:
   template <class T>
   bool entryParse(T &e, dwgBuffer &buff, std::uint32_t bs, bool &ret) {
     ret = e.parseDwg(version, &buff, bs);
+    return finishEntryParse(e, buff, ret);
+  }
+
+  bool entryParse(DRW_Table &e, dwgBuffer &buff, std::uint32_t bs,
+                  bool &ret, bool legacyGridRequested = false) {
+    ret = e.parseDwgWithR21Profile(
+        version, &buff, bs,
+        m_dwgTableProducerProfile
+            == dwgAppInfo::R21ProducerProfile::AutoCAD2007,
+        legacyGridRequested);
+    return finishEntryParse(e, buff, ret);
+  }
+
+  bool entryParse(DRW_MLine &e, dwgBuffer &buff, std::uint32_t bs,
+                  bool &ret, bool &rawOnly) {
+    ret = e.parseDwgForReader(version, &buff, bs, rawOnly);
+    return finishEntryParse(e, buff, ret);
+  }
+
+  template <class T>
+  bool finishEntryParse(T &e, dwgBuffer &buff, bool &ret) {
     // Some legacy object parsers return true after an optional/common
     // handle helper has failed.  The bounded frame cursor is authoritative
     // for structural validity; never publish such a partially parsed
@@ -1332,12 +1891,22 @@ private:
                 ownerIt->second->entMap.cbegin(),
                 ownerIt->second->entMap.cend(),
                 [&](std::uint32_t handle) { return handle == e.handle; });
-        ownerMismatch =
-            e.eType != DRW::ATTRIB && e.eType != DRW::SEQEND &&
-            e.parentHandle != DRW::NoHandle
-            // The R2004+ ownership list is authoritative. A stale
-            // owner value without an entMap claim remains recoverable.
-            && ownerClaimsEntity;
+        const bool ordinaryEntity = e.eType != DRW::ATTRIB &&
+                                    e.eType != DRW::SEQEND &&
+                                    e.parentHandle != DRW::NoHandle;
+        if (ordinaryEntity && ownerIt == blockRecordmap.end()) {
+          // The entity names a block record that the file no longer contains.
+          // Reject only this frame; the phase runner reports the contained
+          // orphan after the sweep and continues with the rest of the file.
+          if (m_orphanedEntityRejections !=
+              std::numeric_limits<std::uint64_t>::max())
+            ++m_orphanedEntityRejections;
+          ownerMismatch = true;
+        } else {
+          // The R2004+ ownership list is authoritative. A stale owner value
+          // without an entMap claim remains recoverable.
+          ownerMismatch = ordinaryEntity && ownerClaimsEntity;
+        }
       } else if (expectedBlockEntityOwner != DRW::NoHandle) {
         ownerMismatch = e.eType != DRW::ATTRIB && e.eType != DRW::SEQEND &&
                         e.parentHandle != expectedBlockEntityOwner;
@@ -1351,6 +1920,8 @@ private:
         m_currentEntityFailurePhase = DwgEntityFailurePhase::Identity;
       }
     }
+    if (ret)
+      normalizeEntitySpaceFromCurrentBlock(e);
     if (ret) {
       parseAttribs(&e);
       if (m_activeEntityFrameCapture != nullptr &&

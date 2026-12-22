@@ -61,6 +61,10 @@ protected:
     const char* fileHeaderVersion() const override { return "AC1024"; }
 
     bool m_writeError {false};
+
+private:
+    friend class dwgRW;
+    bool encodeEntity(DRW_Entity* ent, bool useSoftPolylineVertexPointers);
 };
 
 #endif // DWGWRITER24_H

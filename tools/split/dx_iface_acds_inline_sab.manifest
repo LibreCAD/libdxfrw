@@ -1,0 +1,10 @@
+# Regression check for the AC1021 inline-SAB modeler qualification extraction.
+source: dwg2dxf/dx_iface/part_03.inc
+baseline: 274908abf
+prelude: 0
+verify_only: true
+limit: 2500
+verify_header: dwg2dxf/dx_iface.h
+verify: dwg2dxf/dx_iface/part_03.inc
+refactored: dx_iface::collectAcdsTypedPrimitiveHistoryObjects
+refactored: dx_iface::isQualifiedAc1021InlineSabModeler

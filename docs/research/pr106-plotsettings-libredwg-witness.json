@@ -1,0 +1,20 @@
+{
+  "scope": "AC1021 PLOTSETTINGS identity, owner, text, page geometry, flags, scale, shade settings and handle values against LibreDWG. Both handle values are null in these witnesses.",
+  "oracle": "LibreDWG dwgread 0.15",
+  "provenance": "Local inputs are not redistributed; producer provenance is unverified. Reproduce with tests/dwg_plotsettings_reference.py and matching SHA-256 inputs.",
+  "limits": "Does not establish nonnull handle roles, graph closure, independent output, other versions or native CAD qualification.",
+  "files": [
+    {
+      "file": "blocks_and_tables_-_metric.dwg",
+      "sha256": "7d5507da05fb70ba55875d99e676524ca2caa0ed7a5582ad130c3c06e8d925f1",
+      "version": "AC1021",
+      "matched_records": 1
+    },
+    {
+      "file": "blocks_and_tables_-_imperial.dwg",
+      "sha256": "3c95e8a82d5c8c251483fabc61efa8ca904f4e4bc8c2fce4786d74e812284d07",
+      "version": "AC1021",
+      "matched_records": 1
+    }
+  ]
+}

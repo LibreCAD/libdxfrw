@@ -1,0 +1,649 @@
+id	kind	name	source
+core:ENTITY:ACIDBLOCKREFERENCE	core-entity	ACIDBLOCKREFERENCE	libredwg name inventory
+core:ENTITY:ALIGNMENTPARAMETERENTITY	core-entity	ALIGNMENTPARAMETERENTITY	libredwg name inventory
+core:ENTITY:ARC	core-entity	ARC	libredwg name inventory
+core:ENTITY:ARCALIGNEDTEXT	core-entity	ARCALIGNEDTEXT	libredwg name inventory
+core:ENTITY:ARC_DIMENSION	core-entity	ARC_DIMENSION	libredwg name inventory
+core:ENTITY:ATTDEF	core-entity	ATTDEF	libredwg name inventory
+core:ENTITY:ATTRIB	core-entity	ATTRIB	libredwg name inventory
+core:ENTITY:BASEPOINTPARAMETERENTITY	core-entity	BASEPOINTPARAMETERENTITY	libredwg name inventory
+core:ENTITY:BLOCK	core-entity	BLOCK	libredwg name inventory
+core:ENTITY:BODY	core-entity	BODY	libredwg name inventory
+core:ENTITY:CAMERA	core-entity	CAMERA	libredwg name inventory
+core:ENTITY:CIRCLE	core-entity	CIRCLE	libredwg name inventory
+core:ENTITY:DGNUNDERLAY	core-entity	DGNUNDERLAY	libredwg name inventory
+core:ENTITY:DIMENSION_ALIGNED	core-entity	DIMENSION_ALIGNED	libredwg name inventory
+core:ENTITY:DIMENSION_ANG2LN	core-entity	DIMENSION_ANG2LN	libredwg name inventory
+core:ENTITY:DIMENSION_ANG3PT	core-entity	DIMENSION_ANG3PT	libredwg name inventory
+core:ENTITY:DIMENSION_DIAMETER	core-entity	DIMENSION_DIAMETER	libredwg name inventory
+core:ENTITY:DIMENSION_LINEAR	core-entity	DIMENSION_LINEAR	libredwg name inventory
+core:ENTITY:DIMENSION_ORDINATE	core-entity	DIMENSION_ORDINATE	libredwg name inventory
+core:ENTITY:DIMENSION_RADIUS	core-entity	DIMENSION_RADIUS	libredwg name inventory
+core:ENTITY:DWFUNDERLAY	core-entity	DWFUNDERLAY	libredwg name inventory
+core:ENTITY:ELLIPSE	core-entity	ELLIPSE	libredwg name inventory
+core:ENTITY:ENDBLK	core-entity	ENDBLK	libredwg name inventory
+core:ENTITY:ENDREP	core-entity	ENDREP	libredwg name inventory
+core:ENTITY:EXTRUDEDSURFACE	core-entity	EXTRUDEDSURFACE	libredwg name inventory
+core:ENTITY:FLIPGRIPENTITY	core-entity	FLIPGRIPENTITY	libredwg name inventory
+core:ENTITY:FLIPPARAMETERENTITY	core-entity	FLIPPARAMETERENTITY	libredwg name inventory
+core:ENTITY:GEOMAPIMAGE	core-entity	GEOMAPIMAGE	libredwg name inventory
+core:ENTITY:GEOPOSITIONMARKER	core-entity	GEOPOSITIONMARKER	libredwg name inventory
+core:ENTITY:HATCH	core-entity	HATCH	libredwg name inventory
+core:ENTITY:HELIX	core-entity	HELIX	libredwg name inventory
+core:ENTITY:IMAGE	core-entity	IMAGE	libredwg name inventory
+core:ENTITY:INSERT	core-entity	INSERT	libredwg name inventory
+core:ENTITY:JUMP	core-entity	JUMP	libredwg name inventory
+core:ENTITY:LARGE_RADIAL_DIMENSION	core-entity	LARGE_RADIAL_DIMENSION	libredwg name inventory
+core:ENTITY:LAYOUTPRINTCONFIG	core-entity	LAYOUTPRINTCONFIG	libredwg name inventory
+core:ENTITY:LEADER	core-entity	LEADER	libredwg name inventory
+core:ENTITY:LIGHT	core-entity	LIGHT	libredwg name inventory
+core:ENTITY:LINE	core-entity	LINE	libredwg name inventory
+core:ENTITY:LINEARGRIPENTITY	core-entity	LINEARGRIPENTITY	libredwg name inventory
+core:ENTITY:LINEARPARAMETERENTITY	core-entity	LINEARPARAMETERENTITY	libredwg name inventory
+core:ENTITY:LOAD	core-entity	LOAD	libredwg name inventory
+core:ENTITY:LOFTEDSURFACE	core-entity	LOFTEDSURFACE	libredwg name inventory
+core:ENTITY:LWPOLYLINE	core-entity	LWPOLYLINE	libredwg name inventory
+core:ENTITY:MESH	core-entity	MESH	libredwg name inventory
+core:ENTITY:MINSERT	core-entity	MINSERT	libredwg name inventory
+core:ENTITY:MLINE	core-entity	MLINE	libredwg name inventory
+core:ENTITY:MPOLYGON	core-entity	MPOLYGON	libredwg name inventory
+core:ENTITY:MTEXT	core-entity	MTEXT	libredwg name inventory
+core:ENTITY:MULTILEADER	core-entity	MULTILEADER	libredwg name inventory
+core:ENTITY:NAVISWORKSMODEL	core-entity	NAVISWORKSMODEL	libredwg name inventory
+core:ENTITY:NURBSURFACE	core-entity	NURBSURFACE	libredwg name inventory
+core:ENTITY:OLE2FRAME	core-entity	OLE2FRAME	libredwg name inventory
+core:ENTITY:OLEFRAME	core-entity	OLEFRAME	libredwg name inventory
+core:ENTITY:PDFUNDERLAY	core-entity	PDFUNDERLAY	libredwg name inventory
+core:ENTITY:PLANESURFACE	core-entity	PLANESURFACE	libredwg name inventory
+core:ENTITY:POINT	core-entity	POINT	libredwg name inventory
+core:ENTITY:POINTCLOUD	core-entity	POINTCLOUD	libredwg name inventory
+core:ENTITY:POINTCLOUDEX	core-entity	POINTCLOUDEX	libredwg name inventory
+core:ENTITY:POINTPARAMETERENTITY	core-entity	POINTPARAMETERENTITY	libredwg name inventory
+core:ENTITY:POLARGRIPENTITY	core-entity	POLARGRIPENTITY	libredwg name inventory
+core:ENTITY:POLYLINE_2D	core-entity	POLYLINE_2D	libredwg name inventory
+core:ENTITY:POLYLINE_3D	core-entity	POLYLINE_3D	libredwg name inventory
+core:ENTITY:POLYLINE_MESH	core-entity	POLYLINE_MESH	libredwg name inventory
+core:ENTITY:POLYLINE_PFACE	core-entity	POLYLINE_PFACE	libredwg name inventory
+core:ENTITY:PROXY_ENTITY	core-entity	PROXY_ENTITY	libredwg name inventory
+core:ENTITY:RAY	core-entity	RAY	libredwg name inventory
+core:ENTITY:REGION	core-entity	REGION	libredwg name inventory
+core:ENTITY:REPEAT	core-entity	REPEAT	libredwg name inventory
+core:ENTITY:REVOLVEDSURFACE	core-entity	REVOLVEDSURFACE	libredwg name inventory
+core:ENTITY:ROTATIONGRIPENTITY	core-entity	ROTATIONGRIPENTITY	libredwg name inventory
+core:ENTITY:ROTATIONPARAMETERENTITY	core-entity	ROTATIONPARAMETERENTITY	libredwg name inventory
+core:ENTITY:RTEXT	core-entity	RTEXT	libredwg name inventory
+core:ENTITY:SECTIONOBJECT	core-entity	SECTIONOBJECT	libredwg name inventory
+core:ENTITY:SEQEND	core-entity	SEQEND	libredwg name inventory
+core:ENTITY:SHAPE	core-entity	SHAPE	libredwg name inventory
+core:ENTITY:SOLID	core-entity	SOLID	libredwg name inventory
+core:ENTITY:SPLINE	core-entity	SPLINE	libredwg name inventory
+core:ENTITY:SWEPTSURFACE	core-entity	SWEPTSURFACE	libredwg name inventory
+core:ENTITY:TABLE	core-entity	TABLE	libredwg name inventory
+core:ENTITY:TEXT	core-entity	TEXT	libredwg name inventory
+core:ENTITY:TOLERANCE	core-entity	TOLERANCE	libredwg name inventory
+core:ENTITY:TRACE	core-entity	TRACE	libredwg name inventory
+core:ENTITY:UNKNOWN_ENT	core-entity	UNKNOWN_ENT	libredwg name inventory
+core:ENTITY:VERTEX_2D	core-entity	VERTEX_2D	libredwg name inventory
+core:ENTITY:VERTEX_3D	core-entity	VERTEX_3D	libredwg name inventory
+core:ENTITY:VERTEX_MESH	core-entity	VERTEX_MESH	libredwg name inventory
+core:ENTITY:VERTEX_PFACE	core-entity	VERTEX_PFACE	libredwg name inventory
+core:ENTITY:VERTEX_PFACE_FACE	core-entity	VERTEX_PFACE_FACE	libredwg name inventory
+core:ENTITY:VIEWPORT	core-entity	VIEWPORT	libredwg name inventory
+core:ENTITY:VISIBILITYGRIPENTITY	core-entity	VISIBILITYGRIPENTITY	libredwg name inventory
+core:ENTITY:VISIBILITYPARAMETERENTITY	core-entity	VISIBILITYPARAMETERENTITY	libredwg name inventory
+core:ENTITY:WIPEOUT	core-entity	WIPEOUT	libredwg name inventory
+core:ENTITY:XLINE	core-entity	XLINE	libredwg name inventory
+core:ENTITY:XYGRIPENTITY	core-entity	XYGRIPENTITY	libredwg name inventory
+core:ENTITY:XYPARAMETERENTITY	core-entity	XYPARAMETERENTITY	libredwg name inventory
+core:ENTITY:_3DFACE	core-entity	_3DFACE	libredwg name inventory
+core:ENTITY:_3DLINE	core-entity	_3DLINE	libredwg name inventory
+core:ENTITY:_3DSOLID	core-entity	_3DSOLID	libredwg name inventory
+core:OBJECT:ACMECOMMANDHISTORY	core-object	ACMECOMMANDHISTORY	libredwg name inventory
+core:OBJECT:ACMESCOPE	core-object	ACMESCOPE	libredwg name inventory
+core:OBJECT:ACMESTATEMGR	core-object	ACMESTATEMGR	libredwg name inventory
+core:OBJECT:ACSH_BOOLEAN_CLASS	core-object	ACSH_BOOLEAN_CLASS	libredwg name inventory
+core:OBJECT:ACSH_BOX_CLASS	core-object	ACSH_BOX_CLASS	libredwg name inventory
+core:OBJECT:ACSH_BREP_CLASS	core-object	ACSH_BREP_CLASS	libredwg name inventory
+core:OBJECT:ACSH_CHAMFER_CLASS	core-object	ACSH_CHAMFER_CLASS	libredwg name inventory
+core:OBJECT:ACSH_CONE_CLASS	core-object	ACSH_CONE_CLASS	libredwg name inventory
+core:OBJECT:ACSH_CYLINDER_CLASS	core-object	ACSH_CYLINDER_CLASS	libredwg name inventory
+core:OBJECT:ACSH_EXTRUSION_CLASS	core-object	ACSH_EXTRUSION_CLASS	libredwg name inventory
+core:OBJECT:ACSH_FILLET_CLASS	core-object	ACSH_FILLET_CLASS	libredwg name inventory
+core:OBJECT:ACSH_HISTORY_CLASS	core-object	ACSH_HISTORY_CLASS	libredwg name inventory
+core:OBJECT:ACSH_LOFT_CLASS	core-object	ACSH_LOFT_CLASS	libredwg name inventory
+core:OBJECT:ACSH_PYRAMID_CLASS	core-object	ACSH_PYRAMID_CLASS	libredwg name inventory
+core:OBJECT:ACSH_REVOLVE_CLASS	core-object	ACSH_REVOLVE_CLASS	libredwg name inventory
+core:OBJECT:ACSH_SPHERE_CLASS	core-object	ACSH_SPHERE_CLASS	libredwg name inventory
+core:OBJECT:ACSH_SWEEP_CLASS	core-object	ACSH_SWEEP_CLASS	libredwg name inventory
+core:OBJECT:ACSH_TORUS_CLASS	core-object	ACSH_TORUS_CLASS	libredwg name inventory
+core:OBJECT:ACSH_WEDGE_CLASS	core-object	ACSH_WEDGE_CLASS	libredwg name inventory
+core:OBJECT:ALDIMOBJECTCONTEXTDATA	core-object	ALDIMOBJECTCONTEXTDATA	libredwg name inventory
+core:OBJECT:ANGDIMOBJECTCONTEXTDATA	core-object	ANGDIMOBJECTCONTEXTDATA	libredwg name inventory
+core:OBJECT:ANNOTSCALEOBJECTCONTEXTDATA	core-object	ANNOTSCALEOBJECTCONTEXTDATA	libredwg name inventory
+core:OBJECT:APPID	core-object	APPID	libredwg name inventory
+core:OBJECT:APPID_CONTROL	core-object	APPID_CONTROL	libredwg name inventory
+core:OBJECT:ASSOC2DCONSTRAINTGROUP	core-object	ASSOC2DCONSTRAINTGROUP	libredwg name inventory
+core:OBJECT:ASSOC3POINTANGULARDIMACTIONBODY	core-object	ASSOC3POINTANGULARDIMACTIONBODY	libredwg name inventory
+core:OBJECT:ASSOCACTION	core-object	ASSOCACTION	libredwg name inventory
+core:OBJECT:ASSOCACTIONPARAM	core-object	ASSOCACTIONPARAM	libredwg name inventory
+core:OBJECT:ASSOCALIGNEDDIMACTIONBODY	core-object	ASSOCALIGNEDDIMACTIONBODY	libredwg name inventory
+core:OBJECT:ASSOCARRAYACTIONBODY	core-object	ASSOCARRAYACTIONBODY	libredwg name inventory
+core:OBJECT:ASSOCARRAYMODIFYACTIONBODY	core-object	ASSOCARRAYMODIFYACTIONBODY	libredwg name inventory
+core:OBJECT:ASSOCARRAYMODIFYPARAMETERS	core-object	ASSOCARRAYMODIFYPARAMETERS	libredwg name inventory
+core:OBJECT:ASSOCARRAYPATHPARAMETERS	core-object	ASSOCARRAYPATHPARAMETERS	libredwg name inventory
+core:OBJECT:ASSOCARRAYPOLARPARAMETERS	core-object	ASSOCARRAYPOLARPARAMETERS	libredwg name inventory
+core:OBJECT:ASSOCARRAYRECTANGULARPARAMETERS	core-object	ASSOCARRAYRECTANGULARPARAMETERS	libredwg name inventory
+core:OBJECT:ASSOCASMBODYACTIONPARAM	core-object	ASSOCASMBODYACTIONPARAM	libredwg name inventory
+core:OBJECT:ASSOCBLENDSURFACEACTIONBODY	core-object	ASSOCBLENDSURFACEACTIONBODY	libredwg name inventory
+core:OBJECT:ASSOCCOMPOUNDACTIONPARAM	core-object	ASSOCCOMPOUNDACTIONPARAM	libredwg name inventory
+core:OBJECT:ASSOCDEPENDENCY	core-object	ASSOCDEPENDENCY	libredwg name inventory
+core:OBJECT:ASSOCDIMDEPENDENCYBODY	core-object	ASSOCDIMDEPENDENCYBODY	libredwg name inventory
+core:OBJECT:ASSOCEDGEACTIONPARAM	core-object	ASSOCEDGEACTIONPARAM	libredwg name inventory
+core:OBJECT:ASSOCEDGECHAMFERACTIONBODY	core-object	ASSOCEDGECHAMFERACTIONBODY	libredwg name inventory
+core:OBJECT:ASSOCEDGEFILLETACTIONBODY	core-object	ASSOCEDGEFILLETACTIONBODY	libredwg name inventory
+core:OBJECT:ASSOCEXTENDSURFACEACTIONBODY	core-object	ASSOCEXTENDSURFACEACTIONBODY	libredwg name inventory
+core:OBJECT:ASSOCEXTRUDEDSURFACEACTIONBODY	core-object	ASSOCEXTRUDEDSURFACEACTIONBODY	libredwg name inventory
+core:OBJECT:ASSOCFACEACTIONPARAM	core-object	ASSOCFACEACTIONPARAM	libredwg name inventory
+core:OBJECT:ASSOCFILLETSURFACEACTIONBODY	core-object	ASSOCFILLETSURFACEACTIONBODY	libredwg name inventory
+core:OBJECT:ASSOCGEOMDEPENDENCY	core-object	ASSOCGEOMDEPENDENCY	libredwg name inventory
+core:OBJECT:ASSOCLOFTEDSURFACEACTIONBODY	core-object	ASSOCLOFTEDSURFACEACTIONBODY	libredwg name inventory
+core:OBJECT:ASSOCMLEADERACTIONBODY	core-object	ASSOCMLEADERACTIONBODY	libredwg name inventory
+core:OBJECT:ASSOCNETWORK	core-object	ASSOCNETWORK	libredwg name inventory
+core:OBJECT:ASSOCNETWORKSURFACEACTIONBODY	core-object	ASSOCNETWORKSURFACEACTIONBODY	libredwg name inventory
+core:OBJECT:ASSOCOBJECTACTIONPARAM	core-object	ASSOCOBJECTACTIONPARAM	libredwg name inventory
+core:OBJECT:ASSOCOFFSETSURFACEACTIONBODY	core-object	ASSOCOFFSETSURFACEACTIONBODY	libredwg name inventory
+core:OBJECT:ASSOCORDINATEDIMACTIONBODY	core-object	ASSOCORDINATEDIMACTIONBODY	libredwg name inventory
+core:OBJECT:ASSOCOSNAPPOINTREFACTIONPARAM	core-object	ASSOCOSNAPPOINTREFACTIONPARAM	libredwg name inventory
+core:OBJECT:ASSOCPATCHSURFACEACTIONBODY	core-object	ASSOCPATCHSURFACEACTIONBODY	libredwg name inventory
+core:OBJECT:ASSOCPATHACTIONPARAM	core-object	ASSOCPATHACTIONPARAM	libredwg name inventory
+core:OBJECT:ASSOCPERSSUBENTMANAGER	core-object	ASSOCPERSSUBENTMANAGER	libredwg name inventory
+core:OBJECT:ASSOCPLANESURFACEACTIONBODY	core-object	ASSOCPLANESURFACEACTIONBODY	libredwg name inventory
+core:OBJECT:ASSOCPOINTREFACTIONPARAM	core-object	ASSOCPOINTREFACTIONPARAM	libredwg name inventory
+core:OBJECT:ASSOCRESTOREENTITYSTATEACTIONBODY	core-object	ASSOCRESTOREENTITYSTATEACTIONBODY	libredwg name inventory
+core:OBJECT:ASSOCREVOLVEDSURFACEACTIONBODY	core-object	ASSOCREVOLVEDSURFACEACTIONBODY	libredwg name inventory
+core:OBJECT:ASSOCROTATEDDIMACTIONBODY	core-object	ASSOCROTATEDDIMACTIONBODY	libredwg name inventory
+core:OBJECT:ASSOCSWEPTSURFACEACTIONBODY	core-object	ASSOCSWEPTSURFACEACTIONBODY	libredwg name inventory
+core:OBJECT:ASSOCTRIMSURFACEACTIONBODY	core-object	ASSOCTRIMSURFACEACTIONBODY	libredwg name inventory
+core:OBJECT:ASSOCVALUEDEPENDENCY	core-object	ASSOCVALUEDEPENDENCY	libredwg name inventory
+core:OBJECT:ASSOCVARIABLE	core-object	ASSOCVARIABLE	libredwg name inventory
+core:OBJECT:ASSOCVERTEXACTIONPARAM	core-object	ASSOCVERTEXACTIONPARAM	libredwg name inventory
+core:OBJECT:BLKREFOBJECTCONTEXTDATA	core-object	BLKREFOBJECTCONTEXTDATA	libredwg name inventory
+core:OBJECT:BLOCKALIGNEDCONSTRAINTPARAMETER	core-object	BLOCKALIGNEDCONSTRAINTPARAMETER	libredwg name inventory
+core:OBJECT:BLOCKALIGNMENTGRIP	core-object	BLOCKALIGNMENTGRIP	libredwg name inventory
+core:OBJECT:BLOCKALIGNMENTPARAMETER	core-object	BLOCKALIGNMENTPARAMETER	libredwg name inventory
+core:OBJECT:BLOCKANGULARCONSTRAINTPARAMETER	core-object	BLOCKANGULARCONSTRAINTPARAMETER	libredwg name inventory
+core:OBJECT:BLOCKARRAYACTION	core-object	BLOCKARRAYACTION	libredwg name inventory
+core:OBJECT:BLOCKBASEPOINTPARAMETER	core-object	BLOCKBASEPOINTPARAMETER	libredwg name inventory
+core:OBJECT:BLOCKDIAMETRICCONSTRAINTPARAMETER	core-object	BLOCKDIAMETRICCONSTRAINTPARAMETER	libredwg name inventory
+core:OBJECT:BLOCKFLIPACTION	core-object	BLOCKFLIPACTION	libredwg name inventory
+core:OBJECT:BLOCKFLIPGRIP	core-object	BLOCKFLIPGRIP	libredwg name inventory
+core:OBJECT:BLOCKFLIPPARAMETER	core-object	BLOCKFLIPPARAMETER	libredwg name inventory
+core:OBJECT:BLOCKGRIPLOCATIONCOMPONENT	core-object	BLOCKGRIPLOCATIONCOMPONENT	libredwg name inventory
+core:OBJECT:BLOCKHORIZONTALCONSTRAINTPARAMETER	core-object	BLOCKHORIZONTALCONSTRAINTPARAMETER	libredwg name inventory
+core:OBJECT:BLOCKLINEARCONSTRAINTPARAMETER	core-object	BLOCKLINEARCONSTRAINTPARAMETER	libredwg name inventory
+core:OBJECT:BLOCKLINEARGRIP	core-object	BLOCKLINEARGRIP	libredwg name inventory
+core:OBJECT:BLOCKLINEARPARAMETER	core-object	BLOCKLINEARPARAMETER	libredwg name inventory
+core:OBJECT:BLOCKLOOKUPACTION	core-object	BLOCKLOOKUPACTION	libredwg name inventory
+core:OBJECT:BLOCKLOOKUPGRIP	core-object	BLOCKLOOKUPGRIP	libredwg name inventory
+core:OBJECT:BLOCKLOOKUPPARAMETER	core-object	BLOCKLOOKUPPARAMETER	libredwg name inventory
+core:OBJECT:BLOCKMOVEACTION	core-object	BLOCKMOVEACTION	libredwg name inventory
+core:OBJECT:BLOCKPARAMDEPENDENCYBODY	core-object	BLOCKPARAMDEPENDENCYBODY	libredwg name inventory
+core:OBJECT:BLOCKPOINTPARAMETER	core-object	BLOCKPOINTPARAMETER	libredwg name inventory
+core:OBJECT:BLOCKPOLARGRIP	core-object	BLOCKPOLARGRIP	libredwg name inventory
+core:OBJECT:BLOCKPOLARPARAMETER	core-object	BLOCKPOLARPARAMETER	libredwg name inventory
+core:OBJECT:BLOCKPOLARSTRETCHACTION	core-object	BLOCKPOLARSTRETCHACTION	libredwg name inventory
+core:OBJECT:BLOCKPROPERTIESTABLE	core-object	BLOCKPROPERTIESTABLE	libredwg name inventory
+core:OBJECT:BLOCKPROPERTIESTABLEGRIP	core-object	BLOCKPROPERTIESTABLEGRIP	libredwg name inventory
+core:OBJECT:BLOCKRADIALCONSTRAINTPARAMETER	core-object	BLOCKRADIALCONSTRAINTPARAMETER	libredwg name inventory
+core:OBJECT:BLOCKREPRESENTATION	core-object	BLOCKREPRESENTATION	libredwg name inventory
+core:OBJECT:BLOCKROTATEACTION	core-object	BLOCKROTATEACTION	libredwg name inventory
+core:OBJECT:BLOCKROTATIONGRIP	core-object	BLOCKROTATIONGRIP	libredwg name inventory
+core:OBJECT:BLOCKROTATIONPARAMETER	core-object	BLOCKROTATIONPARAMETER	libredwg name inventory
+core:OBJECT:BLOCKSCALEACTION	core-object	BLOCKSCALEACTION	libredwg name inventory
+core:OBJECT:BLOCKSTRETCHACTION	core-object	BLOCKSTRETCHACTION	libredwg name inventory
+core:OBJECT:BLOCKUSERPARAMETER	core-object	BLOCKUSERPARAMETER	libredwg name inventory
+core:OBJECT:BLOCKVERTICALCONSTRAINTPARAMETER	core-object	BLOCKVERTICALCONSTRAINTPARAMETER	libredwg name inventory
+core:OBJECT:BLOCKVISIBILITYGRIP	core-object	BLOCKVISIBILITYGRIP	libredwg name inventory
+core:OBJECT:BLOCKVISIBILITYPARAMETER	core-object	BLOCKVISIBILITYPARAMETER	libredwg name inventory
+core:OBJECT:BLOCKXYGRIP	core-object	BLOCKXYGRIP	libredwg name inventory
+core:OBJECT:BLOCKXYPARAMETER	core-object	BLOCKXYPARAMETER	libredwg name inventory
+core:OBJECT:BLOCK_CONTROL	core-object	BLOCK_CONTROL	libredwg name inventory
+core:OBJECT:BLOCK_HEADER	core-object	BLOCK_HEADER	libredwg name inventory
+core:OBJECT:BREAKDATA	core-object	BREAKDATA	libredwg name inventory
+core:OBJECT:BREAKPOINTREF	core-object	BREAKPOINTREF	libredwg name inventory
+core:OBJECT:CELLSTYLEMAP	core-object	CELLSTYLEMAP	libredwg name inventory
+core:OBJECT:CONTEXTDATAMANAGER	core-object	CONTEXTDATAMANAGER	libredwg name inventory
+core:OBJECT:CSACDOCUMENTOPTIONS	core-object	CSACDOCUMENTOPTIONS	libredwg name inventory
+core:OBJECT:CURVEPATH	core-object	CURVEPATH	libredwg name inventory
+core:OBJECT:DATALINK	core-object	DATALINK	libredwg name inventory
+core:OBJECT:DATATABLE	core-object	DATATABLE	libredwg name inventory
+core:OBJECT:DBCOLOR	core-object	DBCOLOR	libredwg name inventory
+core:OBJECT:DETAILVIEWSTYLE	core-object	DETAILVIEWSTYLE	libredwg name inventory
+core:OBJECT:DGNDEFINITION	core-object	DGNDEFINITION	libredwg name inventory
+core:OBJECT:DICTIONARY	core-object	DICTIONARY	libredwg name inventory
+core:OBJECT:DICTIONARYVAR	core-object	DICTIONARYVAR	libredwg name inventory
+core:OBJECT:DICTIONARYWDFLT	core-object	DICTIONARYWDFLT	libredwg name inventory
+core:OBJECT:DIMASSOC	core-object	DIMASSOC	libredwg name inventory
+core:OBJECT:DIMSTYLE	core-object	DIMSTYLE	libredwg name inventory
+core:OBJECT:DIMSTYLE_CONTROL	core-object	DIMSTYLE_CONTROL	libredwg name inventory
+core:OBJECT:DMDIMOBJECTCONTEXTDATA	core-object	DMDIMOBJECTCONTEXTDATA	libredwg name inventory
+core:OBJECT:DUMMY	core-object	DUMMY	libredwg name inventory
+core:OBJECT:DWFDEFINITION	core-object	DWFDEFINITION	libredwg name inventory
+core:OBJECT:DYNAMICBLOCKPROXYNODE	core-object	DYNAMICBLOCKPROXYNODE	libredwg name inventory
+core:OBJECT:DYNAMICBLOCKPURGEPREVENTER	core-object	DYNAMICBLOCKPURGEPREVENTER	libredwg name inventory
+core:OBJECT:EVALUATION_GRAPH	core-object	EVALUATION_GRAPH	libredwg name inventory
+core:OBJECT:FCFOBJECTCONTEXTDATA	core-object	FCFOBJECTCONTEXTDATA	libredwg name inventory
+core:OBJECT:FIELD	core-object	FIELD	libredwg name inventory
+core:OBJECT:FIELDLIST	core-object	FIELDLIST	libredwg name inventory
+core:OBJECT:GEODATA	core-object	GEODATA	libredwg name inventory
+core:OBJECT:GRADIENT_BACKGROUND	core-object	GRADIENT_BACKGROUND	libredwg name inventory
+core:OBJECT:GROUND_PLANE_BACKGROUND	core-object	GROUND_PLANE_BACKGROUND	libredwg name inventory
+core:OBJECT:GROUP	core-object	GROUP	libredwg name inventory
+core:OBJECT:IBL_BACKGROUND	core-object	IBL_BACKGROUND	libredwg name inventory
+core:OBJECT:IDBUFFER	core-object	IDBUFFER	libredwg name inventory
+core:OBJECT:IMAGEDEF	core-object	IMAGEDEF	libredwg name inventory
+core:OBJECT:IMAGEDEF_REACTOR	core-object	IMAGEDEF_REACTOR	libredwg name inventory
+core:OBJECT:IMAGE_BACKGROUND	core-object	IMAGE_BACKGROUND	libredwg name inventory
+core:OBJECT:INDEX	core-object	INDEX	libredwg name inventory
+core:OBJECT:LAYER	core-object	LAYER	libredwg name inventory
+core:OBJECT:LAYER_CONTROL	core-object	LAYER_CONTROL	libredwg name inventory
+core:OBJECT:LAYER_FILTER	core-object	LAYER_FILTER	libredwg name inventory
+core:OBJECT:LAYER_INDEX	core-object	LAYER_INDEX	libredwg name inventory
+core:OBJECT:LAYOUT	core-object	LAYOUT	libredwg name inventory
+core:OBJECT:LEADEROBJECTCONTEXTDATA	core-object	LEADEROBJECTCONTEXTDATA	libredwg name inventory
+core:OBJECT:LIGHTLIST	core-object	LIGHTLIST	libredwg name inventory
+core:OBJECT:LONG_TRANSACTION	core-object	LONG_TRANSACTION	libredwg name inventory
+core:OBJECT:LTYPE	core-object	LTYPE	libredwg name inventory
+core:OBJECT:LTYPE_CONTROL	core-object	LTYPE_CONTROL	libredwg name inventory
+core:OBJECT:MATERIAL	core-object	MATERIAL	libredwg name inventory
+core:OBJECT:MENTALRAYRENDERSETTINGS	core-object	MENTALRAYRENDERSETTINGS	libredwg name inventory
+core:OBJECT:MLEADEROBJECTCONTEXTDATA	core-object	MLEADEROBJECTCONTEXTDATA	libredwg name inventory
+core:OBJECT:MLEADERSTYLE	core-object	MLEADERSTYLE	libredwg name inventory
+core:OBJECT:MLINESTYLE	core-object	MLINESTYLE	libredwg name inventory
+core:OBJECT:MOTIONPATH	core-object	MOTIONPATH	libredwg name inventory
+core:OBJECT:MTEXTATTRIBUTEOBJECTCONTEXTDATA	core-object	MTEXTATTRIBUTEOBJECTCONTEXTDATA	libredwg name inventory
+core:OBJECT:MTEXTOBJECTCONTEXTDATA	core-object	MTEXTOBJECTCONTEXTDATA	libredwg name inventory
+core:OBJECT:NAVISWORKSMODELDEF	core-object	NAVISWORKSMODELDEF	libredwg name inventory
+core:OBJECT:OBJECT_PTR	core-object	OBJECT_PTR	libredwg name inventory
+core:OBJECT:ORDDIMOBJECTCONTEXTDATA	core-object	ORDDIMOBJECTCONTEXTDATA	libredwg name inventory
+core:OBJECT:PARTIAL_VIEWING_INDEX	core-object	PARTIAL_VIEWING_INDEX	libredwg name inventory
+core:OBJECT:PDFDEFINITION	core-object	PDFDEFINITION	libredwg name inventory
+core:OBJECT:PERSUBENTMGR	core-object	PERSUBENTMGR	libredwg name inventory
+core:OBJECT:PLACEHOLDER	core-object	PLACEHOLDER	libredwg name inventory
+core:OBJECT:PLOTSETTINGS	core-object	PLOTSETTINGS	libredwg name inventory
+core:OBJECT:POINTCLOUDCOLORMAP	core-object	POINTCLOUDCOLORMAP	libredwg name inventory
+core:OBJECT:POINTCLOUDDEF	core-object	POINTCLOUDDEF	libredwg name inventory
+core:OBJECT:POINTCLOUDDEFEX	core-object	POINTCLOUDDEFEX	libredwg name inventory
+core:OBJECT:POINTCLOUDDEF_REACTOR	core-object	POINTCLOUDDEF_REACTOR	libredwg name inventory
+core:OBJECT:POINTCLOUDDEF_REACTOR_EX	core-object	POINTCLOUDDEF_REACTOR_EX	libredwg name inventory
+core:OBJECT:POINTPATH	core-object	POINTPATH	libredwg name inventory
+core:OBJECT:PROXY_OBJECT	core-object	PROXY_OBJECT	libredwg name inventory
+core:OBJECT:RADIMLGOBJECTCONTEXTDATA	core-object	RADIMLGOBJECTCONTEXTDATA	libredwg name inventory
+core:OBJECT:RADIMOBJECTCONTEXTDATA	core-object	RADIMOBJECTCONTEXTDATA	libredwg name inventory
+core:OBJECT:RAPIDRTRENDERSETTINGS	core-object	RAPIDRTRENDERSETTINGS	libredwg name inventory
+core:OBJECT:RASTERVARIABLES	core-object	RASTERVARIABLES	libredwg name inventory
+core:OBJECT:RENDERENTRY	core-object	RENDERENTRY	libredwg name inventory
+core:OBJECT:RENDERENVIRONMENT	core-object	RENDERENVIRONMENT	libredwg name inventory
+core:OBJECT:RENDERGLOBAL	core-object	RENDERGLOBAL	libredwg name inventory
+core:OBJECT:RENDERSETTINGS	core-object	RENDERSETTINGS	libredwg name inventory
+core:OBJECT:SCALE	core-object	SCALE	libredwg name inventory
+core:OBJECT:SECTIONVIEWSTYLE	core-object	SECTIONVIEWSTYLE	libredwg name inventory
+core:OBJECT:SECTION_MANAGER	core-object	SECTION_MANAGER	libredwg name inventory
+core:OBJECT:SECTION_SETTINGS	core-object	SECTION_SETTINGS	libredwg name inventory
+core:OBJECT:SKYLIGHT_BACKGROUND	core-object	SKYLIGHT_BACKGROUND	libredwg name inventory
+core:OBJECT:SOLID_BACKGROUND	core-object	SOLID_BACKGROUND	libredwg name inventory
+core:OBJECT:SORTENTSTABLE	core-object	SORTENTSTABLE	libredwg name inventory
+core:OBJECT:SPATIAL_FILTER	core-object	SPATIAL_FILTER	libredwg name inventory
+core:OBJECT:SPATIAL_INDEX	core-object	SPATIAL_INDEX	libredwg name inventory
+core:OBJECT:STYLE	core-object	STYLE	libredwg name inventory
+core:OBJECT:STYLE_CONTROL	core-object	STYLE_CONTROL	libredwg name inventory
+core:OBJECT:SUN	core-object	SUN	libredwg name inventory
+core:OBJECT:SUNSTUDY	core-object	SUNSTUDY	libredwg name inventory
+core:OBJECT:TABLECONTENT	core-object	TABLECONTENT	libredwg name inventory
+core:OBJECT:TABLEGEOMETRY	core-object	TABLEGEOMETRY	libredwg name inventory
+core:OBJECT:TABLESTYLE	core-object	TABLESTYLE	libredwg name inventory
+core:OBJECT:TEXTOBJECTCONTEXTDATA	core-object	TEXTOBJECTCONTEXTDATA	libredwg name inventory
+core:OBJECT:TVDEVICEPROPERTIES	core-object	TVDEVICEPROPERTIES	libredwg name inventory
+core:OBJECT:UCS	core-object	UCS	libredwg name inventory
+core:OBJECT:UCS_CONTROL	core-object	UCS_CONTROL	libredwg name inventory
+core:OBJECT:UNKNOWN_OBJ	core-object	UNKNOWN_OBJ	libredwg name inventory
+core:OBJECT:VBA_PROJECT	core-object	VBA_PROJECT	libredwg name inventory
+core:OBJECT:VIEW	core-object	VIEW	libredwg name inventory
+core:OBJECT:VIEW_CONTROL	core-object	VIEW_CONTROL	libredwg name inventory
+core:OBJECT:VISUALSTYLE	core-object	VISUALSTYLE	libredwg name inventory
+core:OBJECT:VPORT	core-object	VPORT	libredwg name inventory
+core:OBJECT:VPORT_CONTROL	core-object	VPORT_CONTROL	libredwg name inventory
+core:OBJECT:VX_CONTROL	core-object	VX_CONTROL	libredwg name inventory
+core:OBJECT:VX_TABLE_RECORD	core-object	VX_TABLE_RECORD	libredwg name inventory
+core:OBJECT:WIPEOUTVARIABLES	core-object	WIPEOUTVARIABLES	libredwg name inventory
+core:OBJECT:XRECORD	core-object	XRECORD	libredwg name inventory
+header-oda:$REQUIREDVERSIONS	header-oda	$REQUIREDVERSIONS	ODA 5.4.1 section 9
+header:$ACADMAINTVER	header	$ACADMAINTVER	DXF 2012 header
+header:$ACADVER	header	$ACADVER	DXF 2012 header
+header:$ANGBASE	header	$ANGBASE	DXF 2012 header
+header:$ANGDIR	header	$ANGDIR	DXF 2012 header
+header:$ATTMODE	header	$ATTMODE	DXF 2012 header
+header:$AUNITS	header	$AUNITS	DXF 2012 header
+header:$AUPREC	header	$AUPREC	DXF 2012 header
+header:$CECOLOR	header	$CECOLOR	DXF 2012 header
+header:$CELTSCALE	header	$CELTSCALE	DXF 2012 header
+header:$CELTYPE	header	$CELTYPE	DXF 2012 header
+header:$CELWEIGHT	header	$CELWEIGHT	DXF 2012 header
+header:$CEPSNID	header	$CEPSNID	DXF 2012 header
+header:$CEPSNTYPE	header	$CEPSNTYPE	DXF 2012 header
+header:$CHAMFERA	header	$CHAMFERA	DXF 2012 header
+header:$CHAMFERB	header	$CHAMFERB	DXF 2012 header
+header:$CHAMFERC	header	$CHAMFERC	DXF 2012 header
+header:$CHAMFERD	header	$CHAMFERD	DXF 2012 header
+header:$CLAYER	header	$CLAYER	DXF 2012 header
+header:$CMLJUST	header	$CMLJUST	DXF 2012 header
+header:$CMLSCALE	header	$CMLSCALE	DXF 2012 header
+header:$CMLSTYLE	header	$CMLSTYLE	DXF 2012 header
+header:$CSHADOW	header	$CSHADOW	DXF 2012 header
+header:$DIMADEC	header	$DIMADEC	DXF 2012 header
+header:$DIMALT	header	$DIMALT	DXF 2012 header
+header:$DIMALTD	header	$DIMALTD	DXF 2012 header
+header:$DIMALTF	header	$DIMALTF	DXF 2012 header
+header:$DIMALTRND	header	$DIMALTRND	DXF 2012 header
+header:$DIMALTTD	header	$DIMALTTD	DXF 2012 header
+header:$DIMALTTZ	header	$DIMALTTZ	DXF 2012 header
+header:$DIMALTU	header	$DIMALTU	DXF 2012 header
+header:$DIMALTZ	header	$DIMALTZ	DXF 2012 header
+header:$DIMAPOST	header	$DIMAPOST	DXF 2012 header
+header:$DIMASO	header	$DIMASO	DXF 2012 header
+header:$DIMASSOC	header	$DIMASSOC	DXF 2012 header
+header:$DIMASZ	header	$DIMASZ	DXF 2012 header
+header:$DIMATFIT	header	$DIMATFIT	DXF 2012 header
+header:$DIMAUNIT	header	$DIMAUNIT	DXF 2012 header
+header:$DIMAZIN	header	$DIMAZIN	DXF 2012 header
+header:$DIMBLK	header	$DIMBLK	DXF 2012 header
+header:$DIMBLK1	header	$DIMBLK1	DXF 2012 header
+header:$DIMBLK2	header	$DIMBLK2	DXF 2012 header
+header:$DIMCEN	header	$DIMCEN	DXF 2012 header
+header:$DIMCLRD	header	$DIMCLRD	DXF 2012 header
+header:$DIMCLRE	header	$DIMCLRE	DXF 2012 header
+header:$DIMCLRT	header	$DIMCLRT	DXF 2012 header
+header:$DIMDEC	header	$DIMDEC	DXF 2012 header
+header:$DIMDLE	header	$DIMDLE	DXF 2012 header
+header:$DIMDLI	header	$DIMDLI	DXF 2012 header
+header:$DIMDSEP	header	$DIMDSEP	DXF 2012 header
+header:$DIMEXE	header	$DIMEXE	DXF 2012 header
+header:$DIMEXO	header	$DIMEXO	DXF 2012 header
+header:$DIMFAC	header	$DIMFAC	DXF 2012 header
+header:$DIMGAP	header	$DIMGAP	DXF 2012 header
+header:$DIMJUST	header	$DIMJUST	DXF 2012 header
+header:$DIMLDRBLK	header	$DIMLDRBLK	DXF 2012 header
+header:$DIMLFAC	header	$DIMLFAC	DXF 2012 header
+header:$DIMLIM	header	$DIMLIM	DXF 2012 header
+header:$DIMLUNIT	header	$DIMLUNIT	DXF 2012 header
+header:$DIMLWD	header	$DIMLWD	DXF 2012 header
+header:$DIMLWE	header	$DIMLWE	DXF 2012 header
+header:$DIMPOST	header	$DIMPOST	DXF 2012 header
+header:$DIMRND	header	$DIMRND	DXF 2012 header
+header:$DIMSAH	header	$DIMSAH	DXF 2012 header
+header:$DIMSCALE	header	$DIMSCALE	DXF 2012 header
+header:$DIMSD1	header	$DIMSD1	DXF 2012 header
+header:$DIMSD2	header	$DIMSD2	DXF 2012 header
+header:$DIMSE1	header	$DIMSE1	DXF 2012 header
+header:$DIMSE2	header	$DIMSE2	DXF 2012 header
+header:$DIMSHO	header	$DIMSHO	DXF 2012 header
+header:$DIMSOXD	header	$DIMSOXD	DXF 2012 header
+header:$DIMSTYLE	header	$DIMSTYLE	DXF 2012 header
+header:$DIMTAD	header	$DIMTAD	DXF 2012 header
+header:$DIMTDEC	header	$DIMTDEC	DXF 2012 header
+header:$DIMTFAC	header	$DIMTFAC	DXF 2012 header
+header:$DIMTIH	header	$DIMTIH	DXF 2012 header
+header:$DIMTIX	header	$DIMTIX	DXF 2012 header
+header:$DIMTM	header	$DIMTM	DXF 2012 header
+header:$DIMTMOVE	header	$DIMTMOVE	DXF 2012 header
+header:$DIMTOFL	header	$DIMTOFL	DXF 2012 header
+header:$DIMTOH	header	$DIMTOH	DXF 2012 header
+header:$DIMTOL	header	$DIMTOL	DXF 2012 header
+header:$DIMTOLJ	header	$DIMTOLJ	DXF 2012 header
+header:$DIMTP	header	$DIMTP	DXF 2012 header
+header:$DIMTSZ	header	$DIMTSZ	DXF 2012 header
+header:$DIMTVP	header	$DIMTVP	DXF 2012 header
+header:$DIMTXSTY	header	$DIMTXSTY	DXF 2012 header
+header:$DIMTXT	header	$DIMTXT	DXF 2012 header
+header:$DIMTZIN	header	$DIMTZIN	DXF 2012 header
+header:$DIMUPT	header	$DIMUPT	DXF 2012 header
+header:$DIMZIN	header	$DIMZIN	DXF 2012 header
+header:$DISPSILH	header	$DISPSILH	DXF 2012 header
+header:$DRAGVS	header	$DRAGVS	DXF 2012 header
+header:$DWGCODEPAGE	header	$DWGCODEPAGE	DXF 2012 header
+header:$ELEVATION	header	$ELEVATION	DXF 2012 header
+header:$ENDCAPS	header	$ENDCAPS	DXF 2012 header
+header:$EXTMAX	header	$EXTMAX	DXF 2012 header
+header:$EXTMIN	header	$EXTMIN	DXF 2012 header
+header:$EXTNAMES	header	$EXTNAMES	DXF 2012 header
+header:$FASTZOOM	header	$FASTZOOM	DXF 2012 vport_revision
+header:$FILLETRAD	header	$FILLETRAD	DXF 2012 header
+header:$FILLMODE	header	$FILLMODE	DXF 2012 header
+header:$FINGERPRINTGUID	header	$FINGERPRINTGUID	DXF 2012 header
+header:$GRIDMODE	header	$GRIDMODE	DXF 2012 vport_revision
+header:$GRIDUNIT	header	$GRIDUNIT	DXF 2012 vport_revision
+header:$HALOGAP	header	$HALOGAP	DXF 2012 header
+header:$HANDSEED	header	$HANDSEED	DXF 2012 header
+header:$HIDETEXT	header	$HIDETEXT	DXF 2012 header
+header:$HYPERLINKBASE	header	$HYPERLINKBASE	DXF 2012 header
+header:$INDEXCTL	header	$INDEXCTL	DXF 2012 header
+header:$INSBASE	header	$INSBASE	DXF 2012 header
+header:$INSUNITS	header	$INSUNITS	DXF 2012 header
+header:$INTERFERECOLOR	header	$INTERFERECOLOR	DXF 2012 header
+header:$INTERFEREOBJVS	header	$INTERFEREOBJVS	DXF 2012 header
+header:$INTERFEREVPVS	header	$INTERFEREVPVS	DXF 2012 header
+header:$INTERSECTIONCOLOR	header	$INTERSECTIONCOLOR	DXF 2012 header
+header:$INTERSECTIONDISPLAY	header	$INTERSECTIONDISPLAY	DXF 2012 header
+header:$JOINSTYLE	header	$JOINSTYLE	DXF 2012 header
+header:$LIMCHECK	header	$LIMCHECK	DXF 2012 header
+header:$LIMMAX	header	$LIMMAX	DXF 2012 header
+header:$LIMMIN	header	$LIMMIN	DXF 2012 header
+header:$LTSCALE	header	$LTSCALE	DXF 2012 header
+header:$LUNITS	header	$LUNITS	DXF 2012 header
+header:$LUPREC	header	$LUPREC	DXF 2012 header
+header:$LWDISPLAY	header	$LWDISPLAY	DXF 2012 header
+header:$MAXACTVP	header	$MAXACTVP	DXF 2012 header
+header:$MEASUREMENT	header	$MEASUREMENT	DXF 2012 header
+header:$MENU	header	$MENU	DXF 2012 header
+header:$MIRRTEXT	header	$MIRRTEXT	DXF 2012 header
+header:$OBSCOLOR	header	$OBSCOLOR	DXF 2012 header
+header:$OBSLTYPE	header	$OBSLTYPE	DXF 2012 header
+header:$ORTHOMODE	header	$ORTHOMODE	DXF 2012 header
+header:$PDMODE	header	$PDMODE	DXF 2012 header
+header:$PDSIZE	header	$PDSIZE	DXF 2012 header
+header:$PELEVATION	header	$PELEVATION	DXF 2012 header
+header:$PEXTMAX	header	$PEXTMAX	DXF 2012 header
+header:$PEXTMIN	header	$PEXTMIN	DXF 2012 header
+header:$PINSBASE	header	$PINSBASE	DXF 2012 header
+header:$PLIMCHECK	header	$PLIMCHECK	DXF 2012 header
+header:$PLIMMAX	header	$PLIMMAX	DXF 2012 header
+header:$PLIMMIN	header	$PLIMMIN	DXF 2012 header
+header:$PLINEGEN	header	$PLINEGEN	DXF 2012 header
+header:$PLINEWID	header	$PLINEWID	DXF 2012 header
+header:$PROJECTNAME	header	$PROJECTNAME	DXF 2012 header
+header:$PROXYGRAPHICS	header	$PROXYGRAPHICS	DXF 2012 header
+header:$PSLTSCALE	header	$PSLTSCALE	DXF 2012 header
+header:$PSTYLEMODE	header	$PSTYLEMODE	DXF 2012 header
+header:$PSVPSCALE	header	$PSVPSCALE	DXF 2012 header
+header:$PUCSBASE	header	$PUCSBASE	DXF 2012 header
+header:$PUCSNAME	header	$PUCSNAME	DXF 2012 header
+header:$PUCSORG	header	$PUCSORG	DXF 2012 header
+header:$PUCSORGBACK	header	$PUCSORGBACK	DXF 2012 header
+header:$PUCSORGBOTTOM	header	$PUCSORGBOTTOM	DXF 2012 header
+header:$PUCSORGFRONT	header	$PUCSORGFRONT	DXF 2012 header
+header:$PUCSORGLEFT	header	$PUCSORGLEFT	DXF 2012 header
+header:$PUCSORGRIGHT	header	$PUCSORGRIGHT	DXF 2012 header
+header:$PUCSORGTOP	header	$PUCSORGTOP	DXF 2012 header
+header:$PUCSORTHOREF	header	$PUCSORTHOREF	DXF 2012 header
+header:$PUCSORTHOVIEW	header	$PUCSORTHOVIEW	DXF 2012 header
+header:$PUCSXDIR	header	$PUCSXDIR	DXF 2012 header
+header:$PUCSYDIR	header	$PUCSYDIR	DXF 2012 header
+header:$QTEXTMODE	header	$QTEXTMODE	DXF 2012 header
+header:$REGENMODE	header	$REGENMODE	DXF 2012 header
+header:$SHADEDGE	header	$SHADEDGE	DXF 2012 header
+header:$SHADEDIF	header	$SHADEDIF	DXF 2012 header
+header:$SHADOWPLANELOCATION	header	$SHADOWPLANELOCATION	DXF 2012 header
+header:$SKETCHINC	header	$SKETCHINC	DXF 2012 header
+header:$SKPOLY	header	$SKPOLY	DXF 2012 header
+header:$SNAPANG	header	$SNAPANG	DXF 2012 vport_revision
+header:$SNAPBASE	header	$SNAPBASE	DXF 2012 vport_revision
+header:$SNAPISOPAIR	header	$SNAPISOPAIR	DXF 2012 vport_revision
+header:$SNAPMODE	header	$SNAPMODE	DXF 2012 vport_revision
+header:$SNAPSTYLE	header	$SNAPSTYLE	DXF 2012 vport_revision
+header:$SNAPUNIT	header	$SNAPUNIT	DXF 2012 vport_revision
+header:$SORTENTS	header	$SORTENTS	DXF 2012 header
+header:$SPLINESEGS	header	$SPLINESEGS	DXF 2012 header
+header:$SPLINETYPE	header	$SPLINETYPE	DXF 2012 header
+header:$SURFTAB1	header	$SURFTAB1	DXF 2012 header
+header:$SURFTAB2	header	$SURFTAB2	DXF 2012 header
+header:$SURFTYPE	header	$SURFTYPE	DXF 2012 header
+header:$SURFU	header	$SURFU	DXF 2012 header
+header:$SURFV	header	$SURFV	DXF 2012 header
+header:$TDCREATE	header	$TDCREATE	DXF 2012 header
+header:$TDINDWG	header	$TDINDWG	DXF 2012 header
+header:$TDUCREATE	header	$TDUCREATE	DXF 2012 header
+header:$TDUPDATE	header	$TDUPDATE	DXF 2012 header
+header:$TDUSRTIMER	header	$TDUSRTIMER	DXF 2012 header
+header:$TDUUPDATE	header	$TDUUPDATE	DXF 2012 header
+header:$TEXTSIZE	header	$TEXTSIZE	DXF 2012 header
+header:$TEXTSTYLE	header	$TEXTSTYLE	DXF 2012 header
+header:$THICKNESS	header	$THICKNESS	DXF 2012 header
+header:$TILEMODE	header	$TILEMODE	DXF 2012 header
+header:$TRACEWID	header	$TRACEWID	DXF 2012 header
+header:$TREEDEPTH	header	$TREEDEPTH	DXF 2012 header
+header:$UCSBASE	header	$UCSBASE	DXF 2012 header
+header:$UCSNAME	header	$UCSNAME	DXF 2012 header
+header:$UCSORG	header	$UCSORG	DXF 2012 header
+header:$UCSORGBACK	header	$UCSORGBACK	DXF 2012 header
+header:$UCSORGBOTTOM	header	$UCSORGBOTTOM	DXF 2012 header
+header:$UCSORGFRONT	header	$UCSORGFRONT	DXF 2012 header
+header:$UCSORGLEFT	header	$UCSORGLEFT	DXF 2012 header
+header:$UCSORGRIGHT	header	$UCSORGRIGHT	DXF 2012 header
+header:$UCSORGTOP	header	$UCSORGTOP	DXF 2012 header
+header:$UCSORTHOREF	header	$UCSORTHOREF	DXF 2012 header
+header:$UCSORTHOVIEW	header	$UCSORTHOVIEW	DXF 2012 header
+header:$UCSXDIR	header	$UCSXDIR	DXF 2012 header
+header:$UCSYDIR	header	$UCSYDIR	DXF 2012 header
+header:$UNITMODE	header	$UNITMODE	DXF 2012 header
+header:$USERI1	header	$USERI1	DXF 2012 header
+header:$USERI2	header	$USERI2	DXF 2012 header
+header:$USERI3	header	$USERI3	DXF 2012 header
+header:$USERI4	header	$USERI4	DXF 2012 header
+header:$USERI5	header	$USERI5	DXF 2012 header
+header:$USERR1	header	$USERR1	DXF 2012 header
+header:$USERR2	header	$USERR2	DXF 2012 header
+header:$USERR3	header	$USERR3	DXF 2012 header
+header:$USERR4	header	$USERR4	DXF 2012 header
+header:$USERR5	header	$USERR5	DXF 2012 header
+header:$USRTIMER	header	$USRTIMER	DXF 2012 header
+header:$VERSIONGUID	header	$VERSIONGUID	DXF 2012 header
+header:$VIEWCTR	header	$VIEWCTR	DXF 2012 vport_revision
+header:$VIEWDIR	header	$VIEWDIR	DXF 2012 vport_revision
+header:$VIEWSIZE	header	$VIEWSIZE	DXF 2012 vport_revision
+header:$VISRETAIN	header	$VISRETAIN	DXF 2012 header
+header:$WORLDVIEW	header	$WORLDVIEW	DXF 2012 header
+header:$XCLIPFRAME	header	$XCLIPFRAME	DXF 2012 header
+header:$XEDIT	header	$XEDIT	DXF 2012 header
+oda:20.4.100:custom_data_collection	oda-nested	custom_data_collection	20.4.100
+oda:20.4.101:TABLESTYLE	oda-record	TABLESTYLE	20.4.101
+oda:20.4.102:CELLSTYLEMAP	oda-record	CELLSTYLEMAP	20.4.102
+oda:20.4.103:TABLEGEOMETRY	oda-record	TABLEGEOMETRY	20.4.103
+oda:20.4.104:XRECORD	oda-record	XRECORD	20.4.104
+oda:20.4.10:MINSERT	oda-record	MINSERT	20.4.10
+oda:20.4.11:VERTEX_2D	oda-record	VERTEX_2D	20.4.11
+oda:20.4.12:VERTEX_3D	oda-record	VERTEX_3D	20.4.12
+oda:20.4.13:VERTEX_MESH	oda-record	VERTEX_MESH	20.4.13
+oda:20.4.14:VERTEX_PFACE	oda-record	VERTEX_PFACE	20.4.14
+oda:20.4.15:VERTEX_PFACE_FACE	oda-record	VERTEX_PFACE_FACE	20.4.15
+oda:20.4.16:POLYLINE_2D	oda-record	POLYLINE_2D	20.4.16
+oda:20.4.17:POLYLINE_3D	oda-record	POLYLINE_3D	20.4.17
+oda:20.4.18:ARC	oda-record	ARC	20.4.18
+oda:20.4.19:ARC_DIMENSION	oda-record	ARC_DIMENSION	20.4.19
+oda:20.4.20:CIRCLE	oda-record	CIRCLE	20.4.20
+oda:20.4.21:LINE	oda-record	LINE	20.4.21
+oda:20.4.23:DIMENSION_ORDINATE	oda-record	DIMENSION_ORDINATE	20.4.23
+oda:20.4.24:DIMENSION_LINEAR	oda-record	DIMENSION_LINEAR	20.4.24
+oda:20.4.25:DIMENSION_ALIGNED	oda-record	DIMENSION_ALIGNED	20.4.25
+oda:20.4.26:DIMENSION_ANGULAR_3PT	oda-record	DIMENSION_ANGULAR_3PT	20.4.26
+oda:20.4.27:DIMENSION_ANGULAR_2LINE	oda-record	DIMENSION_ANGULAR_2LINE	20.4.27
+oda:20.4.28:DIMENSION_RADIUS	oda-record	DIMENSION_RADIUS	20.4.28
+oda:20.4.29:DIMENSION_DIAMETER	oda-record	DIMENSION_DIAMETER	20.4.29
+oda:20.4.30:LARGE_RADIAL_DIMENSION	oda-record	LARGE_RADIAL_DIMENSION	20.4.30
+oda:20.4.31:POINT	oda-record	POINT	20.4.31
+oda:20.4.32:3DFACE	oda-record	3DFACE	20.4.32
+oda:20.4.33:POLYLINE_PFACE	oda-record	POLYLINE_PFACE	20.4.33
+oda:20.4.34:POLYLINE_MESH	oda-record	POLYLINE_MESH	20.4.34
+oda:20.4.35:SOLID	oda-record	SOLID	20.4.35
+oda:20.4.36:TRACE	oda-record	TRACE	20.4.36
+oda:20.4.37:SHAPE	oda-record	SHAPE	20.4.37
+oda:20.4.38:VIEWPORT	oda-record	VIEWPORT	20.4.38
+oda:20.4.39:ELLIPSE	oda-record	ELLIPSE	20.4.39
+oda:20.4.3:TEXT	oda-record	TEXT	20.4.3
+oda:20.4.40:SPLINE	oda-record	SPLINE	20.4.40
+oda:20.4.41:3DSOLID	oda-record	3DSOLID	20.4.41
+oda:20.4.41:BODY	oda-record	BODY	20.4.41
+oda:20.4.41:REGION	oda-record	REGION	20.4.41
+oda:20.4.42:RAY	oda-record	RAY	20.4.42
+oda:20.4.43:XLINE	oda-record	XLINE	20.4.43
+oda:20.4.44:DICTIONARY	oda-record	DICTIONARY	20.4.44
+oda:20.4.45:DICTIONARYWDFLT	oda-record	DICTIONARYWDFLT	20.4.45
+oda:20.4.46:MTEXT	oda-record	MTEXT	20.4.46
+oda:20.4.47:LEADER	oda-record	LEADER	20.4.47
+oda:20.4.48:MLEADER	oda-record	MLEADER	20.4.48
+oda:20.4.49:TOLERANCE	oda-record	TOLERANCE	20.4.49
+oda:20.4.4:ATTRIB	oda-record	ATTRIB	20.4.4
+oda:20.4.50:MLINE	oda-record	MLINE	20.4.50
+oda:20.4.51:BLOCK_CONTROL	oda-record	BLOCK_CONTROL	20.4.51
+oda:20.4.52:BLOCK_HEADER	oda-record	BLOCK_HEADER	20.4.52
+oda:20.4.53:LAYER_CONTROL	oda-record	LAYER_CONTROL	20.4.53
+oda:20.4.54:LAYER	oda-record	LAYER	20.4.54
+oda:20.4.55:STYLE_CONTROL	oda-record	STYLE_CONTROL	20.4.55
+oda:20.4.56:STYLE	oda-record	STYLE	20.4.56
+oda:20.4.57:LTYPE_CONTROL	oda-record	LTYPE_CONTROL	20.4.57
+oda:20.4.58:LTYPE	oda-record	LTYPE	20.4.58
+oda:20.4.59:VIEW_CONTROL	oda-record	VIEW_CONTROL	20.4.59
+oda:20.4.5:ATTDEF	oda-record	ATTDEF	20.4.5
+oda:20.4.60:VIEW	oda-record	VIEW	20.4.60
+oda:20.4.61:UCS_CONTROL	oda-record	UCS_CONTROL	20.4.61
+oda:20.4.62:UCS	oda-record	UCS	20.4.62
+oda:20.4.63:VPORT_CONTROL	oda-record	VPORT_CONTROL	20.4.63
+oda:20.4.64:VPORT	oda-record	VPORT	20.4.64
+oda:20.4.65:APPID_CONTROL	oda-record	APPID_CONTROL	20.4.65
+oda:20.4.66:APPID	oda-record	APPID	20.4.66
+oda:20.4.67:DIMSTYLE_CONTROL	oda-record	DIMSTYLE_CONTROL	20.4.67
+oda:20.4.68:DIMSTYLE	oda-record	DIMSTYLE	20.4.68
+oda:20.4.69:VX_CONTROL	oda-record	VX_CONTROL	20.4.69
+oda:20.4.6:BLOCK	oda-record	BLOCK	20.4.6
+oda:20.4.70:VIEWPORT_ENTITY_HEADER	oda-record	VIEWPORT_ENTITY_HEADER	20.4.70
+oda:20.4.71:AcDbAnnotScaleObjectContextData	oda-record	AcDbAnnotScaleObjectContextData	20.4.71
+oda:20.4.72:GROUP	oda-record	GROUP	20.4.72
+oda:20.4.73:MLINESTYLE	oda-record	MLINESTYLE	20.4.73
+oda:20.4.74:DICTIONARYVAR	oda-record	DICTIONARYVAR	20.4.74
+oda:20.4.75:HATCH	oda-record	HATCH	20.4.75
+oda:20.4.76:FIELD	oda-record	FIELD	20.4.76
+oda:20.4.77:FIELDLIST	oda-record	FIELDLIST	20.4.77
+oda:20.4.78:GEODATA	oda-record	GEODATA	20.4.78
+oda:20.4.79:IDBUFFER	oda-record	IDBUFFER	20.4.79
+oda:20.4.7:ENDBLK	oda-record	ENDBLK	20.4.7
+oda:20.4.80:IMAGE	oda-record	IMAGE	20.4.80
+oda:20.4.81:IMAGEDEF	oda-record	IMAGEDEF	20.4.81
+oda:20.4.82:IMAGEDEF_REACTOR	oda-record	IMAGEDEF_REACTOR	20.4.82
+oda:20.4.83:LAYER_INDEX	oda-record	LAYER_INDEX	20.4.83
+oda:20.4.84:LAYOUT	oda-record	LAYOUT	20.4.84
+oda:20.4.85:LWPOLYLINE	oda-record	LWPOLYLINE	20.4.85
+oda:20.4.86:MLeaderAnnotContext	oda-record	MLeaderAnnotContext	20.4.86
+oda:20.4.87:MLEADERSTYLE	oda-record	MLEADERSTYLE	20.4.87
+oda:20.4.88:OLE2FRAME	oda-record	OLE2FRAME	20.4.88
+oda:20.4.89:AcDbObjectContextData	oda-record	AcDbObjectContextData	20.4.89
+oda:20.4.8:SEQEND	oda-record	SEQEND	20.4.8
+oda:20.4.90:PROXY	oda-record	PROXY	20.4.90
+oda:20.4.91:RASTERVARIABLES	oda-record	RASTERVARIABLES	20.4.91
+oda:20.4.92:SCALE	oda-record	SCALE	20.4.92
+oda:20.4.93:SORTENTSTABLE	oda-record	SORTENTSTABLE	20.4.93
+oda:20.4.94:SPATIAL_FILTER	oda-record	SPATIAL_FILTER	20.4.94
+oda:20.4.95:SPATIAL_INDEX	oda-record	SPATIAL_INDEX	20.4.95
+oda:20.4.96:TABLE	oda-record	TABLE	20.4.96
+oda:20.4.97:TABLECONTENT	oda-record	TABLECONTENT	20.4.97
+oda:20.4.98:cell_content_geometry	oda-nested	cell_content_geometry	20.4.98
+oda:20.4.99:value	oda-nested	value	20.4.99
+oda:20.4.9:INSERT	oda-record	INSERT	20.4.9

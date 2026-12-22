@@ -1,0 +1,32 @@
+{
+  "scope": "MLINESTYLE identity, owner, reactors, text, flags, angles, canonical ByLayer colors and ordered element offsets and inline linetype indices against LibreDWG.",
+  "oracle": "LibreDWG dwgread 0.15",
+  "provenance": "Local inputs are not redistributed; producer provenance is unverified. Reproduce with tests/dwg_mlinestyle_reference.py and matching SHA-256 inputs.",
+  "limits": "These local files witness only canonical ByLayer colors and inline linetype indices. A separate Tika comparison covers one R2018 handle case; named colors, graph closure, output and native CAD remain unqualified. See pr106-tika-source-witness.md.",
+  "files": [
+    {
+      "file": "Pool_Detail.dwg",
+      "sha256": "9c40870a93a299f9d0ddbc1b35da363e1cf2dbed112d7413423643182eb97142",
+      "version": "AC1021",
+      "matched_records": 1
+    },
+    {
+      "file": "blocks_and_tables_-_metric.dwg",
+      "sha256": "7d5507da05fb70ba55875d99e676524ca2caa0ed7a5582ad130c3c06e8d925f1",
+      "version": "AC1021",
+      "matched_records": 1
+    },
+    {
+      "file": "architectural_example-imperial.dwg",
+      "sha256": "52d14a7bdb946099d3cf16fd276d19bd8924348fd02b2ddd0003cd4f6b34cce7",
+      "version": "AC1024",
+      "matched_records": 1
+    },
+    {
+      "file": "Cover.dwg",
+      "sha256": "3a6c23151ebec25320722f0ecaaf20a10073c60079d3616181395f1c73deee42",
+      "version": "AC1027",
+      "matched_records": 1
+    }
+  ]
+}

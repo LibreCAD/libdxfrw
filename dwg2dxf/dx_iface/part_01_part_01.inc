@@ -1,0 +1,1071 @@
+namespace {
+
+bool updateSectionHatchAngleGroups(
+        DRW_RawDxfObject& raw, const DRW_SectionViewStyle& style,
+        std::array<bool, SectionFieldCount>& seen, bool sawSectionSubclass,
+        std::size_t hatchAngleCount,
+        const std::vector<std::size_t>& hatchAngleGroupIndices,
+        std::size_t hatchAngleTotalGroupIndex,
+        std::int64_t sourceHatchAngleTotal, bool hasHatchAngleTotal) {
+    const std::size_t desiredHatchAngleCount = style.m_hatchAngles.size();
+    if (desiredHatchAngleCount != 0u && !hasHatchAngleTotal
+        && hatchAngleCount == 0u) {
+        std::string currentSubclass;
+        std::size_t sectionEnd = raw.groups.size();
+        std::size_t group4Marker = raw.groups.size();
+        std::size_t group4MarkerCount = 0u;
+        bool sawSectionSubclass = false;
+        for (std::size_t index = 0; index < raw.groups.size(); ++index) {
+            const DRW_Variant& group = raw.groups[index];
+            if (group.code() == 100) {
+                if (group.type() != DRW_Variant::STRING
+                    || group.c_str() == nullptr)
+                    return false;
+                if (currentSubclass == "AcDbSectionViewStyle") {
+                    sectionEnd = index;
+                    break;
+                }
+                currentSubclass = group.c_str();
+                sawSectionSubclass = sawSectionSubclass
+                    || currentSubclass == "AcDbSectionViewStyle";
+                continue;
+            }
+            if (currentSubclass != "AcDbSectionViewStyle"
+                || group.code() != 71)
+                continue;
+            if (group.type() != DRW_Variant::INTEGER)
+                return false;
+            if (group.i_val() == 4) {
+                group4Marker = index;
+                ++group4MarkerCount;
+            }
+        }
+        if (!sawSectionSubclass
+            || group4MarkerCount != 1u
+            || group4Marker >= sectionEnd
+            || raw.groups.size() >= DRW::kMaxDxfApplicationGroupPairs
+            || (raw.hasRawValues
+                && raw.rawValues.size() != raw.groups.size()))
+            return false;
+
+        std::size_t group4End = sectionEnd;
+        for (std::size_t index = group4Marker + 1u;
+             index < sectionEnd; ++index) {
+            if (raw.groups[index].code() == 71) {
+                group4End = index;
+                break;
+            }
+        }
+        std::size_t insertAt = group4Marker + 1u;
+        for (std::size_t index = group4Marker + 1u;
+             index < group4End; ++index) {
+            switch (raw.groups[index].code()) {
+            case 62: // hatch foreground/background colors
+            case 300: // hatch pattern name
+            case 40:  // hatch scale (angles cannot be present here)
+            case 90:  // hatch transparency
+            case 290: // hatch flags
+                insertAt = index + 1u;
+                break;
+            default:
+                break;
+            }
+        }
+
+        const UTF8STRING lexeme = std::to_string(desiredHatchAngleCount);
+        raw.groups.insert(raw.groups.begin()
+                + static_cast<std::ptrdiff_t>(insertAt),
+            DRW_Variant(90, static_cast<std::int32_t>(desiredHatchAngleCount)));
+        if (raw.hasRawValues) {
+            const bool hasAsciiLexemes = std::any_of(
+                raw.rawValues.begin(), raw.rawValues.end(),
+                [](const UTF8STRING& value) { return !value.empty(); });
+            raw.rawValues.insert(raw.rawValues.begin()
+                    + static_cast<std::ptrdiff_t>(insertAt),
+                hasAsciiLexemes ? lexeme : UTF8STRING());
+            if (raw.rawValues.size() != raw.groups.size())
+                return false;
+        }
+        hatchAngleTotalGroupIndex = insertAt;
+        sourceHatchAngleTotal = 0;
+        hasHatchAngleTotal = true;
+        seen[static_cast<std::size_t>(HatchAngles)] = true;
+    }
+    if (!sawSectionSubclass
+        || desiredHatchAngleCount > DRW_SectionViewStyle::kMaxHatchAngles
+        || (hasHatchAngleTotal
+            && sourceHatchAngleTotal
+                != static_cast<std::int64_t>(hatchAngleCount))
+        || (!hasHatchAngleTotal && hatchAngleCount != 0u)
+        || (!hasHatchAngleTotal
+            && desiredHatchAngleCount != hatchAngleCount)
+        || (!style.m_hatchAngles.empty() && !hasHatchAngleTotal)) {
+        return false;
+    }
+    for (double angle : style.m_hatchAngles) {
+        if (!std::isfinite(angle))
+            return false;
+    }
+    if (desiredHatchAngleCount < hatchAngleCount) {
+        for (std::size_t occurrence = hatchAngleCount;
+             occurrence > desiredHatchAngleCount; --occurrence) {
+            const std::size_t index = hatchAngleGroupIndices[occurrence - 1u];
+            raw.groups.erase(raw.groups.begin()
+                + static_cast<std::ptrdiff_t>(index));
+            if (raw.hasRawValues) {
+                raw.rawValues.erase(raw.rawValues.begin()
+                    + static_cast<std::ptrdiff_t>(index));
+            }
+        }
+    } else if (desiredHatchAngleCount > hatchAngleCount) {
+        if (!hasHatchAngleTotal
+            || hatchAngleTotalGroupIndex >= raw.groups.size())
+            return false;
+        std::size_t insertAt = hatchAngleCount == 0u
+            ? hatchAngleTotalGroupIndex + 1u
+            : hatchAngleGroupIndices.back() + 1u;
+        const bool hasAsciiLexemes = raw.hasRawValues
+            && std::any_of(raw.rawValues.begin(), raw.rawValues.end(),
+                [](const UTF8STRING& value) { return !value.empty(); });
+        for (std::size_t occurrence = hatchAngleCount;
+             occurrence < desiredHatchAngleCount; ++occurrence) {
+            if (raw.groups.size() >= DRW::kMaxDxfApplicationGroupPairs)
+                return false;
+            std::array<char, 64> text{};
+            const auto encoded = std::to_chars(
+                text.data(), text.data() + text.size(),
+                style.m_hatchAngles[occurrence], std::chars_format::general,
+                std::numeric_limits<double>::max_digits10);
+            if (encoded.ec != std::errc{})
+                return false;
+            const UTF8STRING lexeme(text.data(),
+                static_cast<std::size_t>(encoded.ptr - text.data()));
+            raw.groups.insert(raw.groups.begin()
+                    + static_cast<std::ptrdiff_t>(insertAt),
+                DRW_Variant(40, style.m_hatchAngles[occurrence]));
+            if (raw.hasRawValues) {
+                raw.rawValues.insert(raw.rawValues.begin()
+                        + static_cast<std::ptrdiff_t>(insertAt),
+                    hasAsciiLexemes ? lexeme : UTF8STRING());
+                if (raw.rawValues.size() != raw.groups.size())
+                    return false;
+            }
+            ++insertAt;
+        }
+    }
+    return true;
+}
+
+// Hatch scale precedes all other reals. Transparency follows the reals
+// and precedes the total angle count and boolean flags.
+bool insertSectionHatchScalar(DRW_RawDxfObject& raw, const DRW_Variant& value,
+                              const UTF8STRING& lexeme) {
+    if (raw.groups.size() >= DRW::kMaxDxfApplicationGroupPairs
+        || (raw.hasRawValues && raw.rawValues.size() != raw.groups.size()))
+        return false;
+
+    std::size_t sectionBegin = raw.groups.size();
+    std::size_t sectionEnd = raw.groups.size();
+    for (std::size_t index = 0; index < raw.groups.size(); ++index) {
+        const DRW_Variant& group = raw.groups[index];
+        if (group.code() != 100 || group.type() != DRW_Variant::STRING
+            || group.c_str() == nullptr)
+            continue;
+        if (sectionBegin != raw.groups.size()) {
+            sectionEnd = index;
+            break;
+        }
+        if (std::string_view(group.c_str()) == "AcDbSectionViewStyle")
+            sectionBegin = index + 1u;
+    }
+    if (sectionBegin == raw.groups.size())
+        return false;
+
+    std::size_t group4Marker = raw.groups.size();
+    for (std::size_t index = sectionBegin; index < sectionEnd; ++index) {
+        const DRW_Variant& group = raw.groups[index];
+        if (group.code() != 71)
+            continue;
+        if (group.type() != DRW_Variant::INTEGER)
+            return false;
+        if (group.i_val() == 4) {
+            if (group4Marker != raw.groups.size())
+                return false;
+            group4Marker = index;
+        }
+    }
+    if (group4Marker == raw.groups.size())
+        return insertRawDxfGroup(raw, "AcDbSectionViewStyle", 4, value, lexeme);
+    std::size_t insertAt = group4Marker + 1u;
+    for (; insertAt < sectionEnd; ++insertAt) {
+        const int code = raw.groups[insertAt].code();
+        if (code == 71 || code == 90 || code == 290
+            || (value.code() == 40 && code == 40))
+            break;
+    }
+    raw.groups.insert(raw.groups.begin() + static_cast<std::ptrdiff_t>(insertAt), value);
+    if (raw.hasRawValues) {
+        const bool hasAsciiLexemes = std::any_of(
+            raw.rawValues.begin(), raw.rawValues.end(),
+            [](const UTF8STRING& text) { return !text.empty(); });
+        raw.rawValues.insert(raw.rawValues.begin() + static_cast<std::ptrdiff_t>(insertAt),
+            hasAsciiLexemes ? lexeme : UTF8STRING());
+        if (raw.rawValues.size() != raw.groups.size())
+            return false;
+    }
+    return true;
+}
+
+bool insertSectionHatchGroups(
+        const ViewStyleOverlay& overlay, const DRW_SectionViewStyle& style,
+        const DRW_SectionViewStyle& defaults,
+        const std::array<bool, SectionFieldCount>& seen) {
+    auto& raw = overlay.raw;
+    if (!seen[HatchPattern] && style.m_hatchPattern != defaults.m_hatchPattern
+        && !insertRawDxfTextGroup(raw, overlay.subclass, 4, style.m_hatchPattern))
+        return false;
+    if (!overlay.insertColors(4, style, 5, {
+            {seen[HatchColor], style.m_hatchColor, defaults.m_hatchColor},
+            {seen[HatchBackgroundColor], style.m_hatchBackgroundColor,
+                defaults.m_hatchBackgroundColor}}))
+        return false;
+    const bool insertHatchScale = !seen[HatchScale]
+        && (style.m_hatchScale != defaults.m_hatchScale || !style.m_hatchAngles.empty());
+    const bool insertHatchTransparency = !seen[HatchTransparency]
+        && (style.m_hatchTransparency != defaults.m_hatchTransparency || !style.m_hatchAngles.empty());
+    if (insertHatchScale) {
+        if (!std::isfinite(style.m_hatchScale))
+            return false;
+        std::array<char, 64> text{};
+        const auto encoded = std::to_chars(
+            text.data(), text.data() + text.size(), style.m_hatchScale,
+            std::chars_format::general,
+            std::numeric_limits<double>::max_digits10);
+        if (encoded.ec != std::errc{}
+            || !insertSectionHatchScalar(raw, DRW_Variant(40, style.m_hatchScale),
+                    UTF8STRING(text.data(), encoded.ptr)))
+            return false;
+    }
+    if (insertHatchTransparency
+        && !insertSectionHatchScalar(raw, DRW_Variant(90, style.m_hatchTransparency),
+                std::to_string(style.m_hatchTransparency)))
+        return false;
+    return overlay.insertIntegers(4, 290, {
+        {seen[UnknownB1], style.m_unknownB1, defaults.m_unknownB1},
+        {seen[UnknownB2], style.m_unknownB2, defaults.m_unknownB2}});
+}
+
+bool finishSectionViewStyleGroups(
+        const ViewStyleOverlay& overlay, const DRW_SectionViewStyle& style,
+        std::array<bool, SectionFieldCount>& seen, bool sawSectionSubclass,
+        std::size_t hatchAngleCount,
+        const std::vector<std::size_t>& hatchAngleGroupIndices,
+        std::size_t hatchAngleTotalGroupIndex,
+        std::int64_t sourceHatchAngleTotal, bool hasHatchAngleTotal) {
+    if (!updateSectionHatchAngleGroups(overlay.raw, style, seen,
+            sawSectionSubclass, hatchAngleCount, hatchAngleGroupIndices,
+            hatchAngleTotalGroupIndex, sourceHatchAngleTotal,
+            hasHatchAngleTotal))
+        return false;
+    const DRW_SectionViewStyle defaults;
+    if (!seen[HatchAngles] && !style.m_hatchAngles.empty())
+        return false;
+    return overlay.insertMissingHeader(style, defaults)
+        && insertSectionHatchGroups(overlay, style, defaults, seen)
+        && overlay.insertHandles(1, {
+            {seen[IdentifierStyle], style.m_identifierStyleHandle,
+                defaults.m_identifierStyleHandle},
+            {seen[ArrowStart], style.m_arrowStartSymbolHandle, defaults.m_arrowStartSymbolHandle},
+            {seen[ArrowEnd], style.m_arrowEndSymbolHandle, defaults.m_arrowEndSymbolHandle}})
+        && overlay.insertColors(1, style, 0, {
+            {seen[IdentifierColor], style.m_identifierColor, defaults.m_identifierColor},
+            {seen[ArrowColor], style.m_arrowSymbolColor, defaults.m_arrowSymbolColor}})
+        && overlay.insertHandles(2, {
+            {seen[PlaneLineType], style.m_planeLineTypeHandle, defaults.m_planeLineTypeHandle},
+            {seen[BendLineType], style.m_bendLineTypeHandle, defaults.m_bendLineTypeHandle}})
+        && overlay.insertColors(2, style, 2, {
+            {seen[PlaneLineColor], style.m_planeLineColor, defaults.m_planeLineColor},
+            {seen[BendLineColor], style.m_bendLineColor, defaults.m_bendLineColor}})
+        && overlay.insertIntegers(2, 90, {
+            {seen[PlaneLineWeight], style.m_planeLineWeight, defaults.m_planeLineWeight},
+            {seen[BendLineWeight], style.m_bendLineWeight, defaults.m_bendLineWeight}})
+        && overlay.insertDoubles(2, {
+            {seen[BendLineLength], style.m_bendLineLength, defaults.m_bendLineLength},
+            {seen[EndLineOvershoot], style.m_endLineOvershoot, defaults.m_endLineOvershoot},
+            {seen[EndLineLength], style.m_endLineLength, defaults.m_endLineLength}})
+        && overlay.insertDoubles(1, {
+            {seen[IdentifierHeight], style.m_identifierHeight, defaults.m_identifierHeight},
+            {seen[ArrowSize], style.m_arrowSymbolSize, defaults.m_arrowSymbolSize},
+            {seen[ArrowExtension], style.m_arrowSymbolExtensionLength,
+                defaults.m_arrowSymbolExtensionLength},
+            {seen[IdentifierOffset], style.m_identifierOffset, defaults.m_identifierOffset}})
+        && overlay.insertIntegers(1, 90, {
+            {seen[IdentifierPosition], style.m_identifierPosition, defaults.m_identifierPosition},
+            {seen[ArrowPosition], style.m_arrowPosition, defaults.m_arrowPosition}})
+        && overlay.insertLabelStyle(style, defaults, 4)
+        && overlay.insertLabelMeasurements(style, defaults);
+}
+
+bool overlaySectionViewStyleGroups(DRW_RawDxfObject& raw,
+                                   const DRW_SectionViewStyle& style) {
+    if (raw.handle != style.handle || raw.parentHandle != style.parentHandle
+        || raw.groups.size() > DRW::kMaxDxfApplicationGroupPairs
+        || (raw.hasRawValues && raw.rawValues.size() != raw.groups.size()))
+        return false;
+    const std::array<int, 7> sectionColors{{
+        style.m_identifierColor, style.m_arrowSymbolColor,
+        style.m_planeLineColor, style.m_bendLineColor,
+        style.m_viewLabelTextColor, style.m_hatchColor,
+        style.m_hatchBackgroundColor}};
+    for (std::size_t index = 0; index < sectionColors.size(); ++index) {
+        if (!viewStyleCmcProjectsToDxfAci(style.m_colorCmc[index],
+                                          sectionColors[index]))
+            return false;
+    }
+
+    ViewStyleOverlay overlay{raw, "AcDbSectionViewStyle"};
+    std::array<bool, SectionFieldCount> seen{};
+    const auto mark = [&seen](SectionField field) {
+        seen[static_cast<std::size_t>(field)] = true;
+    };
+
+    std::string subclass;
+    bool sawSectionSubclass = false;
+    int currentGroup = -1;
+    std::size_t handleCount = 0;
+    std::size_t colorCount = 0;
+    std::size_t doubleCount = 0;
+    std::size_t longCount = 0;
+    std::size_t boolCount = 0;
+    std::size_t hatchAngleCount = 0;
+    std::size_t hatchAngleTotalGroupIndex = raw.groups.size();
+    std::int64_t sourceHatchAngleTotal = -1;
+    std::vector<std::size_t> hatchAngleGroupIndices;
+    hatchAngleGroupIndices.reserve(std::min(raw.groups.size(),
+        static_cast<std::size_t>(DRW_SectionViewStyle::kMaxHatchAngles)));
+    bool hasHatchAngleTotal = false;
+    for (DRW_Variant& group : raw.groups) {
+        const int code = group.code();
+        if (code == 100) {
+            if (group.type() != DRW_Variant::STRING || group.c_str() == nullptr)
+                return false;
+            subclass = group.c_str();
+            sawSectionSubclass = sawSectionSubclass
+                || subclass == "AcDbSectionViewStyle";
+            currentGroup = -1;
+            handleCount = colorCount = doubleCount = longCount = boolCount = 0;
+            continue;
+        }
+        if (subclass == "AcDbModelDocViewStyle") {
+            if (!overlay.updateModelDoc(group, style.m_modelDoc))
+                return false;
+            continue;
+        }
+        if (subclass != "AcDbSectionViewStyle")
+            continue;
+        if (code == 71) {
+            if (group.type() != DRW_Variant::INTEGER)
+                return false;
+            currentGroup = group.i_val();
+            handleCount = colorCount = doubleCount = longCount = boolCount = 0;
+            continue;
+        }
+        if (currentGroup == 3 && code != 70) {
+            if (!overlay.updateLabel(group, style, 4u, doubleCount, longCount))
+                return false;
+            continue;
+        }
+        switch (code) {
+        case 70:
+            overlay.hasClassVersion = true;
+            if (!overlay.setInteger(group, style.m_classVersion)) return false;
+            break;
+        case 340:
+            if (currentGroup == 1) {
+                const std::size_t occurrence = handleCount++;
+                mark(occurrence == 0 ? IdentifierStyle
+                    : occurrence == 1 ? ArrowStart : ArrowEnd);
+                const std::uint32_t value = occurrence == 0
+                    ? style.m_identifierStyleHandle
+                    : occurrence == 1 ? style.m_arrowStartSymbolHandle
+                                      : style.m_arrowEndSymbolHandle;
+                if (!overlay.setHandle(group, value)) return false;
+            } else if (currentGroup == 2) {
+                const bool first = handleCount++ == 0;
+                mark(first ? PlaneLineType : BendLineType);
+                const std::uint32_t value = first
+                    ? style.m_planeLineTypeHandle : style.m_bendLineTypeHandle;
+                if (!overlay.setHandle(group, value)) return false;
+            }
+            break;
+        case 62:
+            if (currentGroup == 1) {
+                const bool first = colorCount++ == 0;
+                mark(first ? IdentifierColor : ArrowColor);
+                const std::size_t colorIndex = first ? 0u : 1u;
+                const int value = viewStyleDxfAciValue(
+                    style.m_colorCmc[colorIndex], first
+                    ? style.m_identifierColor : style.m_arrowSymbolColor);
+                if (!overlay.setInteger(group, value)) return false;
+            } else if (currentGroup == 2) {
+                const bool first = colorCount++ == 0;
+                mark(first ? PlaneLineColor : BendLineColor);
+                const std::size_t colorIndex = first ? 2u : 3u;
+                const int value = viewStyleDxfAciValue(
+                    style.m_colorCmc[colorIndex], first
+                    ? style.m_planeLineColor : style.m_bendLineColor);
+                if (!overlay.setInteger(group, value)) return false;
+            } else if (currentGroup == 4) {
+                const bool first = colorCount++ == 0;
+                mark(first ? HatchColor : HatchBackgroundColor);
+                const std::size_t colorIndex = first ? 5u : 6u;
+                const int value = viewStyleDxfAciValue(
+                    style.m_colorCmc[colorIndex], first
+                    ? style.m_hatchColor : style.m_hatchBackgroundColor);
+                if (!overlay.setInteger(group, value)) return false;
+            }
+            break;
+        case 40:
+            if (currentGroup == 1) {
+                const std::size_t occurrence = doubleCount++;
+                mark(occurrence == 0 ? IdentifierHeight
+                    : occurrence == 1 ? ArrowSize
+                    : occurrence == 2 ? ArrowExtension : IdentifierOffset);
+                const double value = occurrence == 0
+                    ? style.m_identifierHeight
+                    : occurrence == 1 ? style.m_arrowSymbolSize
+                    : occurrence == 2 ? style.m_arrowSymbolExtensionLength
+                                      : style.m_identifierOffset;
+                if (!overlay.setDouble(group, value)) return false;
+            } else if (currentGroup == 2) {
+                const std::size_t occurrence = doubleCount++;
+                mark(occurrence == 0 ? BendLineLength
+                    : occurrence == 1 ? EndLineOvershoot : EndLineLength);
+                const double value = occurrence == 0
+                    ? style.m_bendLineLength
+                    : occurrence == 1 ? style.m_endLineOvershoot
+                                      : style.m_endLineLength;
+                if (!overlay.setDouble(group, value)) return false;
+            } else if (currentGroup == 4) {
+                const bool first = doubleCount++ == 0;
+                mark(first ? HatchScale : HatchAngles);
+                double value = style.m_hatchScale;
+                if (!first) {
+                    if (hatchAngleCount
+                        >= DRW_SectionViewStyle::kMaxHatchAngles)
+                        return false;
+                    hatchAngleGroupIndices.push_back(overlay.index(group));
+                    if (hatchAngleCount < style.m_hatchAngles.size())
+                        value = style.m_hatchAngles[hatchAngleCount];
+                    ++hatchAngleCount;
+                    if (hatchAngleCount <= style.m_hatchAngles.size()
+                        && !overlay.setDouble(group, value))
+                        return false;
+                    break;
+                }
+                if (!overlay.setDouble(group, value)) return false;
+            }
+            break;
+        case 90:
+            if (currentGroup == 0 || currentGroup == -1) {
+                overlay.hasFlags = true;
+                if (!overlay.setUnsigned(group, style.m_flags)) return false;
+            } else if (currentGroup == 1) {
+                const bool first = longCount++ == 0;
+                mark(first ? IdentifierPosition : ArrowPosition);
+                const std::int32_t value = first
+                    ? style.m_identifierPosition : style.m_arrowPosition;
+                if (!overlay.setInteger(group, value)) return false;
+            } else if (currentGroup == 2) {
+                const bool first = longCount++ == 0;
+                mark(first ? PlaneLineWeight : BendLineWeight);
+                const std::int32_t value = first
+                    ? style.m_planeLineWeight : style.m_bendLineWeight;
+                if (!overlay.setInteger(group, value)) return false;
+            } else if (currentGroup == 4) {
+                if (longCount++ == 0) {
+                    mark(HatchTransparency);
+                    if (!overlay.setInteger(group, style.m_hatchTransparency)) return false;
+                } else {
+                    mark(HatchAngles);
+                    if (hasHatchAngleTotal
+                        || style.m_hatchAngles.size()
+                            > DRW_SectionViewStyle::kMaxHatchAngles
+                        || style.m_hatchAngles.size() > static_cast<std::size_t>(
+                            std::numeric_limits<std::int32_t>::max())
+                        || group.type() != DRW_Variant::INTEGER)
+                        return false;
+                    sourceHatchAngleTotal = group.i_val();
+                    hatchAngleTotalGroupIndex = overlay.index(group);
+                    if (sourceHatchAngleTotal < 0
+                        || sourceHatchAngleTotal
+                            > DRW_SectionViewStyle::kMaxHatchAngles
+                        || !overlay.setInteger(group,
+                            static_cast<std::int32_t>(style.m_hatchAngles.size())))
+                        return false;
+                    hasHatchAngleTotal = true;
+                }
+            }
+            break;
+        case 290:
+            if (currentGroup == 4 && boolCount < 2u) {
+                const bool first = boolCount++ == 0;
+                mark(first ? UnknownB1 : UnknownB2);
+                const bool value = first
+                    ? style.m_unknownB1 : style.m_unknownB2;
+                if (!overlay.setInteger(group, value ? 1 : 0)) return false;
+            }
+            break;
+        case 300:
+            if (currentGroup == 1) {
+                overlay.hasIdentifierExclude = true;
+                if (!overlay.setString(group, style.m_identifierExcludeCharacters)) return false;
+            } else if (currentGroup == 4) {
+                mark(HatchPattern);
+                if (!overlay.setString(group, style.m_hatchPattern)) return false;
+            }
+            break;
+        default:
+            break;
+        }
+    }
+    return finishSectionViewStyleGroups(overlay, style, seen, sawSectionSubclass,
+        hatchAngleCount, hatchAngleGroupIndices, hatchAngleTotalGroupIndex,
+        sourceHatchAngleTotal, hasHatchAngleTotal);
+}
+
+constexpr std::array<const char*, 3> dxfHeaderVisualStyleReferenceNames{{
+    "$INTERFEREOBJVS", "$INTERFEREVPVS", "$DRAGVS"
+}};
+
+bool hasDxfHeaderVisualStyleReference(const DRW_Header& header) {
+    for (const char* name : dxfHeaderVisualStyleReferenceNames) {
+        std::uint32_t handle = 0;
+        bool present = false;
+        if (!header.getDxfVisualStyleReferenceHandle(name, handle, present)
+            || present)
+            return true;
+    }
+    return false;
+}
+
+// A fixed buffer independently bounds the formatter, including future added
+// fields. Reserve a footer so truncation never masquerades as a full report.
+class DwgReadReportBuffer {
+public:
+    void append(const char* text) noexcept {
+        const std::size_t count = std::char_traits<char>::length(text);
+        const std::size_t copied = std::min(count, contentLimit - used);
+        std::copy_n(text, copied, bytes.begin() + used);
+        used += copied;
+        truncated = truncated || copied != count;
+    }
+    template<typename Integer> void integer(Integer value) noexcept {
+        std::array<char, 32> text{};
+        const auto result = std::to_chars(text.data(), text.data() + text.size() - 1,
+                                          value);
+        if (result.ec == std::errc{}) {
+            *result.ptr = '\0';
+            append(text.data());
+        }
+    }
+    template<typename Integer> void field(const char* name, Integer value) noexcept {
+        append(name); append("="); integer(static_cast<std::uint64_t>(value)); append(" ");
+    }
+    void prefix(const DwgReadBytePrefix& value) noexcept {
+        static constexpr char hex[] = "0123456789abcdef";
+        append("raw-prefix=\"");
+        // Values from the public struct may be caller-constructed. Clamp the
+        // length even though the core extractor always obeys this invariant.
+        const std::size_t renderedBytes = std::min(value.length, value.bytes.size());
+        for (std::size_t index = 0; index < renderedBytes;
+             ++index) {
+            const unsigned byte = value.bytes[index];
+            const char escaped[] = {'\\', 'x', hex[byte >> 4], hex[byte & 15], '\0'};
+            append(escaped);
+        }
+        append("\" ");
+        field("prefixBytes", renderedBytes);
+        field("sourceBytes", value.sourceBytes);
+        append(renderedBytes != value.sourceBytes || value.length > value.bytes.size()
+            ? "nameTruncated=true " : "nameTruncated=false ");
+    }
+    void write(std::ostream& output) const {
+        output.write(bytes.data(), static_cast<std::streamsize>(used));
+        if (truncated)
+            output.write(footer, sizeof(footer) - 1);
+    }
+private:
+    static constexpr char footer[] =
+        "\nDWG read report: truncated=true (report-byte-limit)\n";
+    static constexpr std::size_t contentLimit =
+        dx_iface::DwgReadReportMaxBytes - (sizeof(footer) - 1);
+    std::array<char, dx_iface::DwgReadReportMaxBytes> bytes{};
+    std::size_t used{0};
+    bool truncated{false};
+};
+
+bool observedDwgSemanticGaps(const DwgReadObservations& value) noexcept {
+    return value.entityParseFailures != 0 || value.objectParseFailures != 0
+        || value.skippedCustomClasses.sourceNames != 0
+        || value.skippedUnsupportedObjects.sourceNames != 0
+        || value.dataStorageLinkFailures != 0;
+}
+
+bool hasDwgReadWarning(const dx_dwgReadOutcome& outcome) noexcept {
+    const DwgReadObservations& value = outcome.observations;
+    return !outcome.operationSucceeded || outcome.standardObjectCaptureFailed
+        || outcome.standardObjectPayloadValidationFailed
+        || outcome.hasUnsupportedSourceCodePage()
+        || observedDwgSemanticGaps(value)
+        || value.classesCrcMismatch != 0 || value.reader21CrcMismatch != 0
+        || value.reader18HeaderCrcMismatch != 0
+        || value.dataStorageOrphanRecords != 0
+        || value.integrity.sourceRecorded != 0
+        || value.integrity.reportedUpstreamDropped != 0
+        || value.frames.status == DRW_DwgFrameCoverageStatus::FinalizedPartial;
+}
+
+bool hasNamedDwgSkip(const DwgReadNamedObservations& observations) noexcept {
+    return observations.sourceNames != 0 || observations.instances != 0
+        || observations.omittedNames != 0
+        || observations.omittedInstances != 0
+        || observations.aggregateSaturated;
+}
+
+bool hasOnlyRecoverableAc1024AcshParseFailures(
+        const dx_data& data, DRW::Version targetVersion) noexcept {
+    const dx_dwgReadOutcome& outcome = data.dwgReadOutcome;
+    const DwgReadObservations& observations = outcome.observations;
+    if (data.sourceFormat != dx_source_format::DWG
+        || data.sourceVersion != DRW::AC1024
+        || targetVersion != DRW::AC1027
+        || observations.entityParseFailures != 0u
+        || observations.objectParseFailures == 0u
+        || observations.frames.status
+            != DRW_DwgFrameCoverageStatus::FinalizedComplete
+        || data.acdsHistoryDwgFrameCaptureFailed)
+        return false;
+
+    try {
+        std::unordered_set<std::uint32_t> typedHandles;
+        typedHandles.reserve(data.acshHistoryObjects.size());
+        for (const DRW_AcShHistoryObject& typed : data.acshHistoryObjects) {
+            if (typed.handle == 0u || typed.handle == DRW::NoHandle
+                || !typedHandles.insert(typed.handle).second)
+                return false;
+        }
+
+        std::unordered_set<std::uint32_t> rawHandles;
+        rawHandles.reserve(data.acdsHistoryDwgFrames.size());
+        std::size_t recovered = 0u;
+        for (const DRW_UnsupportedObject& raw : data.acdsHistoryDwgFrames) {
+            const bool acshFrame = raw.m_recordName.rfind("ACSH_", 0u) == 0u
+                || raw.m_className.rfind("AcDbSh", 0u) == 0u;
+            if (!acshFrame)
+                continue;
+            if (raw.m_handle == 0u || raw.m_handle == DRW::NoHandle
+                || !rawHandles.insert(raw.m_handle).second)
+                return false;
+            if (typedHandles.find(raw.m_handle) != typedHandles.end())
+                continue;
+
+            const bool qualifiedAcshClass =
+                (raw.m_recordName == "ACSH_REVOLVE_CLASS"
+                 && raw.m_className == "AcDbShRevolve")
+                || (raw.m_recordName == "ACSH_LOFT_CLASS"
+                    && raw.m_className == "AcDbShLoft");
+            if (raw.m_version != DRW::AC1024 || !qualifiedAcshClass
+                || !raw.m_isCustomClass || raw.m_isEntity
+                || !raw.m_hasClassDefinition
+                || raw.m_commonLinkEvidence
+                    != DRW_DwgCommonLinkEvidence::Validated
+                || !raw.m_commonHandleDataValidated
+                || raw.m_parentHandle == 0u
+                || raw.m_parentHandle == DRW::NoHandle
+                || raw.m_objectSize == 0u
+                || raw.m_objectSize != raw.m_rawBytes.size()
+                || raw.m_bodyBitSize == 0u
+                || raw.m_bodyBitSize
+                    > static_cast<std::uint64_t>(raw.m_objectSize) * 8u)
+                return false;
+            ++recovered;
+        }
+        return recovered != 0u
+            && recovered == observations.objectParseFailures;
+    } catch (...) {
+        return false;
+    }
+}
+
+bool strictDwgReadOutcomeIsComplete(const dx_data& data,
+                                    DRW::Version targetVersion) noexcept {
+    const dx_dwgReadOutcome& outcome = data.dwgReadOutcome;
+    if (!outcome.attempted)
+        return true;  // Programmatically constructed models have no read receipt.
+    if (!outcome.operationSucceeded || outcome.error != DRW::BAD_NONE
+        || outcome.sourceVersion == DRW::UNKNOWNV
+        || outcome.sourceVersion != data.sourceVersion)
+        return false;
+
+    const DwgReadObservations& observations = outcome.observations;
+    const bool unrecoveredParseGaps =
+        observations.entityParseFailures != 0u
+        || (observations.objectParseFailures != 0u
+            && !hasOnlyRecoverableAc1024AcshParseFailures(
+                data, targetVersion));
+    if (unrecoveredParseGaps
+        || hasNamedDwgSkip(observations.skippedCustomClasses)
+        || hasNamedDwgSkip(observations.skippedUnsupportedObjects)
+        || observations.dataStorageOrphanRecords != 0
+        || observations.frames.status
+               != DRW_DwgFrameCoverageStatus::FinalizedComplete
+        || observations.frames.unrecognizedDispositions != 0
+        || outcome.callbackCountsSaturated
+        || data.acdsHistoryDwgFrameCaptureFailed
+        || data.hasStandardDwgObjectCaptureFailure()
+        || data.hasStandardDwgObjectPayloadFailure()
+        || !data.hasCompleteOpaqueDwgSourceCapture()
+        || observations.integrity.extractionOmitted != 0
+        || observations.integrity.reportedUpstreamDropped != 0
+        || observations.integrity.aggregateSaturated
+        || !data.hasCompleteDwgLineTypeControlMembership())
+        return false;
+
+    const std::size_t integrityRows = std::min(
+        observations.integrity.retained,
+        observations.integrity.rows.size());
+    for (std::size_t index = 0; index < integrityRows; ++index) {
+        const DwgReadIntegrityObservation& diagnostic =
+            observations.integrity.rows[index];
+        if (diagnostic.severity == DwgIntegritySeverity::Error
+            || diagnostic.kind
+                == DwgIntegrityCheckKind::HeaderSectionUnclaimedData
+            || diagnostic.kind
+                == DwgIntegrityCheckKind::TemplateDescriptionUnsupported
+            || diagnostic.kind == DwgIntegrityCheckKind::TemplateMissing)
+            return false;
+    }
+    return true;
+}
+
+bool dwgReadOutcomeAllowsBoundedPartialExport(const dx_data& data) noexcept {
+    const dx_dwgReadOutcome& outcome = data.dwgReadOutcome;
+    if (!outcome.attempted)
+        return false;  // An explicit partial-read request requires a DWG receipt.
+    if (!outcome.operationSucceeded || outcome.error != DRW::BAD_NONE
+        || outcome.sourceVersion == DRW::UNKNOWNV
+        || outcome.sourceVersion != data.sourceVersion
+        || (!data.hasCompleteDwgLineTypeControlMembership()
+            && !data.hasBoundedDwgLinetypeDependencySubset()))
+        return false;
+
+    const DwgReadObservations& observations = outcome.observations;
+    const auto status = observations.frames.status;
+    if ((status != DRW_DwgFrameCoverageStatus::FinalizedComplete
+         && status != DRW_DwgFrameCoverageStatus::FinalizedPartial)
+        || observations.frames.unrecognizedDispositions != 0)
+        return false;
+
+    const auto& dispositions = observations.frames.dispositions;
+    constexpr std::size_t pending = static_cast<std::size_t>(
+        DRW_DwgFrameDisposition::Pending);
+    constexpr std::size_t deferred = static_cast<std::size_t>(
+        DRW_DwgFrameDisposition::Deferred);
+    constexpr std::size_t staged = static_cast<std::size_t>(
+        DRW_DwgFrameDisposition::Staged);
+    constexpr std::size_t unresolved = static_cast<std::size_t>(
+        DRW_DwgFrameDisposition::Unresolved);
+    if (dispositions[pending] != 0 || dispositions[deferred] != 0
+        || dispositions[staged] != 0 || dispositions[unresolved] != 0)
+        return false;
+
+    std::size_t accounted = 0;
+    for (const std::size_t count : dispositions) {
+        if (accounted > observations.frames.sourceFrames
+            || count > observations.frames.sourceFrames - accounted)
+            return false;
+        accounted += count;
+    }
+    if (accounted != observations.frames.sourceFrames)
+        return false;
+
+    // Partial conversion may tolerate terminal semantic losses, but it cannot
+    // authorize an incomplete integrity ledger or an adapter-side capture
+    // failure whose disposition is not bounded by the frame report.
+    if (outcome.callbackCountsSaturated || data.acdsHistoryDwgFrameCaptureFailed
+        || observations.integrity.aggregateSaturated
+        || observations.integrity.extractionOmitted != 0
+        || observations.integrity.reportedUpstreamDropped != 0
+        || observations.integrity.sourceRecorded
+               != observations.integrity.retained)
+        return false;
+
+    const std::size_t integrityRows = std::min(
+        observations.integrity.retained,
+        observations.integrity.rows.size());
+    for (std::size_t index = 0; index < integrityRows; ++index) {
+        if (!partialDwgIntegrityRowAllowed(observations.integrity.rows[index],
+                data.hasBoundedDwgLinetypeDependencySubset()))
+            return false;
+    }
+    return true;
+}
+
+bool visualStyleRawIdentityMatches(const DRW_RawDxfObject& object) {
+    if (object.handle == 0 || object.handle == DRW::NoHandle
+        || object.parentHandle == 0 || object.parentHandle == DRW::NoHandle
+        || (object.hasRawValues
+            && object.rawValues.size() != object.groups.size()))
+        return false;
+
+    const auto parseHandle = [](const std::string& text,
+                                std::uint32_t& handle) {
+        if (text.empty() || text.size() > 16u)
+            return false;
+        std::uint64_t parsed = 0;
+        const char* begin = text.data();
+        const char* end = begin + text.size();
+        const std::from_chars_result result =
+            std::from_chars(begin, end, parsed, 16);
+        if (result.ec != std::errc{} || result.ptr != end || parsed == 0
+            || parsed > std::numeric_limits<std::uint32_t>::max())
+            return false;
+        handle = static_cast<std::uint32_t>(parsed);
+        return true;
+    };
+
+    std::size_t selfHandleCount = 0;
+    std::size_t ownerHandleCount = 0;
+    int applicationDepth = 0;
+    for (std::size_t index = 0; index < object.groups.size(); ++index) {
+        const DRW_Variant& group = object.groups[index];
+        if (group.code() == 102) {
+            if (group.type() != DRW_Variant::STRING
+                || group.c_str() == nullptr)
+                return false;
+            const std::string_view marker(group.c_str());
+            if (marker.size() > 1u && marker.front() == '{') {
+                ++applicationDepth;
+            } else if (marker == "}") {
+                if (applicationDepth == 0)
+                    return false;
+                --applicationDepth;
+            } else {
+                return false;
+            }
+            continue;
+        }
+        if (applicationDepth != 0
+            || (group.code() != 5 && group.code() != 330))
+            continue;
+        if (group.type() != DRW_Variant::STRING || group.c_str() == nullptr)
+            return false;
+
+        std::uint32_t decodedHandle = 0;
+        const std::uint32_t expectedHandle =
+            group.code() == 5 ? object.handle : object.parentHandle;
+        std::size_t& count = group.code() == 5
+            ? selfHandleCount : ownerHandleCount;
+        if (++count != 1u
+            || !parseHandle(group.c_str(), decodedHandle)
+            || decodedHandle != expectedHandle)
+            return false;
+        if (object.hasRawValues) {
+            std::uint32_t sourceHandle = 0;
+            if (!parseHandle(object.rawValues[index], sourceHandle)
+                || sourceHandle != expectedHandle)
+                return false;
+        }
+    }
+    return applicationDepth == 0 && selfHandleCount == 1u
+        && ownerHandleCount == 1u;
+}
+
+bool asciiIdentifierEquals(std::string_view source,
+                           std::string_view expected) noexcept {
+    if (source.size() != expected.size())
+        return false;
+    for (std::size_t index = 0; index < source.size(); ++index) {
+        char character = source[index];
+        if (character >= 'a' && character <= 'z')
+            character = static_cast<char>(character - 'a' + 'A');
+        if (character != expected[index])
+            return false;
+    }
+    return true;
+}
+
+bool isDynamicBlockDxfRecordName(std::string_view name) noexcept {
+    const auto contains = [name](std::string_view token) {
+        if (token.empty() || token.size() > name.size())
+            return false;
+        for (std::size_t offset = 0u;
+             offset <= name.size() - token.size(); ++offset) {
+            if (asciiIdentifierEquals(name.substr(offset, token.size()),
+                                      token))
+                return true;
+        }
+        return false;
+    };
+    const auto endsWith = [name](std::string_view suffix) {
+        return suffix.size() <= name.size()
+            && asciiIdentifierEquals(
+                name.substr(name.size() - suffix.size()), suffix);
+    };
+    if (name.empty() || asciiIdentifierEquals(name, "BLOCK")
+        || asciiIdentifierEquals(name, "BLOCK_HEADER")
+        || asciiIdentifierEquals(name, "BLOCK_CONTROL")
+        || asciiIdentifierEquals(name, "BLOCK_RECORD")
+        || !contains("BLOCK"))
+        return false;
+    return endsWith("PARAMETER") || endsWith("ACTION")
+        || endsWith("GRIP") || endsWith("COMPONENT")
+        || contains("GRIPLOCATIONCOMPONENT") || contains("PROXYNODE")
+        || contains("PURGEPREVENTER")
+        || contains("PARAMDEPENDENCYBODY")
+        || contains("PROPERTIESTABLE") || contains("REPRESENTATION");
+}
+
+// A definition reachable through the image dictionary is a document root even
+// with no IMAGE user (ODA ch20). Use one inventory for graph traversal, planning
+// and final source checks; never join a global handle to an older import.
+template<class RecordVisitor, class EdgeVisitor>
+bool collectRootedImageDefinitions(const dx_data& data, const DRW_Dictionary*& dictionary,
+    std::map<dx_data::ImageDefinitionKey, const DRW_ImageDef*>& definitions,
+    RecordVisitor record, EdgeVisitor edge) {
+    dictionary = nullptr;
+    if (!data.hasNamedObjectDictionary) return true;
+    const auto& nod = data.namedObjectDictionary;
+    if (nod.m_entries.size() > DRW_Dictionary::kMaxEntries) return false;
+    const DRW_Dictionary::Entry* root = nullptr;
+    for (const auto& entry : nod.m_entries) if (asciiIdentifierEquals(entry.m_name, "ACAD_IMAGE_DICT")) {
+        if (root) return false;
+        root = &entry;
+    }
+    if (!root) return true; // Preserve the authored/filename-only route.
+    if (!nod.handle || nod.handle == DRW::NoHandle || nod.parentHandle != 0u
+        || !root->m_handle || root->m_handle == DRW::NoHandle
+        || !nod.hasCompleteDwgEntries() || !nod.hasCompleteDxfEntries()
+        || data.dictionaries.size() > dx_iface::ImageDefinitionCaptureMaxRecords
+        || data.imageDefinitions.size() > dx_iface::ImageDefinitionCaptureMaxRecords) return false;
+    for (const auto& entry : nod.m_entries) {
+        if (!edge() || (&entry != root && entry.m_handle == root->m_handle)) return false;
+    }
+    for (const auto& value : data.dictionaries) {
+        if (!record()) return false;
+        if (value.handle != root->m_handle) continue;
+        if (dictionary || value.parentHandle != nod.handle) return false;
+        dictionary = &value;
+    }
+    if (!dictionary || dictionary->countCap || !dictionary->hasCompleteDwgEntries()
+        || !dictionary->hasCompleteDxfEntries() || dictionary->m_entries.size() > DRW_Dictionary::kMaxEntries
+        || data.invalidImageDefinitionGenerations.count(data.importGeneration)) return false;
+    std::set<std::string> names;
+    std::size_t bytes = 0u;
+    for (const auto& entry : dictionary->m_entries) {
+        if (!edge() || !record() || entry.m_name.empty() || !addStringPayloadBytes(entry.m_name, bytes)
+            || !names.insert(layoutSymbolKey(entry.m_name)).second) return false;
+        const auto* definition = data.findImageDefinition(data.importGeneration, entry.m_handle);
+        if (!definition || !entry.m_handle || entry.m_handle == DRW::NoHandle
+            || definition->handle != entry.m_handle || definition->parentHandle != dictionary->handle
+            || definitions.size() >= dx_iface::ImageDefinitionCaptureMaxRecords
+            || !definitions.emplace(dx_data::ImageDefinitionKey{data.importGeneration, entry.m_handle}, definition).second) return false;
+    }
+    for (const auto& entry : data.imageDefinitions) {
+        if (!record()) return false;
+        if (data.sourceFormat != dx_source_format::Unknown && entry.first.first != data.importGeneration
+            && definitions.count({data.importGeneration, entry.first.second})) return false;
+    }
+    return true;
+}
+
+bool asciiIdentifierStartsWith(std::string_view source,
+                               std::string_view prefix) noexcept {
+    if (source.size() < prefix.size())
+        return false;
+    for (std::size_t index = 0; index < prefix.size(); ++index) {
+        char character = source[index];
+        if (character >= 'a' && character <= 'z')
+            character = static_cast<char>(character - 'a' + 'A');
+        if (character != prefix[index])
+            return false;
+    }
+    return true;
+}
+
+bool renderSettingsNameMatchesKind(std::string_view sourceName,
+                                   DRW_RenderSettings::Kind kind) {
+    switch (kind) {
+    case DRW_RenderSettings::Settings:
+        return asciiIdentifierEquals(sourceName, "RENDERSETTINGS")
+            || asciiIdentifierEquals(sourceName, "ACDBRENDERSETTINGS");
+    case DRW_RenderSettings::Global:
+        return asciiIdentifierEquals(sourceName, "RENDERGLOBAL")
+            || asciiIdentifierEquals(sourceName, "ACDBRENDERGLOBAL");
+    case DRW_RenderSettings::Environment:
+        return asciiIdentifierEquals(sourceName, "RENDERENVIRONMENT")
+            || asciiIdentifierEquals(sourceName, "ACDBRENDERENVIRONMENT");
+    case DRW_RenderSettings::Entry:
+        return asciiIdentifierEquals(sourceName, "RENDERENTRY")
+            || asciiIdentifierEquals(sourceName, "ACDBRENDERENTRY");
+    case DRW_RenderSettings::RapidRT:
+        return asciiIdentifierEquals(sourceName, "RAPIDRTRENDERSETTINGS")
+            || asciiIdentifierEquals(sourceName,
+                                     "ACDBRAPIDRTRENDERSETTINGS");
+    case DRW_RenderSettings::MentalRay:
+        return asciiIdentifierEquals(sourceName, "MENTALRAYRENDERSETTINGS")
+            || asciiIdentifierEquals(sourceName,
+                                     "ACDBMENTALRAYRENDERSETTINGS");
+    }
+    return false;
+}
+
+// Index each preset dictionary once. Engine-specific roots remain distinct;
+// the historical plotting root is also retained for compatible raw replay.
+bool indexRenderPresetRoots(const dx_data& data,
+        std::unordered_map<std::uint32_t,const DRW_RenderSettings*>& targets,
+        const std::function<const UTF8STRING*(std::uint32_t)>& editedName) {
+    std::unordered_map<std::uint32_t,const DRW_RenderSettings*> presets;
+    std::unordered_set<std::uint32_t> owners;
+    for(const auto& value:data.renderSettings){
+        if(value.m_kind!=DRW_RenderSettings::Settings&&value.m_kind!=DRW_RenderSettings::RapidRT&&value.m_kind!=DRW_RenderSettings::MentalRay)continue;
+        if(!value.handle||value.handle==DRW::NoHandle||!presets.emplace(value.handle,&value).second)return false;
+        owners.insert(value.parentHandle);
+    }
+    if(presets.empty())return true;
+    std::unordered_map<std::uint32_t,const DRW_Dictionary*> dictionaries;
+    for(const auto& value:data.dictionaries)if(owners.count(value.handle)&&!dictionaries.emplace(value.handle,&value).second)return false;
+    std::unordered_set<std::uint32_t> seenRoots;
+    for(const auto& entry:data.namedObjectDictionary.m_entries){
+        if(!owners.count(entry.m_handle))continue;
+        const auto key=layoutSymbolKey(entry.m_name);const char* canonical=nullptr;
+        for(const char* name:{"ACAD_RENDER_SETTINGS","ACAD_RENDER_RAPIDRT_SETTINGS","ACAD_RENDER_PLOT_SETTINGS"})if(key==name)canonical=name;
+        if(!canonical||!seenRoots.insert(entry.m_handle).second||!validateNamedObjectRootForExport(data,canonical,true))return false;
+        const auto found=dictionaries.find(entry.m_handle);
+        if(found==dictionaries.end()||!found->second->hasCompleteDxfEntries())return false;
+        std::unordered_set<std::string> names;
+        for(const auto& member:found->second->m_entries){const auto value=presets.find(member.m_handle);const auto name=layoutSymbolKey(member.m_name);
+            const auto* edited=editedName(member.m_handle);
+            if(value==presets.end()||value->second->parentHandle!=entry.m_handle||!dx_rendering_roots::allows(key,value->second->m_kind)
+                ||name.empty()||(edited ? member.m_name!=*edited : name!=layoutSymbolKey(value->second->m_name))||!names.insert(name).second
+                ||!targets.emplace(member.m_handle,value->second).second)return false;
+        }
+    }
+    return targets.size()==presets.size();
+}
+
+std::string normalizedObjectName(std::string name) {
+    for (char& character : name) {
+        if (character >= 'a' && character <= 'z')
+            character = static_cast<char>(character - 'a' + 'A');
+    }
+    return name;
+}
+
+struct RawAcDbPlaceholderReferences {
+    std::uint32_t handle{0};
+    std::uint32_t owner{0};
+    std::vector<std::uint32_t> reactors;
+};
+}

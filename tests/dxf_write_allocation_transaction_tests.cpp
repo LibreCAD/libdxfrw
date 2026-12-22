@@ -1,0 +1,7 @@
+#include "split/dxf_write_allocation_transaction_part_00.inc"
+#include "split/dxf_write_allocation_transaction_part_01.inc"
+#include "split/dxf_write_allocation_transaction_part_02.inc"
+#include "split/dxf_write_allocation_transaction_part_03.inc"
+#include "split/dxf_write_allocation_transaction_part_04.inc"
+#include "split/dxf_write_allocation_transaction_part_05.inc"
+#include "split/dxf_write_allocation_transaction_part_06.inc"

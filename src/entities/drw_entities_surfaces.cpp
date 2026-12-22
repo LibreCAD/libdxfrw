@@ -1,0 +1,1464 @@
+/******************************************************************************
+**  libDXFrw - Library to read/write DXF files (ascii & binary)              **
+**                                                                           **
+**  Copyright (C) 2016-2022 A. Stebich (librecad@mail.lordofbikes.de)        **
+**  Copyright (C) 2011-2015 José F. Soriano, rallazz@gmail.com               **
+**  Copyright (C) 2026 LibreCAD (librecad.org)                                **
+**                                                                           **
+**  This library is free software, licensed under the terms of the GNU       **
+**  General Public License as published by the Free Software Foundation,     **
+**  either version 2 of the License, or (at your option) any later version.  **
+**  You should have received a copy of the GNU General Public License        **
+**  along with this program.  If not, see <http://www.gnu.org/licenses/>.    **
+******************************************************************************/
+
+#include "drw_entities_preamble.h"
+#line 53
+#include "drw_entities_surfaces_detail.h"
+#include <optional>
+
+namespace {
+void surfaceMarker(std::string_view marker, std::string_view subtype, bool& active) {
+    if (marker == subtype)
+        active = true;
+    else if (marker == "AcDbModelerGeometry" || marker == "AcDbSurface")
+        active = false;
+}
+
+bool appendSurfaceBytes(std::vector<std::uint8_t>& data, std::string_view hex,
+                        bool hasSize, std::uint32_t declared) {
+    if ((hex.size() & 1u) || (hasSize && (data.size() > declared
+        || hex.size() / 2u > declared - data.size())))
+        return false;
+    return appendHexBytesChecked(data, hex, DRW::kMaxDxfBinaryPayloadBytes);
+}
+
+template<class Matrix>
+bool readSurfaceMatrixValue(Matrix& matrix, std::size_t& count, dxfReader& reader) {
+    if (count >= matrix.size())
+        return false;
+    matrix[count++] = reader.getDouble();
+    return true;
+}
+
+// The two sweep subtypes share the options below, but use different
+// matrices for groups 40 and 41. Unhandled codes go to the base surface.
+template<class Surface>
+std::optional<bool> readSweepOption(Surface& s, int code, const std::unique_ptr<dxfReader>& reader,
+                                    std::size_t& sweepCount, std::size_t& pathCount) {
+    switch (code) {
+    case 11: s.referenceVector.x = reader->getDouble(); break;
+    case 21: s.referenceVector.y = reader->getDouble(); break;
+    case 31: s.referenceVector.z = reader->getDouble(); break;
+    case 42: s.draftAngle = reader->getDouble(); break;
+    case 43: s.draftStartDistance = reader->getDouble(); break;
+    case 44: s.draftEndDistance = reader->getDouble(); break;
+    case 45: s.twistAngle = reader->getDouble(); break;
+    case 46: return readSurfaceMatrixValue(s.sweepEntityTransform, sweepCount, *reader);
+    case 47: return readSurfaceMatrixValue(s.pathEntityTransform, pathCount, *reader);
+    case 48: s.scaleFactor = reader->getDouble(); break;
+    case 49: s.alignAngle = reader->getDouble(); break;
+    case 70:
+    case 71: {
+        const auto value = reader->getInt32();
+        if (value < 0 || value > (code == 70 ? 3 : std::numeric_limits<std::int16_t>::max()))
+            return false;
+        (code == 70 ? s.sweepAlignmentFlags : s.pathFlags) = value;
+        break;
+    }
+    case 290: return readDxfBool(reader, s.solid);
+    case 292: return readDxfBool(reader, s.alignStart);
+    case 293: return readDxfBool(reader, s.bank);
+    case 294: return readDxfBool(reader, s.basePointSet);
+    case 295: return readDxfBool(reader, s.sweepEntityTransformComputed);
+    case 296: return readDxfBool(reader, s.pathEntityTransformComputed);
+    default: return std::nullopt;
+    }
+    return true;
+}
+} // namespace
+
+bool DRW_ExtrudedSurface::parseCode(
+        int code, const std::unique_ptr<dxfReader>& reader) {
+    if (code == 100) {
+        surfaceMarker(reader->getStringView(), "AcDbExtrudedSurface", m_dxfInSubtype);
+        return true;
+    }
+    // These codes are shared with the base record. Other extruded
+    // fields have historically been recognized before the marker.
+    if (!m_dxfInSubtype && (code == 90 || code == 310 || code == 42 || code == 70 || code == 71))
+        return DRW_Surface::parseCode(code, reader);
+    switch (code) {
+    case 90:
+        {
+            const std::int32_t value = reader->getInt32();
+            if (value < 0)
+                return false;
+            if (!m_dxfClassIdSeen) {
+                classId = static_cast<std::uint32_t>(value);
+                m_dxfClassIdSeen = true;
+            } else if (!m_dxfDataSizeSeen) {
+                if (static_cast<std::size_t>(value) >
+                    DRW::kMaxDxfBinaryPayloadBytes)
+                    return false;
+                m_dxfDeclaredDataSize = static_cast<std::uint32_t>(value);
+                m_dxfDataSizeSeen = true;
+            } else {
+                return false;
+            }
+        }
+        break;
+    case 310:
+        return appendSurfaceBytes(dxfBinaryData, reader->getStringView(),
+                                  m_dxfDataSizeSeen, m_dxfDeclaredDataSize);
+    case 10: sweepVector.x = reader->getDouble(); break;
+    case 20: sweepVector.y = reader->getDouble(); break;
+    case 30: sweepVector.z = reader->getDouble(); break;
+    case 40: return readSurfaceMatrixValue(extrudedTransform, m_dxfExtrudedTransformCount, *reader);
+    case 41: return false; // No path matrix in the extruded mapping.
+    default:
+        if (auto valid = readSweepOption(*this, code, reader, m_dxfSweepTransformCount,
+                                         m_dxfPathTransformCount))
+            return *valid;
+        return DRW_Surface::parseCode(code, reader);
+    }
+    return true;
+}
+
+bool DRW_ExtrudedSurface::finalizeDxf() const {
+    return m_dxfInSubtype && m_dxfClassIdSeen
+        && (!m_dxfDataSizeSeen
+            || dxfBinaryData.size() == m_dxfDeclaredDataSize)
+        && (m_dxfDataSizeSeen || dxfBinaryData.empty())
+        && (m_dxfExtrudedTransformCount == 0
+            || m_dxfExtrudedTransformCount == extrudedTransform.size())
+        && (m_dxfSweepTransformCount == 0
+            || m_dxfSweepTransformCount == sweepEntityTransform.size())
+        && (m_dxfPathTransformCount == 0
+            || m_dxfPathTransformCount == pathEntityTransform.size())
+        && isFiniteDwgCoord(sweepVector)
+        && isFiniteDwgCoord(referenceVector)
+        && finiteSurfaceMatrix(extrudedTransform)
+        && finiteSurfaceMatrix(sweepEntityTransform)
+        && finiteSurfaceMatrix(pathEntityTransform)
+        && std::isfinite(draftAngle) && std::isfinite(draftStartDistance)
+        && std::isfinite(draftEndDistance) && std::isfinite(twistAngle)
+        && std::isfinite(scaleFactor) && std::isfinite(alignAngle);
+}
+
+bool DRW_SweptSurface::parseCode(
+        int code, const std::unique_ptr<dxfReader>& reader) {
+    if (code == 100) {
+        surfaceMarker(reader->getStringView(), "AcDbSweptSurface", m_dxfInSubtype);
+        return true;
+    }
+    if (!m_dxfInSubtype)
+        return DRW_Surface::parseCode(code, reader);
+    switch (code) {
+    case 90:
+        m_dxfTypedFieldSeen = true;
+        {
+            const std::int32_t value = reader->getInt32();
+            if (value < 0)
+                return false;
+            if (!m_dxfSweepEntityIdSeen) {
+                sweepEntityId = static_cast<std::uint32_t>(value);
+                m_dxfSweepEntityIdSeen = true;
+            } else if (!m_dxfSweepDataSizeSeen) {
+                if (static_cast<std::size_t>(value) >
+                    DRW::kMaxDxfBinaryPayloadBytes)
+                    return false;
+                m_dxfSweepDataSize = static_cast<std::uint32_t>(value);
+                m_dxfSweepDataSizeSeen = true;
+            } else if (!m_dxfPathEntityIdSeen
+                       && sweepData.size() == m_dxfSweepDataSize) {
+                pathEntityId = static_cast<std::uint32_t>(value);
+                m_dxfPathEntityIdSeen = true;
+            } else if (!m_dxfPathDataSizeSeen
+                       && m_dxfPathEntityIdSeen) {
+                if (static_cast<std::size_t>(value) >
+                    DRW::kMaxDxfBinaryPayloadBytes)
+                    return false;
+                m_dxfPathDataSize = static_cast<std::uint32_t>(value);
+                m_dxfPathDataSizeSeen = true;
+            } else {
+                return false;
+            }
+        }
+        break;
+    case 91:
+        if (m_dxfPathEntityIdSeen)
+            return false;
+        m_dxfTypedFieldSeen = true;
+        {
+            const std::int32_t value = reader->getInt32();
+            if (value < 0
+                || (m_dxfSweepDataSizeSeen
+                    && sweepData.size() != m_dxfSweepDataSize))
+                return false;
+            pathEntityId = static_cast<std::uint32_t>(value);
+            m_dxfPathEntityIdSeen = true;
+        }
+        break;
+    case 310:
+        m_dxfTypedFieldSeen = true;
+        if (m_dxfPathEntityIdSeen)
+            return appendSurfaceBytes(pathData, reader->getStringView(),
+                                      m_dxfPathDataSizeSeen, m_dxfPathDataSize);
+        return appendSurfaceBytes(sweepData, reader->getStringView(),
+                                  m_dxfSweepDataSizeSeen, m_dxfSweepDataSize);
+    case 40:
+        m_dxfTypedFieldSeen = true;
+        return readSurfaceMatrixValue(sweepEntityTransformed, m_dxfSweepTransformCount, *reader);
+    case 41:
+        m_dxfTypedFieldSeen = true;
+        return readSurfaceMatrixValue(pathEntityTransformed, m_dxfPathTransformCount, *reader);
+    default:
+        if (auto valid = readSweepOption(*this, code, reader, m_dxfSweepEntityTransformedCount,
+                                         m_dxfPathEntityTransformedCount)) {
+            m_dxfTypedFieldSeen = true;
+            return *valid;
+        }
+        return DRW_Surface::parseCode(code, reader);
+    }
+    return true;
+}
+
+bool DRW_SweptSurface::finalizeDxf() const {
+    if (!m_dxfTypedFieldSeen)
+        return true;
+    return m_dxfInSubtype && m_dxfSweepEntityIdSeen
+        && m_dxfPathEntityIdSeen
+        && (!m_dxfSweepDataSizeSeen
+            || sweepData.size() == m_dxfSweepDataSize)
+        && (!m_dxfPathDataSizeSeen
+            || pathData.size() == m_dxfPathDataSize)
+        && (m_dxfSweepTransformCount == 0
+            || m_dxfSweepTransformCount == sweepEntityTransformed.size())
+        && (m_dxfPathTransformCount == 0
+            || m_dxfPathTransformCount == pathEntityTransformed.size())
+        && (m_dxfSweepEntityTransformedCount == 0
+            || m_dxfSweepEntityTransformedCount == sweepEntityTransform.size())
+        && (m_dxfPathEntityTransformedCount == 0
+            || m_dxfPathEntityTransformedCount == pathEntityTransform.size())
+        && isFiniteDwgCoord(referenceVector)
+        && finiteSurfaceMatrix(sweepEntityTransformed)
+        && finiteSurfaceMatrix(pathEntityTransformed)
+        && finiteSurfaceMatrix(sweepEntityTransform)
+        && finiteSurfaceMatrix(pathEntityTransform)
+        && std::isfinite(draftAngle) && std::isfinite(draftStartDistance)
+        && std::isfinite(draftEndDistance) && std::isfinite(twistAngle)
+        && std::isfinite(scaleFactor) && std::isfinite(alignAngle);
+}
+
+bool DRW_LoftedSurface::parseCode(
+        int code, const std::unique_ptr<dxfReader>& reader) {
+    if (code == 100) {
+        surfaceMarker(reader->getStringView(), "AcDbLoftedSurface", m_dxfInSubtype);
+        return true;
+    }
+    if (!m_dxfInSubtype)
+        return DRW_Surface::parseCode(code, reader);
+    if (code >= 290 && code <= 297) {
+        bool* const flags[] = {&arcLengthParameterization, &noTwist, &alignDirection,
+                               &simpleSurfaces, &closedSurfaces, &solid, &ruledSurface, &virtualGuide};
+        if (!readDxfBool(reader, *flags[code - 290]))
+            return false;
+        m_dxfTypedFieldSeen = true;
+        return true;
+    }
+    switch (code) {
+    case 40:
+        m_dxfTypedFieldSeen = true;
+        return readSurfaceMatrixValue(loftEntityTransform, m_dxfTransformCount, *reader);
+    case 70:
+        m_dxfTypedFieldSeen = true;
+        planeNormalLoftingType = reader->getInt32();
+        break;
+    case 41:
+        m_dxfTypedFieldSeen = true;
+        startDraftAngle = reader->getDouble();
+        break;
+    case 42:
+        m_dxfTypedFieldSeen = true;
+        endDraftAngle = reader->getDouble();
+        break;
+    case 43:
+        m_dxfTypedFieldSeen = true;
+        startDraftMagnitude = reader->getDouble();
+        break;
+    case 44:
+        m_dxfTypedFieldSeen = true;
+        endDraftMagnitude = reader->getDouble();
+        break;
+    case 90: {
+        if (m_dxfReferenceTokenCount >= kMaxReferenceTokenCount)
+            return false;
+        if (!reader->chargeTypedVariantNode())
+            return false;
+        const std::int32_t value = reader->getInt32();
+        if (value < 0 || static_cast<std::size_t>(value)
+                              > kMaxReferenceTokenCount)
+            return false;
+        m_dxfTypedFieldSeen = true;
+        dxfReferenceData.emplace_back(90, value);
+        ++m_dxfReferenceTokenCount;
+        break;
+    }
+    case 310: {
+        if (m_dxfReferenceTokenCount >= kMaxReferenceTokenCount
+            || !reader->chargeTypedVariantNode())
+            return false;
+        const std::string_view hex = reader->getStringView();
+        if ((hex.size() & 1u) != 0u)
+            return false;
+        const std::size_t byteCount = hex.size() / 2u;
+        if (byteCount > kMaxReferenceDataSize
+            || m_dxfReferenceDataSize
+                   > kMaxReferenceDataSize - byteCount)
+            return false;
+        std::vector<std::uint8_t> decoded;
+        if (!decodeHexBytes(hex, decoded))
+            return false;
+        m_dxfTypedFieldSeen = true;
+        dxfReferenceData.emplace_back(310, std::move(decoded));
+        m_dxfReferenceDataSize += dxfReferenceData.back().binary()->size();
+        ++m_dxfReferenceTokenCount;
+        break;
+    }
+    case 5:
+        if (!reader->isValidHandleString())
+            return false;
+        m_dxfTypedFieldSeen = true;
+        pathCurveHandle = reader->getHandleString();
+        break;
+    default:
+        return DRW_Surface::parseCode(code, reader);
+    }
+    return true;
+}
+
+bool DRW_LoftedSurface::finalizeDxf() const {
+    if (!m_dxfTypedFieldSeen)
+        return true;
+    return m_dxfInSubtype
+        && (m_dxfTransformCount == 0
+            || m_dxfTransformCount == loftEntityTransform.size())
+        && finiteSurfaceMatrix(loftEntityTransform)
+        && std::isfinite(startDraftAngle)
+        && std::isfinite(endDraftAngle)
+        && std::isfinite(startDraftMagnitude)
+        && std::isfinite(endDraftMagnitude);
+}
+
+bool DRW_NurbsSurface::parseCode(
+        int code, const std::unique_ptr<dxfReader>& reader) {
+    if (code == 100) {
+        surfaceMarker(reader->getStringView(), "AcDbNurbSurface", m_dxfInSubtype);
+        return true;
+    }
+    switch (code) {
+    case 170:
+        if (!m_dxfInSubtype)
+            return DRW_Surface::parseCode(code, reader);
+        {
+            const std::int32_t value = reader->getInt32();
+            if (value < 0
+                || value > std::numeric_limits<std::int16_t>::max())
+                return false;
+            short170 = static_cast<std::uint16_t>(value);
+            m_dxfTypedFieldSeen = true;
+        }
+        break;
+    case 290:
+        if (!m_dxfInSubtype)
+            return DRW_Surface::parseCode(code, reader);
+        if (!readDxfBool(reader, cvHullDisplay))
+            return false;
+        m_dxfTypedFieldSeen = true;
+        break;
+    case 10:
+        if (!m_dxfInSubtype)
+            return DRW_Surface::parseCode(code, reader);
+        uvec1.x = reader->getDouble();
+        m_dxfCoordinateMask[0] |= 1;
+        m_dxfTypedFieldSeen = true;
+        break;
+    case 20:
+        if (!m_dxfInSubtype)
+            return DRW_Surface::parseCode(code, reader);
+        uvec1.y = reader->getDouble();
+        m_dxfCoordinateMask[0] |= 2;
+        m_dxfTypedFieldSeen = true;
+        break;
+    case 30:
+        if (!m_dxfInSubtype)
+            return DRW_Surface::parseCode(code, reader);
+        uvec1.z = reader->getDouble();
+        m_dxfCoordinateMask[0] |= 4;
+        m_dxfTypedFieldSeen = true;
+        break;
+    case 11:
+        if (!m_dxfInSubtype)
+            return DRW_Surface::parseCode(code, reader);
+        vvec1.x = reader->getDouble();
+        m_dxfCoordinateMask[1] |= 1;
+        m_dxfTypedFieldSeen = true;
+        break;
+    case 21:
+        if (!m_dxfInSubtype)
+            return DRW_Surface::parseCode(code, reader);
+        vvec1.y = reader->getDouble();
+        m_dxfCoordinateMask[1] |= 2;
+        m_dxfTypedFieldSeen = true;
+        break;
+    case 31:
+        if (!m_dxfInSubtype)
+            return DRW_Surface::parseCode(code, reader);
+        vvec1.z = reader->getDouble();
+        m_dxfCoordinateMask[1] |= 4;
+        m_dxfTypedFieldSeen = true;
+        break;
+    case 12:
+        if (!m_dxfInSubtype)
+            return DRW_Surface::parseCode(code, reader);
+        uvec2.x = reader->getDouble();
+        m_dxfCoordinateMask[2] |= 1;
+        m_dxfTypedFieldSeen = true;
+        break;
+    case 22:
+        if (!m_dxfInSubtype)
+            return DRW_Surface::parseCode(code, reader);
+        uvec2.y = reader->getDouble();
+        m_dxfCoordinateMask[2] |= 2;
+        m_dxfTypedFieldSeen = true;
+        break;
+    case 32:
+        if (!m_dxfInSubtype)
+            return DRW_Surface::parseCode(code, reader);
+        uvec2.z = reader->getDouble();
+        m_dxfCoordinateMask[2] |= 4;
+        m_dxfTypedFieldSeen = true;
+        break;
+    case 13:
+        if (!m_dxfInSubtype)
+            return DRW_Surface::parseCode(code, reader);
+        vvec2.x = reader->getDouble();
+        m_dxfCoordinateMask[3] |= 1;
+        m_dxfTypedFieldSeen = true;
+        break;
+    case 23:
+        if (!m_dxfInSubtype)
+            return DRW_Surface::parseCode(code, reader);
+        vvec2.y = reader->getDouble();
+        m_dxfCoordinateMask[3] |= 2;
+        m_dxfTypedFieldSeen = true;
+        break;
+    case 33:
+        if (!m_dxfInSubtype)
+            return DRW_Surface::parseCode(code, reader);
+        vvec2.z = reader->getDouble();
+        m_dxfCoordinateMask[3] |= 4;
+        m_dxfTypedFieldSeen = true;
+        break;
+    default:
+        return DRW_Surface::parseCode(code, reader);
+    }
+    return true;
+}
+
+bool DRW_NurbsSurface::finalizeDxf() const {
+    if (!m_dxfTypedFieldSeen)
+        return true;
+    const bool coordinatesSeen = std::any_of(
+        m_dxfCoordinateMask.begin(), m_dxfCoordinateMask.end(),
+        [](std::uint8_t mask) { return mask != 0; });
+    if (!m_dxfInSubtype
+        || (coordinatesSeen && std::any_of(
+                m_dxfCoordinateMask.begin(), m_dxfCoordinateMask.end(),
+                [](std::uint8_t mask) { return mask != 7; }))) {
+        return false;
+    }
+    return std::all_of(m_dxfCoordinateMask.begin(), m_dxfCoordinateMask.end(),
+                       [](std::uint8_t mask) { return mask == 0 || mask == 7; })
+        && std::isfinite(uvec1.x) && std::isfinite(uvec1.y)
+        && std::isfinite(uvec1.z) && std::isfinite(vvec1.x)
+        && std::isfinite(vvec1.y) && std::isfinite(vvec1.z)
+        && std::isfinite(uvec2.x) && std::isfinite(uvec2.y)
+        && std::isfinite(uvec2.z) && std::isfinite(vvec2.x)
+        && std::isfinite(vvec2.y) && std::isfinite(vvec2.z);
+}
+
+bool DRW_RevolvedSurface::parseCode(
+        int code, const std::unique_ptr<dxfReader>& reader) {
+    if (code == 100) {
+        surfaceMarker(reader->getStringView(), "AcDbRevolvedSurface", m_dxfInSubtype);
+        return true;
+    }
+    switch (code) {
+    case 310:
+        if (!m_dxfInSubtype)
+            return DRW_Surface::parseCode(code, reader);
+        return appendSurfaceBytes(dxfBinaryData, reader->getStringView(),
+                                  m_dxfDataSizeSeen, m_dxfDeclaredDataSize);
+    case 90:
+        if (!m_dxfInSubtype)
+            return DRW_Surface::parseCode(code, reader);
+        if (!m_dxfIdSeen) {
+            const std::int32_t value = reader->getInt32();
+            if (value < 0)
+                return false;
+            id = static_cast<std::uint32_t>(value);
+            m_dxfIdSeen = true;
+        } else {
+            const std::int32_t value = reader->getInt32();
+            if (value < 0 || static_cast<std::size_t>(value) >
+                                 DRW::kMaxDxfBinaryPayloadBytes
+                || m_dxfDataSizeSeen)
+                return false;
+            m_dxfDeclaredDataSize = static_cast<std::uint32_t>(value);
+            m_dxfDataSizeSeen = true;
+        }
+        break;
+    case 10:
+        axisPoint.x = reader->getDouble();
+        break;
+    case 20:
+        axisPoint.y = reader->getDouble();
+        break;
+    case 30:
+        axisPoint.z = reader->getDouble();
+        break;
+    case 11:
+        axisVector.x = reader->getDouble();
+        break;
+    case 21:
+        axisVector.y = reader->getDouble();
+        break;
+    case 31:
+        axisVector.z = reader->getDouble();
+        break;
+    case 40:
+        revolveAngle = reader->getDouble();
+        break;
+    case 41:
+        startAngle = reader->getDouble();
+        break;
+    case 42:
+        if (m_dxfTransformCount >= transform.size())
+            return false;
+        transform[m_dxfTransformCount++] = reader->getDouble();
+        break;
+    case 43:
+        draftAngle = reader->getDouble();
+        break;
+    case 44:
+        draftStartDistance = reader->getDouble();
+        break;
+    case 45:
+        draftEndDistance = reader->getDouble();
+        break;
+    case 46:
+        twistAngle = reader->getDouble();
+        break;
+    case 290:
+        if (!readDxfBool(reader, solid))
+            return false;
+        break;
+    case 291:
+        if (!readDxfBool(reader, closeToAxis))
+            return false;
+        break;
+    default:
+        return DRW_Surface::parseCode(code, reader);
+    }
+    return true;
+}
+
+bool DRW_RevolvedSurface::finalizeDxf() const {
+    return m_dxfInSubtype && m_dxfIdSeen
+        && (!m_dxfDataSizeSeen
+            || dxfBinaryData.size() == m_dxfDeclaredDataSize)
+        && (m_dxfDataSizeSeen || dxfBinaryData.empty())
+        && (m_dxfTransformCount == 0
+            || m_dxfTransformCount == transform.size())
+        && isFiniteDwgCoord(axisPoint) && isFiniteDwgCoord(axisVector)
+        && finiteSurfaceMatrix(transform)
+        && std::isfinite(revolveAngle) && std::isfinite(startAngle)
+        && std::isfinite(draftAngle) && std::isfinite(draftStartDistance)
+        && std::isfinite(draftEndDistance) && std::isfinite(twistAngle);
+}
+
+namespace {
+constexpr std::array<double, DRW_ExtrudedSurface::kTransformSize> surfaceIdentity{
+    1.0, 0.0, 0.0, 0.0,
+    0.0, 1.0, 0.0, 0.0,
+    0.0, 0.0, 1.0, 0.0,
+    0.0, 0.0, 0.0, 1.0};
+}
+
+void DRW_Surface::resetDwgState() {
+    DRW_Entity::reset();
+    uIsolines = 0;
+    vIsolines = 0;
+    modelerFormatVersion = 0;
+    acisEmpty = false;
+    acisVersion = 0;
+    rawAcisData.clear();
+    dxfPayloadChunks.clear();
+    hasRawDwgBody = false;
+    rawDwgBodyBitSize = 0;
+    rawDwgBodyVersion = DRW::UNKNOWNV;
+    crossSectionHandles.clear();
+    guideCurveHandles.clear();
+    dwgClassNum = 0;
+    dwgPayloadDecoded = false;
+    m_wireframe = DRW_AcisBrep();
+    m_wireframeDecoded = false;
+
+    switch (eType) {
+    case DRW::EXTRUDEDSURFACE: {
+        auto *surface = static_cast<DRW_ExtrudedSurface *>(this);
+        surface->classId = 0;
+        surface->dxfBinaryData.clear();
+        surface->sweepVector = DRW_Coord{0.0, 0.0, 0.0};
+        surface->extrudedTransform = surfaceIdentity;
+        surface->sweepEntityTransform = surfaceIdentity;
+        surface->pathEntityTransform = surfaceIdentity;
+        surface->draftAngle = 0.0;
+        surface->draftStartDistance = 0.0;
+        surface->draftEndDistance = 0.0;
+        surface->twistAngle = 0.0;
+        surface->scaleFactor = 0.0;
+        surface->alignAngle = 0.0;
+        surface->solid = false;
+        surface->sweepAlignmentFlags = 0;
+        surface->pathFlags = 0;
+        surface->alignStart = false;
+        surface->bank = false;
+        surface->basePointSet = false;
+        surface->sweepEntityTransformComputed = false;
+        surface->pathEntityTransformComputed = false;
+        surface->referenceVector = DRW_Coord{0.0, 0.0, 0.0};
+        break;
+    }
+    case DRW::REVOLVEDSURFACE: {
+        auto *surface = static_cast<DRW_RevolvedSurface *>(this);
+        surface->classId = 0;
+        surface->id = 0;
+        surface->dxfBinaryData.clear();
+        surface->axisPoint = DRW_Coord{0.0, 0.0, 0.0};
+        surface->axisVector = DRW_Coord{0.0, 0.0, 0.0};
+        surface->revolveAngle = 0.0;
+        surface->startAngle = 0.0;
+        surface->transform = surfaceIdentity;
+        surface->draftAngle = 0.0;
+        surface->draftStartDistance = 0.0;
+        surface->draftEndDistance = 0.0;
+        surface->twistAngle = 0.0;
+        surface->solid = false;
+        surface->closeToAxis = false;
+        break;
+    }
+    case DRW::SWEPTSURFACE: {
+        auto *surface = static_cast<DRW_SweptSurface *>(this);
+        surface->classVersion = 0;
+        surface->sweepEntityId = 0;
+        surface->sweepData.clear();
+        surface->pathEntityId = 0;
+        surface->pathData.clear();
+        surface->sweepEntityTransform = surfaceIdentity;
+        surface->pathEntityTransform = surfaceIdentity;
+        surface->draftAngle = 0.0;
+        surface->draftStartDistance = 0.0;
+        surface->draftEndDistance = 0.0;
+        surface->twistAngle = 0.0;
+        surface->scaleFactor = 1.0;
+        surface->alignAngle = 0.0;
+        surface->sweepEntityTransformed = surfaceIdentity;
+        surface->pathEntityTransformed = surfaceIdentity;
+        surface->solid = false;
+        surface->sweepAlignmentFlags = 0;
+        surface->pathFlags = 0;
+        surface->alignStart = false;
+        surface->bank = false;
+        surface->basePointSet = false;
+        surface->sweepEntityTransformComputed = false;
+        surface->pathEntityTransformComputed = false;
+        surface->referenceVector = DRW_Coord{0.0, 0.0, 0.0};
+        break;
+    }
+    case DRW::LOFTEDSURFACE: {
+        auto *surface = static_cast<DRW_LoftedSurface *>(this);
+        surface->loftEntityTransform = surfaceIdentity;
+        surface->planeNormalLoftingType = 0;
+        surface->startDraftAngle = 0.0;
+        surface->endDraftAngle = 0.0;
+        surface->startDraftMagnitude = 0.0;
+        surface->endDraftMagnitude = 0.0;
+        surface->arcLengthParameterization = false;
+        surface->noTwist = true;
+        surface->alignDirection = true;
+        surface->simpleSurfaces = true;
+        surface->closedSurfaces = false;
+        surface->solid = false;
+        surface->ruledSurface = false;
+        surface->virtualGuide = false;
+        surface->numCrossSections = 0;
+        surface->numGuideCurves = 0;
+        surface->dxfReferenceData.clear();
+        surface->pathCurveHandle = 0;
+        break;
+    }
+    case DRW::NURBSURFACE: {
+        auto *surface = static_cast<DRW_NurbsSurface *>(this);
+        surface->short170 = 0;
+        surface->cvHullDisplay = false;
+        surface->uvec1 = DRW_Coord{0.0, 0.0, 0.0};
+        surface->vvec1 = DRW_Coord{0.0, 0.0, 0.0};
+        surface->uvec2 = DRW_Coord{0.0, 0.0, 0.0};
+        surface->vvec2 = DRW_Coord{0.0, 0.0, 0.0};
+        break;
+    }
+    default:
+        break;
+    }
+}
+
+bool DRW_Surface::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs) {
+    dwgBuffer *sourceBuf = buf;
+    const auto fail = drw_detail::beginDwgEntityRead(sourceBuf, [this]() { resetDwgState(); });
+    if (sourceBuf == nullptr)
+        return fail();
+
+    dwgBuffer bodyProbe = sourceBuf->forkIndependent();
+    dwgBuffer stringProbe = sourceBuf->forkIndependent();
+    dwgBuffer *stringStream = version > DRW::AC1018 ? &stringProbe : nullptr;
+    if (!DRW_Entity::parseDwg(version, &bodyProbe, stringStream, bs))
+        return fail();
+    buf = &bodyProbe;
+    const std::uint64_t bodyStartBit = currentDwgBit(buf);
+
+    // Surface bodies are opaque here, but their bounded bytes still carry the
+    // ACIS payload and must be available for rendering and metadata replay.
+    std::uint64_t bodyEndBit = bodyStartBit;
+    if (!entityBodyDataEndBit(
+            stringStream != nullptr ? *stringStream : bodyProbe,
+            version, objSize, bodyEndBit))
+        return fail();
+    if (bodyEndBit < bodyStartBit)
+        return fail();
+    if (bodyEndBit > bodyStartBit
+        && bodyEndBit - bodyStartBit > std::numeric_limits<std::uint32_t>::max())
+        return fail();
+    hasRawDwgBody = bodyEndBit > bodyStartBit;
+    rawDwgBodyBitSize = static_cast<std::uint32_t>(
+        bodyEndBit >= bodyStartBit ? bodyEndBit - bodyStartBit : 0);
+    rawDwgBodyVersion = version;
+    dwgClassNum = oType >= 0 ? static_cast<std::uint16_t>(oType) : 0;
+    dwgPayloadDecoded = false;
+    crossSectionHandles.clear();
+    guideCurveHandles.clear();
+    if (bodyEndBit > bodyStartBit
+        && !copyDwgBitRange(*buf, bodyStartBit, bodyEndBit, rawAcisData)) {
+        return fail();
+    }
+
+    // When has_ds_data is set, the bounded body is an inline DataStorage/SAB
+    // payload. Keep it opaque, matching the cross-project reader contract;
+    // interpreting its bytes as subtype fields can fabricate counts and make
+    // a valid surface fail while reading a nonexistent handle tail.
+    if (hasRawDwgBody && !hasDsData)
+        dwgPayloadDecoded = readSurfaceDwgPayload(*this, rawDwgBodyBitSize, version);
+
+    // R13-R2004 keep the handle stream inline; seek to the documented body
+    // boundary before the common handle parser. R2007+ performs that seek in
+    // parseDwgEntHandle() itself.
+    dwgBuffer handleProbe = bodyProbe.forkIndependent();
+    if (version <= DRW::AC1018 && bodyEndBit > bodyStartBit) {
+        if (!handleProbe.setPosition(bodyEndBit >> 3))
+            return fail();
+        handleProbe.setBitPos(static_cast<std::uint8_t>(bodyEndBit & 7u));
+        if (!handleProbe.isGood())
+            return fail();
+    }
+    std::uint64_t handleEndBit = 0;
+    if (!dwgHandleStreamEndBit(*sourceBuf, version, objSize, bs,
+                               handleEndBit))
+        return fail();
+    if (!DRW_Entity::parseDwgEntHandle(version, &handleProbe, true,
+                                       handleEndBit)
+        || !handleProbe.isGood())
+        return fail();
+    std::vector<std::uint32_t> parsedCrossSectionHandles;
+    std::vector<std::uint32_t> parsedGuideCurveHandles;
+    std::uint32_t parsedPathCurveHandle = 0;
+    const auto readHandleList = [&](std::int32_t count,
+                                    std::vector<std::uint32_t>& values) {
+        if (count < 0
+            || count > static_cast<std::int32_t>(
+                DRW_LoftedSurface::kMaxReferenceTokenCount)
+            || !DRW::reserve(values, count))
+            return false;
+        for (std::int32_t i = 0; i < count; ++i) {
+            dwgHandle value;
+            if (!readBoundedDwgHandle(handleProbe, handleEndBit, handle, true,
+                                      value))
+                return false;
+            values.push_back(value.ref);
+        }
+        return true;
+    };
+    if (eType == DRW::LOFTEDSURFACE && dwgPayloadDecoded) {
+        auto *lofted = static_cast<DRW_LoftedSurface *>(this);
+        if (!readHandleList(lofted->numCrossSections,
+                            parsedCrossSectionHandles)
+            || !readHandleList(lofted->numGuideCurves,
+                               parsedGuideCurveHandles))
+            return fail();
+        dwgHandle pathCurve;
+        if (!readBoundedDwgHandle(handleProbe, handleEndBit, handle, true,
+                                  pathCurve))
+            return fail();
+        parsedPathCurveHandle = pathCurve.ref;
+    }
+    if (!handleProbe.isGood())
+        return fail();
+    crossSectionHandles = std::move(parsedCrossSectionHandles);
+    guideCurveHandles = std::move(parsedGuideCurveHandles);
+    if (eType == DRW::LOFTEDSURFACE)
+        static_cast<DRW_LoftedSurface *>(this)->pathCurveHandle =
+            parsedPathCurveHandle;
+    *sourceBuf = handleProbe;
+    return true;
+}
+
+namespace {
+bool surfaceTypeMatches(const DRW_Surface& entity) {
+    // Historical plane records may use the base class directly.
+    switch (entity.eType) {
+    case DRW::PLANESURFACE:
+        return typeid(entity) == typeid(DRW_Surface)
+            || dynamic_cast<const DRW_PlaneSurface*>(&entity) != nullptr;
+    case DRW::EXTRUDEDSURFACE:
+        return dynamic_cast<const DRW_ExtrudedSurface*>(&entity) != nullptr;
+    case DRW::REVOLVEDSURFACE:
+        return dynamic_cast<const DRW_RevolvedSurface*>(&entity) != nullptr;
+    case DRW::SWEPTSURFACE:
+        return dynamic_cast<const DRW_SweptSurface*>(&entity) != nullptr;
+    case DRW::LOFTEDSURFACE:
+        return dynamic_cast<const DRW_LoftedSurface*>(&entity) != nullptr;
+    case DRW::NURBSURFACE:
+        return dynamic_cast<const DRW_NurbsSurface*>(&entity) != nullptr;
+    default:
+        return false;
+    }
+}
+
+bool validSurfaceShort(int value) {
+    return value >= 0 && value <= std::numeric_limits<std::uint16_t>::max();
+}
+
+template<class Surface>
+bool validSweepOptions(const Surface& s) {
+    return std::isfinite(s.draftAngle)
+        && std::isfinite(s.draftStartDistance)
+        && std::isfinite(s.draftEndDistance)
+        && std::isfinite(s.twistAngle)
+        && std::isfinite(s.scaleFactor)
+        && std::isfinite(s.alignAngle)
+        && isFiniteDwgCoord(s.referenceVector)
+        && validSurfaceShort(s.sweepAlignmentFlags)
+        && validSurfaceShort(s.pathFlags)
+        && finiteSurfaceMatrix(s.sweepEntityTransform)
+        && finiteSurfaceMatrix(s.pathEntityTransform);
+}
+
+bool validTypedSurface(const DRW_Surface& entity, DRW::Version version) {
+    // DXF ACIS/SAB bytes cannot stand in for a bit-packed DWG modeler body.
+    if (!entity.acisEmpty && !entity.rawAcisData.empty())
+        return false;
+    // A subtype without the modeler version slot can represent only its default.
+    const int maxVersion = surfaceHasModelerFormatVersion(entity.eType)
+        ? surfaceModelerFormatVersionLimit(entity.eType) : 0;
+    if (entity.modelerFormatVersion < 0 || entity.modelerFormatVersion > maxVersion)
+        return false;
+    if (!validSurfaceShort(entity.uIsolines) || !validSurfaceShort(entity.vIsolines))
+        return false;
+
+    switch (entity.eType) {
+    case DRW::EXTRUDEDSURFACE: {
+        const auto& s = static_cast<const DRW_ExtrudedSurface&>(entity);
+        // These DXF IDs, binary payloads and extra matrices have no slot
+        // in the corresponding typed DWG tails.
+        return s.classId == 0 && s.dxfBinaryData.empty()
+            && validSweepOptions(s) && isFiniteDwgCoord(s.sweepVector)
+            && finiteSurfaceMatrix(s.extrudedTransform);
+    }
+    case DRW::LOFTEDSURFACE: {
+        const auto *surface = static_cast<const DRW_LoftedSurface *>(&entity);
+        const auto validCount = [](std::int32_t count, std::size_t size) {
+            return count >= 0 && static_cast<std::size_t>(count) == size
+                && size <= DRW_LoftedSurface::kMaxReferenceTokenCount;
+        };
+        return surface->dxfReferenceData.empty()
+            && std::isfinite(surface->startDraftAngle)
+            && std::isfinite(surface->endDraftAngle)
+            && std::isfinite(surface->startDraftMagnitude)
+            && std::isfinite(surface->endDraftMagnitude)
+            && validCount(surface->numCrossSections, surface->crossSectionHandles.size())
+            && validCount(surface->numGuideCurves, surface->guideCurveHandles.size())
+            && finiteSurfaceMatrix(surface->loftEntityTransform);
+    }
+    case DRW::REVOLVEDSURFACE: {
+        const auto *surface = static_cast<const DRW_RevolvedSurface *>(&entity);
+        // readRevolvedTail admits class versions 0 through 10.
+        return surface->classId <= 10 && surface->dxfBinaryData.empty()
+            && surface->id <= std::numeric_limits<std::int32_t>::max()
+            && isFiniteDwgCoord(surface->axisPoint)
+            && isFiniteDwgCoord(surface->axisVector)
+            && std::isfinite(surface->revolveAngle)
+            && std::isfinite(surface->startAngle)
+            && std::isfinite(surface->draftAngle)
+            && std::isfinite(surface->draftStartDistance)
+            && std::isfinite(surface->draftEndDistance)
+            && std::isfinite(surface->twistAngle)
+            && finiteSurfaceMatrix(surface->transform);
+    }
+    case DRW::SWEPTSURFACE: {
+        const auto *surface = static_cast<const DRW_SweptSurface *>(&entity);
+        return surface->classVersion <= 10
+            && surface->sweepEntityTransformed == surfaceIdentity
+            && surface->pathEntityTransformed == surfaceIdentity
+            && surface->sweepEntityId
+                <= std::numeric_limits<std::int32_t>::max()
+            && surface->pathEntityId
+                <= std::numeric_limits<std::int32_t>::max()
+            && surface->sweepData.size()
+                <= DRW_SweptSurface::kMaxSweepDataSize
+            && surface->pathData.size()
+                <= DRW_SweptSurface::kMaxSweepDataSize
+            && validSweepOptions(*surface);
+    }
+    case DRW::NURBSURFACE: {
+        const auto& s = static_cast<const DRW_NurbsSurface&>(entity);
+        if (version < DRW::AC1027) {
+            // Older typed records carry only the common surface fields.
+            const auto empty = [](const DRW_Coord& v) {
+                return v.x == 0 && v.y == 0 && v.z == 0;
+            };
+            return !s.short170 && !s.cvHullDisplay && empty(s.uvec1)
+                && empty(s.vvec1) && empty(s.uvec2) && empty(s.vvec2);
+        }
+        return isFiniteDwgCoord(s.uvec1) && isFiniteDwgCoord(s.vvec1)
+            && isFiniteDwgCoord(s.uvec2) && isFiniteDwgCoord(s.vvec2);
+    }
+    case DRW::PLANESURFACE:
+        return true;
+    default:
+        return false;
+    }
+}
+
+template<class Surface>
+void putSweepOptions(dwgBufferW& body, const Surface& s) {
+    body.putBitDouble(s.draftAngle);
+    body.putBitDouble(s.draftStartDistance);
+    body.putBitDouble(s.draftEndDistance);
+    body.putBitDouble(s.twistAngle);
+    body.putBitDouble(s.scaleFactor);
+    body.putBitDouble(s.alignAngle);
+    for (double value : s.sweepEntityTransform)
+        body.putBitDouble(value);
+    for (double value : s.pathEntityTransform)
+        body.putBitDouble(value);
+    body.putBit(s.solid);
+    body.putBitShort(static_cast<std::uint16_t>(s.sweepAlignmentFlags));
+    body.putBitShort(static_cast<std::uint16_t>(s.pathFlags));
+    body.putBit(s.alignStart);
+    body.putBit(s.bank);
+    body.putBit(s.basePointSet);
+    body.putBit(s.sweepEntityTransformComputed);
+    body.putBit(s.pathEntityTransformComputed);
+    body.put3BitDouble(s.referenceVector);
+}
+
+// The typed path has passed validTypedSurface before the transaction begins.
+bool putTypedSurface(dwgBufferW& body, const DRW_Surface& entity, DRW::Version version) {
+    body.putBit(1); // Empty modeler body
+    if (surfaceHasModelerFormatVersion(entity.eType))
+        body.putBitShort(static_cast<std::uint16_t>(entity.modelerFormatVersion));
+    body.putBitShort(static_cast<std::uint16_t>(entity.uIsolines));
+    body.putBitShort(static_cast<std::uint16_t>(entity.vIsolines));
+
+    switch (entity.eType) {
+    case DRW::EXTRUDEDSURFACE: {
+        const auto& s = static_cast<const DRW_ExtrudedSurface&>(entity);
+        putSweepOptions(body, s);
+        body.put3BitDouble(s.sweepVector);
+        for (double value : s.extrudedTransform)
+            body.putBitDouble(value);
+        break;
+    }
+    case DRW::LOFTEDSURFACE: {
+        const auto& s = static_cast<const DRW_LoftedSurface&>(entity);
+        for (double value : s.loftEntityTransform)
+            body.putBitDouble(value);
+        body.putBitLong(s.planeNormalLoftingType);
+        body.putBitDouble(s.startDraftAngle);
+        body.putBitDouble(s.endDraftAngle);
+        body.putBitDouble(s.startDraftMagnitude);
+        body.putBitDouble(s.endDraftMagnitude);
+        body.putBit(s.arcLengthParameterization);
+        body.putBit(s.noTwist);
+        body.putBit(s.alignDirection);
+        body.putBit(s.simpleSurfaces);
+        body.putBit(s.closedSurfaces);
+        body.putBit(s.solid);
+        body.putBit(s.ruledSurface);
+        body.putBit(s.virtualGuide);
+        body.putBitShort(static_cast<std::uint16_t>(s.numCrossSections));
+        body.putBitShort(static_cast<std::uint16_t>(s.numGuideCurves));
+        break;
+    }
+    case DRW::REVOLVEDSURFACE: {
+        const auto& s = static_cast<const DRW_RevolvedSurface&>(entity);
+        body.putBitLong(static_cast<std::int32_t>(s.classId));
+        body.putBitLong(static_cast<std::int32_t>(s.id));
+        body.put3BitDouble(s.axisPoint);
+        body.put3BitDouble(s.axisVector);
+        body.putBitDouble(s.revolveAngle);
+        body.putBitDouble(s.startAngle);
+        for (double value : s.transform)
+            body.putBitDouble(value);
+        body.putBitDouble(s.draftAngle);
+        body.putBitDouble(s.draftStartDistance);
+        body.putBitDouble(s.draftEndDistance);
+        body.putBitDouble(s.twistAngle);
+        body.putBit(s.solid);
+        body.putBit(s.closeToAxis);
+        break;
+    }
+    case DRW::SWEPTSURFACE: {
+        const auto& s = static_cast<const DRW_SweptSurface&>(entity);
+        body.putBitLong(static_cast<std::int32_t>(s.classVersion));
+        body.putBitLong(static_cast<std::int32_t>(s.sweepEntityId));
+        body.putBitLong(static_cast<std::int32_t>(s.sweepData.size()));
+        if (!s.sweepData.empty())
+            body.putBytes(s.sweepData.data(), s.sweepData.size());
+        body.putBitLong(static_cast<std::int32_t>(s.pathEntityId));
+        body.putBitLong(static_cast<std::int32_t>(s.pathData.size()));
+        if (!s.pathData.empty())
+            body.putBytes(s.pathData.data(), s.pathData.size());
+        putSweepOptions(body, s);
+        break;
+    }
+    case DRW::NURBSURFACE: {
+        if (version < DRW::AC1027)
+            break;
+        const auto& s = static_cast<const DRW_NurbsSurface&>(entity);
+        body.putBitShort(s.short170);
+        body.putBit(s.cvHullDisplay);
+        body.put3BitDouble(s.uvec1);
+        body.put3BitDouble(s.vvec1);
+        body.put3BitDouble(s.uvec2);
+        body.put3BitDouble(s.vvec2);
+        break;
+    }
+    case DRW::PLANESURFACE:
+        break;
+    default:
+        return false;
+    }
+    return true;
+}
+} // namespace
+
+bool DRW_Surface::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs,
+                             dwgBufferW *strBuf, dwgBufferW *handleBuf) {
+    (void)bs;
+    if (buf == nullptr || version < DRW::AC1021 || dwgClassNum == 0)
+        return false;
+
+    // Check the public discriminator before any subtype cast or buffer write.
+    if (!surfaceTypeMatches(*this))
+        return false;
+    const bool replay = hasRawDwgBody && rawDwgBodyVersion == version;
+    if (replay) {
+        if (rawDwgBodyBitSize == 0
+            || rawDwgBodyBitSize > surfaceRawBitCapacity(rawAcisData))
+            return false;
+    } else if (!validTypedSurface(*this, version)) {
+        return false;
+    }
+    return encodeEntityDwgTransaction(
+        oType, buf, strBuf, handleBuf,
+        [&](dwgBufferW *body, dwgBufferW *strings, dwgBufferW *handles) {
+            if (!encodeDwgCommon(version, body, strings))
+                return false;
+            if (replay) {
+                if (!putSurfaceRawBits(body, rawAcisData, rawDwgBodyBitSize))
+                    return false;
+            } else if (!putTypedSurface(*body, *this, version)) {
+                return false;
+            }
+            if (!encodeDwgEntHandle(version, body, handles))
+                return false;
+            if (eType == DRW::LOFTEDSURFACE) {
+                dwgBufferW *hb = handles != nullptr ? handles : body;
+                for (std::uint32_t ref : crossSectionHandles)
+                    putSurfaceHandle(hb, ref);
+                for (std::uint32_t ref : guideCurveHandles)
+                    putSurfaceHandle(hb, ref);
+                putSurfaceHandle(hb,
+                                 static_cast<const DRW_LoftedSurface *>(this)
+                                     ->pathCurveHandle);
+            }
+            return true;
+        });
+}
+
+bool DRW_Dimension::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
+    // Points 10 through 16 use parallel X, Y and Z groups. Store each
+    // component in its own WCS or OCS frame, even when tags arrive out of order.
+    if (code >= 10 && code <= 36 && code % 10 <= 6) {
+        DRW_Coord* const points[] = {&defPoint, &textPoint, &clonePoint, &def1,
+                                     &def2, &circlePoint, &arcPoint};
+        auto& p = *points[code % 10];
+        const double value = reader->getDouble();
+        if (code < 20)
+            p.x = value;
+        else if (code < 30)
+            p.y = value;
+        else
+            p.z = value;
+        return true;
+    }
+    switch (code) {
+    case 1:
+        return replaceDxfRetainedStringField(reader, m_dxfRetainedTextBytes,
+                                             text, reader->getUtf8String());
+    case 2:
+        return replaceDxfRetainedStringField(reader, m_dxfRetainedNameBytes,
+                                             name, reader->takeString());
+    case 3:
+        return replaceDxfRetainedStringField(reader, m_dxfRetainedStyleBytes,
+                                             style, reader->getUtf8String());
+    case 70:
+        type = reader->getInt32();
+        break;
+    case 71:
+        align = reader->getInt32();
+        break;
+    case 72:
+        linesty = reader->getInt32();
+        break;
+    case 41:
+        linefactor = reader->getDouble();
+        break;
+    case 53:
+        rot = reader->getDouble();
+        break;
+    case 50:
+        angle = reader->getDouble();
+        break;
+    case 52:
+        oblique = reader->getDouble();
+        break;
+    case 40:
+        length = reader->getDouble();
+        break;
+    case 51:
+        hdir = reader->getDouble();
+        break;
+    case 42:
+        measureValue = reader->getDouble();
+        break;
+    case 74:
+        flipArrow1 = reader->getInt32() != 0;
+        break;
+    case 75:
+        flipArrow2 = reader->getInt32() != 0;
+        break;
+    case 76:
+        genTol = reader->getInt32() != 0;
+        break;
+    case 77:
+        limGen = reader->getInt32() != 0;
+        break;
+    case 43:
+        tolPlus = reader->getDouble();
+        break;
+    case 44:
+        tolMinus = reader->getDouble();
+        break;
+    case 45:
+        tolScale = reader->getDouble();
+        break;
+    case 78:
+        tolDecimals = reader->getInt32();
+        break;
+    case 79:
+        tolAlign = reader->getInt32();
+        break;
+    case 80:
+    case 81:
+    case 82:
+    case 83:
+    case 84:
+        // These direct DIMENSION group codes have no assigned numeric type.
+        // The reader has already consumed them as strings; the public fields
+        // are supported through the typed ACAD/DSTYLE XDATA route instead.
+        // Keep them on the ordinary unknown-tag path rather than interpreting
+        // the reader's stale integer cache as semantic style state.
+        return DRW_Entity::parseCode(code, reader);
+    // DIMENSION mixes WCS definition points with OCS text/clone/arc points.
+    // Retain its frame without applying one transform to all stored points.
+    case 210:
+        haveExtrusion = true;
+        extPoint.x = reader->getDouble();
+        break;
+    case 220:
+        haveExtrusion = true;
+        extPoint.y = reader->getDouble();
+        break;
+    case 230:
+        haveExtrusion = true;
+        extPoint.z = reader->getDouble();
+        break;
+    default:
+        return DRW_Entity::parseCode(code, reader);
+    }
+
+    return true;
+}
+
+void DRW_Dimension::applyExtrusion() {
+    if (!haveExtrusion)
+        return;
+
+    calculateAxis(extPoint);
+    extrudePoint(extPoint, &textPoint);
+    extrudePoint(extPoint, &clonePoint);
+    extrudePoint(extPoint, &arcPoint);
+    // Reuse the existing per-entity flag to avoid changing DRW_Dimension's
+    // public object layout. The transformed fields are now WCS; a later DXF
+    // write projects them back to the native OCS frame.
+    haveExtrusion = false;
+}
+
+DRW_Coord DRW_Dimension::getDxfTextPoint() const {
+    return !haveExtrusion
+        ? inverseTransformOcsCoordinate(extPoint, textPoint) : textPoint;
+}
+
+DRW_Coord DRW_Dimension::getDxfClonePoint() const {
+    return !haveExtrusion
+        ? inverseTransformOcsCoordinate(extPoint, clonePoint) : clonePoint;
+}
+
+DRW_Coord DRW_Dimension::getDxfArcPoint() const {
+    return !haveExtrusion
+        ? inverseTransformOcsCoordinate(extPoint, arcPoint) : arcPoint;
+}
+
+bool DRW_Dimension::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs)
+{
+    DRW_UNUSED( version);
+    DRW_UNUSED( buf);
+    DRW_UNUSED( bs);
+
+    DRW_DBG("DRW_Dimension::parseDwg(): base class implemntation should never be called direct!\n");
+
+    return false;
+}
+
+void DRW_Dimension::resetDwgState() {
+    DRW_Entity::reset();
+    type = 0;
+    name.clear();
+    m_dxfRetainedNameBytes = 0u;
+    defPoint = DRW_Coord{0.0, 0.0, 0.0};
+    textPoint = DRW_Coord{0.0, 0.0, 0.0};
+    text.clear();
+    m_dxfRetainedTextBytes = 0u;
+    style = "STANDARD";
+    m_dxfRetainedStyleBytes = 0u;
+    align = 5;
+    linesty = 1;
+    linefactor = 1.0;
+    rot = 0.0;
+    extPoint = DRW_Coord{0.0, 0.0, 1.0};
+    anonymousBlockScale = DRW_Coord{1.0, 1.0, 1.0};
+    anonymousBlockRotation = 0.0;
+    hdir = 0.0;
+    clonePoint = DRW_Coord{0.0, 0.0, 0.0};
+    def1 = DRW_Coord{0.0, 0.0, 0.0};
+    def2 = DRW_Coord{0.0, 0.0, 0.0};
+    angle = 0.0;
+    oblique = 0.0;
+    circlePoint = DRW_Coord{0.0, 0.0, 0.0};
+    arcPoint = DRW_Coord{0.0, 0.0, 0.0};
+    length = 0.0;
+    measureValue = 0.0;
+    flipArrow1 = false;
+    flipArrow2 = false;
+    genTol = false;
+    limGen = false;
+    tolPlus = 0.0;
+    tolMinus = 0.0;
+    tolScale = 0.0;
+    tolDecimals = 0;
+    tolAlign = 0;
+    tolZero = 0;
+    altTolDecimals = 0;
+    altZero = 0;
+    altTolZero = 0;
+    textMove = 0;
+    dimStyleH = dwgHandle{};
+    blockH = dwgHandle{};
+}
+
+bool DRW_Dimension::parseDwg(DRW::Version version, dwgBuffer *buf, dwgBuffer *sBuf, std::uint32_t bs /*= 0*/) {
+    (void)sBuf;
+    resetDwgState();
+    if (buf == nullptr)
+        return false;
+
+    dwgBuffer sBuff = *buf;
+    const bool separate = version > DRW::AC1018;
+    if (!DRW_Entity::parseDwg(version, buf, separate ? &sBuff : buf, bs))
+        return false;
+
+    DRW_DBG("\n***************************** parsing dimension *********************************************");
+    const std::uint64_t bodyEndBit = dwgDataEndBit;
+    dwgBuffer bodyProbe = buf->forkIndependent();
+    dwgBuffer stringProbe = sBuff;
+    dwgBuffer *textBuffer = separate ? &stringProbe : &bodyProbe;
+    const auto stringStartBit = separate ? currentDwgBit(textBuffer) : bodyEndBit;
+    std::uint64_t stringEndBit = bodyEndBit;
+    if (version > DRW::AC1021) {
+        std::uint64_t ignoredBodyEndBit = 0;
+        if (!entityBodyDataEndBit(*textBuffer, version, objSize, ignoredBodyEndBit, &stringEndBit))
+            return false;
+    }
+
+    std::uint8_t parsedDimVersion = 0;
+    if (version > DRW::AC1021) { //2010+
+        if (!readBoundedRawChar8(bodyProbe, bodyEndBit, parsedDimVersion))
+            return false;
+        DRW_DBG("\ndimVersion: "); DRW_DBG(parsedDimVersion);
+    }
+
+    DRW_Coord parsedExtrusion;
+    DRW_Coord parsedTextPoint;
+    DRW_Coord parsedAnonymousBlockScale{1.0, 1.0, 1.0};
+    double parsedAnonymousBlockRotation = 0.0;
+    std::uint8_t parsedType = 0;
+    if (!readBoundedBitCoord(bodyProbe, bodyEndBit, parsedExtrusion)
+        || !readBoundedRawDouble(bodyProbe, bodyEndBit, parsedTextPoint.x)
+        || !readBoundedRawDouble(bodyProbe, bodyEndBit, parsedTextPoint.y)
+        || !readBoundedBitDouble(bodyProbe, bodyEndBit, parsedTextPoint.z)
+        || !readBoundedRawChar8(bodyProbe, bodyEndBit, parsedType)) {
+        return false;
+    }
+
+    // ODA §20.4.22 stores extrusion as three bit doubles.
+    DRW_DBG("\nextPoint: "); DRW_DBGPT(parsedExtrusion.x, parsedExtrusion.y,
+                                       parsedExtrusion.z);
+    DRW_DBG("\ntextPoint: "); DRW_DBGPT(parsedTextPoint.x, parsedTextPoint.y,
+                                        parsedTextPoint.z);
+    DRW_DBG("\ntype (70) read: "); DRW_DBG(parsedType);
+    const std::uint8_t parsedDimensionType =
+        static_cast<std::uint8_t>((parsedType & 1) ? parsedType & 0x7F
+                                                    : parsedType | 0x80);
+    int parsedTypeValue = (parsedDimensionType & 2) ? parsedDimensionType | 0x20
+                                                    : parsedDimensionType & 0xDF;
+    DRW_DBG(" type (70) set: "); DRW_DBG(parsedTypeValue);
+    //clear last 3 bits to set integer dim type
+    parsedTypeValue &= 0xF8;
+    UTF8STRING parsedText;
+    if ((!separate || stringStartBit < stringEndBit)
+        && !readBoundedVariableText(*textBuffer, stringEndBit, version, parsedText))
+        return false;
+    DRW_DBG("\nforced dim text: "); DRW_DBG(parsedText.c_str());
+    double parsedRot = 0.0;
+    double parsedHDir = 0.0;
+    if (!readBoundedBitDouble(bodyProbe, bodyEndBit, parsedRot)
+        || !readBoundedBitDouble(bodyProbe, bodyEndBit, parsedHDir)
+        || !readBoundedBitCoord(bodyProbe, bodyEndBit,
+                                parsedAnonymousBlockScale)
+        || !readBoundedBitDouble(bodyProbe, bodyEndBit,
+                                 parsedAnonymousBlockRotation)) {
+        return false;
+    }
+    DRW_DBG("\nanonymous block scale: ");
+    DRW_DBGPT(parsedAnonymousBlockScale.x, parsedAnonymousBlockScale.y,
+              parsedAnonymousBlockScale.z);
+    DRW_DBG(" anonymous block rotation: ");
+    DRW_DBG(parsedAnonymousBlockRotation);
+
+    std::uint16_t parsedAlign = 5;
+    std::uint16_t parsedLineStyle = 1;
+    double parsedLineFactor = 1.0;
+    double parsedMeasureValue = 0.0;
+    bool parsedFlipArrow1 = false;
+    bool parsedFlipArrow2 = false;
+    if (version > DRW::AC1014) { //2000+
+        if (!readBoundedBitShort(bodyProbe, bodyEndBit, parsedAlign)
+            || !readBoundedBitShort(bodyProbe, bodyEndBit, parsedLineStyle)
+            || !readBoundedBitDouble(bodyProbe, bodyEndBit, parsedLineFactor)
+            || !readBoundedBitDouble(bodyProbe, bodyEndBit,
+                                     parsedMeasureValue))
+            return false;
+        DRW_DBG("\n  actMeas_code42: "); DRW_DBG(parsedMeasureValue);
+        if (version > DRW::AC1018) { //2007+
+            bool ignoredBit = false;
+            if (!readBoundedBit(bodyProbe, bodyEndBit, ignoredBit)
+                || !readBoundedBit(bodyProbe, bodyEndBit, parsedFlipArrow1)
+                || !readBoundedBit(bodyProbe, bodyEndBit, parsedFlipArrow2))
+                return false;
+            DRW_DBG("\n2007, unk, flip1, flip2: "); DRW_DBG(ignoredBit);
+            DRW_DBG(parsedFlipArrow1); DRW_DBG(parsedFlipArrow2);
+        }
+    }
+    DRW_Coord parsedClonePoint;
+    if (!readBoundedRawDouble(bodyProbe, bodyEndBit, parsedClonePoint.x)
+        || !readBoundedRawDouble(bodyProbe, bodyEndBit, parsedClonePoint.y))
+        return false;
+    // ODA §20.4.22 stores point 12 as 2RD; its Z is the already-decoded
+    // common DIMENSION elevation (the same ECS elevation used by point 11).
+    parsedClonePoint.z = parsedTextPoint.z;
+    if (!bodyProbe.isGood() || !textBuffer->isGood()
+        || currentDwgBit(&bodyProbe) > bodyEndBit
+        || currentDwgBit(textBuffer) > stringEndBit
+        || !isFiniteDwgCoord(parsedExtrusion)
+        || !isFiniteDwgCoord(parsedTextPoint)
+        || !isFiniteDwgCoord(parsedAnonymousBlockScale)
+        || !std::isfinite(parsedRot)
+        || !std::isfinite(parsedHDir)
+        || !std::isfinite(parsedAnonymousBlockRotation)
+        || !std::isfinite(parsedLineFactor)
+        || !std::isfinite(parsedMeasureValue)
+        || !isFiniteDwgCoord(parsedClonePoint))
+        return false;
+
+    extPoint = parsedExtrusion;
+    haveExtrusion = true; // Parsed DIMENSION points remain in their native frame.
+    textPoint = parsedTextPoint;
+    type = parsedTypeValue;
+    text = parsedText;
+    rot = parsedRot;
+    hdir = parsedHDir;
+    anonymousBlockScale = parsedAnonymousBlockScale;
+    anonymousBlockRotation = parsedAnonymousBlockRotation;
+    align = parsedAlign;
+    linesty = parsedLineStyle;
+    linefactor = parsedLineFactor;
+    measureValue = parsedMeasureValue;
+    flipArrow1 = parsedFlipArrow1;
+    flipArrow2 = parsedFlipArrow2;
+    clonePoint = parsedClonePoint;
+    *buf = bodyProbe;
+    return true;
+}

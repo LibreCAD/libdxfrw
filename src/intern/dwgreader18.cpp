@@ -24,6 +24,8 @@
 #include "drw_dbg.h"
 #include "drw_reserve.h"
 #include "dwgreader18.h"
+#include "dwgreader_raw_sections.h"
+#include "dwgtemplate.h"
 #include "dwgutil.h"
 #include "dwgsafety.h"
 #include "drw_textcodec.h"
@@ -501,6 +503,14 @@ bool dwgReader18::parseDataPage(const dwgSectionInfo& si,
         DRW_DBG("\n      header checksum= "); DRW_DBGH(bufHdr.getRawLong32());
         DRW_DBG("\n      data checksum= "); DRW_DBGH(bufHdr.getRawLong32()); DRW_DBG("\n");
 
+        // Observed stored SummaryInfo pages declare the physical size,
+        // including the 32-byte header, as uSize. The payload is cSize bytes.
+        // Keep the original header intact for checksum validation below.
+        if (si.name == "AcDb:SummaryInfo" && si.compressed == 1
+            && pi.size >= 32u && pi.uSize == pi.size
+            && pi.cSize == pi.size - 32u && pi.cSize == si.maxSize)
+            pi.uSize = pi.cSize;
+
         //get compressed data
         std::uint64_t payloadOffset = 0;
         if (!dwgSafety::add(pi.address, 32, payloadOffset)
@@ -652,35 +662,17 @@ bool dwgReader18::readMetaData() {
 
 bool dwgReader18::readFileHeader() {
 
-    const auto recordFailure = [&](DwgIntegrityCheckKind kind,
-                                   DwgIntegrityPhase phase,
-                                   std::int32_t logicalSectionId = -1,
-                                   std::int32_t sectionDescriptorId = -1,
-                                   std::uint64_t pageId = 0,
-                                   bool hasPageId = false,
-                                   std::uint64_t offset = 0,
-                                   bool hasOffset = false,
-                                   std::uint64_t expected = 0,
-                                   std::uint64_t observed = 0,
-                                   bool hasValues = false) {
-        recordIntegrityDiagnostic(
-            DwgIntegritySeverity::Error,
-            hasOffset ? DwgIntegrityAddressSpace::PhysicalFile
-                      : DwgIntegrityAddressSpace::None,
-            phase, kind, logicalSectionId, sectionDescriptorId, nullptr,
-            pageId, hasPageId, offset, hasOffset, 0, false,
-            expected, observed, hasValues);
-    };
 
     sections.clear();
     m_unknownSections.clear();
     m_rawDwgSections.clear();
     m_dataStorageSections.clear();
     m_dataStorageLinkedRecords.clear();
+    m_dataStorageLinkedPayloadBytes = 0;
     objData.reset();
     uncompSize = 0;
     if (!fileBuf->setPosition(0x80)) {
-        recordFailure(DwgIntegrityCheckKind::PageRange,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageRange,
                       DwgIntegrityPhase::FileHeader,
                       -1, -1, 0, false, 0x80, true);
         return false;
@@ -704,7 +696,7 @@ bool dwgReader18::readFileHeader() {
     }
     DRW_DBG("\n");
     if (!fileBuf->isGood()) {
-        recordFailure(DwgIntegrityCheckKind::PageRange,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageRange,
                       DwgIntegrityPhase::FileHeader,
                       -1, -1, 0, false, 0x80, true);
         return false;
@@ -725,7 +717,7 @@ bool dwgReader18::readFileHeader() {
         || headerLong(72) != 0x80
         || headerLong(76) != 0x40) {
         DRW_DBG("Invalid R2004 file-header identity or invariant field\n");
-        recordFailure(DwgIntegrityCheckKind::PageGeometry,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageGeometry,
                       DwgIntegrityPhase::FileHeader,
                       -1, -1, 0, false, 0x80, true);
         return false;
@@ -768,13 +760,13 @@ bool dwgReader18::readFileHeader() {
     const std::uint64_t secPageMapOffset = buff.getRawLong64();
     std::uint64_t secPageMapAddr = 0;
     if (!buff.isGood()) {
-        recordFailure(DwgIntegrityCheckKind::PageRange,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageRange,
                       DwgIntegrityPhase::FileHeader,
                       -1, -1, 0, false, 0x80, true);
         return false;
     }
     if (!dwgSafety::add(secPageMapOffset, 0x100, secPageMapAddr)) {
-        recordFailure(DwgIntegrityCheckKind::PageRange,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageRange,
                       DwgIntegrityPhase::FileHeader);
         return false;
     }
@@ -822,17 +814,17 @@ bool dwgReader18::readFileHeader() {
         }
     }
     if (!endMagicOk) {
-        recordFailure(DwgIntegrityCheckKind::PageGeometry,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageGeometry,
                       DwgIntegrityPhase::FileHeader);
         return false;
     }
     if (!fileBuf->isGood()) {
-        recordFailure(DwgIntegrityCheckKind::PageRange,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageRange,
                       DwgIntegrityPhase::FileHeader);
         return false;
     }
     if (secPageMapId <= 0 || secMapId <= 0) {
-        recordFailure(DwgIntegrityCheckKind::PageMapReference,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageMapReference,
                       DwgIntegrityPhase::FileHeader);
         return false;
     }
@@ -840,7 +832,7 @@ bool dwgReader18::readFileHeader() {
     DRW_DBG("\nJump to Section Page Map address: "); DRW_DBGH(secPageMapAddr);
 
     if (!fileBuf->setPosition(secPageMapAddr)) {
-        recordFailure(DwgIntegrityCheckKind::PageRange,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageRange,
                       DwgIntegrityPhase::PageMap,
                       -1, -1, static_cast<std::uint64_t>(secPageMapId), true,
                       secPageMapAddr, true);
@@ -851,14 +843,14 @@ bool dwgReader18::readFileHeader() {
     std::uint32_t decompSize = fileBuf->getRawLong32();
     DRW_DBG("\nDecompressed size= "); DRW_DBG(decompSize); DRW_DBG(", "); DRW_DBGH(decompSize);
     if (!fileBuf->isGood()) {
-        recordFailure(DwgIntegrityCheckKind::PageRange,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageRange,
                       DwgIntegrityPhase::PageMap,
                       -1, -1, static_cast<std::uint64_t>(secPageMapId), true,
                       secPageMapAddr, true);
         return false;
     }
     if (decompSize == 0 || decompSize > dwgSafety::MaxBufferSize) {
-        recordFailure(DwgIntegrityCheckKind::PageGeometry,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageGeometry,
                       DwgIntegrityPhase::PageMap,
                       -1, -1, static_cast<std::uint64_t>(secPageMapId), true,
                       secPageMapAddr, true);
@@ -867,7 +859,7 @@ bool dwgReader18::readFileHeader() {
     if (pageType != 0x41630e3b){
         //bad page type, ends
         DRW_DBG("Warning, bad page type, was expected 0x41630e3b instead of");  DRW_DBGH(pageType); DRW_DBG("\n");
-        recordFailure(DwgIntegrityCheckKind::PageGeometry,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageGeometry,
                       DwgIntegrityPhase::PageMap,
                       -1, -1, static_cast<std::uint64_t>(secPageMapId), true,
                       secPageMapAddr, true);
@@ -876,7 +868,7 @@ bool dwgReader18::readFileHeader() {
     std::vector<std::uint8_t> tmpDecompSec;
     if (decompSize > static_cast<std::uint32_t>(std::numeric_limits<int>::max())
         || !DRW::resize(tmpDecompSec, static_cast<int>(decompSize))) {
-        recordFailure(DwgIntegrityCheckKind::PageGeometry,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageGeometry,
                       DwgIntegrityPhase::PageMap,
                       -1, -1, static_cast<std::uint64_t>(secPageMapId), true,
                       secPageMapAddr, true);
@@ -896,7 +888,7 @@ bool dwgReader18::readFileHeader() {
     // map resolves a page into an actual section payload below.
     if (!parseSectionPageMap(
             tmpDecompSec.data(), decompSize, 0x100, sectionPageMapTmp)) {
-        recordFailure(DwgIntegrityCheckKind::PageMapReference,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageMapReference,
                       DwgIntegrityPhase::PageMap);
         return false;
     }
@@ -905,14 +897,14 @@ bool dwgReader18::readFileHeader() {
         static_cast<std::uint32_t>(secPageMapId));
     if (sectionPageMapIt == sectionPageMapTmp.end()
         || sectionPageMapIt->second.address != secPageMapAddr) {
-        recordFailure(DwgIntegrityCheckKind::PageMapReference,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageMapReference,
                       DwgIntegrityPhase::PageMap,
                       -1, -1, static_cast<std::uint64_t>(secPageMapId), true,
                       secPageMapAddr, true);
         return false;
     }
     if (static_cast<std::uint32_t>(secPageMapId) == secMapId) {
-        recordFailure(DwgIntegrityCheckKind::PageMapReference,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageMapReference,
                       DwgIntegrityPhase::PageMap,
                       -1, -1, static_cast<std::uint64_t>(secPageMapId), true);
         return false;
@@ -921,7 +913,7 @@ bool dwgReader18::readFileHeader() {
     DRW_DBG("\n*** dwgReader18: Processing Data Section Map ***\n");
     auto sectionMapIt = sectionPageMapTmp.find(secMapId);
     if (sectionMapIt == sectionPageMapTmp.end()) {
-        recordFailure(DwgIntegrityCheckKind::SectionPageReference,
+        recordPageReadFailure(DwgIntegrityCheckKind::SectionPageReference,
                       DwgIntegrityPhase::SectionMap,
                       -1, -1, secMapId, true);
         return false;
@@ -929,13 +921,13 @@ bool dwgReader18::readFileHeader() {
     dwgPageInfo sectionMap = sectionMapIt->second;
     if (!dwgSafety::range(sectionMap.address, sectionMap.size,
                           fileBuf->size())) {
-        recordFailure(DwgIntegrityCheckKind::PageRange,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageRange,
                       DwgIntegrityPhase::SectionMap,
                       -1, -1, secMapId, true, sectionMap.address, true);
         return false;
     }
     if (!fileBuf->setPosition(sectionMap.address)) {
-        recordFailure(DwgIntegrityCheckKind::PageRange,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageRange,
                       DwgIntegrityPhase::SectionMap,
                       -1, -1, secMapId, true, sectionMap.address, true);
         return false;
@@ -945,13 +937,13 @@ bool dwgReader18::readFileHeader() {
     decompSize = fileBuf->getRawLong32();
     DRW_DBG("\nDecompressed size= "); DRW_DBG(decompSize); DRW_DBG(", "); DRW_DBGH(decompSize);
     if (!fileBuf->isGood()) {
-        recordFailure(DwgIntegrityCheckKind::PageRange,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageRange,
                       DwgIntegrityPhase::SectionMap,
                       -1, -1, secMapId, true, sectionMap.address, true);
         return false;
     }
     if (decompSize == 0 || decompSize > dwgSafety::MaxBufferSize) {
-        recordFailure(DwgIntegrityCheckKind::PageGeometry,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageGeometry,
                       DwgIntegrityPhase::SectionMap,
                       -1, -1, secMapId, true, sectionMap.address, true);
         return false;
@@ -959,14 +951,14 @@ bool dwgReader18::readFileHeader() {
     if (pageType != 0x4163003b){
         //bad page type, ends
         DRW_DBG("Warning, bad page type, was expected 0x4163003b instead of");  DRW_DBGH(pageType); DRW_DBG("\n");
-        recordFailure(DwgIntegrityCheckKind::PageGeometry,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageGeometry,
                       DwgIntegrityPhase::SectionMap,
                       -1, -1, secMapId, true, sectionMap.address, true);
         return false;
     }
     if (decompSize > static_cast<std::uint32_t>(std::numeric_limits<int>::max())
         || !DRW::resize(tmpDecompSec, static_cast<int>(decompSize))) {
-        recordFailure(DwgIntegrityCheckKind::PageGeometry,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageGeometry,
                       DwgIntegrityPhase::SectionMap,
                       -1, -1, secMapId, true, sectionMap.address, true);
         return false;
@@ -983,17 +975,18 @@ bool dwgReader18::readFileHeader() {
     dwgBuffer buff3(tmpDecompSec.data(), decompSize, &decoder);
     std::unordered_map<int, dwgSectionInfo> parsedSections;
     std::vector<dwgSectionInfo> parsedUnknownSections;
+    dwgSafety::ExactNameIndex<> parsedUnknownSectionNames;
     constexpr std::uint64_t sectionDescriptionHeaderSize = 96;
     constexpr std::uint64_t sectionPageEntrySize = 16;
     std::unordered_set<std::uint32_t> claimedSectionPages;
     if (!claimedSectionPages.insert(static_cast<std::uint32_t>(secPageMapId)).second
         || !claimedSectionPages.insert(secMapId).second) {
-        recordFailure(DwgIntegrityCheckKind::SectionPageReference,
+        recordPageReadFailure(DwgIntegrityCheckKind::SectionPageReference,
                       DwgIntegrityPhase::SectionMap);
         return false;
     }
     if (decompSize < 20) {
-        recordFailure(DwgIntegrityCheckKind::PageGeometry,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageGeometry,
                       DwgIntegrityPhase::SectionMap);
         return false;
     }
@@ -1004,20 +997,20 @@ bool dwgReader18::readFileHeader() {
     DRW_DBG("\n0x00 long= "); DRW_DBGH(buff3.getRawLong32());
     DRW_DBG("\nunknown long (numDescriptions?)= "); DRW_DBG(buff3.getRawLong32()); DRW_DBG("\n");
     if (!buff3.isGood()) {
-        recordFailure(DwgIntegrityCheckKind::PageRange,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageRange,
                       DwgIntegrityPhase::SectionMap);
         return false;
     }
     if (numDescriptions > (decompSize - buff3.getPosition()) /
                           sectionDescriptionHeaderSize) {
-        recordFailure(DwgIntegrityCheckKind::PageGeometry,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageGeometry,
                       DwgIntegrityPhase::SectionMap);
         return false;
     }
 
     for (unsigned int i = 0; i < numDescriptions; i++) {
         if (decompSize - buff3.getPosition() < sectionDescriptionHeaderSize) {
-            recordFailure(DwgIntegrityCheckKind::PageRange,
+            recordPageReadFailure(DwgIntegrityCheckKind::PageRange,
                           DwgIntegrityPhase::SectionMap);
             return false;
         }
@@ -1037,7 +1030,7 @@ bool dwgReader18::readFileHeader() {
         //encrypted (doc: 0 no, 1 yes, 2 unkn) on read: objects 0 and encrypted yes
         DRW_DBG("\nEncrypted= "); DRW_DBGH(secInfo.encrypted);
         if (!buff3.isGood()) {
-            recordFailure(DwgIntegrityCheckKind::PageRange,
+            recordPageReadFailure(DwgIntegrityCheckKind::PageRange,
                           DwgIntegrityPhase::SectionMap);
             return false;
         }
@@ -1045,13 +1038,13 @@ bool dwgReader18::readFileHeader() {
             || secInfo.size > dwgSafety::MaxBufferSize
             || secInfo.maxSize > dwgSafety::MaxBufferSize
             || (secInfo.compressed != 1 && secInfo.compressed != 2)) {
-            recordFailure(DwgIntegrityCheckKind::PageGeometry,
+            recordPageReadFailure(DwgIntegrityCheckKind::PageGeometry,
                           DwgIntegrityPhase::SectionMap);
             return false;
         }
         std::uint8_t nameCStr[64]{};
         if (!buff3.getBytes(nameCStr, 64)) {
-            recordFailure(DwgIntegrityCheckKind::PageRange,
+            recordPageReadFailure(DwgIntegrityCheckKind::PageRange,
                           DwgIntegrityPhase::SectionMap);
             return false;
         }
@@ -1062,7 +1055,7 @@ bool dwgReader18::readFileHeader() {
         DRW_DBG("\nSection std::Name= "); DRW_DBG( secInfo.name.c_str() ); DRW_DBG("\n");
         if (secInfo.pageCount > (decompSize - buff3.getPosition()) /
                                 sectionPageEntrySize) {
-            recordFailure(DwgIntegrityCheckKind::PageRange,
+            recordPageReadFailure(DwgIntegrityCheckKind::PageRange,
                           DwgIntegrityPhase::SectionMap,
                           secEnum::getEnum(secInfo.name), secInfo.Id);
             return false;
@@ -1070,26 +1063,17 @@ bool dwgReader18::readFileHeader() {
         const std::uint64_t pageWindow =
             secInfo.maxSize != 0 ? secInfo.maxSize : secInfo.size;
         if (secInfo.pageCount != 0 && pageWindow == 0) {
-            recordFailure(DwgIntegrityCheckKind::PageGeometry,
+            recordPageReadFailure(DwgIntegrityCheckKind::PageGeometry,
                           DwgIntegrityPhase::SectionMap,
                           secEnum::getEnum(secInfo.name), secInfo.Id);
             return false;
         }
-        std::vector<std::pair<std::uint64_t, std::uint64_t>> pageRanges;
-        if (secInfo.pageCount
-                > static_cast<std::uint64_t>(std::numeric_limits<int>::max())
-            || !DRW::reserve(pageRanges,
-                              static_cast<int>(secInfo.pageCount))) {
-            recordFailure(DwgIntegrityCheckKind::PageGeometry,
-                          DwgIntegrityPhase::SectionMap,
-                          secEnum::getEnum(secInfo.name), secInfo.Id);
-            return false;
-        }
+        dwgSafety::DisjointRangeIndex<> pageRanges;
         for (unsigned int i = 0; i < secInfo.pageCount; i++){
             std::uint32_t pn = buff3.getRawLong32();
             auto pageIt = sectionPageMapTmp.find(pn);
             if (pageIt == sectionPageMapTmp.end()) {
-                recordFailure(DwgIntegrityCheckKind::SectionPageReference,
+                recordPageReadFailure(DwgIntegrityCheckKind::SectionPageReference,
                               DwgIntegrityPhase::SectionMap,
                               secEnum::getEnum(secInfo.name), secInfo.Id,
                               pn, true);
@@ -1100,7 +1084,7 @@ bool dwgReader18::readFileHeader() {
             pi.dataSize = buff3.getRawLong32();
             pi.startOffset = buff3.getRawLong64();
             if (!buff3.isGood()) {
-                recordFailure(DwgIntegrityCheckKind::PageRange,
+                recordPageReadFailure(DwgIntegrityCheckKind::PageRange,
                               DwgIntegrityPhase::SectionMap,
                               secEnum::getEnum(secInfo.name), secInfo.Id,
                               pn, true);
@@ -1113,29 +1097,23 @@ bool dwgReader18::readFileHeader() {
                     pi.address, pi.size, fileBuf->size())
                     ? DwgIntegrityCheckKind::PageRange
                     : DwgIntegrityCheckKind::SectionPageReference;
-                recordFailure(kind, DwgIntegrityPhase::SectionMap,
+                recordPageReadFailure(kind, DwgIntegrityPhase::SectionMap,
                               secEnum::getEnum(secInfo.name), secInfo.Id,
                               pn, true, pi.address, true);
                 return false;
             }
-            std::uint64_t pageEnd = 0;
-            if (!dwgSafety::add(pi.startOffset, pageWindow, pageEnd)) {
-                recordFailure(DwgIntegrityCheckKind::PageRange,
-                              DwgIntegrityPhase::SectionMap,
+            const auto admitted = dwgSafety::tryInsertSectionPageRange(
+                pageRanges, pi.startOffset, pageWindow);
+            if (admitted != dwgSafety::SectionPageRangeResult::Inserted) {
+                const auto kind = admitted
+                        == dwgSafety::SectionPageRangeResult::ResourceFailure
+                    ? DwgIntegrityCheckKind::PageGeometry
+                    : DwgIntegrityCheckKind::PageRange;
+                recordPageReadFailure(kind, DwgIntegrityPhase::SectionMap,
                               secEnum::getEnum(secInfo.name), secInfo.Id,
                               pn, true, pi.startOffset, true);
                 return false;
             }
-            for (const auto& range : pageRanges) {
-                if (pi.startOffset < range.second && range.first < pageEnd) {
-                    recordFailure(DwgIntegrityCheckKind::PageRange,
-                                  DwgIntegrityPhase::SectionMap,
-                                  secEnum::getEnum(secInfo.name), secInfo.Id,
-                                  pn, true, pi.startOffset, true);
-                    return false;
-                }
-            }
-            pageRanges.emplace_back(pi.startOffset, pageEnd);
             DRW_DBG("\n    Page number= "); DRW_DBGH(secInfo.pages[pn].Id);
             DRW_DBG("\n    size in file= "); DRW_DBGH(secInfo.pages[pn].size);
             DRW_DBG("\n    address in file= "); DRW_DBGH(secInfo.pages[pn].address);
@@ -1147,38 +1125,51 @@ bool dwgReader18::readFileHeader() {
             DRW_DBG("Saved section Name= "); DRW_DBG( secInfo.name.c_str() ); DRW_DBG("\n");
             const int sectionId = secEnum::getEnum(secInfo.name);
             if (sectionId == secEnum::UNKNOWNS) {
-                const auto duplicate = std::find_if(
-                    parsedUnknownSections.cbegin(), parsedUnknownSections.cend(),
-                    [&secInfo](const dwgSectionInfo& existing) {
-                        return existing.name == secInfo.name;
-                    });
-                if (duplicate != parsedUnknownSections.cend()) {
-                    recordFailure(DwgIntegrityCheckKind::SectionPageReference,
+                const auto inserted = dwgSafety::tryInsertExactName(
+                    parsedUnknownSectionNames, secInfo.name);
+                if (inserted == dwgSafety::ExactNameInsertResult::Duplicate) {
+                    recordPageReadFailure(DwgIntegrityCheckKind::SectionPageReference,
                                   DwgIntegrityPhase::SectionMap);
                     return false;
                 }
+                if (inserted
+                    == dwgSafety::ExactNameInsertResult::ResourceFailure) {
+                    recordPageReadFailure(DwgIntegrityCheckKind::PageGeometry,
+                                  DwgIntegrityPhase::SectionMap,
+                                  sectionId, secInfo.Id);
+                    return false;
+                }
             } else if (parsedSections.find(sectionId) != parsedSections.end()) {
-                recordFailure(DwgIntegrityCheckKind::SectionPageReference,
+                recordPageReadFailure(DwgIntegrityCheckKind::SectionPageReference,
                               DwgIntegrityPhase::SectionMap);
                 return false;
             }
             for (const auto& page : secInfo.pages) {
                 if (!claimedSectionPages.insert(page.first).second) {
-                    recordFailure(DwgIntegrityCheckKind::SectionPageReference,
+                    recordPageReadFailure(DwgIntegrityCheckKind::SectionPageReference,
                                   DwgIntegrityPhase::SectionMap,
                                   sectionId, secInfo.Id, page.first, true);
                     return false;
                 }
             }
-            if (sectionId == secEnum::UNKNOWNS)
-                parsedUnknownSections.push_back(std::move(secInfo));
-            else
+            if (sectionId == secEnum::UNKNOWNS) {
+                const std::int32_t descriptorId = secInfo.Id;
+                try {
+                    parsedUnknownSections.push_back(std::move(secInfo));
+                } catch (...) {
+                    recordPageReadFailure(DwgIntegrityCheckKind::PageGeometry,
+                                  DwgIntegrityPhase::SectionMap,
+                                  sectionId, descriptorId);
+                    return false;
+                }
+            } else {
                 parsedSections.emplace(sectionId, std::move(secInfo));
+            }
         }
     }
 
     if (!buff3.isGood()) {
-        recordFailure(DwgIntegrityCheckKind::PageRange,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageRange,
                       DwgIntegrityPhase::SectionMap);
         return false;
     }
@@ -1189,12 +1180,12 @@ bool dwgReader18::readFileHeader() {
                        tmpDecompSec.cend(),
                        [](std::uint8_t value) { return value != 0; }))
     {
-        recordFailure(DwgIntegrityCheckKind::PageGeometry,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageGeometry,
                       DwgIntegrityPhase::SectionMap);
         return false;
     }
     if (!fileBuf->isGood()) {
-        recordFailure(DwgIntegrityCheckKind::PageRange,
+        recordPageReadFailure(DwgIntegrityCheckKind::PageRange,
                       DwgIntegrityPhase::SectionMap);
         return false;
     }
@@ -1228,16 +1219,20 @@ bool dwgReader18::readDwgHeader(DRW_Header& hdr){
     if (ret) {
         dwgBuffer dataBuf(objData.get(), si.size, &decoder);
         DRW_DBG("Header section sentinel= ");
-        if (!checkSentinel(&dataBuf, secEnum::HEADER, true)) {
-            ret = false;
-        } else if (version == DRW::AC1018){
-            ret = dwgReader::readDwgHeader(hdr, &dataBuf, &dataBuf);
+        // Shared HEADER admission owns exact logical length, sentinel and CRC
+        // checks. Consume the beginning sentinel here for the parser cursor,
+        // but let that admission publish the specific failure diagnostic.
+        (void)checkSentinel(&dataBuf, secEnum::HEADER, true);
+        if (version == DRW::AC1018) {
+            ret = dwgReader::readDwgHeader(
+                hdr, &dataBuf, &dataBuf, DwgIntegrityAddressSpace::DecodedBuffer,
+                si.Id, 0u);
         } else {
             dwgBuffer handleBuf(objData.get(), si.size, &decoder);
-            ret = dwgReader::readDwgHeader(hdr, &dataBuf, &handleBuf);
+            ret = dwgReader::readDwgHeader(
+                hdr, &dataBuf, &handleBuf, DwgIntegrityAddressSpace::DecodedBuffer,
+                si.Id, 0u);
         }
-        if (!ret)
-            recordFailure(DwgIntegrityCheckKind::PageGeometry, si.Id);
     }
     // Cleanup: global store for uncompressed data of all pages.
     objData.reset();
@@ -1245,6 +1240,21 @@ bool dwgReader18::readDwgHeader(DRW_Header& hdr){
     return ret;
 }
 
+
+bool dwgReader18::readDwgTemplate(DRW_Header& hdr) {
+    const auto found = sections.find(secEnum::TEMPLATE);
+    if (found == sections.end() || found->second.Id < 0)
+        return missingDwgTemplate();
+    const auto& section = found->second;
+    if (section.size > dwgTemplate::MaxSectionSize)
+        return decodeDwgTemplate(hdr, nullptr, 0, section.Id);
+    std::unique_ptr<std::uint8_t[]> data;
+    std::uint64_t capacity = 0;
+    if (!parseDataPage(section, data, capacity) || section.size > capacity)
+        return decodeDwgTemplate(hdr, nullptr, 0, section.Id);
+    return decodeDwgTemplate(hdr, data.get(),
+                             static_cast<std::size_t>(section.size), section.Id);
+}
 
 bool dwgReader18::readDwgClasses(){
     DRW_DBG("\ndwgReader18::readDwgClasses\n");
@@ -1280,6 +1290,7 @@ bool dwgReader18::readDwgClasses(){
     // The CLASSES string stream can occupy the unused tail of its final fixed
     // size data page. parseDataPage has already bounded and zero-filled this
     // decoded envelope, so use that capacity for the reader's physical bound.
+    captureDwgClassSource(objData.get(), uncompSize, si.Id, si.size);
     dwgBuffer dataBuf(objData.get(), uncompSize, &decoder);
 
     DRW_DBG("classes section sentinel= ");
@@ -1292,8 +1303,10 @@ bool dwgReader18::readDwgClasses(){
 
     std::uint32_t size = dataBuf.getRawLong32();
     DRW_DBG("\ndata size in bytes "); DRW_DBG(size);
-    if ((DRW::AC1024 <= version && 3 < appMaintenanceVersion)
-        || DRW::AC1032 <= version) { //2010+ MV>3
+    const bool hasExtendedClassSize =
+        (DRW::AC1024 <= version && 3 < appMaintenanceVersion)
+        || DRW::AC1032 <= version;
+    if (hasExtendedClassSize) { // 2010+ MV>3 (or R2018+)
         std::uint32_t hSize = dataBuf.getRawLong32();
         DRW_DBG("\n2010+ & MV> 3, height 32b: "); DRW_DBG(hSize);
     }
@@ -1321,7 +1334,14 @@ bool dwgReader18::readDwgClasses(){
     std::uint64_t crcPosition = 0;
     std::uint64_t classDataEndBit = 0;
     std::uint64_t sectionEndBit = 0;
-    if (!dwgSafety::add(size, 20, crcPosition)
+    // The size word is followed by an optional high-size RL before the
+    // remaining class header. ODA 10.2 places the RS after the declared class
+    // data area; include that RL in the absolute offset when the extended
+    // header is present. The string-footer end-bit calculation uses the same
+    // 20/24-byte prefix and independently rounds to this CRC byte.
+    const std::uint64_t classSectionPrefixBytes =
+        hasExtendedClassSize ? 24u : 20u;
+    if (!dwgSafety::add(size, classSectionPrefixBytes, crcPosition)
         || !dwgSafety::range(crcPosition, 2, dataBuf.size())
         || crcPosition > static_cast<std::uint64_t>(
                std::numeric_limits<std::int32_t>::max() - 1)
@@ -1329,6 +1349,60 @@ bool dwgReader18::readDwgClasses(){
         || !dwgSafety::multiply(uncompSize, 8, sectionEndBit)) {
         recordFailure(DwgIntegrityCheckKind::PageGeometry, si.Id);
         return false;
+    }
+    if (version == DRW::AC1027 && hasExtendedClassSize) {
+        const auto hasBoundedClassTrailer = [&dataBuf, &si](
+                std::uint64_t candidate) {
+            std::uint64_t crcEnd = 0;
+            if (!dwgSafety::add(candidate, 2u, crcEnd)
+                || candidate > si.size || crcEnd > si.size
+                || candidate > static_cast<std::uint64_t>(
+                       std::numeric_limits<std::int32_t>::max() - 1))
+                return false;
+
+            auto probe = dataBuf.forkIndependent();
+            if (!probe.setPosition(candidate))
+                return false;
+            const std::uint16_t stored = probe.getRawShort16();
+            const std::uint16_t calculated = probe.crc8(
+                0xc0c1, 16, static_cast<std::int32_t>(candidate));
+            if (!probe.isGood() || stored == 0u || calculated != stored)
+                return false;
+
+            constexpr std::array<std::uint64_t, 4> tailSizes = {8u, 2u, 1u, 0u};
+            for (const std::uint64_t tailSize : tailSizes) {
+                std::uint64_t sentinelStart = 0;
+                std::uint64_t sectionEnd = 0;
+                if (!dwgSafety::add(crcEnd, tailSize, sentinelStart)
+                    || !dwgSafety::add(sentinelStart, 16u, sectionEnd)
+                    || sectionEnd != si.size
+                    || !probe.setPosition(sentinelStart))
+                    continue;
+                bool sentinelMatches = true;
+                for (const std::uint8_t expected
+                     : dwgSentinels::CLASSES_END) {
+                    if (probe.getRawChar8() != expected) {
+                        sentinelMatches = false;
+                        break;
+                    }
+                }
+                if (sentinelMatches && probe.isGood())
+                    return true;
+            }
+            return false;
+        };
+
+        if (!hasBoundedClassTrailer(crcPosition)) {
+            std::uint64_t alternateCrcPosition = 0;
+            if (dwgSafety::add(size, 20u, alternateCrcPosition)
+                && alternateCrcPosition != crcPosition
+                && hasBoundedClassTrailer(alternateCrcPosition)) {
+                crcPosition = alternateCrcPosition;
+                DRW_DBG("Using bounded AC1027 CLASSES CRC profile with ");
+                DRW_DBG("the optional high-size word excluded from the ");
+                DRW_DBG("declared data-area size\n");
+            }
+        }
     }
     if (version > DRW::AC1018)
         classDataEndBit = bitSize;
@@ -1423,100 +1497,11 @@ bool dwgReader18::readDwgClasses(){
 
     /*******************************/
 
-    std::uint32_t endDataPos = maxClassNum-499;
     DRW_DBG("\nbuff.getPosition: "); DRW_DBG(dataBuf.getPosition());
     std::vector<DwgStagedClass> stagedClasses;
-    std::unordered_map<std::uint32_t, DRW_Class*> stagedMap;
-    if (endDataPos > static_cast<std::uint32_t>(std::numeric_limits<int>::max())
-        || !DRW::reserve(stagedClasses, static_cast<int>(endDataPos))
-        || !DRW::reserve(stagedMap, static_cast<int>(endDataPos))) {
-        recordFailure(DwgIntegrityCheckKind::PageGeometry, si.Id);
+    if (!stageDwgClassRecords(dataBuf, *strBuf, classDataEndBit,
+                              stringDataEndBit, maxClassNum, si.Id, stagedClasses))
         return false;
-    }
-    for (std::uint32_t i= 0; i<endDataPos;i++) {
-        std::uint64_t dataRangeStart = 0;
-        std::uint64_t stringRangeStart = 0;
-        if (!cursorWithinClassData(dataBuf)
-            || !dwgClassBitPosition(dataBuf, dataRangeStart)
-            || !dwgClassBitPosition(*strBuf, stringRangeStart)) {
-            DRW_DwgClassCoverageEntry failed;
-            failed.m_sectionDescriptorId = si.Id;
-            recordDwgClassCoverageFailure(
-                std::move(failed), DRW_DwgClassCoverageReason::Bounds);
-            recordFailure(DwgIntegrityCheckKind::PageGeometry, si.Id);
-            return false;
-        }
-        auto cl = std::make_unique<DRW_Class>();
-        const bool parsed = cl->parseDwg(version, &dataBuf, strBuf);
-        const bool classNumberValid = cl->classNum >= 500;
-        const bool classIsNew = classesmap.find(cl->classNum) == classesmap.end()
-            && stagedMap.find(cl->classNum) == stagedMap.end();
-        const bool dataCursorValid = cursorWithinClassData(dataBuf);
-        const bool stringCursorValid = version <= DRW::AC1021
-            ? cursorWithinClassData(*strBuf)
-            : cursorWithinStringData(*strBuf, stringDataEndBit);
-        std::uint64_t dataRangeEnd = 0;
-        std::uint64_t stringRangeEnd = 0;
-        if (!parsed || !dataCursorValid || !stringCursorValid
-            || !dwgClassBitPosition(dataBuf, dataRangeEnd)
-            || !dwgClassBitPosition(*strBuf, stringRangeEnd)) {
-            DRW_DwgClassCoverageEntry failed;
-            failed.m_sectionDescriptorId = si.Id;
-            recordDwgClassCoverageFailure(
-                std::move(failed), DRW_DwgClassCoverageReason::Parse);
-            recordFailure(DwgIntegrityCheckKind::PageGeometry, si.Id);
-            return false;
-        }
-        DRW_DwgClassCoverageEntry coverage;
-        try {
-            coverage = makeDwgClassCoverageEntry(*cl, si.Id);
-        } catch (...) {
-            m_dwgClassCoverageCaptureFailed = true;
-            recordFailure(DwgIntegrityCheckKind::PageGeometry, si.Id);
-            return false;
-        }
-        if (!setDwgClassBitRange(
-                coverage.m_dataRange, dataRangeStart, dataRangeEnd,
-                DRW_DwgFrameOffsetSpace::DecodedBuffer, true)
-            || !(strBuf == &dataBuf
-                    ? setDwgClassBitRange(
-                        coverage.m_stringRange, dataRangeStart, dataRangeEnd,
-                        DRW_DwgFrameOffsetSpace::DecodedBuffer, true)
-                    : setDwgClassBitRange(
-                        coverage.m_stringRange, stringRangeStart,
-                        stringRangeEnd,
-                        DRW_DwgFrameOffsetSpace::DecodedBuffer, true))) {
-            recordDwgClassCoverageFailure(
-                std::move(coverage), DRW_DwgClassCoverageReason::Bounds);
-            recordFailure(DwgIntegrityCheckKind::PageGeometry, si.Id);
-            return false;
-        }
-        if (!classNumberValid) {
-            recordDwgClassCoverageFailure(
-                std::move(coverage), DRW_DwgClassCoverageReason::Parse);
-            recordFailure(DwgIntegrityCheckKind::PageGeometry, si.Id);
-            return false;
-        }
-        if (!classIsNew) {
-            recordDwgClassCoverageFailure(
-                std::move(coverage), DRW_DwgClassCoverageReason::Duplicate);
-            recordFailure(DwgIntegrityCheckKind::PageGeometry, si.Id);
-            return false;
-        }
-        try {
-            stagedMap.emplace(cl->classNum, cl.get());
-        } catch (...) {
-            recordDwgClassCoverageFailure(
-                std::move(coverage), DRW_DwgClassCoverageReason::Publish);
-            recordFailure(DwgIntegrityCheckKind::PageGeometry, si.Id);
-            return false;
-        }
-        if (!stageDwgClass(stagedClasses, std::move(cl), std::move(coverage))) {
-            recordFailure(DwgIntegrityCheckKind::PageGeometry, si.Id);
-            return false;
-        }
-        DRW_DBG("\nbuff.getPosition: "); DRW_DBG(dataBuf.getPosition());
-    }
     DRW_DBG("\nend classes data buff.getPosition: "); DRW_DBG(dataBuf.getPosition());
     DRW_DBG("\nend classes data buff.getBitPos: "); DRW_DBG(dataBuf.getBitPos());
     DRW_DBG("\nend classes strings buff.getPosition: "); DRW_DBG(strBuf->getPosition());
@@ -1558,17 +1543,20 @@ bool dwgReader18::readDwgClasses(){
         DRW_DBGH(crcCalc); DRW_DBG(" read="); DRW_DBGH(crcRead); DRW_DBG("\n");
     }
     DRW_DBG("\nCRC: "); DRW_DBGH(crcRead);
-    if (!readDwgClassesTail(dataBuf)) {
+    bool hasCompleteEndSentinel = false;
+    if (!readDwgClassesTail(dataBuf, hasCompleteEndSentinel)) {
         recordFailure(DwgIntegrityCheckKind::PageRange, si.Id);
         return false;
     }
     DRW_DBG("\nclasses section end sentinel= ");
-    // 1.4: the END sentinel is checked but kept WARN-ONLY here. libdxfrw's
-    // decompressed-buffer model for AC1024 (reader24→reader21) and AC1027
-    // (reader27→this) does not land a reliable CLASSES end sentinel at this
-    // position on valid files, so a hard fail here regresses the corpus.
+    // 1.4: a complete END sentinel is checked but kept WARN-ONLY here.
+    // libdxfrw's decompressed-buffer model for AC1024 (reader24→reader21)
+    // and AC1027 (reader27→this) does not land a reliable CLASSES end
+    // sentinel at this position on valid files, so a hard fail here regresses
+    // the corpus. A short tail is reported by readDwgClassesTail and skipped.
     // Only reader15 (AC1015), whose end sentinel is reliable, hard-fails.
-    checkSentinel(&dataBuf, secEnum::CLASSES, false);
+    if (hasCompleteEndSentinel)
+        checkSentinel(&dataBuf, secEnum::CLASSES, false);
 
     //Cleanup: global store for uncompressed data of all pages
     objData.reset();
@@ -1684,89 +1672,40 @@ bool dwgReader18::readDwgTables(DRW_Header& hdr) {
     return true;
 }
 
+bool dwgReader18::readRawDwgSummaryInfo(DRW_RawDwgSection& output) {
+    const auto it = sections.find(secEnum::SUMARYINFO);
+    if (it == sections.end() || it->second.Id < 0)
+        return false;
+    const auto& info = it->second;
+    if (info.encrypted != 0 || info.size == 0 || info.size > dwgSafety::MaxBufferSize
+        || info.size > static_cast<std::uint64_t>(std::numeric_limits<int>::max()))
+        return false;
+    std::unique_ptr<std::uint8_t[]> data;
+    std::uint64_t size = 0;
+    if (!parseDataPage(info, data, size) || !data || info.size > size)
+        return false;
+    DRW_RawDwgSection section;
+    section.m_name = "AcDb:SummaryInfo";
+    section.m_version = version;
+    section.m_encoding = info.compressed;
+    section.m_maxSize = info.maxSize;
+    section.m_data.assign(data.get(), data.get() + static_cast<std::size_t>(info.size));
+    output = std::move(section);
+    return true;
+}
+
 bool dwgReader18::captureRawDwgDataSections() {
-    std::vector<DRW_RawDwgSection> stagedRawSections;
-    std::vector<DRW_DataStorageSection> stagedDataStorageSections;
-    const auto captureSection = [&](const dwgSectionInfo& si,
-                                    const char* fallbackName,
-                                    bool parseDataStorage) -> bool {
-        DRW_RawDwgSection section;
-        section.m_name = si.name.empty() && fallbackName != nullptr
-            ? fallbackName : si.name;
-        if (section.m_name.empty())
+    const auto readBytes = [this](const dwgSectionInfo& section,
+                                  std::vector<std::uint8_t>& bytes) {
+        std::unique_ptr<std::uint8_t[]> data;
+        std::uint64_t size = 0;
+        if (!parseDataPage(section, data, size) || !data || section.size > size)
             return false;
-        section.m_version = version;
-        // R2004 section descriptors use 1 for stored pages and 2 for LZ
-        // pages. Preserve the source value so the writer can make an
-        // explicit compatibility decision instead of replaying R2007's 4.
-        section.m_encoding = si.compressed;
-        section.m_encrypted = si.encrypted;
-        section.m_maxSize = si.maxSize;
-
-        if (si.size != 0) {
-            std::unique_ptr<std::uint8_t[]> sectionData;
-            std::uint64_t sectionSize = 0;
-            if (!parseDataPage(si, sectionData, sectionSize))
-                return false;
-            if (si.size > sectionSize)
-                return false;
-            if (si.size > static_cast<std::uint64_t>(
-                               std::numeric_limits<int>::max())
-                || !DRW::resize(section.m_data, static_cast<int>(si.size)))
-                return false;
-            std::copy_n(sectionData.get(), static_cast<std::size_t>(si.size),
-                        section.m_data.begin());
-        }
-
-        if (parseDataStorage) {
-            // PR-2a: typed DataStorage index (handles + payload ranges). Raw
-            // bytes remain available for replay consumers.
-            // A present zero-length prototype section is the valid empty
-            // DataStorage form. It has no header or records to index.
-            DRW_DataStorageSection typed;
-            if (section.m_data.empty()) {
-                typed.m_version = version;
-                typed.sectionByteLength = 0;
-            } else {
-                typed = DRW_parseDataStorage(section.m_data, version);
-            }
-            typed.m_name = section.m_name;
-            typed.m_version = version;
-            // A structural DataStorage failure invalidates the section's
-            // owner links. Do not publish a partial index and then continue
-            // to modeler callbacks that would expose dangling presence bits.
-            if (typed.parseFailed || !typed.structurallyValid
-                || !typed.replayAllowed) {
-                return false;
-            }
-            stagedDataStorageSections.push_back(std::move(typed));
-        }
-
-        populateVbaProjectSectionView(section);
-        if (section.m_name == "AcDb:VBAProject"
-            && !section.m_hasVbaProjectView)
-            return false;
-        stagedRawSections.push_back(std::move(section));
+        std::copy_n(data.get(), bytes.size(), bytes.begin());
         return true;
     };
-
-    const auto capture = [&](secEnum::DWGSection sectionEnum,
-                             const char* fallbackName,
-                             bool parseDataStorage) -> bool {
-        const auto it = sections.find(sectionEnum);
-        return it == sections.end() || it->second.Id < 0
-            || captureSection(it->second, fallbackName, parseDataStorage);
-    };
-
-    if (!capture(secEnum::PROTOTYPE, "AcDb:AcDsPrototype_1b", true))
-        return false;
-    if (!capture(secEnum::VBAPROY, "AcDb:VBAProject", false))
-        return false;
-    for (const dwgSectionInfo& section : m_unknownSections) {
-        if (!captureSection(section, nullptr, false))
-            return false;
-    }
-    m_rawDwgSections = std::move(stagedRawSections);
-    m_dataStorageSections = std::move(stagedDataStorageSections);
-    return true;
+    return dwgReaderDetail::captureRawSections(
+        version, sections, m_unknownSections, readBytes,
+        [this](DRW_RawDwgSection& section) { return readRawDwgSummaryInfo(section); },
+        true, m_rawDwgSections, m_dataStorageSections);
 }
