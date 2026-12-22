@@ -1911,13 +1911,23 @@ void testAc1015LegacySharedInsertWalk(TestContext& t) {
     constexpr auto version = DRW::AC1015;
     constexpr std::uint32_t block = 0x50u, first = 0x10u, second = 0x13u,
         shared = 0x11u, lineHandle = 0x16u;
-    for (const bool foreignLine : {false, true}) {
-      for (const bool foreignSequence : {false, true}) {
+    struct Scenario {
+        unsigned boundaryFault;
+        bool foreignLine;
+        bool foreignSequence;
+    };
+    for (const Scenario scenario : {
+             Scenario{0u, false, false}, Scenario{0u, false, true},
+             Scenario{0u, true, false}, Scenario{0u, true, true},
+             Scenario{1u, false, false}, Scenario{2u, false, false}}) {
+        const auto boundaryFault = scenario.boundaryFault;
+        const bool foreignLine = scenario.foreignLine;
+        const bool foreignSequence = scenario.foreignSequence;
         PolylineStageTestReader reader;
         reader.setReaderVersionForTest(version);
         std::vector<std::uint8_t> source;
         const auto parent = [&](std::uint32_t handle, std::uint32_t attribute,
-                                std::uint32_t sequence) {
+                                std::uint32_t sequence, unsigned fault = 0u) {
             InsertFrame value;
             value.handle = handle;
             value.parentHandle = block;
@@ -1941,8 +1951,10 @@ void testAc1015LegacySharedInsertWalk(TestContext& t) {
                     put(DRW::DwgHardOwnership, 0u);
                     put(DRW::DwgNullReference, 0u);
                     put(DRW::DwgHardPointer, 0x60u);
-                    put(DRW::DwgSoftPointer, attribute);
-                    put(DRW::DwgSoftPointer, attribute);
+                    put(fault == 1u ? DRW::DwgNullReference : DRW::DwgSoftPointer,
+                        fault == 1u ? 0u : attribute);
+                    put(fault == 2u ? DRW::DwgNullReference : DRW::DwgSoftPointer,
+                        fault == 2u ? 0u : attribute);
                     put(DRW::DwgHardOwnership, sequence);
                     handles->swap(exact);
                     return handles->isGood();
@@ -1974,7 +1986,7 @@ void testAc1015LegacySharedInsertWalk(TestContext& t) {
         line.parentHandle = block;
         const bool encoded = parent(first, shared, 0x12u)
             && attribute(shared, first) && sequence(0x12u, first)
-            && parent(second, foreignLine ? lineHandle : shared, 0x15u)
+            && parent(second, foreignLine ? lineHandle : shared, 0x15u, boundaryFault)
             && sequence(0x15u, foreignSequence ? 0x99u : second)
             && reader.addEncodedEntityFrame(source, static_cast<std::uint32_t>(dwgType::LINE),
                 lineHandle, [&](dwgBufferW* body, dwgBufferW* handles) {
@@ -1994,17 +2006,21 @@ void testAc1015LegacySharedInsertWalk(TestContext& t) {
         t.expect(sink.inserts.size() == 1u && sink.inserts.front().handle == first
                      && sink.inserts.front().attlist.size() == 1u,
                  "legacy shared INSERT keeps the first group");
-        if (foreignLine && foreignSequence)
+        if (boundaryFault != 0u) {
+            t.expect(sink.lines.empty() && !reader.isQuarantinedForTest(lineHandle),
+                     "an incomplete ATTRIB range cannot redirect or quarantine the next LINE");
+        } else if (foreignLine && foreignSequence)
             t.expect(!reader.isQuarantinedForTest(lineHandle),
                      "a LINE referenced as an ATTRIB is not quarantined");
-        if (foreignSequence)
-            t.expect(sink.lines.empty(), "a foreign INSERT SEQEND cannot redirect the walk");
-        else
-            t.expect(sink.lines.size() == 1u && sink.lines.front().handle == lineHandle,
-                     "legacy shared INSERT continues to the following LINE");
+        if (boundaryFault == 0u) {
+            if (foreignSequence)
+                t.expect(sink.lines.empty(), "a foreign INSERT SEQEND cannot redirect the walk");
+            else
+                t.expect(sink.lines.size() == 1u && sink.lines.front().handle == lineHandle,
+                         "legacy shared INSERT continues to the following LINE");
+        }
         t.expect(reader.stagedStateIsEmpty() && reader.validateState(),
                  "legacy shared INSERT leaves valid staged state");
-      }
     }
 }
 
