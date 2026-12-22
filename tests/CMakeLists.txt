@@ -3218,6 +3218,25 @@ if(Python3_Interpreter_FOUND)
         LABELS "dwg;vx;reference")
     set(LIBDXFRW_VX_REFERENCE_DWG "" CACHE FILEPATH
         "Optional external DWG with fixed type-71 records")
+    set(LIBDXFRW_VX_ODA "" CACHE FILEPATH
+        "Optional ODA File Converter for the fixed type-71 resave control")
+    if(LIBDXFRW_DWGREAD_EXECUTABLE)
+        libdxfrw_add_test(NAME libdxfrw_dwg_vx_generated_reference
+            COMMAND ${Python3_EXECUTABLE} -B
+                ${CMAKE_CURRENT_SOURCE_DIR}/dwg_vx_reference.py --generated
+                --probe $<TARGET_FILE:libdxfrw_dwg_vx_reference_probe>
+                --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE}
+            LABELS "dwg;vx;generated;independent-output" TIMEOUT 120)
+        if(LIBDXFRW_VX_ODA)
+            libdxfrw_add_test(NAME libdxfrw_dwg_vx_generated_oda
+                COMMAND ${Python3_EXECUTABLE} -B
+                    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_vx_reference.py --generated
+                    --probe $<TARGET_FILE:libdxfrw_dwg_vx_reference_probe>
+                    --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE}
+                    --oda-converter ${LIBDXFRW_VX_ODA}
+                LABELS "dwg;vx;native;independent-output" TIMEOUT 300)
+        endif()
+    endif()
     if(LIBDXFRW_DWGREAD_EXECUTABLE AND LIBDXFRW_VX_REFERENCE_DWG)
         libdxfrw_add_test(NAME libdxfrw_dwg_vx_libredwg_reference
             COMMAND ${Python3_EXECUTABLE} -B

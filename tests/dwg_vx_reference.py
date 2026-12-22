@@ -4,6 +4,8 @@
 import argparse
 import json
 import subprocess
+import tempfile
+from pathlib import Path
 
 
 def absolute(handle):
@@ -69,6 +71,41 @@ def compare_resave(original, resaved):
         raise ValueError("resave changed fixed type-71 records: " + "; ".join(differences))
 
 
+def check_generated(probe, reader, oda=None):
+    expected = {0x1000: (0x0B, False, 0, 0, 0, b""),
+                0x1001: (0x0B, True, 0, 0, 0x1002, b"1"),
+                0x1002: (0x0B, True, 0, 0, 0, b"")}
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        source, destination = root / "source", root / "resaved"
+        source.mkdir()
+        destination.mkdir()
+        original = source / "fixed.dwg"
+        subprocess.run([probe, "--generate", str(original)], check=True, timeout=60)
+
+        def check(path):
+            raw = subprocess.run([reader, "-O", "minJSON", str(path)],
+                                 check=True, capture_output=True, timeout=90)
+            observed = subprocess.run([probe, str(path)], check=True, capture_output=True,
+                                      text=True, timeout=90)
+            objects = json.loads(raw.stdout)["OBJECTS"]
+            controls = [obj for obj in objects if obj.get("object") == "VX_CONTROL"]
+            if (len(controls) != 1 or controls[0].get("type") != 70
+                    or absolute(controls[0]["handle"]) != 0x0B
+                    or [absolute(item) for item in controls[0]["entries"]] != list(expected)):
+                raise ValueError("fixed type-71 control membership changed")
+            records = reference(objects)
+            compare(records, expected)
+            compare(callbacks(observed.stdout), expected)
+            return records
+
+        before = check(original)
+        if oda:
+            subprocess.run([oda, str(source), str(destination), "ACAD2000", "DWG", "0", "1", "*.dwg"],
+                           check=True, timeout=120)
+            compare_resave(before, check(destination / "fixed.dwg"))
+
+
 def self_test():
     objects = [{"object": "VX_TABLE_RECORD", "type": 71, "handle": [0, 1, 9],
                 "ownerhandle": [4, 1, 8, 8], "is_on": 1, "xref": [5, 0, 0],
@@ -107,12 +144,19 @@ def main():
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--probe")
     parser.add_argument("--dwgread")
+    parser.add_argument("--generated", action="store_true")
+    parser.add_argument("--oda-converter")
     parser.add_argument("--compare-resave", action="store_true",
                         help="require two files to have identical fixed type-71 records")
     parser.add_argument("files", nargs="*")
     args = parser.parse_args()
     if args.self_test:
         self_test()
+        return
+    if args.generated:
+        if not args.probe or not args.dwgread or args.files:
+            parser.error("--generated requires --probe and --dwgread without files")
+        check_generated(args.probe, args.dwgread, args.oda_converter)
         return
     if not args.probe or not args.dwgread or not args.files:
         parser.error("--probe, --dwgread and at least one DWG are required")

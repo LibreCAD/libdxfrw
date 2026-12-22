@@ -150,5 +150,16 @@
     "Source producer provenance is unverified.",
     "No custom AcDbVxTableRecord, output, resave or graph closure qualification."
   ],
-  "native_resave_tool": "ODA File Converter 27.1.0.0, ACAD2000 DWG"
+  "native_resave_tool": "ODA File Converter 27.1.0.0, ACAD2000 DWG",
+  "generated_control": {
+    "profile": "AC1015 fixed type 71, control handle 11, three entries 4096 through 4098",
+    "checks": "LibreDWG 0.15 and public callbacks agree on owners, flags, names, previous links and null viewport references. ODA ACAD2000 resave preserves these fields and control membership.",
+    "previous_links": [
+      0,
+      4098,
+      0
+    ],
+    "wire_rule": "Null previous links are emitted as null. The reader also normalizes self-links to null.",
+    "limits": "Generated fixed records only. No custom class or general viewport graph qualification."
+  }
 }

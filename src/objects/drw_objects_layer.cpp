@@ -1188,9 +1188,9 @@ bool drw_detail::encodeViewportHeader(const DRW_ViewportEntityHeader& header, DR
             &header.reactorHandles, header.xDictHandle, DRW::DwgSoftPointer, false, pointer.typedNulls);
         tail->putHandle(pointer(header.xrefBlockHandle));
         tail->putHandle(pointer(header.viewportEntityHandle, DRW::DwgSoftOwnership));
-        // The parser maps a self-link to zero. Restore the source convention.
-        const auto previous = header.previousViewportEntityHeaderHandle;
-        tail->putHandle(pointer(previous ? previous : header.handle));
+        // A null previous entry terminates the chain. ODA also accepts a
+        // self-link, which the reader normalizes to the same model value.
+        tail->putHandle(pointer(header.previousViewportEntityHeaderHandle));
         if (!body->isGood() || !streams.strings()->isGood() || !tail->isGood())
             return false;
         streams.commit();
