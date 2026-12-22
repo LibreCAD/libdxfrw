@@ -1674,8 +1674,8 @@ void testMappedPolylineCrossBlockOwnership(TestContext& t) {
         appendSequenceEnd(sameBlockReader, sameBlockSource, sameBlock.handle,
                           sameBlockSecondSequenceEnd);
     const std::vector<const DRW_Block_Record*> sameBlockRecords{&sameBlock};
-    const bool sameBlockConflictRejected = sameBlockFramesEncoded &&
-        !sameBlockReader.preflightPolylineOwnership(sameBlockRecords,
+    const bool sameBlockConflictContained = sameBlockFramesEncoded &&
+        sameBlockReader.preflightPolylineOwnership(sameBlockRecords,
                                                     sameBlockSource);
     bool sameBlockDiagnosticsMatch =
         sameBlockReader.entityFailures().size() == 2u;
@@ -1693,9 +1693,9 @@ void testMappedPolylineCrossBlockOwnership(TestContext& t) {
     }
     t.expect(sameBlockFramesEncoded,
              "same-block competing POLYLINE parents and shared-child source frames encode");
-    t.expect(sameBlockConflictRejected,
-             "same-block distinct POLYLINE parents cannot claim the same VERTEX");
-    t.expect(sameBlockConflictRejected && sameBlockReader.ObjectMap.empty() &&
+    t.expect(sameBlockConflictContained,
+             "same-block shared VERTEX is contained by ownership preflight");
+    t.expect(sameBlockConflictContained && sameBlockReader.ObjectMap.empty() &&
                  sameBlockReader.entityParseFailures() == 2u &&
                  sameBlockReader.hasInvalidPolylineOwner(sameBlockFirstParent) &&
                  sameBlockReader.hasInvalidPolylineOwner(sameBlockSecondParent) &&
