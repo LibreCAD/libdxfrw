@@ -109,3 +109,5 @@ Run the isolated `librecad_dxf_fast_tests` and
 --out <file>` and `QT_QPA_PLATFORM=offscreen`. The receipt records the
 source diff hash and patch hashes. The stock-test bootstrap applies only to
 the separate bundled-provider comparison.
+
+The source-provider run at `7856f36af` matched every outcome from the preceding run across all 737 fast and 139 round-trip cases. The common audit remains 514 passes, 153 failures and four skips. The shared INSERT rejection change did not alter these application results.
