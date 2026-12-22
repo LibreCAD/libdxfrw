@@ -325,46 +325,6 @@ bool DRW_3Dface::encodeDwg(DRW::Version version, dwgBufferW *buf,
   }
 }
 
-bool DRW_Solid::encodeDwg(DRW::Version version, dwgBufferW *buf,
-                          std::uint32_t bs, dwgBufferW *strBuf,
-                          dwgBufferW *handleBuf) {
-  if (!drwHasDwgSingleElevation(*this) || buf == nullptr)
-    return false;
-  (void)bs;
-
-  drw_detail::DwgBodyWriter body(buf, strBuf, handleBuf, oType);
-  if (!body.good())
-    return false;
-  buf = body.body();
-  handleBuf = body.handles();
-  try {
-    body.setObjectType(31); // SOLID class id — see dwgreader.cpp:1305
-    if (!encodeDwgCommon(version, buf))
-      return false;
-
-    // Same body layout as TRACE (4 corners + extrusion).  Duplicated
-    // here rather than delegating to DRW_Trace::encodeDwg because that
-    // hardcodes oType=32.
-    buf->putThickness(thickness, /*b_R2000_style=*/true);
-    buf->putBitDouble(basePoint.z);
-    buf->putRawDouble(basePoint.x);
-    buf->putRawDouble(basePoint.y);
-    buf->putRawDouble(secPoint.x);
-    buf->putRawDouble(secPoint.y);
-    buf->putRawDouble(thirdPoint.x);
-    buf->putRawDouble(thirdPoint.y);
-    buf->putRawDouble(fourPoint.x);
-    buf->putRawDouble(fourPoint.y);
-    buf->putExtrusion(extPoint, /*b_R2000_style=*/true);
-
-    if (!encodeDwgEntHandle(version, buf, handleBuf))
-      return false;
-    return body.commit();
-  } catch (const std::bad_alloc &) {
-    return false;
-  }
-}
-
 bool DRW_LWPolyline::encodeDwg(DRW::Version version, dwgBufferW *buf,
                                std::uint32_t bs, dwgBufferW *strBuf,
                                dwgBufferW *handleBuf) {

@@ -1033,6 +1033,25 @@ bool drwHasDwgSingleElevation(const DRW_Trace& entity) noexcept {
     return true;
 }
 
+namespace {
+
+// TRACE and SOLID share this wire layout and differ in their object type.
+void writeDwgTraceCorners(const DRW_Trace& entity, dwgBufferW& buffer) {
+    buffer.putThickness(entity.thickness, /*b_R2000_style=*/true);
+    buffer.putBitDouble(entity.basePoint.z);
+    buffer.putRawDouble(entity.basePoint.x);
+    buffer.putRawDouble(entity.basePoint.y);
+    buffer.putRawDouble(entity.secPoint.x);
+    buffer.putRawDouble(entity.secPoint.y);
+    buffer.putRawDouble(entity.thirdPoint.x);
+    buffer.putRawDouble(entity.thirdPoint.y);
+    buffer.putRawDouble(entity.fourPoint.x);
+    buffer.putRawDouble(entity.fourPoint.y);
+    buffer.putExtrusion(entity.extPoint, /*b_R2000_style=*/true);
+}
+
+} // namespace
+
 bool DRW_Trace::encodeDwg(DRW::Version version, dwgBufferW *buf,
                           std::uint32_t bs, dwgBufferW *strBuf,
                           dwgBufferW *handleBuf) {
@@ -1053,17 +1072,34 @@ bool DRW_Trace::encodeDwg(DRW::Version version, dwgBufferW *buf,
     // Trace body — mirror of parseDwg. Note the unusual layout:
     // thickness FIRST, then elevation (basePoint.z) as BD, then 4
     // corners as 2RD (z values share basePoint.z).
-    buf->putThickness(thickness, /*b_R2000_style=*/true);
-    buf->putBitDouble(basePoint.z);
-    buf->putRawDouble(basePoint.x);
-    buf->putRawDouble(basePoint.y);
-    buf->putRawDouble(secPoint.x);
-    buf->putRawDouble(secPoint.y);
-    buf->putRawDouble(thirdPoint.x);
-    buf->putRawDouble(thirdPoint.y);
-    buf->putRawDouble(fourPoint.x);
-    buf->putRawDouble(fourPoint.y);
-    buf->putExtrusion(extPoint, /*b_R2000_style=*/true);
+    writeDwgTraceCorners(*this, *buf);
+
+    if (!encodeDwgEntHandle(version, buf, handleBuf))
+      return false;
+    return body.commit();
+  } catch (const std::bad_alloc &) {
+    return false;
+  }
+}
+
+bool DRW_Solid::encodeDwg(DRW::Version version, dwgBufferW *buf,
+                          std::uint32_t bs, dwgBufferW *strBuf,
+                          dwgBufferW *handleBuf) {
+  if (!drwHasDwgSingleElevation(*this) || buf == nullptr)
+    return false;
+  (void)bs;
+
+  drw_detail::DwgBodyWriter body(buf, strBuf, handleBuf, oType);
+  if (!body.good())
+    return false;
+  buf = body.body();
+  handleBuf = body.handles();
+  try {
+    body.setObjectType(31); // SOLID class id — see dwgreader.cpp:1305
+    if (!encodeDwgCommon(version, buf))
+      return false;
+
+    writeDwgTraceCorners(*this, *buf);
 
     if (!encodeDwgEntHandle(version, buf, handleBuf))
       return false;
