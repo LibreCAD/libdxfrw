@@ -16,6 +16,19 @@ links and both references to the named STYLE with GNU LibreDWG. The
 text-style resolution test covers named MTEXT and shape-style rejection
 across the supported versions.
 
+The optional `dwg_legacy_compound_oda.py` control also checks TEXT, MTEXT
+and three planned ATTRIBs before and after ODA conversion to AC1032. It
+compares values, positions, heights, named styles and, for attributes, tags,
+rotation and owners using LibreDWG. This covers the generated AC1015 profile
+only and leaves other fields and general graph closure unqualified.
+
+The coverage ledger routes TEXT DWG decoding to
+`src/entities/drw_entities_embedded_text.cpp` and MTEXT DWG encoding to
+`src/entities/drw_entities_common_writer.cpp`. These are the files defining
+the respective methods. The earlier owner entries referred to files without
+those DWG methods. The owner changes require review under the ledger's
+comparison rules.
+
 This is an opt-in model-space profile. It does not establish general
 LibreCAD R2000 export support. The application still needs a complete
 predeclared chain when an exposed compound frame would require later
