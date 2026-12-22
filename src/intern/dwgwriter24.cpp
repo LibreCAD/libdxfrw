@@ -571,25 +571,9 @@ bool dwgWriter24::encodeEntity(DRW_Entity* ent, bool useSoftPolylineVertexPointe
     finishObject();
     if (objectWriteFailed())
         return fail();
-    if (!polylineChild && !insertChild && !recordBlockOwnedEntity(*ent, &checkpoint.blockOwnerHandle))
+    if (!finishEntityWrite(*ent, checkpoint, !polylineChild && !insertChild,
+                           insertChild, classCheckpoint, hasClassCheckpoint))
         return fail();
-    checkpoint.entityHandle = ent->handle;
-    checkpoint.blockOwnedEntityRecorded = !polylineChild && !insertChild;
-    if (insertChild)
-        checkpoint.compoundChildOwnerHandle = ent->parentHandle;
-    if (!recordBlockInsertReference(*ent))
-        return fail();
-    if (const auto* insert = dynamic_cast<const DRW_Insert*>(ent)) {
-        checkpoint.insertOwnerHandle = insert->blockRecH.ref;
-        checkpoint.blockInsertReferenceRecorded = m_version > DRW::AC1014;
-    }
-
-    m_lastEntityFrameCheckpoint = checkpoint;
-    if (hasClassCheckpoint) {
-        m_lastEntityCompoundCheckpoint = std::move(classCheckpoint);
-        m_lastEntityWriteUsesCompoundCheckpoint = true;
-    }
-    m_lastEntityWriteCheckpointValid = true;
     return true;
 }
 

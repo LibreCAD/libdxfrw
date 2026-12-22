@@ -1760,6 +1760,32 @@ std::uint32_t dwgWriter15::nextEntityHandle(const DRW_Entity& entity) {
     return m_blockOwnedEntityHandles.count({owner, handle - 1u}) ? handle : m_handles.next();
 }
 
+bool dwgWriter15::finishEntityWrite(const DRW_Entity& entity,
+                                    EntityFrameCheckpoint& checkpoint,
+                                    bool blockOwned, bool insertChild,
+                                    CompoundWriteCheckpoint& classCheckpoint,
+                                    bool hasClassCheckpoint) {
+    if (blockOwned && !recordBlockOwnedEntity(entity, &checkpoint.blockOwnerHandle))
+        return false;
+    checkpoint.entityHandle = entity.handle;
+    checkpoint.blockOwnedEntityRecorded = blockOwned;
+    if (insertChild)
+        checkpoint.compoundChildOwnerHandle = entity.parentHandle;
+    if (!recordBlockInsertReference(entity))
+        return false;
+    if (const auto* insert = dynamic_cast<const DRW_Insert*>(&entity)) {
+        checkpoint.insertOwnerHandle = insert->blockRecH.ref;
+        checkpoint.blockInsertReferenceRecorded = m_version > DRW::AC1014;
+    }
+    m_lastEntityFrameCheckpoint = checkpoint;
+    if (hasClassCheckpoint) {
+        m_lastEntityCompoundCheckpoint = std::move(classCheckpoint);
+        m_lastEntityWriteUsesCompoundCheckpoint = true;
+    }
+    m_lastEntityWriteCheckpointValid = true;
+    return true;
+}
+
 bool dwgWriter15::encodeEntity(DRW_Entity *ent) {
     return encodeEntityWithSurface(ent, nullptr);
 }
@@ -1994,25 +2020,8 @@ bool dwgWriter15::encodeEntityWithSurface(DRW_Entity* ent, DRW_Polyline* surface
     if (objectWriteFailed())
         return fail();
 
-    if (!plannedChild && !modernPolylineChild && !permittedInsertChild
-        && !recordBlockOwnedEntity(*ent, &checkpoint.blockOwnerHandle))
+    if (!finishEntityWrite(*ent, checkpoint, !plannedChild && !modernPolylineChild && !permittedInsertChild,
+                           permittedInsertChild, classCheckpoint, hasClassCheckpoint))
         return fail();
-    checkpoint.entityHandle = ent->handle;
-    checkpoint.blockOwnedEntityRecorded = !plannedChild && !modernPolylineChild && !permittedInsertChild;
-    if (permittedInsertChild)
-        checkpoint.compoundChildOwnerHandle = ent->parentHandle;
-    if (!recordBlockInsertReference(*ent))
-        return fail();
-    if (const auto* insert = dynamic_cast<const DRW_Insert*>(ent)) {
-        checkpoint.insertOwnerHandle = insert->blockRecH.ref;
-        checkpoint.blockInsertReferenceRecorded = m_version > DRW::AC1014;
-    }
-
-    m_lastEntityFrameCheckpoint = checkpoint;
-    if (hasClassCheckpoint) {
-        m_lastEntityCompoundCheckpoint = std::move(classCheckpoint);
-        m_lastEntityWriteUsesCompoundCheckpoint = true;
-    }
-    m_lastEntityWriteCheckpointValid = true;
     return true;
 }

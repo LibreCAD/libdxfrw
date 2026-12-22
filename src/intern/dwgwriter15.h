@@ -390,6 +390,9 @@ protected:
     bool rollbackEntityFrameBatch(
         const std::vector<EntityFrameCheckpoint>& checkpoints);
     void clearLastEntityWriteCheckpoint() noexcept;
+    bool finishEntityWrite(const DRW_Entity& entity, EntityFrameCheckpoint& checkpoint,
+                           bool blockOwned, bool insertChild,
+                           CompoundWriteCheckpoint& classCheckpoint, bool hasClassCheckpoint);
 
     /// Begin a new object in the object stream (the unsentinel'd byte
     /// region between CLASSES and HANDLES).  Records the offset of
