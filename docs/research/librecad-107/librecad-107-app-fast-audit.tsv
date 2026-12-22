@@ -575,7 +575,7 @@ a drawing saved as DXF and opened again is saved as DWG	pass	fail	lc_dxf_reopen_
 a drawing with a multi-line attribute saves to DWG 2010 and 2013	pass	pass	lc_attribute_export_tests.cpp	-	-
 a format without the MTEXT of an attribute is not refused over what the MTEXT holds	pass	pass	lc_attribute_export_tests.cpp	-	-
 a hidden attribute is saved hidden the way its file had it	pass	pass	lc_attribute_export_tests.cpp	-	-
-a justified single-line attribute does not move when it is saved	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+a justified single-line attribute does not move when it is saved	pass	pass	lc_attribute_export_tests.cpp	-	-
 a multi-line attribute edited the way the application edits is written once	pass	pass	lc_attribute_export_tests.cpp	-	-
 a multi-line attribute keeps its MTEXT in the formats of 2018 whatever its type says	pass	pass	lc_attribute_export_tests.cpp	-	-
 a multi-line attribute keeps its text in a format without the embedded MTEXT	pass	pass	lc_attribute_export_tests.cpp	-	-
@@ -593,7 +593,7 @@ a rotated attribute read from DXF keeps its angle in the formats of 2018	pass	pa
 a standalone MTEXT is saved with the alignment and the direction and the spacing of the drawing	pass	pass	lc_attribute_export_tests.cpp	-	-
 a standalone MTEXT keeps a rotation made in the drawing	pass	fail	lc_attribute_export_tests.cpp	written.size() == 1	0 == 1
 a standalone MTEXT keeps its line-spacing style	pass	pass	lc_attribute_export_tests.cpp	-	-
-a stored MTEXT content that a DXF line cannot hold is not written to DXF	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+a stored MTEXT content that a DXF line cannot hold is not written to DXF	pass	pass	lc_attribute_export_tests.cpp	-	-
 a stored attribute value that a DXF line cannot hold is not written to DXF	pass	pass	lc_attribute_export_tests.cpp	-	-
 a test process does not write into the temporary directory of another	pass	pass	lc_testtempdirectorytests.cpp	-	-
 an R2007 DXF declaring ANSI_1250 imports its UTF-8 names	pass	pass	lc_dxf_r2007_codepage_tests.cpp	-	-
@@ -601,7 +601,7 @@ an R2007 DXF opened with ANSI_1250 is saved as UTF-8	pass	fail	lc_dxf_r2007_code
 an R2007+ DXF ignores $DWGCODEPAGE and keeps its UTF-8 text	pass	pass	lc_dxf_r2007_codepage_tests.cpp	-	-
 an annotative attribute changed on the text itself is saved without its scale data	pass	fail	lc_attribute_export_tests.cpp	written	false
 an annotative attribute edited the way the application edits is saved without its scale data	pass	fail	lc_attribute_export_tests.cpp	written	false
-an attribute edited again after a save and a reopen is saved with the second edit	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+an attribute edited again after a save and a reopen is saved with the second edit	pass	pass	lc_attribute_export_tests.cpp	-	-
 an attribute in AutoCAD's group order opens as one multi-line text	pass	pass	lc_attribute_export_tests.cpp	-	-
 an attribute keeps its own width factor and text generation flags	pass	pass	lc_attribute_export_tests.cpp	-	-
 an attribute keeps its text style name through DWG 2000	pass	fail	lc_attribute_export_tests.cpp	"text->getStyle().compare(""iso3098"", Qt::CaseInsensitive) == 0"	10 == 0

@@ -1,0 +1,91 @@
+--- a/librecad/src/lib/filters/rs_filterdxfrw.cpp
++++ b/librecad/src/lib/filters/rs_filterdxfrw.cpp
+@@ -22235,9 +22235,15 @@
+                   entry.m_handle);
+               continue;
+             }
++            // The frozen plot-settings plan may select the preserved raw
++            // carrier instead of its typed counterpart. The reference must
++            // validate against the identity that will actually be emitted.
++            const DwgWriteSourceKind targetKind =
++                isDwgRawPlotSettingsSelected(entry.m_handle)
++                    ? DwgWriteSourceKind::RawCarrier
++                    : DwgWriteSourceKind::Object;
+             if (!recordRetainedReference(
+-                    entry.m_handle, outputHandle,
+-                    DwgWriteSourceKind::Object, "DICTIONARY entry",
++                    entry.m_handle, outputHandle, targetKind, "DICTIONARY entry",
+                     static_cast<std::uint32_t>(ordinal),
+                     dictionary.dwgItemHandleCode(), true))
+               return false;
+--- a/librecad/src/lib/filters/tests/dxf_roundtrip_tests.cpp
++++ b/librecad/src/lib/filters/tests/dxf_roundtrip_tests.cpp
+@@ -9109,3 +9109,68 @@
+ 
+   std::filesystem::remove(out);
+ }
++
++TEST_CASE("RS_FilterDXFRW retains dictionary links to raw PLOTSETTINGS on replay",
++          "[dwg-write][filter][plotsettings][dictionary]") {
++  ensureSettings();
++  RS_Graphic source;
++  source.initForNewDocument();
++
++  DRW_PlotSettings settings;
++  settings.handle = 0xA81u;
++  settings.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
++  settings.pageSetupName = "REPLAY_SETUP";
++  source.dwgAdvancedMetadata().addPlotSettings(settings);
++
++  const std::string first = tmpFile("plot_dictionary_first.dwg");
++  const std::string second = tmpFile("plot_dictionary_replay.dwg");
++  {
++    RS_FilterDXFRW filter;
++    REQUIRE(filter.fileExport(source, QString::fromStdString(first),
++                              RS2::FormatDWG2013));
++  }
++  RS_Graphic imported;
++  {
++    RS_FilterDXFRW filter;
++    REQUIRE(filter.fileImport(imported, QString::fromStdString(first),
++                              RS2::FormatDWG));
++  }
++  const auto &raw = imported.dwgAdvancedMetadata().rawObjects();
++  REQUIRE(std::any_of(raw.cbegin(), raw.cend(), [&settings](const auto &r) {
++    return r.handle == settings.handle &&
++           (r.recordName == "PLOTSETTINGS" || r.className == "AcDbPlotSettings");
++  }));
++  {
++    RS_FilterDXFRW filter;
++    REQUIRE(filter.fileExport(imported, QString::fromStdString(second),
++                              RS2::FormatDWG2013));
++  }
++  RS_Graphic replayed;
++  {
++    RS_FilterDXFRW filter;
++    REQUIRE(filter.fileImport(replayed, QString::fromStdString(second),
++                              RS2::FormatDWG));
++  }
++  const auto hasPlotLink = [&settings](const RS_Graphic &graphic) {
++    const auto &dictionaries = graphic.dwgAdvancedMetadata().dictionaries();
++    return std::any_of(dictionaries.cbegin(), dictionaries.cend(),
++                       [&settings](const auto &d) {
++      return std::any_of(d.entries.cbegin(), d.entries.cend(),
++                         [&settings](const auto &entry) {
++        return entry.handle == settings.handle;
++      });
++    });
++  };
++  REQUIRE(hasPlotLink(imported));
++  CHECK(hasPlotLink(replayed));
++  const auto &plots = replayed.dwgAdvancedMetadata().plotSettings();
++  const auto plot = std::find_if(plots.cbegin(), plots.cend(),
++                                 [&settings](const auto &p) {
++                                   return p.handle == settings.handle;
++                                 });
++  REQUIRE(plot != plots.cend());
++  CHECK(plot->pageSetupName == imported.dwgAdvancedMetadata().plotSettings().front().pageSetupName);
++  std::remove(first.c_str());
++  std::remove(second.c_str());
++}
++

@@ -40,7 +40,7 @@ on a bundled-provider checkout. It removes four unavailable enum mappings
 and excludes the 64-case metadata test file. The
 [case audit](librecad-107-app-fast-audit.tsv) covers 671 common cases with
 unchanged assertions. The bundled build passed 671 and the candidate now passes
-505. The private DWG safety suite still fails to compile against the
+508. The private DWG safety suite still fails to compile against the
 standalone provider. Full application qualification remains open.
 
 The supplemental embedded-height patch preserves the presence and value of group 46 in the attribute MTEXT sidecar. It reads the previous sidecar schema as well. On the 735-case fast target, two previously failing attribute import/export cases recovered with no passing cases lost, raising the result from 556 to 558. The 138-case round-trip target passed 102. The case audit above describes the earlier 556-pass prototype.
@@ -66,3 +66,14 @@ common audit to 505/671, with no regressions. The round-trip target remains
 105/138. The independent [link check](../dwg-ac1015-compound-link-slots-2026-12-22.md)
 covers explicit pointer boundaries and the unchanged implicit-collision
 refusal.
+
+
+Apply `librecad-107-raw-plot-dictionary.patch` after the legacy patch.
+Dictionary receipts use the raw identity when the frozen plot-settings
+plan selects a preserved carrier. The focused save and reopen test fails
+with the previous receipt kind and passes with the patch.
+
+The full fast target passes 573/736 and the round-trip target 106/139,
+including the new regression in both targets. Three existing fast cases
+recovered without regressions. The common audit now has 508/671 passes
+and 163 differences. The private DWG suite remains unqualified.
