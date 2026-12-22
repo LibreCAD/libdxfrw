@@ -551,12 +551,9 @@ bool DRW_Table::encodeDwgWithExtension(DRW::Version version, dwgBufferW *buf,
         || seqendH.code != 0u || seqendH.size != 0u
         || seqendH.rawCode != 0u || seqendH.ref != DRW::NoHandle
         || seqendH.ref64 != DRW::NoHandle || seqEndEntity != nullptr
-        || colcount <= 0
-        || static_cast<std::uint32_t>(colcount) > kMaxTableColumns
-        || rowcount <= 0
-        || static_cast<std::uint32_t>(rowcount) > kMaxTableRows
-        || static_cast<std::uint32_t>(rowcount)
-            > kMaxTableCells / static_cast<std::uint32_t>(colcount)
+        || colcount <= 0 || rowcount <= 0
+        || !drw_detail::tableGridWithinLimits(static_cast<std::size_t>(colcount),
+                                              static_cast<std::size_t>(rowcount))
         || colspace != 0.0 || rowspace != 0.0 || !extData.empty()
         || !pendingAppIdResolutions.empty()
         || !pendingLayerRefResolutions.empty()
@@ -585,11 +582,7 @@ bool DRW_Table::encodeDwgWithExtension(DRW::Version version, dwgBufferW *buf,
         || std::any_of(m_tableRowTextStyleNames.cbegin(),
                        m_tableRowTextStyleNames.cend(),
                        [](const UTF8STRING& name) { return !name.empty(); })
-        || m_content.m_columns.empty()
-        || m_content.m_columns.size() > kMaxTableColumns
         || static_cast<std::size_t>(colcount) != m_content.m_columns.size()
-        || m_content.m_rows.empty()
-        || m_content.m_rows.size() > kMaxTableRows
         || static_cast<std::size_t>(rowcount) != m_content.m_rows.size()
         || !validAc1018TableCellMergeLayout(m_content.m_rows, true)
         || !validAc1018TableVirtualEdgeLayout(m_content.m_rows)
