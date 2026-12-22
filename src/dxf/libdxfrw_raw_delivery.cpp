@@ -1606,8 +1606,25 @@ struct RawGroupOutput {
         const auto kind = dxfValueKindForCode(code, profile);
         const bool opaque = kind == DxfValueKind::Str || kind == DxfValueKind::Unknown;
         const bool utf8 = source >= DRW::AC1021 && destination >= DRW::AC1021;
-        return (!opaque || isDxfHandleCode(code) || writer->preflightOpaqueText(value, utf8))
-            && writer->writeRawString(code, value);
+        if (opaque && !isDxfHandleCode(code) && !writer->preflightOpaqueText(value, utf8))
+            return false;
+        // ASCII DXF stores one value per line. Encode line breaks in raw
+        // text using DXF caret notation before writing the value.
+        if (!binary && opaque && !isDxfHandleCode(code)
+            && value.find_first_of("\r\n") != std::string_view::npos) {
+            try {
+                std::string encoded;
+                for (const char ch : value) {
+                    if (ch == '\r') encoded += "^M";
+                    else if (ch == '\n') encoded += "^J";
+                    else encoded += ch;
+                }
+                return writer->writeRawString(code, encoded);
+            } catch (...) {
+                return false;
+            }
+        }
+        return writer->writeRawString(code, value);
     }
 
     bool scalar(const DRW_Variant& value) const {

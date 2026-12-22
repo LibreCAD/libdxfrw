@@ -907,7 +907,53 @@ void testEed(TestContext& t) {
              "EED fixture preserves application and binary items");
 }
 
+void testRawObjectLineBreaks(TestContext& t) {
+    class Writer final : public dx_iface {
+    public:
+        DRW_RawDxfObject object;
+        bool wrote = false;
+        void writeObjects() override { wrote = dxfW->writeRawDxfObject(&object); }
+    };
+    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+    for (const bool binary : {false, true}) {
+        const auto path = std::filesystem::temp_directory_path()
+            / ("libdxfrw-raw-line-break-" + std::to_string(stamp)
+               + (binary ? "-binary.dxf" : "-ascii.dxf"));
+        Writer writer;
+        writer.object.name = "ACME_THING";
+        writer.object.handle = 0x91u;
+        writer.object.groups = {{5, std::string("91")},
+                                {100, std::string("AcmeThing")},
+                                {1, std::string("first\nsecond\rthird")}};
+        dx_data data;
+        const bool written = writer.fileExport(path.string(), DRW::AC1021, binary, &data, false);
+        t.expect(written && writer.wrote, "raw object line breaks write safely");
+        if (written && writer.wrote) {
+            if (binary) {
+                FixtureInterface capture;
+                dx_data imported;
+                const bool read = capture.fileImport(path.string(), &imported, false);
+                const auto found = std::find_if(capture.rawObjects.begin(), capture.rawObjects.end(),
+                    [](const DRW_RawDxfObject& obj) { return obj.name == "ACME_THING"; });
+                t.expect(read && found != capture.rawObjects.end()
+                         && found->groups.size() == 3u
+                         && std::string(found->groups[2].c_str()) == "first\nsecond\rthird",
+                         "binary raw strings preserve line breaks");
+            } else {
+                std::ifstream input(path, std::ios::binary);
+                const std::string bytes((std::istreambuf_iterator<char>(input)),
+                                        std::istreambuf_iterator<char>());
+                t.expect(bytes.find("\nfirst^Jsecond^Mthird\n") != std::string::npos,
+                         "ASCII raw strings encode line breaks as caret codes");
+            }
+        }
+        std::error_code error;
+        std::filesystem::remove(path, error);
+    }
+}
+
 void testRawControls(TestContext& t) {
+    testRawObjectLineBreaks(t);
     FixtureInterface interface_;
     interface_.captureSparseMaterialRaw = true;
     dx_data data;
