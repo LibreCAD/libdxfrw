@@ -266,11 +266,19 @@ if(LIBDXFRW_BUILD_TESTS)
     # parser and LibreCAD_3 compile-only gates also work with the CLI disabled,
     # while all tests remain absent from normal library builds.
     # Resolve and validate Python before tests/ captures it in command vectors.
-    find_program(LIBDXFRW_PYTHON_EXECUTABLE NAMES python3)
+    # Windows may expose a python3.exe application alias before the installed
+    # interpreter. Prefer the native python.exe there and retain the version
+    # probe for both names. Explicit cache selections still take precedence.
+    if(WIN32)
+        find_program(LIBDXFRW_PYTHON_EXECUTABLE NAMES python python3)
+        set(_libdxfrw_python_probe_timeout_seconds 15)
+    else()
+        find_program(LIBDXFRW_PYTHON_EXECUTABLE NAMES python3)
+        set(_libdxfrw_python_probe_timeout_seconds 5)
+    endif()
     if(NOT LIBDXFRW_PYTHON_EXECUTABLE)
         message(FATAL_ERROR "LIBDXFRW_BUILD_TESTS requires a Python 3 interpreter")
     endif()
-    set(_libdxfrw_python_probe_timeout_seconds 5)
     execute_process(
         COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -c
             "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)"
