@@ -267,6 +267,7 @@ void verifyPolylineVertexOrderingAndClaims(TestContext& t,
 void testBoundedPolylineStagingGrowth(TestContext& t) {
     testMappedPolylineCrossBlockOwnership(t);
     testAc1015LegacyPolylineVertexCycle(t);
+    testAc1015LegacySharedPolylineWalk(t);
     testPolylineOwnershipPreflightIndex(t);
     testPolylineStagingAllocationRequestEstimates(t);
     constexpr std::size_t childLimit = 512u;

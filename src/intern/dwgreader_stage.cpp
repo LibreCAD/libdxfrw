@@ -1824,9 +1824,34 @@ dwgReader::stageLegacyPolylineChain(DRW_Polyline &&polyline,
     for (const std::uint32_t handle : discoveredHandles)
       (void)quarantineMappedDwgSourceFrame(handle);
   };
-  const auto reject = [this, parentHandle, &restoreLinks,
-                       &quarantineDiscovered]() {
+  const auto reject = [this, parentHandle, sequenceHandle, haveNextLinks, dbuf,
+                       &restoreLinks, &quarantineDiscovered]() {
     restoreLinks();
+    // An implicit R2000 chain continues after its owned SEQEND even when
+    // the group is rejected. Trust the boundary only after checking the
+    // actual frame and owner, so a foreign handle cannot redirect the walk.
+    const auto sequenceIt = ObjectMap.find(sequenceHandle);
+    if (haveNextLinks && sequenceHandle > parentHandle &&
+        sequenceHandle != std::numeric_limits<std::uint32_t>::max() &&
+        sequenceIt != ObjectMap.end()) {
+      DwgSourceFrameLease borrowed;
+      DwgObjectFrame frame;
+      if (borrowDwgSourceFrame(ObjectMap, sequenceIt, borrowed) &&
+          frame.readAt(*dbuf, version, borrowed.object.loc)) {
+        auto &body = frame.body();
+        dwgBuffer input(body.data(), body.size(), &decoder);
+        DRW_SeqEnd sequence;
+        if (input.getObjType(version) == dwgType::SEQEND && input.isGood()) {
+          input.resetPosition();
+          if (sequence.parseDwg(version, &input, frame.bodyBitSize()) &&
+              input.isGood() && sequence.handle == sequenceHandle &&
+              sequence.parentHandle == parentHandle) {
+            nextEntLink = sequenceHandle + 1u;
+            nextEntLinkImplicit = true;
+          }
+        }
+      }
+    }
     terminalizePendingPolylineState(parentHandle,
                                     DwgInsertTerminalReason::MalformedGroup);
     quarantineDiscovered();
