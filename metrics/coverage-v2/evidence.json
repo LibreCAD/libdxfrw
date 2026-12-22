@@ -4855,6 +4855,30 @@
           "tests/dwg_legacy_compound_oda.py"
         ],
         "reason": "Preplanned AC1015 model-space output for two attributed INSERTs. LibreDWG checks parent and child neighbors in the source, ordered membership after ODA resave, ATTRIB ownership and a distinct SEQEND for each parent. Unplanned compounds, other owners and full field parity remain open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "witnesses": [
+          "tests/split/dxf_fixture_part_11.inc"
+        ],
+        "owner": "src/entities/drw_entities_annotation.cpp",
+        "reason": "ASCII and binary scale-presence masks check omitted-axis defaults, explicit output and following LINE alignment. Compound attributes and general interoperability remain open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "witnesses": [
+          "tests/split/dxf_fixture_part_11.inc"
+        ],
+        "owner": "src/dxf/libdxfrw_dimension.cpp",
+        "reason": "ASCII and binary scale-presence masks check omitted-axis defaults, explicit output and following LINE alignment. Compound attributes and general interoperability remain open."
       }
     }
   },
@@ -8675,6 +8699,30 @@
         "witnesses": ["tests/split/dwg_local_roundtrip_part_19.inc", "tests/split/dwg_local_roundtrip_part_21.inc", "tests/split/dwg_object_vectors_part_15.inc"],
         "owner": "src/entities/drw_entities_dimensions.cpp",
         "reason": "File callback, R2007 and earlier box metrics, the following tolerance and newer compact tails have generated readback. Isolated native resaves retained both vertices. Non-null annotation remapping and rendering remain open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1024"
+        ],
+        "witnesses": [
+          "tests/split/dxf_fixture_part_07.inc"
+        ],
+        "owner": "src/entities/drw_entities_dimensions.cpp",
+        "reason": "ASCII and binary controls check annotation identity in both record orders for MTEXT, TOLERANCE and INSERT. Missing and ambiguous targets are refused. Other fields and independent interoperability remain open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1024"
+        ],
+        "witnesses": [
+          "tests/split/dxf_fixture_part_07.inc"
+        ],
+        "owner": "src/dxf/libdxfrw_block_write.cpp",
+        "reason": "ASCII and binary controls check annotation identity in both record orders for MTEXT, TOLERANCE and INSERT. Missing and ambiguous targets are refused. Other fields and independent interoperability remain open."
       }
     }
   },
