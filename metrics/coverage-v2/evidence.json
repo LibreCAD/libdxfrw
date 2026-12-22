@@ -9534,6 +9534,44 @@
         ],
         "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
         "owner": "src/dxf/libdxfrw_block_write.cpp"
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two independently generated DXF geometry profiles are projected to DWG. LibreDWG and typed callbacks check fields, layer references and model-space links before and after same-version ODA resave. Other common fields, arbitrary graph contexts and producer interoperability remain open.",
+        "owner": "src/intern/dwgreader_entities.cpp"
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two independently generated DXF geometry profiles are projected to DWG. LibreDWG and typed callbacks check fields, layer references and model-space links before and after same-version ODA resave. Other common fields, arbitrary graph contexts and producer interoperability remain open.",
+        "owner": "src/dwg/libdwgr_write.cpp"
       }
     }
   },
@@ -13733,6 +13771,44 @@
         ],
         "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
         "owner": "src/dxf/libdxfrw_block_write.cpp"
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two independently generated DXF geometry profiles are projected to DWG. LibreDWG and typed callbacks check fields, layer references and model-space links before and after same-version ODA resave. Other common fields, arbitrary graph contexts and producer interoperability remain open.",
+        "owner": "src/intern/dwgreader_entities.cpp"
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two independently generated DXF geometry profiles are projected to DWG. LibreDWG and typed callbacks check fields, layer references and model-space links before and after same-version ODA resave. Other common fields, arbitrary graph contexts and producer interoperability remain open.",
+        "owner": "src/dwg/libdwgr_write.cpp"
       }
     }
   },
@@ -13775,6 +13851,44 @@
         ],
         "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
         "owner": "src/dxf/libdxfrw_block_write.cpp"
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two independently generated DXF geometry profiles are projected to DWG. LibreDWG and typed callbacks check fields, layer references and model-space links before and after same-version ODA resave. Other common fields, arbitrary graph contexts and producer interoperability remain open.",
+        "owner": "src/intern/dwgreader_entities.cpp"
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two independently generated DXF geometry profiles are projected to DWG. LibreDWG and typed callbacks check fields, layer references and model-space links before and after same-version ODA resave. Other common fields, arbitrary graph contexts and producer interoperability remain open.",
+        "owner": "src/dwg/libdwgr_write.cpp"
       }
     }
   },
@@ -13817,6 +13931,44 @@
         ],
         "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
         "owner": "src/dxf/libdxfrw_block_write.cpp"
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two independently generated DXF geometry profiles are projected to DWG. LibreDWG and typed callbacks check fields, layer references and model-space links before and after same-version ODA resave. Other common fields, arbitrary graph contexts and producer interoperability remain open.",
+        "owner": "src/intern/dwgreader_entities.cpp"
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two independently generated DXF geometry profiles are projected to DWG. LibreDWG and typed callbacks check fields, layer references and model-space links before and after same-version ODA resave. Other common fields, arbitrary graph contexts and producer interoperability remain open.",
+        "owner": "src/dwg/libdwgr_write.cpp"
       }
     }
   },
@@ -13859,6 +14011,44 @@
         ],
         "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
         "owner": "src/dxf/libdxfrw_block_write.cpp"
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two independently generated DXF geometry profiles are projected to DWG. LibreDWG and typed callbacks check fields, layer references and model-space links before and after same-version ODA resave. Other common fields, arbitrary graph contexts and producer interoperability remain open.",
+        "owner": "src/intern/dwgreader_entities.cpp"
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two independently generated DXF geometry profiles are projected to DWG. LibreDWG and typed callbacks check fields, layer references and model-space links before and after same-version ODA resave. Other common fields, arbitrary graph contexts and producer interoperability remain open.",
+        "owner": "src/dwg/libdwgr_write.cpp"
       }
     }
   },
@@ -13901,6 +14091,44 @@
         ],
         "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
         "owner": "src/dxf/libdxfrw_block_write.cpp"
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two independently generated DXF geometry profiles are projected to DWG. LibreDWG and typed callbacks check fields, layer references and model-space links before and after same-version ODA resave. Other common fields, arbitrary graph contexts and producer interoperability remain open.",
+        "owner": "src/intern/dwgreader_entities.cpp"
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two independently generated DXF geometry profiles are projected to DWG. LibreDWG and typed callbacks check fields, layer references and model-space links before and after same-version ODA resave. Other common fields, arbitrary graph contexts and producer interoperability remain open.",
+        "owner": "src/dwg/libdwgr_write.cpp"
       }
     }
   },
@@ -13943,6 +14171,44 @@
         ],
         "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
         "owner": "src/dxf/libdxfrw_block_write.cpp"
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two independently generated DXF geometry profiles are projected to DWG. LibreDWG and typed callbacks check fields, layer references and model-space links before and after same-version ODA resave. Other common fields, arbitrary graph contexts and producer interoperability remain open.",
+        "owner": "src/intern/dwgreader_entities.cpp"
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two independently generated DXF geometry profiles are projected to DWG. LibreDWG and typed callbacks check fields, layer references and model-space links before and after same-version ODA resave. Other common fields, arbitrary graph contexts and producer interoperability remain open.",
+        "owner": "src/dwg/libdwgr_write.cpp"
       }
     }
   },
@@ -13985,6 +14251,44 @@
         ],
         "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
         "owner": "src/dxf/libdxfrw_block_write.cpp"
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two independently generated DXF geometry profiles are projected to DWG. LibreDWG and typed callbacks check fields, layer references and model-space links before and after same-version ODA resave. Other common fields, arbitrary graph contexts and producer interoperability remain open.",
+        "owner": "src/intern/dwgreader_entities.cpp"
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two independently generated DXF geometry profiles are projected to DWG. LibreDWG and typed callbacks check fields, layer references and model-space links before and after same-version ODA resave. Other common fields, arbitrary graph contexts and producer interoperability remain open.",
+        "owner": "src/dwg/libdwgr_write.cpp"
       }
     }
   },
@@ -14027,6 +14331,44 @@
         ],
         "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
         "owner": "src/dxf/libdxfrw_block_write.cpp"
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two independently generated DXF geometry profiles are projected to DWG. LibreDWG and typed callbacks check fields, layer references and model-space links before and after same-version ODA resave. Other common fields, arbitrary graph contexts and producer interoperability remain open.",
+        "owner": "src/intern/dwgreader_entities.cpp"
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/dxf_basic_geometry_oracle.py",
+          "tests/dxf_basic_geometry_projection.cpp",
+          "tests/dwg_basic_geometry_witness.cpp"
+        ],
+        "reason": "Two independently generated DXF geometry profiles are projected to DWG. LibreDWG and typed callbacks check fields, layer references and model-space links before and after same-version ODA resave. Other common fields, arbitrary graph contexts and producer interoperability remain open.",
+        "owner": "src/dwg/libdwgr_write.cpp"
       }
     }
   }

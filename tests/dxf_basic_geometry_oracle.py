@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Check basic geometry projection and ownership with an independent DXF codec."""
+import json
 import math
 from pathlib import Path
 import subprocess
@@ -129,6 +130,113 @@ def check_callbacks(reader, source, version, doc):
         raise AssertionError(("typed callbacks", version, actual, expected))
 
 
+def check_dwg(reader, callback_reader, path, expected, version):
+    if path.read_bytes()[:6] != version.encode("ascii"):
+        raise AssertionError(("wrong DWG version", path, version))
+    output = subprocess.check_output([reader, "-O", "JSON", str(path)],
+                                     stderr=subprocess.PIPE, timeout=60)
+    records = json.loads(output)["OBJECTS"]
+    by_handle = {}
+    for row in records:
+        if "handle" in row:
+            handle = row["handle"][-1]
+            if not handle or handle in by_handle:
+                raise AssertionError(("invalid DWG identity", handle))
+            by_handle[handle] = row
+    blocks = [r for r in records if r.get("object") == "BLOCK_HEADER"]
+    model, = [r for r in blocks if r["name"] == "*Model_Space"]
+    paper, = [r for r in blocks if r["name"] == "*Paper_Space"]
+    entities = [r for r in records if r.get("entity") not in (None, "BLOCK", "ENDBLK")]
+    actual, handles = [], []
+    for row in entities:
+        kind = row["entity"]
+        layer = by_handle[row["layer"][-1]]
+        if row.get("entmode") != 2 or layer.get("object") != "LAYER":
+            raise AssertionError(("invalid DWG owner or layer", kind))
+        handles.append(row["handle"][-1])
+        normal, thickness = row.get("extrusion", (0, 0, 1)), row.get("thickness", 0)
+        if kind == "LINE":
+            values = (*row["start"], *row["end"], thickness, *normal)
+        elif kind == "POINT":
+            values = (row["x"], row["y"], row["z"], thickness, *normal, row["x_ang"])
+        elif kind in ("CIRCLE", "ARC"):
+            values = (*row["center"], row["radius"], thickness, *normal)
+            if kind == "ARC":
+                values += (row["start_angle"], row["end_angle"])
+        elif kind == "ELLIPSE":
+            values = (*row["center"], *row["sm_axis"], *normal, row["axis_ratio"],
+                      row["start_angle"], row["end_angle"])
+        elif kind in ("RAY", "XLINE"):
+            values = (*row["point"], *row["vector"])
+        elif kind == "SOLID":
+            values = (*[v for i in range(1, 5) for v in (*row[f"corner{i}"], row["elevation"])],
+                      thickness, *normal)
+        elif kind == "3DFACE":
+            values = (*[v for i in range(1, 5) for v in row[f"corner{i}"]], row["invis_flags"])
+        else:
+            raise AssertionError(("unexpected DWG entity", kind))
+        actual.append((kind, layer["name"], values))
+    if not equal(actual, expected):
+        for a, b in zip(actual, expected):
+            if not equal(a, b):
+                raise AssertionError(("DWG geometry", version, a, b))
+        raise AssertionError(("DWG entity count", len(actual), len(expected)))
+    names = dict(zip("LPCAERXSF", ("LINE", "POINT", "CIRCLE", "ARC", "ELLIPSE",
+                                   "RAY", "XLINE", "SOLID", "3DFACE")))
+    callbacks = subprocess.check_output([callback_reader, str(path)], text=True, timeout=60)
+    decoded = []
+    for line in callbacks.splitlines():
+        kind, *values = line.split()
+        decoded.append((names[kind], tuple(map(float, values))))
+    if not equal(decoded, [(kind, values) for kind, _, values in expected]):
+        raise AssertionError(("DWG typed callbacks", version, decoded))
+    if version == "AC1015":
+        if (model["first_entity"][-1], model["last_entity"][-1]) != (handles[0], handles[-1]):
+            raise AssertionError("legacy model boundaries")
+        if paper["first_entity"][-1] or paper["last_entity"][-1]:
+            raise AssertionError("legacy paper boundaries")
+        for i, row in enumerate(entities):
+            if row.get("nolinks"):
+                if ((i and handles[i-1] != handles[i]-1)
+                        or (i+1 < len(handles) and handles[i+1] != handles[i]+1)):
+                    raise AssertionError("invalid implicit DWG links")
+            elif (row["prev_entity"][-1], row["next_entity"][-1]) != (
+                    handles[i-1] if i else 0, handles[i+1] if i+1 < len(handles) else 0):
+                raise AssertionError("invalid explicit DWG links")
+    elif ([h[-1] for h in model.get("entities", [])] != handles or paper.get("entities", [])):
+        raise AssertionError("modern DWG membership")
+    return actual
+
+
+def check_dwg_projection(projector, reader, oda, callback_reader):
+    with tempfile.TemporaryDirectory(prefix="dxf-to-dwg-geometry-") as directory:
+        root = Path(directory)
+        source = root / "source.dxf"
+        for version, year in zip(VERSIONS, (2000, 2004, 2007, 2010, 2013, 2018)):
+            incoming, outgoing = (root / (version + suffix) for suffix in ("-in", "-out"))
+            incoming.mkdir()
+            outgoing.mkdir()
+            expected = None
+            for mode in ("ascii", "binary"):
+                write_source(source, version, mode)
+                doc = ezdxf.readfile(source)
+                identities = inspect(doc, require_layers=False)
+                expected = [(kind, layer, fields) for (kind, layer, _), (_, fields)
+                            in zip(identities, callback_geometry(doc))]
+                output = incoming / (mode + ".dwg")
+                subprocess.run([projector, version, "dwg", str(source), str(output)],
+                               check=True, timeout=60)
+                check_dwg(reader, callback_reader, output, expected, version)
+            subprocess.run([oda, str(incoming), str(outgoing), f"ACAD{year}", "DWG",
+                            "0", "1", "*.dwg"], check=True, capture_output=True, timeout=180)
+            for mode in ("ascii", "binary"):
+                output = outgoing / (mode + ".dwg")
+                if not output.is_file() or output.with_suffix(".dwg.err").exists():
+                    raise AssertionError(("ODA rejected DWG", version, mode))
+                check_dwg(reader, callback_reader, output, expected, version)
+        print("12 DXF-to-DWG projections and ODA resaves passed")
+
+
 def equal(a, b):
     if isinstance(a, (tuple, list)) and isinstance(b, (tuple, list)):
         return len(a) == len(b) and all(equal(x, y) for x, y in zip(a, b))
@@ -138,8 +246,13 @@ def equal(a, b):
 
 
 def main():
-    if len(sys.argv) != 3 or ezdxf.__version__ != "1.4.4":
-        raise SystemExit("requires ezdxf 1.4.4 and projection executable")
+    if ezdxf.__version__ != "1.4.4":
+        raise SystemExit("requires ezdxf 1.4.4")
+    if len(sys.argv) == 6 and sys.argv[2] == "--dwg":
+        check_dwg_projection(sys.argv[1], sys.argv[3], sys.argv[4], sys.argv[5])
+        return
+    if len(sys.argv) != 3:
+        raise SystemExit("requires projection and callback reader executables")
     with tempfile.TemporaryDirectory(prefix="dxf-basic-geometry-") as directory:
         source, output = (Path(directory) / name for name in ("input.dxf", "output.dxf"))
         count = 0

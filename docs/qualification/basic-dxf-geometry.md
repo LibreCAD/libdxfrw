@@ -17,3 +17,12 @@ other owner contexts remain open.
 Enable `LIBDXFRW_ENABLE_INDEPENDENT_DXF_ORACLE` and select an ezdxf 1.4.4
 Python with `LIBDXFRW_EZDXF_PYTHON_EXECUTABLE`. Run
 `ctest -R libdxfrw_independent_basic_geometry --output-on-failure`.
+
+## DWG projection
+
+With `LIBDXFRW_ENABLE_ODA_BASIC_GEOMETRY` also enabled, the same source
+profiles are projected to DWG for all six versions. LibreDWG and libdxfrw
+callbacks check the geometry before and after same-version ODA resave.
+The graph checks unique handles, named layers, model-space membership and
+legacy neighbor links. Twelve generated DWGs and twelve resaves are checked.
+These generated profiles leave other fields and arbitrary graph contexts open.
