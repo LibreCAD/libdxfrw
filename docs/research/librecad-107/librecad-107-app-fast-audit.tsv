@@ -1,0 +1,672 @@
+case	bundled_compat	candidate	source	first_failed_expression	observed
+A 3DLINE saved as R12 falls back to a plain LINE instead of being dropped	pass	pass	dxf_roundtrip_tests.cpp	-	-
+A DIMSTYLE for one dimension type does not inherit linetypes	pass	pass	dxf_roundtrip_tests.cpp	-	-
+A built-in DIMLTYPE survives a DXF round trip	pass	pass	dxf_roundtrip_tests.cpp	-	-
+A dimension's override arrow becomes an INSERT as soon as its block exists, without needing a reopen first	pass	pass	dxf_roundtrip_tests.cpp	-	-
+A drawing without custom linetypes keeps its group 6 as before	pass	pass	dxf_roundtrip_tests.cpp	-	-
+A linetype name DXF cannot hold saves as before	pass	pass	dxf_roundtrip_tests.cpp	-	-
+A named DIMSTYLE that leaves a field unset follows the header, not the library default	pass	pass	dxf_roundtrip_tests.cpp	-	-
+An active pen carries its linetype identity into another document	pass	pass	dxf_roundtrip_tests.cpp	-	-
+An arc dimension's arc-length symbol is written as a real ARC, not Unicode text	pass	pass	dxf_roundtrip_tests.cpp	-	-
+An open polyline keeps every vertex on DXF re-save; a closed one is unchanged	pass	fail	dxf_roundtrip_tests.cpp	filter.fileExport(openGraphic, QString::fromStdString(openOut), RS2::FormatDXFRW12)	false
+An open polyline keeps every vertex through a DWG round-trip	pass	pass	dxf_roundtrip_tests.cpp	-	-
+An open polyline's VERTEX and SEQEND carry its own layer and linetype in R12	pass	fail	dxf_roundtrip_tests.cpp	filter.fileExport(graphic, QString::fromStdString(out12), RS2::FormatDXFRW12)	false
+An open spline written to R12 ends its polyline at the spline's end	pass	pass	dxf_roundtrip_tests.cpp	-	-
+AutoCAD's sample attribute opens with its text	pass	pass	lc_attribute_export_tests.cpp	-	-
+Blanks around a linetype name string add no second record	pass	pass	dxf_roundtrip_tests.cpp	-	-
+ByLayer and Continuous DIMSTYLE linetypes survive a DXF round trip	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DWG EED accepts checked hexadecimal XDATA binary chunks	pass	fail	lc_dxf_xdata_appid_tests.cpp	valid	false
+DWG SHAPE export remaps a block owner and a structural source handle	pass	fail	lc_dxf_shape_name_tests.cpp	filter.fileExport(graphic, out, format)	false
+DWG SHAPE export respects ownerless paper-space metadata	pass	fail	lc_dxf_shape_name_tests.cpp	filter.fileExport(graphic, out, format)	false
+DWG export does not move a directory out of its way	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DWG export keeps a built-in's dashes when the file's record has none	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DWG export keeps the linetype record a native MLEADER refers to	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DWG export preserves SHAPE indices and unnamed shape-file STYLEs	pass	fail	lc_dxf_shape_name_tests.cpp	filter.fileExport(graphic, out, format)	false
+DWG export re-emits metadata CAMERA entities	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DWG export re-emits metadata TVDEVICEPROPERTIES objects	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DWG export re-emits metadata VX objects	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DWG export remaps preserved objects colliding with fixed writer handles	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DWG export replaces an existing file and leaves no other file	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DWG export reports an unresolved SHAPE and resets the report	pass	pass	lc_dxf_shape_name_tests.cpp	-	-
+DWG round-trip keeps unregistered linetype names	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DWG round-trip preserves SECTIONOBJECT settings reference	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF 3DLINE preserves its distinct type and raw-double fields	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF 64-bit integer groups preserve signed values and bounds	pass	fail	dxf_object_tests.cpp	captured.m_objects.size() == 1	3 == 1
+DXF AC1009 binary export selects the R12 group-code form	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF ACAD_PROXY_ENTITY exposes typed payloads and references	pass	fail	dxf_object_tests.cpp	entity.m_objectIdRefs[0].m_handleCode == 2	4 == 2
+DXF ACAD_PROXY_OBJECT separates binary and object payloads	pass	fail	dxf_object_tests.cpp	r.read(&cap, applyExtrusion)	false
+DXF ACAD_TABLE rejects out-of-range grid counts	pass	pass	dxf_object_tests.cpp	-	-
+DXF ACSH shells preserve common handles and raw groups	pass	pass	dxf_object_tests.cpp	-	-
+DXF APPDATA and DIMSTYLE reject malformed values before emission	pass	pass	dxf_object_tests.cpp	-	-
+DXF APPID collection follows raw replay and typed fallback policies	pass	fail	lc_dxf_appid_registration_tests.cpp	lc::test::exportDrawing(drawing, exported, format)	false
+DXF APPID preserves its unknown group-71 byte	pass	pass	dxf_object_tests.cpp	-	-
+DXF APPID validates and writes its unknown group-71 byte	pass	fail	dxf_object_tests.cpp	writer.write(&emitter, DRW::AC1021, false)	false
+DXF ASCII binary chunks honor the 127-byte limit	pass	pass	dxf_object_tests.cpp	-	-
+DXF ASCII binary groups retain their binary reader type	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF ASCII writer preserves 32-bit values and rejects truncated fields	pass	pass	dxf_object_tests.cpp	-	-
+DXF ASSOC aliases preserve application groups and owner handles	pass	pass	dxf_object_tests.cpp	-	-
+DXF ATTDEF and ATTRIB publish only complete text children	pass	pass	dxf_object_tests.cpp	-	-
+DXF ATTDEF reads AutoCAD's group-101 embedded MTEXT	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF ATTDEF writer emits attribute definition fields	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF ATTRIB AcDbAttribute codes 73/74 round-trip (attrib-73)	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF ATTRIB embedded MTEXT groups	pass	fail	dxf_attribute_tests.cpp	att.mtext->m_r2018RectHeight == 12.5	0.0 == 12.5
+DXF ATTRIB reads AutoCAD's group-101 embedded MTEXT	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF ATTRIB still reads the group-100 marker of earlier LibreCAD builds	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF ATTRIB writes the embedded MTEXT as ezdxf and AutoCAD read it	pass	fail	dxf_attribute_tests.cpp	w.write(&em, DRW::AC1032, binary)	false
+DXF BLOCK first entity keeps first data group	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF BLOCK handle arithmetic remains unsigned	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF BLOCK handle requirement follows source version	pass	pass	dxf_object_tests.cpp	-	-
+DXF BLOCK record boundaries are case-insensitive	pass	pass	dxf_object_tests.cpp	-	-
+DXF BLOCK requires an ENDBLK boundary	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF BLOCK retains its first raw child entity	pass	pass	dxf_object_tests.cpp	-	-
+DXF BLOCK without a name is dropped with its entities	pass	pass	dxf_object_tests.cpp	-	-
+DXF BLOCK_RECORD names resolve case-insensitively	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF BLOCK_RECORD preserves BLKREFS INSERT handles	pass	pass	dxf_object_tests.cpp	-	-
+DXF BLOCK_RECORD preview chunks are writable and readable	pass	pass	dxf_object_tests.cpp	-	-
+DXF BLOCK_RECORD preview chunks reach the BLOCK callback	pass	pass	dxf_object_tests.cpp	-	-
+DXF BLOCK_RECORD rejects malformed BLKREFS	pass	pass	dxf_object_tests.cpp	-	-
+DXF BLOCK_RECORD rejects malformed handles	pass	pass	dxf_object_tests.cpp	-	-
+DXF BLOCK_RECORD rejects malformed preview chunks	pass	pass	dxf_object_tests.cpp	-	-
+DXF BLOCK_RECORD writes planned INSERT BLKREFS handles	pass	fail	dxf_object_tests.cpp	record->second.insertHandles == std::vector<std::uint32_t>{emitter.m_insertHandle}	{ 49 } == { 48 }
+DXF BREAKDATA/BREAKPOINTREF are raw-captured, not dropped (write-review 7.2)	pass	pass	dxf_object_tests.cpp	-	-
+DXF CAMERA preserves its view reference and writes back	pass	fail	dxf_object_tests.cpp	m_writer->writeCamera(&camera)	false
+DXF CLASS writer propagates failures	pass	pass	dxf_object_tests.cpp	-	-
+DXF CLASSES accept case-insensitive CLASS records	pass	pass	dxf_object_tests.cpp	-	-
+DXF CLASSES are published only after a valid section	pass	pass	dxf_object_tests.cpp	-	-
+DXF CLASSES reject data outside CLASS records	pass	pass	dxf_object_tests.cpp	-	-
+DXF CLASSES reject duplicate fields and negative instances	pass	pass	dxf_object_tests.cpp	-	-
+DXF CLASSES reject invalid proxy and entity flags	pass	pass	dxf_object_tests.cpp	-	-
+DXF CLASSES rejects incomplete records before callbacks	pass	pass	dxf_object_tests.cpp	-	-
+DXF CLASSES section round-trips source custom entity metadata	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF CSACDOCUMENTOPTIONS decodes fields and preserves raw groups	pass	pass	dxf_object_tests.cpp	-	-
+DXF CSACDOCUMENTOPTIONS rejects unterminated application groups	pass	pass	dxf_object_tests.cpp	-	-
+DXF CURVEPATH and POINTPATH preserve fixed fields	pass	pass	dxf_object_tests.cpp	-	-
+DXF DATALINK preserves connection and custom data	pass	pass	dxf_object_tests.cpp	-	-
+DXF DATALINK rejects out-of-range int16 fields	pass	pass	dxf_object_tests.cpp	-	-
+DXF DBCOLOR rejects out-of-range color indices	pass	pass	dxf_object_tests.cpp	-	-
+DXF DETAILVIEWSTYLE rejects out-of-range byte fields	pass	pass	dxf_object_tests.cpp	-	-
+DXF DETAILVIEWSTYLE/SECTIONVIEWSTYLE round-trip (typed-read OBJECT preserved via raw net + CLASS, owned xdict resolves)	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF DICTIONARY entries are read (name->handle) (slice C1)	pass	pass	dxf_object_tests.cpp	-	-
+DXF DICTIONARY rejects malformed entry pairs atomically	pass	pass	dxf_object_tests.cpp	-	-
+DXF DICTIONARYVAR object is read (schema + value)	pass	pass	dxf_object_tests.cpp	-	-
+DXF DICTIONARYWDFLT alias reads entries + default handle	pass	pass	dxf_object_tests.cpp	-	-
+DXF DICTIONARYWDFLT requires one non-null default handle	pass	pass	dxf_object_tests.cpp	-	-
+DXF DIMASSOC is read into a DRW_DimensionAssociation	pass	fail	dxf_object_tests.cpp	a.m_hasUnrepresentableDetail	false
+DXF DIMASSOC rejects out-of-range byte fields	pass	fail	dxf_object_tests.cpp	"!(tryReadDxf(makeDxf(""70\n256""), rotatedTypeCapture, ""lc_dimassoc_rotated_type_overflow.dxf""))"	!true
+DXF DIMASSOC writer refuses lossy associations	pass	fail	dxf_object_tests.cpp	!(writer.write(&emitter, DRW::AC1027, false))	!true
+DXF DIMSTYLE and APPID application groups survive filter round trip	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF DIMSTYLE arrow blocks named only by handle resolve, even when DIMSTYLE precedes BLOCK_RECORD in the file	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF DIMSTYLE linetype reference resolves back to the named linetype	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF DIMSTYLE linetypes in AC1015/AC1018 XDATA are read and written back	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF DIMSTYLE linetypes in legacy LibreCAD groups 347 and 348 read	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF DIMSTYLE records keep their own values (issue #2723)	pass	pass	dxf_object_tests.cpp	-	-
+DXF DIMSTYLE resolves forward BLOCK_RECORD references	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF DIMSTYLE text direction uses canonical R2010 group 295	pass	fail	dxf_object_tests.cpp	writer.write(&emitter, version, false)	false
+DXF DSTYLE line type reference survives a non-ASCII linetype name	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF DSTYLE linetype references resolve high handles	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF ENDBLK validates modern footer identity	pass	pass	dxf_object_tests.cpp	-	-
+DXF ENTITIES rejects a non-boundary record at dispatch	pass	pass	dxf_object_tests.cpp	-	-
+DXF ENTITIES rejects a top-level ENDBLK boundary	pass	pass	dxf_object_tests.cpp	-	-
+DXF ENTITIES rejects an empty entity boundary	pass	pass	dxf_object_tests.cpp	-	-
+DXF EVALUATION_GRAPH rejects an incomplete node	pass	pass	dxf_object_tests.cpp	-	-
+DXF EVALUATION_GRAPH rejects malformed fixed-field order	pass	pass	dxf_object_tests.cpp	-	-
+DXF EVALUATION_GRAPH writer enforces native limits	pass	fail	dxf_object_tests.cpp	writer.write(&emitter, DRW::AC1018, false)	false
+DXF EVALUATION_GRAPH writes null expression handles explicitly	pass	pass	dxf_object_tests.cpp	-	-
+DXF F4 typed writers do not double-emit raw-net data-only OBJECTS (DXF->DXF dedup; SUN/SCALE/DICTIONARYVAR/RASTERVARIABLES count==1)	pass	fail	dxf_roundtrip_tests.cpp	filter.fileExport(graphic, QString::fromStdString(out), RS2::FormatDXFRW)	false
+DXF FIELD XDATA survives filter DXF and DWG round trips	pass	fail	dxf_roundtrip_tests.cpp	filter.fileExport(graphic, QString::fromStdString(dwgOut), RS2::FormatDWG2013)	false
+DXF FIELD and FIELDLIST preserve application groups	pass	pass	dxf_object_tests.cpp	-	-
+DXF FIELD application groups block DWG export	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF FIELD readers reject unclosed application groups	pass	pass	dxf_object_tests.cpp	-	-
+DXF GEODATA is read into a DRW_GeoData (scalar geolocation fields)	pass	pass	dxf_object_tests.cpp	-	-
+DXF GEODATA object writes class and geolocation fields	pass	fail	dxf_object_tests.cpp	w.write(&em, DRW::AC1024, false)	false
+DXF GEOMAPIMAGE preserves spec-backed display fields	pass	pass	dxf_object_tests.cpp	-	-
+DXF GEOPOSITIONMARKER preserves typed fields and raw aliases	pass	fail	dxf_object_tests.cpp	r.read(&cap, applyExtrusion)	false
+DXF GEOPOSITIONMARKER rejects invalid version and boolean fields	pass	pass	dxf_object_tests.cpp	-	-
+DXF GEOPOSITIONMARKER rejects out-of-range byte fields	pass	pass	dxf_object_tests.cpp	-	-
+DXF GRADIENTBACKGROUND is read into a DRW_Background	pass	pass	dxf_object_tests.cpp	-	-
+DXF GROUP object is read into a DRW_Group (slice C3)	pass	pass	dxf_object_tests.cpp	-	-
+DXF HATCH code 97/330 boundary handles stored per-loop (hatch-97)	pass	fail	dxf_attribute_tests.cpp	r.read(&cap, true)	false
+DXF HATCH rejects incomplete declared streams	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF IDBUFFER preserves post-subclass object handles	pass	pass	dxf_object_tests.cpp	-	-
+DXF IDBUFFER rejects null post-subclass handles	pass	pass	dxf_object_tests.cpp	-	-
+DXF IMAGE and WIPEOUT reject non-finite payload fields	pass	pass	dxf_object_tests.cpp	-	-
+DXF IMAGE rejects out-of-range scalar fields	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF IMAGE/WIPEOUT code 71 stored in m_clipBoundaryType (image-wipeout-71)	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF IMAGEBACKGROUND is read into a DRW_Background	pass	pass	dxf_object_tests.cpp	-	-
+DXF IMAGEDEF_REACTOR is read into a DRW_ImageDefinitionReactor	pass	pass	dxf_object_tests.cpp	-	-
+DXF INDEX preserves AcDbIndex last-updated time	pass	pass	dxf_object_tests.cpp	-	-
+DXF INSERT attlist round-trips through write+read (slice B2)	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF INSERT attribute visibility combines common and attribute flags	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF INSERT collects multiple ATTRIBs incl. invisible flag	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF INSERT collects one trailing ATTRIB into attlist	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF INSERT rejects an ATTRIB sequence without SEQEND	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF INSERT requires a block name and insertion point	pass	pass	dxf_object_tests.cpp	-	-
+DXF INSERT without attributes yields empty attlist	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF INSERT writer rejects invalid attribute children	pass	pass	dxf_object_tests.cpp	-	-
+DXF ISO alias keeps its literal name instead of the family name	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF LAYERFILTER preserves layer names	pass	pass	dxf_object_tests.cpp	-	-
+DXF LAYER_INDEX preserves entries and timestamp	pass	pass	dxf_object_tests.cpp	-	-
+DXF LAYOUT object disambiguates plot vs layout subclasses (slice C2)	pass	pass	dxf_object_tests.cpp	-	-
+DXF LAYOUT object writes plot prefix and layout body	pass	fail	dxf_object_tests.cpp	w.write(&em, DRW::AC1021, false)	false
+DXF LEADER validates its declared vertex count	pass	fail	dxf_object_tests.cpp	"!(tryReadDxf(mismatch, malformed, ""lc_leader_count_mismatch.dxf""))"	!true
+DXF LEADER writer rejects invalid payloads before output	pass	pass	dxf_object_tests.cpp	-	-
+DXF LIGHTLIST preserves named light references	pass	pass	dxf_object_tests.cpp	-	-
+DXF LINE thickness(39)+extrusion(210/220/230) round-trip (write-review B1)	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF LTYPE preserves complex segment payloads	pass	fail	dxf_object_tests.cpp	writer.write(&emitter, DRW::AC1021, false)	false
+DXF LTYPE records publish and resolve at ENDTAB	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF LWPOLYLINE writer rejects invalid payloads	pass	pass	dxf_object_tests.cpp	-	-
+DXF LWPolyline conversion retains raw elevation metadata	pass	pass	dxf_object_tests.cpp	-	-
+DXF MATERIAL is read into a DRW_Material (name + description)	pass	pass	dxf_object_tests.cpp	-	-
+DXF MESH rejects non-finite vertex coordinates	pass	pass	dxf_object_tests.cpp	-	-
+DXF MESH round-trips losslessly via the raw net (real geometry)	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF MESH writer rejects invalid geometry before writing	pass	pass	dxf_object_tests.cpp	-	-
+DXF MINSERT rejects out-of-range array counts	pass	pass	dxf_object_tests.cpp	-	-
+DXF MLEADERSTYLE is read into a DRW_MLeaderStyle	pass	fail	dxf_object_tests.cpp	r.read(&cap, applyExtrusion)	false
+DXF MLEADERSTYLE object writes class and style fields	pass	fail	dxf_object_tests.cpp	w.write(&em, DRW::AC1021, false)	false
+DXF MLINE style names follow the document text encoding	pass	pass	dxf_legacy_name_reference_tests.cpp	-	-
+DXF MLINE writer rejects inconsistent payloads	pass	pass	dxf_object_tests.cpp	-	-
+DXF MLINESTYLE object is read with elements (slice C5)	pass	pass	dxf_object_tests.cpp	-	-
+DXF MOTIONPATH preserves positional fields and references	pass	pass	dxf_object_tests.cpp	-	-
+DXF MTEXT content is not cut inside a caret code	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF MTEXT rejects out-of-range line spacing fields	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF MTEXT skips its group-101 embedded object	pass	fail	dxf_attribute_tests.cpp	mtext.m_r2018ExtentsWidth == 0.0	13.49522510231923 == 0.0
+DXF MTEXT style references follow the document text encoding	pass	pass	dxf_legacy_name_reference_tests.cpp	-	-
+DXF MTEXT writers store line spacing style 1 or 2 only	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF MULTILEADER CONTEXT_DATA parses text content + leader geometry	pass	pass	mleader_dxf_context_tests.cpp	-	-
+DXF MULTILEADER CONTEXT_DATA writes text content + leader geometry	pass	pass	mleader_dxf_context_tests.cpp	-	-
+DXF MULTILEADER bounds nested context collections	pass	pass	mleader_dxf_context_tests.cpp	-	-
+DXF MULTILEADER rejects unbalanced context markers	pass	pass	mleader_dxf_context_tests.cpp	-	-
+DXF NAVISWORKSMODEL preserves transform and definition handle	pass	pass	dxf_object_tests.cpp	-	-
+DXF NAVISWORKSMODEL rejects an incomplete or overlong matrix	pass	pass	dxf_object_tests.cpp	-	-
+DXF NAVISWORKSMODEL writer round-trips its complete matrix	pass	pass	dxf_object_tests.cpp	-	-
+DXF NURBS surface rejects partial AC1027 coordinates	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF NURBS surface retains AC1027 subtype fields	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF NURBS surface writer round-trips AC1027 fields	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF Navisworks and Point Cloud ColorMap metadata follows oracle layout	pass	pass	dxf_object_tests.cpp	-	-
+DXF Navisworks and Point Cloud ColorMap metadata is writable	pass	pass	dxf_object_tests.cpp	-	-
+DXF OBJECT aliases resolve their custom CLASS definitions	pass	pass	dxf_object_tests.cpp	-	-
+DXF OBJECTPTR preserves common object handles	pass	pass	dxf_object_tests.cpp	-	-
+DXF OBJECTS dispatch is case-insensitive	pass	pass	dxf_object_tests.cpp	-	-
+DXF OBJECTS does not publish a raw object before ENDBLK	pass	pass	dxf_object_tests.cpp	-	-
+DXF OBJECTS does not publish a raw object before an empty boundary	pass	pass	dxf_object_tests.cpp	-	-
+DXF OBJECTS does not publish a typed object before an empty boundary	pass	pass	dxf_object_tests.cpp	-	-
+DXF OBJECTS helper failures latch the enclosing write	pass	pass	dxf_object_tests.cpp	-	-
+DXF OBJECTS rejects an ENDBLK boundary	pass	pass	dxf_object_tests.cpp	-	-
+DXF OLE2FRAME preserves typed fields and binary payload	pass	pass	dxf_object_tests.cpp	-	-
+DXF OLE2FRAME rejects a truncated binary payload	pass	pass	dxf_object_tests.cpp	-	-
+DXF OLE2FRAME writer preserves lock-aspect and payload	pass	pass	dxf_object_tests.cpp	-	-
+DXF OLEFRAME preserves typed fields and binary payload	pass	pass	dxf_object_tests.cpp	-	-
+DXF OLEFRAME rejects a truncated binary payload	pass	pass	dxf_object_tests.cpp	-	-
+DXF OLEFRAME writer preserves flags and payload	pass	pass	dxf_object_tests.cpp	-	-
+DXF PARTIAL_VIEWING_INDEX preserves positional entries	pass	pass	dxf_object_tests.cpp	-	-
+DXF PARTIAL_VIEWING_INDEX rejects incomplete entries	pass	pass	dxf_object_tests.cpp	-	-
+DXF PERSUBENTMGR preserves subentity handle references	pass	fail	dxf_object_tests.cpp	cap.object.m_classVersion == 2u	0 == 2
+DXF PLOTSETTINGS rejects an invalid shade plot handle	pass	pass	dxf_object_tests.cpp	-	-
+DXF POINTCLOUD preserves source files and references	pass	pass	dxf_object_tests.cpp	-	-
+DXF POINTCLOUD preserves the zero-source extended branch	pass	pass	dxf_object_tests.cpp	-	-
+DXF POINTCLOUD rejects an invalid source-file count	pass	pass	dxf_object_tests.cpp	-	-
+DXF POINTCLOUD writer emits the complete source-file form	pass	pass	dxf_object_tests.cpp	-	-
+DXF POINTCLOUDDEFINITION is read into a DRW_PointCloudDef	pass	pass	dxf_object_tests.cpp	-	-
+DXF POINTCLOUDDEFREACTOR is read (class version only)	pass	pass	dxf_object_tests.cpp	-	-
+DXF POINTCLOUDEX preserves a crop record	pass	pass	dxf_object_tests.cpp	-	-
+DXF POINTCLOUDEX rejects a truncated crop record	pass	pass	dxf_object_tests.cpp	-	-
+DXF POINTCLOUDEX writer round-trips the zero-crop form	pass	pass	dxf_object_tests.cpp	-	-
+DXF POLYLINE rejects a VERTEX sequence without SEQEND	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF POLYLINE rejects a VERTEX without insertion coordinates	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF POLYLINE requires its SEQEND terminator	pass	pass	dxf_object_tests.cpp	-	-
+DXF POLYLINE writer rejects invalid child payloads	pass	pass	dxf_object_tests.cpp	-	-
+DXF Point Cloud ColorMap rejects unbounded ramp counts	pass	pass	dxf_object_tests.cpp	-	-
+DXF Point Cloud definition variants preserve their class kind	pass	pass	dxf_object_tests.cpp	-	-
+DXF Point Cloud definitions are writable and readable	pass	pass	dxf_object_tests.cpp	-	-
+DXF Point Cloud definitions reject invalid class versions	pass	pass	dxf_object_tests.cpp	-	-
+DXF R12 keeps the BLOCK_RECORD callback after HEADER	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF R12 leaves out the records it has no place for	pass	fail	dxf_object_tests.cpp	writer.write(&emitter, DRW::AC1009, false)	false
+DXF R2004 omits DIMSTYLE linetype hard pointers	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF R2007 DIMSTYLE emits linetype hard pointers	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF R2010 DIMSTYLE text direction reaches the filter model	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF R2010 DSTYLE text direction survives a dimension round trip	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF RASTERVARIABLES object is read (frame/quality/units)	pass	pass	dxf_object_tests.cpp	-	-
+DXF RENDERENVIRONMENT decodes named fog fields (positional)	pass	pass	dxf_object_tests.cpp	-	-
+DXF RENDERGLOBAL + RENDERSETTINGS capture class version + vectors	pass	pass	dxf_object_tests.cpp	-	-
+DXF SCALE object is read (label + numerator/denominator) (slice C6)	pass	pass	dxf_object_tests.cpp	-	-
+DXF SECTION records reject incomplete declared lists	pass	pass	dxf_object_tests.cpp	-	-
+DXF SECTIONMANAGER is read into a DRW_Section (live + handles)	pass	pass	dxf_object_tests.cpp	-	-
+DXF SECTIONOBJECT preserves complete raw application groups	pass	pass	dxf_object_tests.cpp	-	-
+DXF SECTIONSETTINGS is read into a DRW_Section (type triple)	pass	pass	dxf_object_tests.cpp	-	-
+DXF SECTIONSETTINGS preserves nested type and geometry settings	pass	fail	dxf_object_tests.cpp	"writer->writeSection(&section, ""SECTIONSETTINGS"")"	false
+DXF SECTIONSETTINGS rejects out-of-range uint16 fields	pass	pass	dxf_object_tests.cpp	-	-
+DXF SHAPE preserves typed fields	pass	pass	dxf_object_tests.cpp	-	-
+DXF SHAPE requires its identifying geometry fields	pass	pass	dxf_object_tests.cpp	-	-
+DXF SKYLIGHTBACKGROUND + SOLIDBACKGROUND read into DRW_Background	pass	pass	dxf_object_tests.cpp	-	-
+DXF SORTENTSTABLE is read into a DRW_SortEntsTable (draw order)	pass	pass	dxf_object_tests.cpp	-	-
+DXF SORTENTSTABLE leaves out entries for entities it does not write	pass	fail	dxf_object_tests.cpp	writer.write(&emitter, DRW::AC1027, false)	false
+DXF SORTENTSTABLE object writes class and draw order	pass	pass	dxf_object_tests.cpp	-	-
+DXF SORTENTSTABLE rejects a sort key without an entity	pass	pass	dxf_object_tests.cpp	-	-
+DXF SORTENTSTABLE rejects an incomplete pair	pass	pass	dxf_object_tests.cpp	-	-
+DXF SORTENTSTABLE remaps source entity handles on write	pass	pass	dxf_object_tests.cpp	-	-
+DXF SPATIAL_FILTER is read into a DRW_SpatialFilter	pass	fail	dxf_object_tests.cpp	r.read(&cap, applyExtrusion)	false
+DXF SPATIAL_FILTER object writes class and clip fields	pass	pass	dxf_object_tests.cpp	-	-
+DXF SPATIAL_INDEX preserves timestamp and raw body	pass	pass	dxf_object_tests.cpp	-	-
+DXF SPLINE and HELIX writers reject invalid payloads	pass	pass	dxf_object_tests.cpp	-	-
+DXF SUN object is read (status/intensity/shadows/date)	pass	pass	dxf_object_tests.cpp	-	-
+DXF SUNSTUDY is read into a DRW_SunStudy (scalar config)	pass	pass	dxf_object_tests.cpp	-	-
+DXF SUNSTUDY rejects out-of-range int16 fields	pass	pass	dxf_object_tests.cpp	-	-
+DXF SURFACE malformed ACIS hex is rejected without throwing	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF TABLES dispatch is case-insensitive	pass	pass	dxf_object_tests.cpp	-	-
+DXF TABLES propagates malformed table-entry errors	pass	pass	dxf_object_tests.cpp	-	-
+DXF TABLES require ENDTAB for unknown tables	pass	pass	dxf_object_tests.cpp	-	-
+DXF TABLESTYLE is read into a DRW_TableStyle (top-level fields)	pass	pass	dxf_object_tests.cpp	-	-
+DXF TEXTSTYLE preserves typed fields and rejects invalid flags	pass	pass	dxf_object_tests.cpp	-	-
+DXF TEXTSTYLE writer validates fields and propagates failures	pass	fail	dxf_object_tests.cpp	"recordHasConsecutive( groups, ""STYLE"", ""WRITE-STYLE"", {{""70"", ""5""}, {""40"", ""2.5""}, {""41"", ""0.8""}, {""50"", ""0.25""}, {""71"", ""6""}, {""42"", ""3.5""}, {""3"", ""font.ttf""}, {""4"", ""bigfont.shx""}, {""1071"", ""33554433""}})"	false
+DXF TOLERANCE is read into a DRW_Tolerance (slice E1)	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF TOLERANCE round-trips through write+read (slice E1)	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF TVDEVICEPROPERTIES decodes fields and preserves raw groups	pass	pass	dxf_object_tests.cpp	-	-
+DXF TVDEVICEPROPERTIES rejects malformed reactor handles	pass	pass	dxf_object_tests.cpp	-	-
+DXF TVDEVICEPROPERTIES rejects unterminated application groups	pass	pass	dxf_object_tests.cpp	-	-
+DXF UCS reads orthographic view and handle fields	pass	fail	dxf_object_tests.cpp	r.read(&cap, applyExtrusion)	false
+DXF UCS rejects non-finite payloads before writing	pass	pass	dxf_object_tests.cpp	-	-
+DXF UCS writer preserves orthographic fields	pass	fail	dxf_object_tests.cpp	m_writer->writeUCS(&ucs)	false
+DXF UNDERLAY rejects invalid writer payloads	pass	fail	dxf_object_tests.cpp	writer.write(&emitter, DRW::AC1021, false)	false
+DXF VIEW camera-plottable field follows its version gate	pass	pass	dxf_object_tests.cpp	-	-
+DXF VIEW preserves modern lighting CMC and handles	pass	fail	dxf_object_tests.cpp	writer.write(&emitter, DRW::AC1021, false)	false
+DXF VIEW rejects invalid payloads transactionally	pass	pass	dxf_object_tests.cpp	-	-
+DXF VIEWPORT preserves spec field and handle codes	pass	fail	dxf_object_tests.cpp	r.read(&cap, applyExtrusion)	false
+DXF VIEWPORT rejects invalid scalar domains transactionally	pass	pass	dxf_object_tests.cpp	-	-
+DXF VIEWPORT stops after a failed common entity prefix	pass	pass	dxf_object_tests.cpp	-	-
+DXF VIEWPORT writer emits spec field and handle codes	pass	fail	dxf_object_tests.cpp	m_writer->writeViewport(&viewport)	false
+DXF VISUALSTYLE is read into a DRW_VisualStyle (desc + type)	pass	pass	dxf_object_tests.cpp	-	-
+DXF VPORT and VIEW reject negative render modes	pass	pass	dxf_object_tests.cpp	-	-
+DXF VPORT preserves modern viewport fields	pass	fail	dxf_object_tests.cpp	m_writer->writeVport(&vport)	false
+DXF VPORT rejects non-finite payloads transactionally	pass	pass	dxf_object_tests.cpp	-	-
+DXF VPORT rejects out-of-range byte fields	pass	pass	dxf_object_tests.cpp	-	-
+DXF WIPEOUT rejects a malformed clipping boundary	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF WIPEOUTVARIABLES object is read (display-frame flag)	pass	pass	dxf_object_tests.cpp	-	-
+DXF XDATA handles follow the entities they name	pass	fail	dxf_roundtrip_tests.cpp	"named.front() != ""A2"""	"""A2"" != ""A2"""
+DXF XRECORD decodes typed values and common handles	pass	fail	dxf_object_tests.cpp	cap.m_captured.m_cloning == 1	0 == 1
+DXF a linetype named only by an MLINESTYLE element reaches the walk	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF application groups reject excessive nesting before publishing	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF application groups reject excessive pairs before publishing	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF arc conversion reverses an axial-negative partial sweep	pass	pass	dxf_object_tests.cpp	-	-
+DXF basic entities require mandatory geometry fields	pass	pass	dxf_object_tests.cpp	-	-
+DXF binary BLOCK stages children until a valid footer	pass	pass	dxf_object_tests.cpp	-	-
+DXF binary raw OBJECT chunks round-trip as hex pairs	pass	fail	dxf_object_tests.cpp	captured.m_objects.size() == 1	3 == 1
+DXF binary raw OBJECT rejects invalid chunk hex on write	pass	pass	dxf_object_tests.cpp	-	-
+DXF binary raw OBJECT rejects malformed chunks	pass	fail	dxf_object_tests.cpp	captured.m_objects.empty()	false
+DXF binary raw OBJECT rejects oversized chunks on write	pass	pass	dxf_object_tests.cpp	-	-
+DXF binary raw OBJECT typed values preserve code widths	pass	fail	dxf_object_tests.cpp	captured.m_objects.size() == 1	3 == 1
+DXF binary writer latches malformed chunk failures	pass	pass	dxf_object_tests.cpp	-	-
+DXF binary writer uses explicit little-endian primitive encoding	pass	fail	dxf_object_tests.cpp	writer.writeInt16(10, 0x8001)	false
+DXF block SHAPEs stay inside their BLOCK with a new owner handle	pass	pass	lc_dxf_shape_name_tests.cpp	-	-
+DXF built-in linetypes leave out application data	pass	fail	dxf_object_tests.cpp	writer.write(&emitter, DRW::AC1021, false)	false
+DXF circle callbacks distinguish raw OCS from converted geometry	pass	pass	dxf_object_tests.cpp	-	-
+DXF comment policy keeps pre-section comments only	pass	pass	dxf_object_tests.cpp	-	-
+DXF common table writers emit application groups	pass	pass	dxf_object_tests.cpp	-	-
+DXF complex linetype record travels through export opaque	pass	fail	dxf_roundtrip_tests.cpp	"ltypeRecordGroupValues(out, ""VENDOR_CPLX"", ""310"") == std::vector<std::string>{""CAFE""}"	"{ } == { ""CAFE"" }"
+DXF compound children use independent handles and parent owners	pass	pass	dxf_object_tests.cpp	-	-
+DXF construction layer retains one LibreCAD XDATA marker	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF data-only OBJECTS round-trip their body values via the raw net (hybrid typed-export resolution)	pass	fail	dxf_roundtrip_tests.cpp	filter.fileExport(graphic, QString::fromStdString(out), RS2::FormatDXFRW)	false
+DXF dimension block names follow the document text encoding	pass	pass	dxf_legacy_name_reference_tests.cpp	-	-
+DXF dimension blocks draw with the DIMSTYLE linetypes	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF dimension exports encode block references just like block definitions	pass	pass	dxf_legacy_name_reference_tests.cpp	-	-
+DXF drops the empty or repeated handle of a typed entity	pass	pass	dxf_object_tests.cpp	-	-
+DXF duplicate source handles do not resolve deferred references	pass	fail	dxf_object_tests.cpp	w.write(&em, DRW::AC1021, false)	false
+DXF dynamic-block shells preserve common handles and raw groups	pass	pass	dxf_object_tests.cpp	-	-
+DXF edge linetype patterns and names are written verbatim	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF ellipse callbacks distinguish raw OCS from converted geometry	pass	fail	dxf_object_tests.cpp	converted.m_captured.basePoint.x == -10.0	10.0 == -10.0
+DXF empty group 6 is ByLayer and ISO aliases keep drawable metrics	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF entity 102 reactor handles do not overwrite owner	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF entity callbacks reject section boundaries in the wrong scope	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF entity common reference groups round-trip	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF entity dispatch is case-insensitive	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF entity visibility(60) round-trip (write-review pass-2 #11)	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF entity writer rejects malformed binary XDATA	pass	pass	dxf_object_tests.cpp	-	-
+DXF export always emits the layer plot flag (290)	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF export drops reactors to a GROUP whose handle it cannot keep	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF export follows an extension dictionary moved off a structural handle	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF export gives PLOTSETTINGS an owner handle (no ownerless prune)	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF export keeps a GROUP's handle for its members' reactors	pass	fail	dxf_roundtrip_tests.cpp	"recordGroupValues(out, ""GROUP"", ""5"") == std::vector<std::string>{""90""}"	"{ ""91"" } == { ""90"" }"
+DXF export keeps a built-in's dashes when the file's record has none	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF export keeps a built-in's dashes when the file's record says 73 0	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF export points an entity's reactors at the entities they name	pass	fail	dxf_roundtrip_tests.cpp	"hatch.front() != ""B1"""	"""B1"" != ""B1"""
+DXF export re-emits DWG-read CAMERA entities	pass	fail	dxf_roundtrip_tests.cpp	filter.fileExport(graphic, QString::fromStdString(out), RS2::FormatDXFRW)	false
+DXF export re-emits DWG-read LIGHT entities	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF export re-emits DWG-read NAVISWORKSMODEL entities	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF export re-emits DWG-read OLE2FRAME entities	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF export re-emits DWG-read SHAPE entities	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF export rejects conflicting case-insensitive CLASS metadata	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF export rejects duplicate raw self-handles	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF export rejects malformed typed conversion sidecars	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF export remaps raw objects colliding with fixed structural handles (referential integrity + unique handles + HANDSEED)	pass	fail	dxf_roundtrip_tests.cpp	filter.fileImport(graphic, QString::fromStdString(src), RS2::FormatDXFRW)	false
+DXF export reports what it left out	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF export reserves handle space so preserved raw handles do not collide with minted handles	pass	fail	dxf_roundtrip_tests.cpp	filter.fileImport(graphic, QString::fromStdString(src), RS2::FormatDXFRW)	false
+DXF export resolves reactors a table record keeps as application data	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF export rewrites 390/480/481 hard-pointer refs to remapped raw objects	pass	fail	dxf_roundtrip_tests.cpp	filter.fileImport(graphic, QString::fromStdString(src), RS2::FormatDXFRW)	false
+DXF export synthesises no record for a name only undo memory holds	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF extruded surface rejects a non-16-value transform	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF extruded surface retains subtype fields	pass	fail	dxf_attribute_tests.cpp	r.read(&cap, true)	false
+DXF extruded surface writer round-trips subtype fields	pass	fail	dxf_attribute_tests.cpp	writer.write(&emitter, DRW::AC1021, false)	false
+DXF filter normalizes TRACE and SOLID extrusion once	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF filter normalizes reflected LWPOLYLINE extrusion once	pass	fail	dxf_roundtrip_tests.cpp	std::stod(firstX[0]) == -1.0	-1.00000000000000022 == -1.0
+DXF filter normalizes reflected legacy POLYLINE extrusion once	pass	fail	dxf_roundtrip_tests.cpp	std::stod(firstX[0]) == -1.0	0.99999999999999989 == -1.0
+DXF filter preserves ARC OCS extrusion and reflected sweep	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF filter preserves CIRCLE OCS extrusion	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF filter preserves IMAGE WCS frame Z coordinates	pass	fail	dxf_roundtrip_tests.cpp	filter.fileExport(graphic2, QString::fromStdString(out2), RS2::FormatDXFRW)	false
+DXF filter preserves MTEXT OCS frame and x-axis vector	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF filter preserves WCS POINT and LINE Z without side metadata	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF filter preserves WCS POINT and LINE extrusion fields	pass	fail	dxf_roundtrip_tests.cpp	std::stod(actual.front()) == std::stod(expected)	29.99999999999999645 == 30.0
+DXF filter preserves fixture-backed BLOCK_RECORD preview chunks	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF filter preserves fixture-backed CLASS and raw entity	pass	fail	dxf_roundtrip_tests.cpp	"classRecordNames(out) == std::set<std::string>{""WEIRDENT""}"	"{ ""ACDBDICTIONARYWDFLT"", ""ACDBPLACEHOLDER"", ""WEIRDENT"" } == { ""WEIRDENT"" }"
+DXF filter preserves fixture-backed EED binary items	pass	fail	dxf_roundtrip_tests.cpp	filter.fileExport(graphic, QString::fromStdString(out), RS2::FormatDXFRW)	false
+DXF filter preserves fixture-backed raw control groups and remaps 481	pass	fail	dxf_roundtrip_tests.cpp	filter.fileImport(graphic, QString::fromStdString(src), RS2::FormatDXFRW)	false
+DXF filter preserves raw HATCH OCS elevation and extrusion	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF filter preserves raw TEXT OCS fields	pass	fail	dxf_roundtrip_tests.cpp	std::stod(values.front()) == std::stod(expected)	-7.0 == 7.0
+DXF filter preserves reflected MINSERT source fields with a block definition	pass	fail	dxf_roundtrip_tests.cpp	std::stod(actual.front()) == std::stod(expected)	-10.0 == 10.0
+DXF filter preserves reflected planar curve conventions once	pass	fail	dxf_roundtrip_tests.cpp	"firstGroupValueAsDouble(out, ""ELLIPSE"", ""10"") == -30.0"	30.0 == -30.0
+DXF filter propagates typed writer rejection	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF filter registers CLASS records for reconstructed underlays	pass	fail	dxf_roundtrip_tests.cpp	lc::test::exportDrawing(graphic, output, format)	false
+DXF filter rejects tilted planar entities before 2D creation	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF geometry writers do not mutate source normalization fields	pass	pass	dxf_object_tests.cpp	-	-
+DXF group 60 is not parsed as a bit field	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF group-code value types are stated once per range	pass	fail	dxf_object_tests.cpp	g.type() == DRW_Variant::DOUBLE	0 == 3
+DXF header write tolerates bare vs $-prefixed key convention (dxf-struct-003)	pass	pass	dxf_object_tests.cpp	-	-
+DXF image write retry rebuilds generated definitions	pass	pass	dxf_object_tests.cpp	-	-
+DXF import keeps PHANTOM on a layer and on an entity	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF import keeps a custom linetype name on entity and layer pens	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF import maps ACAD_ISO09W100 to PHANTOM and keeps its alias name on write	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF import maps HIDDEN2 to the half-scale hidden linetype	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF import preserves a caret-bearing layer name verbatim	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF import records its version and saves back in it	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF imports expand INSERTs after complete and partial reads	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF infinite line entities require mandatory geometry fields	pass	pass	dxf_object_tests.cpp	-	-
+DXF layer application groups survive filter round trip	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF layer marker classification does not duplicate malformed data	pass	fail	dxf_roundtrip_tests.cpp	filter.fileExport(graphic, QString::fromStdString(out), RS2::FormatDXFRW)	false
+DXF layers name their plot style only where it is written	pass	fail	dxf_roundtrip_tests.cpp	"plotStyleOf(""New"").empty()"	false
+DXF layouts name the block records of their spaces	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF live identities win over left-out raw carriers with the same handle	pass	fail	dxf_roundtrip_tests.cpp	filter.fileExport(graphic, QString::fromStdString(out), RS2::FormatDXFRW)	false
+DXF lofted surface rejects malformed subtype data	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF lofted surface retains subtype fields and references	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF lofted surface writer round-trips subtype fields	pass	fail	dxf_attribute_tests.cpp	writer.write(&emitter, DRW::AC1021, false)	false
+DXF malformed 102 groups do not publish partial entities	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF malformed ASCII group code is rejected	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF malformed BLOCK child closes the published block scope	pass	pass	dxf_object_tests.cpp	-	-
+DXF malformed compound BLOCK children publish no child callbacks	pass	pass	dxf_object_tests.cpp	-	-
+DXF manual object parsers reject malformed self handles	pass	pass	dxf_object_tests.cpp	-	-
+DXF modeler geometry entities read raw SAT/SAB payloads	pass	fail	dxf_attribute_tests.cpp	"cap.m_items[1].m_rawBytes == bytesOf(""Begin-of-ACIS-History-SAT-"")"	{ 'B', 'e', 'g', 'i', 'n', '-', 'o', 'f', '-', 'A', 'C', 'I', 'S', '-', 'H', 'i', 's', 't', 'o', 'r', 'y', '-', 'S', 'A', 'T', '-', '\n' } == { 'B', 'e', 'g', 'i', 'n', '-', 'o', 'f', '-', 'A', 'C', 'I', 'S', '-', 'H', 'i', 's', 't', 'o', 'r', 'y', '-', 'S', 'A', 'T', '-' }
+DXF modeler geometry keeps AcDbEntity proxy graphics out of the ACIS body	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF modeler geometry malformed ACIS hex is rejected without throwing	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF modeler geometry raw payload round-trips through typed writer	pass	fail	dxf_attribute_tests.cpp	w.write(&emitter, DRW::AC1021, false)	false
+DXF modeler geometry rejects out-of-range version fields	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF moves a typed object off a handle the save gives a structural record	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF named dictionaries round-trip and stay reachable from the root (spine-dict subset; referential integrity)	pass	fail	dxf_roundtrip_tests.cpp	filter.fileImport(graphic, QString::fromStdString(src), RS2::FormatDXFRW)	false
+DXF nested 102 groups preserve their marker stack	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF object writers propagate malformed XDATA	pass	pass	dxf_object_tests.cpp	-	-
+DXF objects a version has no place for are left out	pass	fail	dxf_object_tests.cpp	writer.write(&emitter, DRW::AC1014, false)	false
+DXF opaque object shells reject malformed self handles	pass	pass	dxf_object_tests.cpp	-	-
+DXF preserves the full 32-bit entity handle width	pass	pass	dxf_object_tests.cpp	-	-
+DXF proxy binary payload errors publish no partial carrier	pass	pass	dxf_object_tests.cpp	-	-
+DXF proxy carriers preserve common control-group references	pass	pass	dxf_object_tests.cpp	-	-
+DXF proxy declared payload sizes are transactional	pass	pass	dxf_object_tests.cpp	-	-
+DXF proxy entity group 60 is not parsed as a bit field	pass	pass	dxf_object_tests.cpp	-	-
+DXF proxy handle errors publish no partial carrier	pass	pass	dxf_object_tests.cpp	-	-
+DXF proxy raw carriers preserve wide self handles	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF quad entities require three corners and default the fourth	pass	pass	dxf_object_tests.cpp	-	-
+DXF raw ENTITY accepts ENDBLK inside a BLOCK	pass	pass	dxf_object_tests.cpp	-	-
+DXF raw ENTITY does not publish before an empty boundary	pass	pass	dxf_object_tests.cpp	-	-
+DXF raw ENTITY does not publish before top-level ENDBLK	pass	pass	dxf_object_tests.cpp	-	-
+DXF raw ENTITY preserves nested 102 groups	pass	pass	dxf_object_tests.cpp	-	-
+DXF raw ENTITY provenance covers legacy and binary sources	pass	pass	dxf_object_tests.cpp	-	-
+DXF raw ENTITY remap updates typed GROUP members	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF raw ENTITY replay preserves source version and lexemes	pass	pass	dxf_object_tests.cpp	-	-
+DXF raw ENTITY version matrix preserves source provenance	pass	pass	dxf_object_tests.cpp	-	-
+DXF raw OBJECT handles are unique at full lexeme width	pass	pass	dxf_object_tests.cpp	-	-
+DXF raw OBJECTs preserve ASCII numeric lexemes	pass	fail	dxf_object_tests.cpp	replayed.m_objects.size() == 1	3 == 1
+DXF raw capture matches reader types in the reserved 240 range	pass	fail	dxf_object_tests.cpp	object.groups[1].type() == DRW_Variant::DOUBLE	0 == 3
+DXF raw capture preserves reserved string ranges	pass	pass	dxf_object_tests.cpp	-	-
+DXF raw carriers preserve bounded wide handle lexemes	pass	fail	dxf_object_tests.cpp	writer.write(&emitter, DRW::AC1021, false)	false
+DXF raw carriers reject unbalanced application groups	pass	pass	dxf_object_tests.cpp	-	-
+DXF raw carriers require self handles in modern files	pass	pass	dxf_object_tests.cpp	-	-
+DXF raw handle admission resets between read sessions	pass	pass	dxf_object_tests.cpp	-	-
+DXF raw object owner 330 ignores reactor-group handles	pass	fail	dxf_roundtrip_tests.cpp	filter.fileImport(graphic, QString::fromStdString(src), RS2::FormatDXFRW)	false
+DXF raw object round-trips through write+read (slice A2)	pass	fail	dxf_object_tests.cpp	cap.m_objects.size() == 1	3 == 1
+DXF raw records bind source handles before deferred references	pass	fail	dxf_object_tests.cpp	writer.write(&emitter, DRW::AC1021, false)	false
+DXF raw strings with line breaks become caret codes in ASCII	pass	pass	dxf_object_tests.cpp	-	-
+DXF raw write preflights malformed carriers	pass	pass	dxf_object_tests.cpp	-	-
+DXF raw-backed entity shells reject unclosed application groups	pass	pass	dxf_object_tests.cpp	-	-
+DXF raw-backed objects preserve complete application groups	pass	fail	dxf_object_tests.cpp	replayed.m_objects.size() == 1	3 == 1
+DXF raw-backed shells reject unclosed application groups	pass	pass	dxf_object_tests.cpp	-	-
+DXF raw-net captures numeric group VALUES, not stale strings (capture-bug fix)	pass	fail	dxf_object_tests.cpp	rt.m_objects.size() == 1	3 == 1
+DXF reader clears state after a failed record	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF reader clears state after a truncated comment	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF reader rejects an incomplete modern table record	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF reader rejects an unexpected LTYPE table boundary	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF reader rejects duplicate BLOCK_RECORD handles	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF reader rejects duplicate LAYER handles	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF reader rejects duplicate LTYPE handles	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF reader rejects null record arguments	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF reads an explicitly unnamed BLOCK_RECORD from older LibreCAD	pass	fail	dxf_object_tests.cpp	"tryReadDxf(dxf, capture, ""lc_unnamed_block_record.dxf"")"	false
+DXF reads the blocks LibreCAD 2.2 writes	pass	pass	dxf_object_tests.cpp	-	-
+DXF reads what AutoCAD, BricsCAD, ezdxf and LibreDWG write	pass	fail	dxf_object_tests.cpp	capture.m_captured.m_values.size() == 7u	8 == 7
+DXF reads what libdxfrw 0.5 wrote	pass	pass	dxf_object_tests.cpp	-	-
+DXF record emitters fail cleanly on allocator exhaustion	pass	fail	dxf_object_tests.cpp	!(entityWriter.write(&entityEmitter, DRW::AC1015, false))	!true
+DXF references to table records follow them to their written handles	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF references to the source's root dictionary name the one written	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF registers XDATA names carried by tables and opaque objects	pass	pass	lc_dxf_appid_registration_tests.cpp	-	-
+DXF registers XDATA written in anonymous dimension and hatch blocks	pass	fail	lc_dxf_appid_registration_tests.cpp	lc::test::exportDrawing(drawing, exported, scenario == 1 ? RS2::FormatDXFRW2013 : RS2::FormatDXFRW12)	false
+DXF registers dimension XDATA generated after the APPID table	pass	pass	lc_dxf_appid_registration_tests.cpp	-	-
+DXF registers nested and duplicate XDATA names using imported APPID identities	pass	fail	lc_dxf_appid_registration_tests.cpp	lc::test::exportDrawing(drawing, exported, format)	false
+DXF registers private marker names only for retained XDATA	pass	fail	lc_dxf_appid_registration_tests.cpp	lc::test::exportDrawing(drawing, exported, RS2::FormatDXFRW2013)	false
+DXF registers sidecar applications generated on import	pass	fail	lc_dxf_appid_registration_tests.cpp	writer.write(&fixture, DRW::AC1027, false)	false
+DXF rejects an invalid ACADVER before header publication	pass	fail	dxf_object_tests.cpp	!(reader.read(&capture, true))	!true
+DXF rejects duplicate BLOCK self handles	pass	pass	dxf_object_tests.cpp	-	-
+DXF rejects invalid HELIX trailer fields	pass	pass	dxf_object_tests.cpp	-	-
+DXF rejects invalid LWPOLYLINE payload fields	pass	pass	dxf_object_tests.cpp	-	-
+DXF rejects invalid entity space indicators	pass	pass	dxf_object_tests.cpp	-	-
+DXF rejects malformed handle-valued raw groups transactionally	pass	pass	dxf_object_tests.cpp	-	-
+DXF rejects malformed typed pointer groups transactionally	pass	pass	dxf_object_tests.cpp	-	-
+DXF rejects non-finite numeric values	pass	pass	dxf_object_tests.cpp	-	-
+DXF rejects out-of-range boolean values	pass	pass	dxf_object_tests.cpp	-	-
+DXF rejects out-of-range integer values	pass	pass	dxf_object_tests.cpp	-	-
+DXF rejects unchecked LWPOLYLINE and SPLINE counts	pass	pass	dxf_object_tests.cpp	-	-
+DXF render settings aliases dispatch all supported kinds	pass	pass	dxf_object_tests.cpp	-	-
+DXF revolved surface retains subtype fields	pass	fail	dxf_attribute_tests.cpp	capture.m_captured.classId == 36u	0 == 36
+DXF revolved surface writer round-trips subtype fields	pass	fail	dxf_attribute_tests.cpp	capture.m_captured.classId == source.classId	0 == 36
+DXF round-trip keeps frozen-layer entities visible after thaw	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF round-trip of a custom linetype is stable in both DXF versions	pass	fail	dxf_roundtrip_tests.cpp	filter.fileExport(reimported, QString::fromStdString(out2), version)	false
+DXF round-trip preserves SECTIONOBJECT settings reference	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF round-trip preserves the HIDDEN linetype on an entity	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF round-trip preserves the PHANTOM linetype on an entity	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF round-trip via RS_FilterDXFRW preserves unmodeled object + entity	pass	fail	dxf_roundtrip_tests.cpp	filter.fileImport(graphic, QString::fromStdString(src), RS2::FormatDXFRW)	false
+DXF saved in another version leaves out the raw objects it cannot hold	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF selected entity writers preserve XDATA	pass	fail	dxf_object_tests.cpp	w.write(&em, DRW::AC1021, false)	false
+DXF selected object writers preserve XDATA	pass	fail	dxf_object_tests.cpp	w.write(&em, DRW::AC1021, false)	false
+DXF setGroups emits a D-owned GROUP with resolved members (F3-2)	pass	fail	dxf_object_tests.cpp	w.write(&em, DRW::AC1021, false)	false
+DXF setNamedDictObjects emits an owned named dictionary (F4f-1)	pass	fail	dxf_object_tests.cpp	"hasConsecutive(groups, {{""0"", ""DICTIONARY""}, {""5"", ""50""}, {""330"", ""C""}, {""100"", ""AcDbDictionary""}, {""281"", ""1""}, {""3"", ""SCALE""}, {""350"", ""51""}})"	false
+DXF setNamedDictObjects preserves the cloning policy (code 281)	pass	fail	dxf_object_tests.cpp	w.write(&em, DRW::AC1021, false)	false
+DXF structural section keywords are case insensitive	pass	pass	dxf_object_tests.cpp	-	-
+DXF surface keeps AcDbEntity proxy graphics out of the ACIS body	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF surface subtypes preserve text ACIS payloads	pass	fail	dxf_attribute_tests.cpp	r.read(&cap, true)	false
+DXF surface writer emits modeler and subtype subclasses	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF swept surface rejects a non-16-value transform	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF swept surface rejects oversized subtype binary data	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF swept surface retains subtype fields	pass	fail	dxf_attribute_tests.cpp	r.read(&cap, true)	false
+DXF swept surface writer round-trips subtype fields	pass	fail	dxf_attribute_tests.cpp	writer.write(&emitter, DRW::AC1021, false)	false
+DXF table record writers preserve XDATA	pass	fail	dxf_object_tests.cpp	"recordHasConsecutive(groups, ""VPORT"", ""*ACTIVE"", {{""1001"", ""TABLEAPP""}, {""1000"", ""vport-xdata""}, {""1070"", ""8""}})"	false
+DXF table writers do not normalize caller-owned state	pass	pass	dxf_object_tests.cpp	-	-
+DXF table-entry application groups preserve common references	pass	pass	dxf_object_tests.cpp	-	-
+DXF table-entry application groups round trip typed records	pass	fail	dxf_object_tests.cpp	writer.write(&emitter, DRW::AC1009, false)	false
+DXF text entities require text, insertion, and height fields	pass	pass	dxf_object_tests.cpp	-	-
+DXF text keeps control characters and carets as caret codes	pass	fail	dxf_roundtrip_tests.cpp	"recordGroupValues(out, ""TEXT"", ""1"") == std::vector<std::string>{""x^Iy"", ""c^Md"", ""p^ q""}"	"{ ""x^ Iy"", ""c^ Md"", ""p^ q"" } == { ""x^Iy"", ""c^Md"", ""p^ q"" }"
+DXF typed OBJECTS families write and read through production codec	pass	fail	dxf_object_tests.cpp	writer->writePartialViewingIndex(&partialViewingIndex)	false
+DXF typed objects remap their handle references	pass	fail	dxf_object_tests.cpp	writer.write(&emitter, DRW::AC1021, false)	false
+DXF typed/raw DBCOLOR rejects malformed owner handles	pass	pass	dxf_object_tests.cpp	-	-
+DXF unknown sections are skipped as one bounded record stream	pass	pass	dxf_object_tests.cpp	-	-
+DXF unknown sections round-trip with typed groups	pass	pass	dxf_object_tests.cpp	-	-
+DXF unmodeled ENTITY is captured verbatim, not dropped (slice A4)	pass	pass	dxf_object_tests.cpp	-	-
+DXF unmodeled OBJECT is captured verbatim, not dropped (slice A1)	pass	fail	dxf_object_tests.cpp	r.read(&cap, applyExtrusion)	false
+DXF unmodeled source custom ENTITY round-trips with a CLASS record	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF unnamed BLOCK_RECORD still validates required fields and structure	pass	pass	dxf_object_tests.cpp	-	-
+DXF unnamed GROUP sets the unnamed flag (slice C3)	pass	pass	dxf_object_tests.cpp	-	-
+DXF unnamed images receive distinct definition names	pass	pass	dxf_object_tests.cpp	-	-
+DXF unregistered linetype names survive as empty marker records	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF unused CLASS definitions survive filter round trip	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF unused LTYPE and STYLE application groups survive filter round trip	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF validates context-sensitive typed code-5 handles	pass	pass	dxf_object_tests.cpp	-	-
+DXF view styles preserve typed application groups	pass	pass	dxf_object_tests.cpp	-	-
+DXF view-table application groups survive filter round trip	pass	pass	dxf_roundtrip_tests.cpp	-	-
+DXF write planning excludes typed objects below their version gate	pass	fail	dxf_roundtrip_tests.cpp	filter.fileExport(graphic, QString::fromStdString(oldOut), RS2::FormatDXFRW14)	false
+DXF write sessions discard generated handle mappings	pass	fail	dxf_object_tests.cpp	secondStyleHandle != firstStyleHandle	64 != 64
+DXF writeCircle/writeArc emit thickness + extrusion (P1)	pass	pass	dxf_object_tests.cpp	-	-
+DXF writeEntity captures source->minted handles (F3-1)	pass	pass	dxf_object_tests.cpp	-	-
+DXF writeEntity does not pollute source->minted map on VERTEX/SEQEND re-entry (A-3)	pass	pass	dxf_object_tests.cpp	-	-
+DXF writeEntity emits a 330 owner handle on every entity (B3)	pass	pass	dxf_object_tests.cpp	-	-
+DXF writeImage emits class_version + clip boundary (Batch A)	pass	pass	dxf_object_tests.cpp	-	-
+DXF writeInsert distinguishes INSERT and MINSERT subtypes	pass	pass	dxf_object_tests.cpp	-	-
+DXF writePoint emits xAxisAngle (code 50) in degrees from radians (C-2)	pass	pass	dxf_object_tests.cpp	-	-
+DXF writePolyline emits VERTEX type subclass marker (Batch A)	pass	pass	dxf_object_tests.cpp	-	-
+DXF writer leaves out a SHAPE that has no name	pass	fail	dxf_object_tests.cpp	writer.write(&emitter, version, false)	false
+DXF writer publishes only what the interface accepts	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF writer record scope commits and aborts bytes	pass	pass	dxf_object_tests.cpp	-	-
+DXF writer rejects a BLOCK without its BLOCK_RECORD	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF writer rejects duplicate BLOCK_RECORD names	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF writer rejects invalid 102 application markers	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF writer rejects malformed XDATA payload pointers	pass	pass	dxf_object_tests.cpp	-	-
+DXF writer rejects unbalanced 102 application groups	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF writer validates and freezes CLASS metadata	pass	pass	dxf_object_tests.cpp	-	-
+DXF writers reject non-finite doubles before output	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF writes table targets before their references	pass	fail	dxf_object_tests.cpp	"tablePosition(""UCS"") < tablePosition(""VPORT"")"	703 (0x2bf) < 502 (0x1f6)
+DXF writing context preserves high-bit handles	pass	pass	dxf_attribute_tests.cpp	-	-
+DXF writing context resets derived linetype state on reuse	pass	pass	dxf_attribute_tests.cpp	-	-
+Dimension linetype names without a record get one and keep their reference	pass	pass	dxf_roundtrip_tests.cpp	-	-
+Dimension updates preserve leaders and ordinary dimension labels	pass	pass	dxf_roundtrip_tests.cpp	-	-
+Ellipse extrusion transforms the OCS center and axis vector	pass	pass	dxf_object_tests.cpp	-	-
+Every DXF linetype name LibreCAD writes maps back to the same RS2::LineType	pass	pass	dxf_roundtrip_tests.cpp	-	-
+Header linetype names get a record	pass	pass	dxf_roundtrip_tests.cpp	-	-
+Linetype names on hatch pattern lines get a record in R12	pass	fail	dxf_roundtrip_tests.cpp	filter.fileExport(graphic, QString::fromStdString(out12), RS2::FormatDXFRW12)	false
+Linetype names on polylines, texts and inserts get a record	pass	pass	dxf_roundtrip_tests.cpp	-	-
+ODA-audited native DWG exports retain lines and SHAPEs	pass	pass	lc_dxf_shape_name_tests.cpp	-	-
+Opening and saving DXF or DWG keeps leader vertices and arrow flags	pass	pass	dxf_roundtrip_tests.cpp	-	-
+QCad-1 reader keeps group 6 and synthesises a marker for it	pass	fail	dxf_roundtrip_tests.cpp	filter.fileExport(graphic, QString::fromStdString(out), RS2::FormatDXFRW)	false
+R12 binary DXF reader decodes native and escaped group codes	pass	pass	dxf_attribute_tests.cpp	-	-
+R12 binary DXF writer emits native and escaped group codes	pass	pass	dxf_attribute_tests.cpp	-	-
+RS_EntityContainer::updateDimensions(true) forces a dimension back to its auto text position	pass	pass	dxf_roundtrip_tests.cpp	-	-
+Round-trip: toDxfString(toNativeString(x)) is identity for ASCII without escape sequences	pass	pass	dxf_string_codec_tests.cpp	-	-
+SHAPE export keeps a local SHX reachable from a different directory	pass	pass	lc_dxf_shape_name_tests.cpp	-	-
+SHAPE space ownership is resolved before structural handle aliases	pass	fail	lc_dxf_shape_name_tests.cpp	writer.fileExport(graphic, out, format)	false
+SHX shape names are bounded by the indexed records	pass	pass	lc_dxf_shape_name_tests.cpp	-	-
+Single-line strings: MTEXT markup is ordinary text	pass	pass	dxf_string_codec_tests.cpp	-	-
+Single-line strings: a line feed is a control character, not \P	pass	pass	dxf_string_codec_tests.cpp	-	-
+Single-line strings: symbols and caret codes are converted	pass	pass	dxf_string_codec_tests.cpp	-	-
+Single-line text and attribute values keep their backslashes	pass	fail	dxf_roundtrip_tests.cpp	exported	false
+a DWG SHAPE gets its DXF glyph name from its SHX file	pass	pass	lc_dxf_shape_name_tests.cpp	-	-
+a DWG reader's codepage is not touched by the R2007+ DXF rule	pass	pass	lc_dxf_r2007_codepage_tests.cpp	-	-
+a DXF SHAPE that has no name is left out when the drawing is saved	pass	fail	lc_dxf_shape_name_tests.cpp	filter.fileImport(graphic, QString::fromStdString(src), RS2::FormatDXFRW)	false
+a DXF that declares its viewports is saved as DWG	pass	fail	lc_dxf_reopen_dwg_export_tests.cpp	exportTo(drawing, out, dwg.m_type)	false
+a DXF that declares no version keeps its bytes	pass	fail	lc_dxf_pre2007_codepage_tests.cpp	"codec.toUtf8(""\xC3\xA9"") == ""\xC3\xA9"""	"""Ã©"" == ""é"""
+a DXF with a SHAPE that has no name is read	pass	fail	lc_dxf_shape_name_tests.cpp	filter.fileImport(graphic, QString::fromStdString(src), RS2::FormatDXFRW)	false
+a SHAPE read from a DWG is left out of the DXF, which opens	pass	fail	lc_dxf_shape_name_tests.cpp	filter.fileExport(graphic, QString::fromStdString(out), dxf.m_type)	false
+a block reference replaced by an edit keeps its attributes	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+a block reference whose attribute has a dictionary or a reactor saves to DWG	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+a block with a multi-line attribute definition keeps the definition's own text fields	pass	pass	lc_attribute_export_tests.cpp	-	-
+a change of the line-spacing factor alone keeps exact line spacing	pass	fail	lc_attribute_export_tests.cpp	mtext.linespacingStyle == 2	1 == 2
+a codepage codec writes bytes that are not UTF-8 as they are	pass	fail	lc_dxf_pre2007_codepage_tests.cpp	codec.fromUtf8(raw) == raw	"""45?"" == ""45\xB0"""
+a column layout in the MTEXT of an attribute is saved with the untouched text or reported	pass	fail	lc_attribute_export_tests.cpp	filter.fileExport(drawing.m_graphic, lc::test::toQString(file), to.m_format)	false
+a drawing is saved as Windows-1252 in every pre-R2007 DXF version	pass	fail	lc_dxf_pre2007_codepage_tests.cpp	filter.fileExport(graphic, QString::fromStdString(out), format)	false
+a drawing saved as DXF and opened again is saved as DWG	pass	fail	lc_dxf_reopen_dwg_export_tests.cpp	exportTo(drawing, saved, dxf.m_type)	false
+a drawing with a multi-line attribute saves to DWG 2010 and 2013	pass	pass	lc_attribute_export_tests.cpp	-	-
+a format without the MTEXT of an attribute is not refused over what the MTEXT holds	pass	pass	lc_attribute_export_tests.cpp	-	-
+a hidden attribute is saved hidden the way its file had it	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+a justified single-line attribute does not move when it is saved	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+a multi-line attribute edited the way the application edits is written once	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+a multi-line attribute keeps its MTEXT in the formats of 2018 whatever its type says	pass	pass	lc_attribute_export_tests.cpp	-	-
+a multi-line attribute keeps its text in a format without the embedded MTEXT	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+a named DXF SHAPE resolves its DWG index through SHX	pass	pass	lc_dxf_shape_name_tests.cpp	-	-
+a pasted annotative attribute is saved without its scale data	pass	fail	lc_attribute_export_tests.cpp	written	false
+a polyline read with a width is written with LibreCAD_LWPOLYLINE registered	pass	fail	lc_dxf_xdata_appid_tests.cpp	lc::test::exportDrawing(graphic, out, dxf.m_type)	false
+a pre-R2007 DXF declaring UTF-8 keeps its bytes	pass	pass	lc_dxf_pre2007_codepage_tests.cpp	-	-
+a pre-R2007 DXF escapes what Windows-1252 cannot hold	pass	pass	lc_dxf_pre2007_codepage_tests.cpp	-	-
+a pre-R2007 DXF in Windows-1252 imports its names and text	pass	pass	lc_dxf_pre2007_codepage_tests.cpp	-	-
+a pre-R2007 DXF is Windows-1252 text unless it names another codepage	pass	pass	lc_dxf_pre2007_codepage_tests.cpp	-	-
+a pre-R2007 DXF keeps every Windows-1252 byte through a read and a write	pass	pass	lc_dxf_pre2007_codepage_tests.cpp	-	-
+a pre-R2007 DXF still decodes with its $DWGCODEPAGE	pass	pass	lc_dxf_r2007_codepage_tests.cpp	-	-
+a right-to-left attribute is noted once in its record	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+a rotated attribute read from DXF keeps its angle in the formats of 2018	pass	pass	lc_attribute_export_tests.cpp	-	-
+a standalone MTEXT is saved with the alignment and the direction and the spacing of the drawing	pass	pass	lc_attribute_export_tests.cpp	-	-
+a standalone MTEXT keeps a rotation made in the drawing	pass	fail	lc_attribute_export_tests.cpp	written.size() == 1	0 == 1
+a standalone MTEXT keeps its line-spacing style	pass	pass	lc_attribute_export_tests.cpp	-	-
+a stored MTEXT content that a DXF line cannot hold is not written to DXF	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+a stored attribute value that a DXF line cannot hold is not written to DXF	pass	pass	lc_attribute_export_tests.cpp	-	-
+a test process does not write into the temporary directory of another	pass	pass	lc_testtempdirectorytests.cpp	-	-
+an R2007 DXF declaring ANSI_1250 imports its UTF-8 names	pass	pass	lc_dxf_r2007_codepage_tests.cpp	-	-
+an R2007 DXF opened with ANSI_1250 is saved as UTF-8	pass	fail	lc_dxf_r2007_codepage_tests.cpp	filter.fileExport(graphic, QString::fromStdString(out), RS2::FormatDXFRW)	false
+an R2007+ DXF ignores $DWGCODEPAGE and keeps its UTF-8 text	pass	pass	lc_dxf_r2007_codepage_tests.cpp	-	-
+an annotative attribute changed on the text itself is saved without its scale data	pass	fail	lc_attribute_export_tests.cpp	written	false
+an annotative attribute edited the way the application edits is saved without its scale data	pass	fail	lc_attribute_export_tests.cpp	written	false
+an attribute edited again after a save and a reopen is saved with the second edit	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+an attribute in AutoCAD's group order opens as one multi-line text	pass	fail	lc_attribute_export_tests.cpp	codesFrom(at + 1, 8) == std::vector<int>{10, 20, 30, 40, 41, 46, 71, 72}	{ 10, 20, 30, 40, 41, 71, 72, 1 } == { 10, 20, 30, 40, 41, 46, 71, 72 }
+an attribute keeps its own width factor and text generation flags	pass	pass	lc_attribute_export_tests.cpp	-	-
+an attribute keeps its text style name through DWG 2000	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+an attribute text replaced or undone or erased is written once	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+an attribute text without its block reference is written as text	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+an attribute with the marker LibreCAD wrote before still opens	pass	fail	lc_attribute_export_tests.cpp	codesFrom(at + 1, 8) == std::vector<int>{10, 20, 30, 40, 41, 46, 71, 72}	{ 10, 20, 30, 40, 41, 71, 72, 1 } == { 10, 20, 30, 40, 41, 46, 71, 72 }
+an edit of one property of a multi-line attribute is saved	pass	fail	lc_attribute_export_tests.cpp	codesFrom(at + 1, 8) == std::vector<int>{10, 20, 30, 40, 41, 46, 71, 72}	{ 10, 20, 30, 40, 41, 71, 72, 1 } == { 10, 20, 30, 40, 41, 46, 71, 72 }
+an edited multi-line attribute gets its own points and justification from its MTEXT	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+an undone edit of a multi-line attribute leaves its record as the file had it	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+an untouched annotative attribute keeps its scale data in DWG 2018	pass	fail	lc_attribute_export_tests.cpp	written	false
+an untouched attribute at 75 and 150 degrees is not taken for edited	pass	pass	lc_attribute_export_tests.cpp	-	-
+an untouched attribute keeps the value another program stored	pass	pass	lc_attribute_export_tests.cpp	-	-
+an untouched multi-line attribute is written back as it was read	pass	fail	lc_attribute_export_tests.cpp	lc::test::sameValues(source.embedded(code), record.embedded(code))	false
+an untouched multi-line attribute keeps its first point while its record is written as it was	pass	pass	lc_attribute_export_tests.cpp	-	-
+an untouched multi-line attribute keeps the direction and the line spacing of its file	pass	pass	lc_attribute_export_tests.cpp	-	-
+an untouched multi-line attribute keeps the value it came with next to its MTEXT	pass	pass	lc_attribute_export_tests.cpp	-	-
+annotative attribute data that names no application of the drawing is left out	pass	fail	lc_attribute_export_tests.cpp	written	false
+attributes of a block reference inside a block definition	pass	pass	lc_attribute_export_tests.cpp	-	-
+copies of a block reference and its text stay pairs when one of the two is on a locked layer	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+dxfRW can retry a failed write with a reset handle stream	pass	pass	dxf_object_tests.cpp	-	-
+dxfRW can retry after a failed TABLES callback	pass	pass	dxf_object_tests.cpp	-	-
+dxfRW converts handle exhaustion into a failed write	pass	pass	dxf_object_tests.cpp	-	-
+dxfRW rejects unsupported output versions before opening	pass	pass	dxf_object_tests.cpp	-	-
+each copy of a block reference writes its own attribute texts	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+every kind of text keeps its text style in a DWG	pass	fail	lc_attribute_export_tests.cpp	text->getStyle().compare(style, Qt::CaseInsensitive) == 0	10 == 0
+extended data in the codepage of the file survives a save as pre-R2007 DXF	pass	fail	lc_dxf_pre2007_codepage_tests.cpp	filter.fileExport(graphic, QString::fromStdString(out), RS2::FormatDXFRW2000)	false
+external SHAPE geometry exports native R2018 DWG	pass	pass	lc_dxf_shape_name_tests.cpp	-	-
+external SHAPE sample exports with registered XDATA applications	pass	pass	lc_dxf_shape_name_tests.cpp	-	-
+legacy LibreCAD DXF recovery fixes typed text and names without rewriting raw XDATA	pass	fail	lc_dxf_pre2007_codepage_tests.cpp	rawTextStrings(ordinary) == std::vector<std::string>{kLegacyRawXData}	"{ ""RAWé°é"" } == { ""RAW\xE9\xB0\U+00E9"" }"
+legacy LibreCAD UTF-8 recovery is explicit and input-only in old DXF codecs	pass	pass	lc_dxf_pre2007_codepage_tests.cpp	-	-
+legacy UTF-8 choice does not override other codepages, unknown versions or DWG	pass	fail	lc_dxf_pre2007_codepage_tests.cpp	codec.toUtf8(ambiguous) == ambiguous	"""Â°"" == ""°"""
+legacy recovery follows the existing Windows-1252 aliases and unknown-codepage fallback	pass	pass	lc_dxf_pre2007_codepage_tests.cpp	-	-
+native DWG line-only interoperability controls round-trip	pass	pass	lc_dxf_shape_name_tests.cpp	-	-
+of two block references with one lineage the first has the attribute texts	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+pasted attribute texts stay with the pasted block reference	pass	pass	lc_attribute_export_tests.cpp	-	-
+raw XDATA valid UTF-8 pairs are not decoded by either DXF input policy	pass	fail	lc_dxf_pre2007_codepage_tests.cpp	"rawTextStrings(graphic) == std::vector<std::string>{""AMB\xC2\xB0""}"	"{ ""AMBÂ°"" } == { ""AMB°"" }"
+text beyond Windows-1252 survives a save as pre-R2007 DXF	pass	fail	lc_dxf_pre2007_codepage_tests.cpp	filter.fileExport(graphic, QString::fromStdString(out), RS2::FormatDXFRW2000)	false
+texts sharing a source handle get handles of their own	pass	pass	lc_attribute_export_tests.cpp	-	-
+the DXF export registers the application of every XDATA it writes, once	pass	fail	lc_dxf_xdata_appid_tests.cpp	lc::test::exportDrawing(graphic, out, dxf.m_type)	false
+the MTEXT of an attribute keeps line-spacing style 2 and never stores 0	pass	fail	lc_attribute_export_tests.cpp	only<RS_MText>(reopened, RS2::EntityMText)->getLineSpacingStyle() == row.m_style	0 == 1
+the MTEXT of an attribute saved to DWG 2018 refers to records of the saved file	pass	fail	lc_attribute_export_tests.cpp	shown->getStyle().compare(kAttributeStyle, Qt::CaseInsensitive) == 0	7 == 0
+the background of an attribute's MTEXT keeps its true colour	pass	fail	lc_attribute_export_tests.cpp	lc::test::sameValues(source.embedded(code), record.embedded(code))	false
+the content and the attachment point of a multi-line attribute are saved as a pair	pass	fail	lc_attribute_export_tests.cpp	actual.getLineSpacingStyle() == expected.getLineSpacingStyle()	0 == 1
+the first point of a multi-line attribute with nothing to draw stays at its alignment point	pass	pass	lc_attribute_export_tests.cpp	-	-
+the first point of a single-line attribute with nothing to draw stays at its alignment point	pass	pass	lc_attribute_export_tests.cpp	-	-
+the line types of a dimension style in R2000 and R2004 XDATA are registered	pass	pass	lc_dxf_xdata_appid_tests.cpp	-	-
+the points of an extruded multi-line attribute stay in its own coordinate system	pass	fail	lc_attribute_export_tests.cpp	text->getInsertionPoint().distanceTo(RS_Vector(variant.m_own[2], variant.m_own[3])) < 1e-9	10.0 < 0.000000001
+the single-line and the standalone fixture open as the texts they describe	pass	pass	lc_attribute_export_tests.cpp	-	-
+the value of an edited multi-line attribute follows its text	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+toDxfString: Unicode passes through unchanged	pass	pass	dxf_string_codec_tests.cpp	-	-
+toDxfString: boundary chars around the [11, 175] fast-path	pass	pass	dxf_string_codec_tests.cpp	-	-
+toDxfString: caretCodes=false leaves control characters and carets as-is	pass	pass	dxf_string_codec_tests.cpp	-	-
+toDxfString: control characters and carets become caret codes	pass	pass	dxf_string_codec_tests.cpp	-	-
+toDxfString: each special code	pass	pass	dxf_string_codec_tests.cpp	-	-
+toDxfString: empty and trivial	pass	pass	dxf_string_codec_tests.cpp	-	-
+toDxfString: long ASCII payload	pass	pass	dxf_string_codec_tests.cpp	-	-
+toDxfString: special codes back-to-back	pass	pass	dxf_string_codec_tests.cpp	-	-
+toNativeString: Unicode passthrough	pass	pass	dxf_string_codec_tests.cpp	-	-
+toNativeString: each escape decoded	pass	pass	dxf_string_codec_tests.cpp	-	-
+toNativeString: empty and trivial	pass	pass	dxf_string_codec_tests.cpp	-	-
+toNativeString: escapes back-to-back	pass	pass	dxf_string_codec_tests.cpp	-	-
+toNativeString: long ASCII payload	pass	pass	dxf_string_codec_tests.cpp	-	-
+toNativeString: malformed inputs return deterministically	pass	pass	dxf_string_codec_tests.cpp	-	-
+toNativeString: well-formed font tags are stripped	pass	pass	dxf_string_codec_tests.cpp	-	-
+toPlainLine: MTEXT content becomes one line without codes	pass	pass	dxf_string_codec_tests.cpp	-	-
+toPlainLine: the line is safe as a DXF value in either encoding	pass	pass	dxf_string_codec_tests.cpp	-	-
+undoing the edit of an annotative attribute restores its scale data	pass	fail	lc_attribute_export_tests.cpp	written	false
+wide polylines keep imported XDATA through repeated DXF and DWG saves	pass	fail	lc_dxf_xdata_appid_tests.cpp	lc::test::exportDrawing(*graphic, out, format.m_type)	false

@@ -1,0 +1,196 @@
+{
+  "librecad_ordinary_enc_AC1021": [
+    {
+      "audit_errors": 0,
+      "audit_fixes": 0,
+      "canonical_linetypes_checked": 3,
+      "materials": 0,
+      "model_entities": 3,
+      "model_types": {
+        "LINE": 3
+      },
+      "omitted_source_zero_fields": 0,
+      "sort_pairs": 0,
+      "source_fields_checked": 0,
+      "source_layers_checked": 1
+    },
+    {
+      "audit_errors": 0,
+      "audit_fixes": 0,
+      "canonical_linetypes_checked": 3,
+      "materials": 0,
+      "model_entities": 3,
+      "model_types": {
+        "LINE": 3
+      },
+      "omitted_source_zero_fields": 0,
+      "sort_pairs": 0,
+      "source_fields_checked": 0,
+      "source_layers_checked": 1
+    },
+    {
+      "audit_errors": 0,
+      "audit_fixes": 0,
+      "canonical_linetypes_checked": 3,
+      "materials": 0,
+      "model_entities": 3,
+      "model_types": {
+        "LINE": 3
+      },
+      "omitted_source_zero_fields": 0,
+      "sort_pairs": 0,
+      "source_fields_checked": 0,
+      "source_layers_checked": 1
+    }
+  ],
+  "lineweights": [
+    {
+      "audit_errors": 0,
+      "audit_fixes": 0,
+      "canonical_linetypes_checked": 3,
+      "materials": 3,
+      "model_entities": 95,
+      "model_types": {
+        "LINE": 35,
+        "LWPOLYLINE": 1,
+        "TEXT": 59
+      },
+      "omitted_source_zero_fields": 9,
+      "sort_pairs": 0,
+      "source_fields_checked": 429,
+      "source_layers_checked": 4
+    },
+    {
+      "audit_errors": 0,
+      "audit_fixes": 0,
+      "canonical_linetypes_checked": 3,
+      "materials": 3,
+      "model_entities": 95,
+      "model_types": {
+        "LINE": 35,
+        "LWPOLYLINE": 1,
+        "TEXT": 59
+      },
+      "omitted_source_zero_fields": 9,
+      "sort_pairs": 0,
+      "source_fields_checked": 429,
+      "source_layers_checked": 4
+    },
+    {
+      "audit_errors": 0,
+      "audit_fixes": 0,
+      "canonical_linetypes_checked": 3,
+      "materials": 3,
+      "model_entities": 95,
+      "model_types": {
+        "LINE": 35,
+        "LWPOLYLINE": 1,
+        "TEXT": 59
+      },
+      "omitted_source_zero_fields": 9,
+      "sort_pairs": 0,
+      "source_fields_checked": 429,
+      "source_layers_checked": 4
+    }
+  ],
+  "plot_screening_and_fill_patterns": [
+    {
+      "audit_errors": 0,
+      "audit_fixes": 0,
+      "canonical_linetypes_checked": 3,
+      "materials": 3,
+      "model_entities": 328,
+      "model_types": {
+        "INSERT": 240,
+        "SOLID": 24,
+        "TEXT": 64
+      },
+      "omitted_source_zero_fields": 9,
+      "sort_pairs": 0,
+      "source_fields_checked": 429,
+      "source_layers_checked": 4
+    },
+    {
+      "audit_errors": 0,
+      "audit_fixes": 0,
+      "canonical_linetypes_checked": 3,
+      "materials": 3,
+      "model_entities": 328,
+      "model_types": {
+        "INSERT": 240,
+        "SOLID": 24,
+        "TEXT": 64
+      },
+      "omitted_source_zero_fields": 9,
+      "sort_pairs": 0,
+      "source_fields_checked": 429,
+      "source_layers_checked": 4
+    },
+    {
+      "audit_errors": 0,
+      "audit_fixes": 0,
+      "canonical_linetypes_checked": 3,
+      "materials": 3,
+      "model_entities": 328,
+      "model_types": {
+        "INSERT": 240,
+        "SOLID": 24,
+        "TEXT": 64
+      },
+      "omitted_source_zero_fields": 9,
+      "sort_pairs": 0,
+      "source_fields_checked": 429,
+      "source_layers_checked": 4
+    }
+  ],
+  "truetype": [
+    {
+      "audit_errors": 0,
+      "audit_fixes": 0,
+      "canonical_linetypes_checked": 3,
+      "materials": 3,
+      "model_entities": 86,
+      "model_types": {
+        "LINE": 41,
+        "MTEXT": 12,
+        "TEXT": 33
+      },
+      "omitted_source_zero_fields": 9,
+      "sort_pairs": 86,
+      "source_fields_checked": 429,
+      "source_layers_checked": 4
+    },
+    {
+      "audit_errors": 0,
+      "audit_fixes": 0,
+      "canonical_linetypes_checked": 3,
+      "materials": 3,
+      "model_entities": 86,
+      "model_types": {
+        "LINE": 41,
+        "MTEXT": 12,
+        "TEXT": 33
+      },
+      "omitted_source_zero_fields": 9,
+      "sort_pairs": 86,
+      "source_fields_checked": 429,
+      "source_layers_checked": 4
+    },
+    {
+      "audit_errors": 0,
+      "audit_fixes": 0,
+      "canonical_linetypes_checked": 3,
+      "materials": 3,
+      "model_entities": 86,
+      "model_types": {
+        "LINE": 41,
+        "MTEXT": 12,
+        "TEXT": 33
+      },
+      "omitted_source_zero_fields": 9,
+      "sort_pairs": 86,
+      "source_fields_checked": 429,
+      "source_layers_checked": 4
+    }
+  ]
+}

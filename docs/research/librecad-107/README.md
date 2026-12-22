@@ -1,0 +1,44 @@
+# LibreCAD provider qualification for PR 107
+
+The isolated LibreCAD checkout was at
+`078aac8922874eddd7fa46590b5f306e3aee6423`. The patches here are
+qualification prototypes for that checkout. They have not been applied to
+LibreCAD upstream.
+
+Apply `librecad-107-owned-metadata.patch` and
+`librecad-107-replay-harness.patch` in a clean LibreCAD worktree. Configure with
+`-DLIBDXFRW_SOURCE_DIR=<libdxfrw-checkout>` or with
+`-DLIBRECAD_USE_INSTALLED_LIBDXFRW=ON -DCMAKE_PREFIX_PATH=<install-prefix>`.
+The installed build uses the installed internal headers for the filter's
+DWG helpers. Both static and shared macOS builds linked successfully. The
+shared run's dyld trace identified the library in the selected prefix.
+
+For each input, produce a LibreDWG 0.15 JSON reference using
+`dwgread -O JSON -o <references>/<name>.json <name>.dwg`. Export using
+`LibreCAD dwg2dxf -o <stage0>/<name>.dxf <name>.dwg`, then use the
+scratch `dxf2dxf` command for stages 1 and 2. With ezdxf 1.4.4 installed, run
+
+    python3 librecad-107-owned-replay-check.py --references <references> <stage0> <stage1> <stage2>
+
+The four input names are listed in the script. Their SHA-256 hashes are
+`00b4f1e9757236304c2f7c17b56c12c7ee217f8bc8cb9fdc9b97cda39ac3d136`
+(checked-in ordinary fixture),
+`ad2656f141675aeda06ede347f8921516700b60a0f5ba17af042419be5397b4d`
+(lineweights),
+`3eb8c946863ca733a289813589ecee8ea383aa63b4c5fa2a22fe31feacf02f71`
+(plot screening), and
+`1e105bc884972d3d80cd983965d8dfa17f6f392042ec6c5997d99ae347487a92`
+(truetype). The latter three are external inputs.
+
+The source, installed static and installed shared runs produced identical
+[replay receipts](librecad-107-owned-replay-receipt.json). All 12 DXFs
+audited without errors or fixes. The verifier checks material fields, layer
+and linetype metadata, sort links and model-space generation stability.
+
+The separate stock comparison uses `librecad-107-stock-test-bootstrap.patch`
+on a bundled-provider checkout. It removes four unavailable enum mappings
+and excludes the 64-case metadata test file. The
+[case audit](librecad-107-app-fast-audit.tsv) covers 671 common cases with
+unchanged assertions. The bundled build passed 671 and the candidate passed
+492. The private DWG safety suite still fails to compile against the
+standalone provider. Full application qualification remains open.
