@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 
 from dwg_basic_geometry_witness import compare, libredwg_geometry
-from dwg_basic_geometry_writer import COUNTS, EXPECTED, VERSIONS, check_legacy_links
+from dwg_basic_geometry_writer import COUNTS, EXPECTED, VERSIONS, check_basic_graph, check_legacy_links
 
 
 def check_owners(reader, path, profile):
@@ -86,6 +86,11 @@ def main():
             if version in VERSIONS or version == "default":
                 compare(libredwg_geometry(args.dwgread, path), EXPECTED,
                         version + " ODA resave", COUNTS)
+                source = check_basic_graph(args.dwgread, incoming / (version + ".dwg"),
+                                           legacy=version in ("AC1015", "default"),
+                                           planned=version == "AC1015")
+                if check_basic_graph(args.dwgread, path) != source:
+                    raise ValueError(f"{version} ODA resave changed entity or layer identities")
             else:
                 check_owners(args.dwgread, path, version)
                 print(version, "ODA owner boundary matches")

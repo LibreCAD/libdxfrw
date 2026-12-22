@@ -62,3 +62,20 @@ The implicit link mode assumes adjacent handles and lacks the explicit
 boundary links used by the qualified chain. A pilot that wrote null links
 for every entity opened successfully but retained only the first entity.
 Do not treat native open alone as proof of graph preservation.
+
+## Generated model-space graph
+
+The generated file check now also uses LibreDWG's JSON object records to
+verify the physical graph for the nine basic entity types. It checks unique
+object identities, exact entity order and membership, model-space mode,
+the layer-0 reference and its table-control ownership. For AC1015 it checks
+the block boundaries and either explicit neighbor references or adjacent
+implicit identities. The separately planned AC1015 case uses nonconsecutive
+handles. The native control checks the same identities and layer before and
+after ODA's AC2018 resave, using the destination format's block membership.
+Corrupted identity, space, layer, neighbor and membership records are negative
+controls for the graph checker.
+
+This graph profile contains only model-space entities on layer 0. It does not
+qualify arbitrary owners, reactors, extension dictionaries, named layers,
+paper-space membership, producer files or native CAD applications.
