@@ -84,9 +84,8 @@ against the standalone provider or that every private assertion is equivalent.
 ## Shared INSERT children
 
 The shared-child control covers ATTRIB and SEQEND references in named blocks
-and model space, in both parent orders. The standalone reader preserves the
-INSERT that owns and declares the child in either order. The bundled
-shared-ATTRIB test expects both INSERTs to be rejected when the other INSERT
-comes first. This difference remains a migration decision. Preserving the
-owner avoids losing a valid group when a corrupt sibling references its child.
-The conflicting INSERT is rejected and the following LINE is published once.
+and model space, with parent-first and child-first walks. When the owner comes
+first, it publishes and the conflicting INSERT is rejected. When the conflicting
+INSERT comes first, both are rejected, matching the bundled shared-ATTRIB test.
+An independent INSERT and the following LINE publish once. A separate control
+checks that a malformed child reference cannot consume a LINE in either slot.

@@ -8,6 +8,7 @@ void testJournalledSharedCompoundChildrenForType(TestContext& t, bool insert) {
     for (const bool model : {false, true}) {
         for (const bool sharedSequence : {false, true}) {
             for (const bool bFirst : {false, true}) {
+              for (const bool childrenFirst : {false, true}) {
                 const std::uint32_t owner = model ? DRW::NoHandle : record;
                 JournalBlockWriter begin, finish;
                 begin.handle = block;
@@ -88,11 +89,26 @@ void testJournalledSharedCompoundChildrenForType(TestContext& t, bool insert) {
                 frames.push_back({sc, sequence(sc, c)});
                 frames.push_back({line, journalFrame(lineWriter)});
                 frames.push_back({endBlock, journalFrame(finish)});
-                std::vector<std::uint32_t> order = bFirst
-                    ? std::vector<std::uint32_t>{b, a, c, line}
-                    : std::vector<std::uint32_t>{a, b, c, line};
-                for (const auto h : {va, sa, sharedSequence ? vb : sb, vc, sc})
-                    order.push_back(h);
+                std::vector<std::uint32_t> order;
+                const auto appendGroup = [&](std::uint32_t parent,
+                                             std::vector<std::uint32_t> children) {
+                    if (!childrenFirst) order.push_back(parent);
+                    order.insert(order.end(), children.begin(), children.end());
+                    if (childrenFirst) order.push_back(parent);
+                };
+                const auto appendA = [&] { appendGroup(a, {va, sa}); };
+                const auto appendB = [&] { appendGroup(b, {sharedSequence ? vb : sb}); };
+                if (childrenFirst) {
+                    if (bFirst) { appendB(); appendA(); }
+                    else { appendA(); appendB(); }
+                    appendGroup(c, {vc, sc});
+                } else {
+                    order = bFirst ? std::vector<std::uint32_t>{b, a, c}
+                                   : std::vector<std::uint32_t>{a, b, c};
+                    for (const auto handle : {va, sa, sharedSequence ? vb : sb, vc, sc})
+                        order.push_back(handle);
+                }
+                order.push_back(line);
                 std::vector<std::uint8_t> bytes;
                 auto map = journalHandleMap(frames, bytes);
                 JournalIsolationReader reader;
@@ -102,13 +118,13 @@ void testJournalledSharedCompoundChildrenForType(TestContext& t, bool insert) {
                 const std::string kind = insert ? "insert" : "polyline";
                 std::vector<std::string> expected{"block"};
                 if (model) expected.push_back("endBlock");
-                if (insert) expected.push_back(kind);
+                if (insert && !bFirst) expected.push_back(kind);
                 expected.push_back(kind);
                 expected.push_back("line");
                 if (!model) expected.push_back("endBlock");
                 std::vector<std::uint32_t> parents{c};
                 std::vector<std::uint32_t> accepted{c, vc, sc, line};
-                if (insert) {
+                if (insert && !bFirst) {
                     rejected = {b, sharedSequence ? vb : sb};
                     parents.insert(parents.begin(), a);
                     accepted.insert(accepted.end(), {a, va, sa});
@@ -119,7 +135,9 @@ void testJournalledSharedCompoundChildrenForType(TestContext& t, bool insert) {
                     && sweep.callbacks.empty() && reader.publishedExactly(rejected, accepted);
                 t.expect(matches, std::string(insert ? "INSERT" : "POLYLINE")
                     + (model ? " model" : " named") + (sharedSequence ? " sequence" : " child")
-                    + (bFirst ? " B first" : " A first"));
+                    + (bFirst ? " B first" : " A first")
+                    + (childrenFirst ? " children first" : " parents first"));
+              }
             }
         }
     }
@@ -127,6 +145,73 @@ void testJournalledSharedCompoundChildrenForType(TestContext& t, bool insert) {
 void testJournalledSharedCompoundChildren(TestContext& t) {
     testJournalledSharedCompoundChildrenForType(t, false);
     testJournalledSharedCompoundChildrenForType(t, true);
+}
+void testJournalledInsertForeignEntity(TestContext& t) {
+    constexpr std::uint32_t record = 0x950u, block = 0x951u, parent = 0x952u,
+        attribute = 0x953u, sequence = 0x954u, line = 0x955u, endBlock = 0x956u;
+    for (const bool model : {false, true}) {
+        for (const bool foreignSequence : {false, true}) {
+          for (const bool lineFirst : {false, true}) {
+            const std::uint32_t owner = model ? DRW::NoHandle : record;
+            JournalBlockWriter begin, finish;
+            begin.handle = block;
+            begin.parentHandle = owner;
+            begin.name = model ? "*Model_Space" : "FOREIGN_INSERT_CHILD";
+            begin.color = DRW::ColorByLayer;
+            begin.setLayer(0x12u);
+            finish.handle = endBlock;
+            finish.parentHandle = owner;
+            finish.color = DRW::ColorByLayer;
+            finish.setLayer(0x12u);
+            finish.name = "";
+            finish.setIsEnd(true);
+            JournalInsertWriter insert;
+            insert.handle = parent;
+            insert.parentHandle = owner;
+            insert.setType();
+            dwgHandle ref;
+            ref.ref = foreignSequence ? attribute : line;
+            insert.attribHandles.push_back(ref);
+            insert.seqendH.ref = foreignSequence ? line : sequence;
+            JournalEntityWriter<DRW_Attrib> attr;
+            attr.handle = attribute;
+            attr.parentHandle = parent;
+            attr.text = "value";
+            attr.tag = "TAG";
+            attr.height = 1.0;
+            JournalEntityWriter<DRW_SeqEnd> seq;
+            seq.handle = sequence;
+            seq.parentHandle = parent;
+            JournalEntityWriter<DRW_Line> lineWriter;
+            lineWriter.handle = line;
+            lineWriter.parentHandle = owner;
+            lineWriter.basePoint = DRW_Coord(1, 2, 0);
+            lineWriter.secPoint = DRW_Coord(3, 4, 0);
+            const auto child = foreignSequence ? attribute : sequence;
+            std::vector<JournalFrame> frames{{record, {0u}}, {block, journalFrame(begin)},
+                {parent, journalFrame(insert)}};
+            frames.push_back({child, foreignSequence ? journalFrame(attr) : journalFrame(seq)});
+            frames.push_back({line, journalFrame(lineWriter)});
+            frames.push_back({endBlock, journalFrame(finish)});
+            std::vector<std::uint8_t> bytes;
+            auto map = journalHandleMap(frames, bytes);
+            JournalIsolationReader reader;
+            JournalIsolationSink sink, sweep;
+            const std::vector<std::uint32_t> order = lineFirst
+                ? std::vector<std::uint32_t>{line, parent, child}
+                : std::vector<std::uint32_t>{parent, child, line};
+            const bool read = !map.empty() && reader.run(bytes, map, record, block,
+                endBlock, begin.name, order, true, sink, sweep);
+            const std::vector<std::string> expected = model
+                ? std::vector<std::string>{"block", "endBlock", "line"}
+                : std::vector<std::string>{"block", "line", "endBlock"};
+            t.expect(read && sink.callbacks == expected && sink.parents.empty()
+                && sink.lines == std::vector<std::uint32_t>{line} && sweep.callbacks.empty()
+                && reader.publishedExactly({parent, child}, {line}),
+                foreignSequence ? "INSERT sequence cannot consume LINE" : "INSERT attribute cannot consume LINE");
+          }
+        }
+    }
 }
 void testJournalledCompoundSelfReference(TestContext& t) {
     constexpr std::uint32_t record = 0x930u, block = 0x931u, before = 0x932u,
@@ -1395,6 +1480,7 @@ static std::optional<int> dispatchReaderMatrixSecond(int argc, char** argv) {
         testJournalledCompoundIsolation(focused);
         testJournalledCompoundSelfReference(focused);
         testJournalledSharedCompoundChildren(focused);
+        testJournalledInsertForeignEntity(focused);
         std::cout << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
         return focused.failures == 0 ? 0 : 1;
     }
@@ -1622,6 +1708,7 @@ int main(int argc, char** argv) {
     testJournalledCompoundIsolation(context);
     testJournalledCompoundSelfReference(context);
     testJournalledSharedCompoundChildren(context);
+    testJournalledInsertForeignEntity(context);
     testResidualDwgEntitySweep(context);
     testPolylineStageRollbackTranscript(context);
     testLocatedPolylineCallbackPublication(context);

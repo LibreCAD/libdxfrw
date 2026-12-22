@@ -849,70 +849,27 @@ dwgReader::DwgMappedEntityOutcome dwgReader::stageMappedInsertAggregate(
   }
 
   const std::uint32_t insertHandle = insert.handle;
+  const std::uint32_t sequenceHandle = insert.seqendH.ref;
   std::vector<std::uint32_t> discoveredHandles;
-  using InsertChildren = std::pair<std::uint32_t, std::unordered_set<std::uint32_t>>;
-  std::unordered_map<std::uint32_t, InsertChildren> otherInsertChildren;
-  // A malformed INSERT may reference a child also declared by its real
-  // owner. Leave that frame available for the owning INSERT's later walk.
-  const auto declaredByOtherInsert = [this, dbuf, insertHandle, &otherInsertChildren](std::uint32_t handle) {
-    try {
-      const auto childIt = ObjectMap.find(handle);
-      dwgBuffer source = dbuf->forkIndependent();
-      DwgObjectFrame childFrame;
-      if (childIt == ObjectMap.end() ||
-          !childFrame.readAt(source, version, childIt->second.loc))
-        return false;
-      auto &childBody = childFrame.body();
-      dwgBuffer childInput(childBody.data(), childBody.size(), &decoder);
-      const auto type = childInput.getObjType(version);
-      childInput.resetPosition();
-      DRW_Entity *child = nullptr;
-      DRW_Attrib attribute;
-      DRW_SeqEnd sequence;
-      if (type == dwgType::ATTRIB)
-        child = &attribute;
-      else if (type == dwgType::SEQEND)
-        child = &sequence;
-      if (child == nullptr || !child->parseDwg(version, &childInput, childFrame.bodyBitSize()) ||
-          !childInput.isGood() || child->handle != handle ||
-          child->parentHandle == DRW::NoHandle || child->parentHandle == insertHandle)
-        return false;
-      auto cached = otherInsertChildren.find(child->parentHandle);
-      if (cached == otherInsertChildren.end()) {
-        const auto ownerIt = ObjectMap.find(child->parentHandle);
-        DwgObjectFrame ownerFrame;
-        if (ownerIt == ObjectMap.end() ||
-            !ownerFrame.readAt(source, version, ownerIt->second.loc))
-          return false;
-        auto &ownerBody = ownerFrame.body();
-        dwgBuffer ownerInput(ownerBody.data(), ownerBody.size(), &decoder);
-        const auto ownerType = ownerInput.getObjType(version);
-        if (ownerType != dwgType::INSERT && ownerType != dwgType::MINSERT)
-          return false;
-        ownerInput.resetPosition();
-        DRW_Insert owner;
-        if (!owner.parseDwg(version, &ownerInput, ownerFrame.bodyBitSize()) ||
-            !ownerInput.isGood() || owner.handle != child->parentHandle)
-          return false;
-        InsertChildren children{owner.seqendH.ref, {}};
-        children.second.reserve(owner.attribHandles.size());
-        for (const dwgHandle &ref : owner.attribHandles)
-          children.second.insert(ref.ref);
-        cached = otherInsertChildren.emplace(child->parentHandle, std::move(children)).first;
-      }
-      if (type == dwgType::SEQEND)
-        return cached->second.first == handle;
-      return cached->second.second.count(handle) != 0u;
-    } catch (...) {
-      return false;
-    }
-  };
-  const auto reject = [this, insertHandle, &discoveredHandles, &declaredByOtherInsert]() {
+  const auto reject = [this, dbuf, insertHandle, sequenceHandle, &discoveredHandles]() {
     terminalizeInsertGroup(insertHandle,
                            DwgInsertTerminalReason::MalformedGroup);
-    for (const std::uint32_t handle : discoveredHandles)
-      if (!declaredByOtherInsert(handle))
-        (void)quarantineMappedDwgSourceFrame(handle);
+    for (const std::uint32_t handle : discoveredHandles) {
+      // A malformed reference may point at an independent entity. Quarantine
+      // only the child type declared by this slot.
+      try {
+        const auto found = ObjectMap.find(handle);
+        DwgFrameClassification classification;
+        if (found != ObjectMap.end() &&
+            classifyDwgSourceFrame(dbuf, found->second, classification) &&
+            classification.route == DwgFrameClassification::Route::Entity &&
+            classification.resolvedType ==
+                (handle == sequenceHandle ? dwgType::SEQEND : dwgType::ATTRIB))
+          (void)quarantineMappedDwgSourceFrame(handle);
+      } catch (...) {
+        // Leave an unclassified frame for the independent sweep.
+      }
+    }
     return DwgMappedEntityOutcome::Rejected;
   };
 
@@ -927,25 +884,37 @@ dwgReader::DwgMappedEntityOutcome dwgReader::stageMappedInsertAggregate(
     // Check the whole list before ownership validation so a foreign sibling
     // cannot hide a structurally missing frame.
     bool missingChild = false;
+    const auto alreadyWalked = [this](std::uint32_t handle) {
+      const auto found = m_dwgSourceFrameIndexes.find(handle);
+      if (found == m_dwgSourceFrameIndexes.end() ||
+          found->second >= m_dwgSourceFrameLedger.size())
+        return false;
+      const auto disposition = m_dwgSourceFrameLedger[found->second].m_disposition;
+      return disposition == DRW_DwgFrameDisposition::Staged ||
+             disposition == DRW_DwgFrameDisposition::Published;
+    };
     for (const dwgHandle &declared : insert.attribHandles) {
       const std::uint32_t handle = declared.ref;
       if (handle == DRW::NoHandle)
         continue;
-      if (ObjectMap.find(handle) != ObjectMap.end())
+      if (m_quarantinedEntityHandles.count(handle) != 0u)
+        validChildren = false;
+      else if (ObjectMap.find(handle) != ObjectMap.end())
         discoveredHandles.push_back(handle);
       else if (m_stagedAttributeIndex.find(handle) == m_stagedAttributeIndex.end()) {
-        if (m_consumedCompoundChildHandles.count(handle) != 0u)
+        if (m_consumedCompoundChildHandles.count(handle) != 0u || alreadyWalked(handle))
           validChildren = false;
         else
           missingChild = true;
       }
     }
-    const std::uint32_t sequenceHandle = insert.seqendH.ref;
     if (sequenceHandle != DRW::NoHandle) {
-      if (ObjectMap.find(sequenceHandle) != ObjectMap.end())
+      if (m_quarantinedEntityHandles.count(sequenceHandle) != 0u)
+        validChildren = false;
+      else if (ObjectMap.find(sequenceHandle) != ObjectMap.end())
         discoveredHandles.push_back(sequenceHandle);
       else if (m_stagedSeqEnds.find(sequenceHandle) == m_stagedSeqEnds.end()) {
-        if (m_consumedSeqEndHandles.count(sequenceHandle) != 0u)
+        if (m_consumedSeqEndHandles.count(sequenceHandle) != 0u || alreadyWalked(sequenceHandle))
           validChildren = false;
         else
           missingChild = true;
