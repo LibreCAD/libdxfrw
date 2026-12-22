@@ -268,6 +268,7 @@ void testBoundedPolylineStagingGrowth(TestContext& t) {
     testMappedPolylineCrossBlockOwnership(t);
     testAc1015LegacyPolylineChainValidation(t);
     testAc1015LegacySharedPolylineWalk(t);
+    testAc1015LegacySharedInsertWalk(t);
     testPolylineOwnershipPreflightIndex(t);
     testPolylineStagingAllocationRequestEstimates(t);
     constexpr std::size_t childLimit = 512u;

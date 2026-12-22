@@ -1011,7 +1011,33 @@ dwgReader::DwgMappedEntityOutcome dwgReader::stageLegacyInsertAggregate(
     for (const std::uint32_t handle : discoveredHandles)
       (void)quarantineMappedDwgSourceFrame(handle);
   };
-  const auto reject = [this, insertHandle, &quarantineDiscovered]() {
+  const bool haveNextLinks = insert.haveNextLinks != 0;
+  const auto reject = [this, insertHandle, sequenceHandle, haveNextLinks, dbuf,
+                       &quarantineDiscovered]() {
+    // An implicit legacy chain resumes after its owned SEQEND even if an
+    // attribute failed. A foreign or malformed frame cannot set the boundary.
+    const auto sequenceIt = ObjectMap.find(sequenceHandle);
+    if (haveNextLinks && sequenceHandle > insertHandle &&
+        sequenceHandle != std::numeric_limits<std::uint32_t>::max() &&
+        sequenceIt != ObjectMap.end()) {
+      DwgSourceFrameLease borrowed;
+      DwgObjectFrame frame;
+      if (borrowDwgSourceFrame(ObjectMap, sequenceIt, borrowed) &&
+          frame.readAt(*dbuf, version, borrowed.object.loc)) {
+        auto &body = frame.body();
+        dwgBuffer input(body.data(), body.size(), &decoder);
+        DRW_SeqEnd sequence;
+        if (input.getObjType(version) == dwgType::SEQEND && input.isGood()) {
+          input.resetPosition();
+          if (sequence.parseDwg(version, &input, frame.bodyBitSize()) &&
+              input.isGood() && sequence.handle == sequenceHandle &&
+              sequence.parentHandle == insertHandle) {
+            nextEntLink = sequenceHandle + 1u;
+            nextEntLinkImplicit = true;
+          }
+        }
+      }
+    }
     terminalizeInsertGroup(insertHandle, DwgInsertTerminalReason::MalformedGroup);
     terminalizeOrphanAttribOwner(insertHandle);
     quarantineDiscovered();

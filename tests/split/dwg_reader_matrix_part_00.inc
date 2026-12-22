@@ -1896,6 +1896,104 @@ void testAc1015LegacyPolylineChainValidation(TestContext& t) {
                  "AC1015 malformed POLYLINE leaves valid staged state");
     }
 }
+void testAc1015LegacySharedInsertWalk(TestContext& t) {
+    struct InsertFrame : DRW_Insert { using DRW_Insert::encodeDwg; };
+    struct AttributeFrame : DRW_Attrib { using DRW_Attrib::encodeDwg; };
+    constexpr auto version = DRW::AC1015;
+    constexpr std::uint32_t block = 0x50u, first = 0x10u, second = 0x13u,
+        shared = 0x11u, lineHandle = 0x16u;
+    for (const bool foreignSequence : {false, true}) {
+        PolylineStageTestReader reader;
+        reader.setReaderVersionForTest(version);
+        std::vector<std::uint8_t> source;
+        const auto parent = [&](std::uint32_t handle, std::uint32_t attribute,
+                                std::uint32_t sequence) {
+            InsertFrame value;
+            value.handle = handle;
+            value.parentHandle = block;
+            value.blockRecH.ref = 0x60u;
+            dwgHandle ref;
+            ref.ref = attribute;
+            value.attribHandles = {ref, ref};
+            value.seqendH.ref = sequence;
+            return reader.addEncodedEntityFrame(source, 0x07u, handle,
+                [&](dwgBufferW* body, dwgBufferW* handles) {
+                    if (!value.encodeDwg(version, body, 0u, nullptr, handles))
+                        return false;
+                    dwgBufferW exact;
+                    const auto put = [&exact](std::uint8_t code, std::uint32_t target) {
+                        dwgHandle h;
+                        h.code = code;
+                        h.ref = target;
+                        exact.putHandle(h);
+                    };
+                    put(DRW::DwgSoftPointer, block);
+                    put(DRW::DwgHardOwnership, 0u);
+                    put(DRW::DwgNullReference, 0u);
+                    put(DRW::DwgHardPointer, 0x60u);
+                    put(DRW::DwgSoftPointer, attribute);
+                    put(DRW::DwgSoftPointer, attribute);
+                    put(DRW::DwgHardOwnership, sequence);
+                    handles->swap(exact);
+                    return handles->isGood();
+                }, version);
+        };
+        const auto attribute = [&](std::uint32_t handle, std::uint32_t owner) {
+            AttributeFrame value;
+            value.handle = handle;
+            value.parentHandle = owner;
+            value.text = "value";
+            value.tag = "TAG";
+            value.height = 1.0;
+            return reader.addEncodedEntityFrame(source, 0x02u, handle,
+                [&](dwgBufferW* body, dwgBufferW* handles) {
+                    return value.encodeDwg(version, body, 0u, nullptr, handles);
+                }, version);
+        };
+        const auto sequence = [&](std::uint32_t handle, std::uint32_t owner) {
+            DRW_SeqEnd value;
+            value.handle = handle;
+            value.parentHandle = owner;
+            return reader.addEncodedEntityFrame(source, 0x06u, handle,
+                [&](dwgBufferW* body, dwgBufferW* handles) {
+                    return DrwEntityEncodeTestAccess::encodeSequenceEnd(value, version, body, handles);
+                }, version);
+        };
+        DRW_Line line;
+        line.handle = lineHandle;
+        line.parentHandle = block;
+        const bool encoded = parent(first, shared, 0x12u)
+            && attribute(shared, first) && sequence(0x12u, first)
+            && parent(second, shared, 0x15u)
+            && sequence(0x15u, foreignSequence ? 0x99u : second)
+            && reader.addEncodedEntityFrame(source, static_cast<std::uint32_t>(dwgType::LINE),
+                lineHandle, [&](dwgBufferW* body, dwgBufferW* handles) {
+                    return DrwEntityEncodeTestAccess::encodeLine(line, version, body, nullptr, handles);
+                }, version);
+        t.expect(encoded, "legacy shared INSERT frames encode");
+        if (!encoded) return;
+        DRW_Block_Record record;
+        record.handle = block;
+        record.name = "LEGACY_SHARED_INSERT";
+        DwgBlockOwnershipTestAccess::setLegacyEntityChain(record, first, lineHandle);
+        PolylinePublicationSink sink;
+        dwgBuffer input(source.data(), source.size());
+        (void)reader.walkBlockRecordEntities(&record, &input, sink, block, block);
+        t.expect(reader.entityParseFailures() > 0u,
+                 "legacy shared INSERT reports the contained rejection");
+        t.expect(sink.inserts.size() == 1u && sink.inserts.front().handle == first
+                     && sink.inserts.front().attlist.size() == 1u,
+                 "legacy shared INSERT keeps the first group");
+        if (foreignSequence)
+            t.expect(sink.lines.empty(), "a foreign INSERT SEQEND cannot redirect the walk");
+        else
+            t.expect(sink.lines.size() == 1u && sink.lines.front().handle == lineHandle,
+                     "legacy shared INSERT continues to the following LINE");
+        t.expect(reader.stagedStateIsEmpty() && reader.validateState(),
+                 "legacy shared INSERT leaves valid staged state");
+    }
+}
+
 void testAc1015LegacySharedPolylineWalk(TestContext& t) {
     constexpr auto version = DRW::AC1015;
     constexpr std::uint32_t block = 0x50u, first = 0x10u, second = 0x14u,
