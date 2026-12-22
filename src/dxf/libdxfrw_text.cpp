@@ -187,6 +187,21 @@ bool dxfRW::writeMTextBackground(DRW_MText *ent) {
     return !writer->hasWriteError();
 }
 
+static bool writeMTextContent(dxfWriter& writer, const DRW_MText& ent,
+                              bool includeDefinedHeight) {
+    writer.writeDouble(10, ent.basePoint.x);
+    writer.writeDouble(20, ent.basePoint.y);
+    writer.writeDouble(30, ent.basePoint.z);
+    writer.writeDouble(40, ent.height);
+    writer.writeDouble(41, ent.widthscale);
+    // Preserve an explicitly supplied zero height separately from absence.
+    if (includeDefinedHeight && (ent.m_definedHeightPresent || ent.m_definedHeight != 0.0))
+        writer.writeDouble(46, ent.m_definedHeight);
+    writer.writeInt16(71, ent.textgen);
+    writer.writeInt16(72, ent.alignH);
+    return writer.writeUtf8MTextChunks(ent.text, 3, 1, 250u, 250u);
+}
+
 bool dxfRW::writeEmbeddedMText(DRW_MText *ent) {
     if (ent == nullptr)
         return false;
@@ -198,19 +213,7 @@ bool dxfRW::writeEmbeddedMText(DRW_MText *ent) {
     // ODA's canonical R2018 attribute grammar uses the embedded-object marker
     // (101), not a subclass marker (100). The reader still accepts legacy 100.
     writer->writeString(101, "Embedded Object");
-    writer->writeDouble(10, ent->basePoint.x);
-    writer->writeDouble(20, ent->basePoint.y);
-    writer->writeDouble(30, ent->basePoint.z);
-    writer->writeDouble(40, ent->height);
-    writer->writeDouble(41, ent->widthscale);
-    // Main MTEXT group 46 is separate from the R2018 context's group 41.
-    // The presence bit keeps a source-supplied zero distinct from absence;
-    // nonzero direct assignments remain compatible with existing callers.
-    if (ent->m_definedHeightPresent || ent->m_definedHeight != 0.0)
-        writer->writeDouble(46, ent->m_definedHeight);
-    writer->writeInt16(71, ent->textgen);
-    writer->writeInt16(72, ent->alignH);
-    if (!writer->writeUtf8MTextChunks(ent->text, 3, 1, 250u, 250u))
+    if (!writeMTextContent(*writer, *ent, true))
         return false;
     if (!ent->style.empty())
         writer->writeUtf8String(7, ent->style);
@@ -849,23 +852,7 @@ bool dxfRW::writeMText(DRW_MText *ent){
         if (!writeEntity(ent))
             return false;
         writer->writeString(100, "AcDbMText");
-        writer->writeDouble(10, ent->basePoint.x);
-        writer->writeDouble(20, ent->basePoint.y);
-        writer->writeDouble(30, ent->basePoint.z);
-        writer->writeDouble(40, ent->height);
-        writer->writeDouble(41, ent->widthscale);
-        // Defined height, R2007+. Read by DRW_MText and never written, so a
-        // DXF-to-DXF pass dropped it.
-        if (version >= DRW::AC1021
-            && (ent->m_definedHeightPresent || ent->m_definedHeight != 0.0))
-            writer->writeDouble(46, ent->m_definedHeight);
-        writer->writeInt16(71, ent->textgen);
-        writer->writeInt16(72, ent->alignH);
-        // Keep the documented character chunk budget distinct from the
-        // target-encoded byte ceiling. The shared helper preserves complete
-        // encoded scalars and emits a short final group 1 when continuations
-        // are required, for both the strict and compatibility writer paths.
-        if (!writer->writeUtf8MTextChunks(ent->text, 3, 1, 250u, 250u))
+        if (!writeMTextContent(*writer, *ent, version >= DRW::AC1021))
             return false;
         writer->writeUtf8String(7, ent->style);
         writer->writeDouble(210, ent->extPoint.x);
