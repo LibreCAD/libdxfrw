@@ -18,6 +18,7 @@ class JsonObject(dict):
     def __init__(self, pairs):
         super().__init__(pairs)
         self.duplicate_keys = len(self) != len(pairs)
+        self.pairs = pairs
 
 
 def target(handle):
@@ -45,9 +46,12 @@ def graph(objects):
             edges["cycles"] += 1
             return
         items = dictionary.get("items", {})
-        if getattr(items, "duplicate_keys", False):
-            raise ValueError("duplicate dictionary entry name")
+        counts = Counter(name for name, _ in items.pairs) if getattr(
+            items, "duplicate_keys", False) else {}
         for name, ref in items.items():
+            if counts.get(name, 0) > 1:
+                edges["duplicate_names"] += 1
+                continue
             child = index.get(target(ref))
             if child is None:
                 edges["missing"] += 1
@@ -117,11 +121,9 @@ def self_test():
     else:
         raise ValueError("duplicate handle accepted")
     duplicate_items = JsonObject([("item", [0, 2]), ("item", [0, 2])])
-    try:
-        graph([obj(1, "DICTIONARY", 0, items=duplicate_items), *source[1:]])
-    except ValueError:
-        return
-    raise ValueError("duplicate dictionary entry accepted")
+    paths, edges = graph([obj(1, "DICTIONARY", 0, items=duplicate_items), *source[1:]])
+    if len(paths) != 1 or edges.get("duplicate_names") != 1:
+        raise ValueError("ambiguous dictionary entry accepted")
 
 
 def read(executable, path):

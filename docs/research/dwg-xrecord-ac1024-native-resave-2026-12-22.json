@@ -213,7 +213,7 @@
         },
         "resave_edges": {
           "owned": 180,
-          "missing": 6
+          "duplicate_names": 6
         }
       }
     },
@@ -250,7 +250,7 @@
         },
         "resave_edges": {
           "owned": 260,
-          "missing": 8
+          "duplicate_names": 8
         }
       }
     },
@@ -287,7 +287,7 @@
         },
         "resave_edges": {
           "owned": 200,
-          "missing": 11
+          "duplicate_names": 11
         }
       }
     },
@@ -324,10 +324,10 @@
         },
         "resave_edges": {
           "owned": 190,
-          "missing": 6
+          "duplicate_names": 6
         }
       }
     }
   ],
-  "graph_scope": "Named dictionary edges from the root and extension dictionaries owned by same-handle, same-type anchors. Anchor equality is heuristic. Ordered xdata and cloning are compared exactly on common paths. Missing paths do not establish global record loss."
+  "graph_scope": "Named dictionary edges from the root and extension dictionaries owned by same-handle, same-type anchors. Anchor equality is heuristic. Ordered xdata and cloning are compared exactly on common paths. Missing paths do not establish global record loss. Duplicate dictionary names are counted and excluded from path traversal."
 }
