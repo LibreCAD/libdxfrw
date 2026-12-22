@@ -386,6 +386,12 @@ target_compile_features(libdxfrw_dwg_basic_geometry_writer PRIVATE cxx_std_17)
 target_compile_options(libdxfrw_dwg_basic_geometry_writer PRIVATE ${LIBDXFRW_WARNING_FLAGS})
 target_include_directories(libdxfrw_dwg_basic_geometry_writer PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(libdxfrw_dwg_basic_geometry_writer PRIVATE dxfrw)
+add_executable(libdxfrw_header_scales_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/header_scales_witness.cpp)
+target_compile_features(libdxfrw_header_scales_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_header_scales_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_header_scales_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_header_scales_witness PRIVATE dxfrw)
 find_program(LIBDXFRW_BASIC_GEOMETRY_DWGREAD NAMES dwgread)
 set(_basic_geometry_oracle)
 if(LIBDXFRW_BASIC_GEOMETRY_DWGREAD)
@@ -448,6 +454,13 @@ if(LIBDXFRW_ENABLE_DWG_HEADER_UNITS_ORACLE)
             --dwgread ${LIBDXFRW_HEADER_UNITS_DWGREAD}
             --oda ${LIBDXFRW_HEADER_UNITS_ODA} --more-flags
         LABELS "dwg;header;flags;independent;native" TIMEOUT 600)
+    libdxfrw_add_test(NAME libdxfrw_dwg_header_scales_native
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/header_scales_oracle.py dwg
+            --codec $<TARGET_FILE:libdxfrw_header_scales_witness>
+            --dwgread ${LIBDXFRW_HEADER_UNITS_DWGREAD}
+            --oda ${LIBDXFRW_HEADER_UNITS_ODA}
+        LABELS "dwg;header;scales;independent;native" TIMEOUT 600)
 endif()
 
 option(LIBDXFRW_ENABLE_ODA_UCS_WITNESS
@@ -5232,6 +5245,11 @@ libdxfrw_add_test(NAME libdxfrw_independent_header_flags
 libdxfrw_add_test(NAME libdxfrw_independent_header_drafting
     COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B ${CMAKE_CURRENT_SOURCE_DIR}/dxf_header_units_oracle.py $<TARGET_FILE:libdxfrw_dwg_modern_header_defaults_tests> --more-flags
     LABELS "advisory;independent;dxf;header;flags" TIMEOUT 90)
+libdxfrw_add_test(NAME libdxfrw_independent_header_scales
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/header_scales_oracle.py dxf
+        --codec $<TARGET_FILE:libdxfrw_header_scales_witness>
+    LABELS "advisory;independent;dxf;header;scales" TIMEOUT 120)
 
 libdxfrw_add_test(NAME libdxfrw_independent_default_material
     COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B ${CMAKE_CURRENT_SOURCE_DIR}/dxf_default_material_oracle.py $<TARGET_FILE:dwg2dxf>

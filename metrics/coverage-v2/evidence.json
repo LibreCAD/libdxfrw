@@ -14371,5 +14371,1957 @@
         "owner": "src/dwg/libdwgr_write.cpp"
       }
     }
+  },
+  "header:$LTSCALE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER LTSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER LTSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER LTSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER LTSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER LTSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER LTSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER LTSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER LTSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER LTSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER LTSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER LTSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER LTSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $LTSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $LTSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $LTSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $LTSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $LTSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $LTSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $LTSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $LTSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $LTSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $LTSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $LTSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $LTSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          }
+        }
+      }
+    }
+  },
+  "header:$CMLSCALE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER CMLSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER CMLSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER CMLSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER CMLSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER CMLSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER CMLSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER CMLSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER CMLSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER CMLSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER CMLSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER CMLSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER CMLSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $CMLSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $CMLSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $CMLSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $CMLSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $CMLSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $CMLSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $CMLSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $CMLSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $CMLSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $CMLSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $CMLSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $CMLSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          }
+        }
+      }
+    }
+  },
+  "header:$CELTSCALE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER CELTSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER CELTSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER CELTSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER CELTSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER CELTSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER CELTSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER CELTSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER CELTSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER CELTSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER CELTSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER CELTSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER CELTSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $CELTSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $CELTSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $CELTSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $CELTSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $CELTSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $CELTSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $CELTSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $CELTSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $CELTSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $CELTSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $CELTSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $CELTSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          }
+        }
+      }
+    }
+  },
+  "header:$DIMSCALE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          }
+        }
+      }
+    }
+  },
+  "header:$DIMASZ": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMASZ, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMASZ, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMASZ, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMASZ, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMASZ, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMASZ, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMASZ, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMASZ, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMASZ, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMASZ, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMASZ, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMASZ, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMASZ, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMASZ, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMASZ, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMASZ, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMASZ, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMASZ, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMASZ, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMASZ, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMASZ, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMASZ, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMASZ, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMASZ, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          }
+        }
+      }
+    }
+  },
+  "header:$DIMEXO": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMEXO, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMEXO, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMEXO, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMEXO, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMEXO, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMEXO, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMEXO, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMEXO, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMEXO, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMEXO, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMEXO, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMEXO, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMEXO, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMEXO, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMEXO, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMEXO, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMEXO, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMEXO, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMEXO, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMEXO, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMEXO, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMEXO, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMEXO, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMEXO, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          }
+        }
+      }
+    }
+  },
+  "header:$DIMDLI": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMDLI, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMDLI, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMDLI, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMDLI, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMDLI, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMDLI, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMDLI, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMDLI, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMDLI, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMDLI, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMDLI, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMDLI, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMDLI, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMDLI, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMDLI, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMDLI, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMDLI, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMDLI, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMDLI, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMDLI, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMDLI, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMDLI, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMDLI, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMDLI, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          }
+        }
+      }
+    }
+  },
+  "header:$DIMRND": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMRND, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMRND, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMRND, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMRND, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMRND, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMRND, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMRND, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMRND, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMRND, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMRND, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMRND, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMRND, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMRND, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMRND, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMRND, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMRND, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMRND, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMRND, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Six-version scalar projections match independent group or bit types, typed callbacks and output readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMRND, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMRND, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMRND, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMRND, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMRND, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMRND, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_scales_oracle.py"
+          }
+        }
+      }
+    }
   }
 }
