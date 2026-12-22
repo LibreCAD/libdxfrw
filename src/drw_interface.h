@@ -1036,6 +1036,17 @@ public:
   virtual std::vector<DRW_DwgLegacyModelChainEntry> dwgLegacyModelChain() const = 0;
 };
 
+/** Optional AC1015 paper-space chain alongside a model-space plan. Entries
+ * are concrete basic geometry, TEXT or MTEXT in paper-space callback order.
+ * Handles must be unique across the entire plan. Emit paper-space entities
+ * with PaperSpace and no explicit parent. Links are fixed before publication.
+ * Compounds and opaque replay in paper space remain unsupported. */
+class DRW_DwgLegacyPaperSpaceChainProvider {
+public:
+  virtual ~DRW_DwgLegacyPaperSpaceChainProvider() = default;
+  virtual std::vector<DRW_DwgLegacyModelChainEntry> dwgLegacyPaperSpaceChain() const = 0;
+};
+
 /** Explicit identities for one AC1015 POLYLINE child chain. */
 struct DRW_DwgLegacyPolylineChain {
   std::uint32_t parentHandle {0};

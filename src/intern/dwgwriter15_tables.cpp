@@ -526,12 +526,14 @@ bool dwgWriter15::stageLegacyModelChain(
     const std::vector<DRW_DwgLegacyPolylineChain>& polylines,
     const DRW_DwgLegacyEmptyBlock& block,
     const std::vector<DRW_DwgLegacyInsertChain>& inserts,
-    const std::vector<DRW_DwgLegacyModelChainEntry>& blockContent) {
+    const std::vector<DRW_DwgLegacyModelChainEntry>& blockContent,
+    const std::vector<DRW_DwgLegacyModelChainEntry>& paper) {
     if (m_version != DRW::AC1015 || m_legacyModelChainActive
         || m_dwgTableRecordsComplete || !m_buf.data().empty() || plan.empty()
         || plan.size() > dwgSafety::MaxOwnedObjectCount
         || polylines.size() > plan.size() || inserts.size() > plan.size()
         || blockContent.size() > dwgSafety::MaxOwnedObjectCount
+        || paper.size() > dwgSafety::MaxOwnedObjectCount
         || (!blockContent.empty() && inserts.empty()))
         return false;
     const bool hasBlock = !inserts.empty();
@@ -545,6 +547,8 @@ bool dwgWriter15::stageLegacyModelChain(
         return false;
     // Bound the complete graph before allocating indexes or copying chains.
     std::size_t identityCount = plan.size();
+    if (paper.size() > dwgSafety::MaxDwgReadObjectCount - identityCount) return false;
+    identityCount += paper.size();
     if (blockContent.size() > dwgSafety::MaxDwgReadObjectCount - identityCount) return false;
     identityCount += blockContent.size();
     if (hasBlock) {
@@ -579,6 +583,13 @@ bool dwgWriter15::stageLegacyModelChain(
                 return false;
             if (entry.type == DRW::POLYLINE) polylineParents.insert(entry.handle);
             if (entry.type == DRW::INSERT) insertParents.insert(entry.handle);
+        }
+        for (const auto& entry : paper) {
+            if (entry.handle < 0x30u
+                || entry.handle == std::numeric_limits<std::uint32_t>::max()
+                || m_handles.isUnavailable(entry.handle)
+                || !seen.insert(entry.handle).second || !isLegacyBasicEntityType(entry.type))
+                return false;
         }
         for (const auto& entry : blockContent) {
             if (entry.handle < 0x30u
@@ -636,6 +647,7 @@ bool dwgWriter15::stageLegacyModelChain(
         try {
             for (const auto handle : seen) m_handles.reserveForWrite(handle);
             m_legacyModelChain = plan;
+            m_legacyPaperSpaceChain = paper;
             m_legacyBlockContent = blockContent;
             m_legacyEmptyBlock = block;
             m_legacyEmptyBlockActive = hasBlock;
@@ -815,13 +827,15 @@ bool dwgWriter15::emitDeferredBlockControl() {
     if (m_legacyModelChainActive
         && (m_legacyModelChainConflict
             || m_modelSpaceEntityHandles.size() != m_legacyModelChain.size()
-            || !m_paperSpaceEntityHandles.empty()
+            || m_paperSpaceEntityHandles.size() != m_legacyPaperSpaceChain.size()
             || m_userBlocks.size() != (m_legacyEmptyBlockActive ? 1u : 0u)
             || (m_legacyEmptyBlockActive
                 && (m_userBlocks.front().blockRecordHandle != m_legacyEmptyBlock.blockRecordHandle
                     || m_userBlocks.front().entityHandles.size() != m_legacyBlockContent.size()))))
         return false;
     if (m_legacyModelChainActive) {
+        for (std::size_t i = 0; i < m_legacyPaperSpaceChain.size(); ++i)
+            if (m_paperSpaceEntityHandles[i] != m_legacyPaperSpaceChain[i].handle) return false;
         if (m_legacyEmptyBlockActive) {
             const auto& block = m_userBlocks.front();
             if (block.name != m_legacyEmptyBlock.name

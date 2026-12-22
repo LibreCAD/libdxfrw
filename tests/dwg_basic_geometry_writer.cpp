@@ -183,7 +183,7 @@ struct LegacyNamedGeometrySource : LegacyGeometrySource {
 };
 
 // Exercise every basic geometry type inside the explicitly planned block.
-struct LegacyBlockGeometrySource final : LegacyNamedGeometrySource,
+struct LegacyBlockGeometrySource : LegacyNamedGeometrySource,
         DRW_DwgLegacyInsertChainProvider, DRW_DwgLegacyBlockContentProvider,
         DRW_DwgDefaultPlotStyleProvider {
     static constexpr std::uint32_t record = 0x8000u, block = 0x8010u, end = 0x8001u;
@@ -259,6 +259,82 @@ struct LegacyBlockGeometrySource final : LegacyNamedGeometrySource,
         ok = writer.writeInsert(&entity) && ok;
     }
 };
+
+struct LegacyPaperGeometrySource : LegacyBlockGeometrySource, DRW_DwgLegacyPaperSpaceChainProvider {
+    enum class PaperFault { None, Collision, WrongOrder, WrongSpace, Missing, Unsupported };
+    explicit LegacyPaperGeometrySource(dwgRW& output, PaperFault fault = PaperFault::None)
+        : LegacyBlockGeometrySource(output), paperFault(fault) {}
+    const PaperFault paperFault;
+
+    std::vector<DRW_DwgLegacyModelChainEntry> dwgLegacyPaperSpaceChain() const override {
+        auto plan = dwgLegacyBlockContent();
+        for (auto& entry : plan) entry.handle += 0x6000u;
+        if (paperFault == PaperFault::Collision) plan.front().handle = 0x100u;
+        if (paperFault == PaperFault::Unsupported) plan.front().type = DRW::ATTRIB;
+        return plan;
+    }
+    void writeEntities() override {
+        LegacyBlockGeometrySource::writeEntities();
+        graphSpace = DRW::PaperSpace;
+        firstHandle = 0xA000u;
+        if (paperFault == PaperFault::WrongOrder) firstHandle += 0x100u;
+        if (paperFault == PaperFault::WrongSpace) graphSpace = DRW::ModelSpace;
+        GeometrySource::writeEntities();
+        DRW_Text text;
+        text.handle = textHandle + 0x6000u; text.space = graphSpace; text.style = style.name;
+        text.layer = "GEOM_A"; text.text = "single"; text.height = 2.5; text.basePoint = {1, 2, 0};
+        DRW_MText multi;
+        multi.handle = mtextHandle + 0x6000u; multi.space = graphSpace; multi.style = style.name;
+        multi.layer = "GEOM_B"; multi.text = "first\\Psecond"; multi.height = 3.0; multi.basePoint = {4, 5, 0};
+        ok = writer.writeText(&text) && ok;
+        if (paperFault != PaperFault::Missing) ok = writer.writeMText(&multi) && ok;
+        graphSpace = DRW::ModelSpace;
+        firstHandle = 0x100u;
+    }
+};
+
+bool legacyPaperRefusals(const std::string& directory) {
+    using Fault = LegacyPaperGeometrySource::PaperFault;
+    for (auto fault : {Fault::Collision, Fault::WrongOrder, Fault::WrongSpace, Fault::Missing, Fault::Unsupported}) {
+        const auto path = directory + "/paper-refusal.tmp";
+        std::ofstream(path) << "original";
+        dwgRW writer(path.c_str());
+        LegacyPaperGeometrySource source(writer, fault);
+        DRW::DwgObjectFrameReceipt frame;
+        std::string contents;
+        const bool written = writer.write(&source, DRW::AC1015, true);
+        const bool hasFrame = writer.getLastDwgObjectFrame(frame);
+        const bool preserved = std::getline(std::ifstream(path), contents) && contents == "original";
+        if (written || hasFrame || !preserved) {
+            std::cerr << "paper refusal " << static_cast<int>(fault) << " written=" << written
+                      << " frame=" << hasFrame << " handle=" << frame.objectHandle
+                      << " preserved=" << preserved << '\n';
+            return false;
+        }
+    }
+    // A destination changed after staging must not be overwritten or leave a
+    // receipt for a file that was never published.
+    struct ChangedDestination final : LegacyPaperGeometrySource {
+        std::string path;
+        ChangedDestination(dwgRW& writer, const std::string& target)
+            : LegacyPaperGeometrySource(writer), path(target) {}
+        bool finalizeDwgWriteStructure() override {
+            std::ofstream(path) << "changed externally";
+            return true;
+        }
+    };
+    const auto path = directory + "/paper-commit-refusal.tmp";
+    std::ofstream(path) << "original";
+    dwgRW writer(path.c_str());
+    ChangedDestination source(writer, path);
+    DRW::DwgObjectFrameReceipt frame;
+    std::string contents;
+    if (writer.write(&source, DRW::AC1015, true) || writer.getLastDwgObjectFrame(frame)
+        || writer.getLastSuccessfulEntityHandle() != 0
+        || !std::getline(std::ifstream(path), contents) || contents != "changed externally")
+        return false;
+    return true;
+}
 
 bool legacyBlockRefusals(const std::string& directory) {
     const auto path = directory + "/refusal.tmp";
@@ -517,6 +593,14 @@ bool boundaries(const std::string& directory) {
 }
 
 int main(int argc, char** argv) {
+    if (argc == 3 && std::string(argv[2]) == "--legacy-paper-refusals")
+        return legacyPaperRefusals(argv[1]) ? 0 : 1;
+    if (argc == 3 && std::string(argv[2]) == "--legacy-paper-graph") {
+        const auto path = std::string(argv[1]) + "/AC1015.dwg";
+        dwgRW writer(path.c_str());
+        LegacyPaperGeometrySource source(writer);
+        return writer.write(&source, DRW::AC1015, true) && source.ok ? 0 : 1;
+    }
     if (argc == 3 && std::string(argv[2]) == "--legacy-block-refusals")
         return legacyBlockRefusals(argv[1]) ? 0 : 1;
     if (argc == 3 && std::string(argv[2]) == "--legacy-block-graph") {

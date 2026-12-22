@@ -226,7 +226,7 @@ def check_named_geometry(reader, path, spaces=3):
             str(path), dict.fromkeys(KINDS.values(), 2 * spaces))
 
 
-def check_legacy_block_graph_records(records, resaved=False):
+def check_legacy_block_graph_records(records, resaved=False, paper=False):
     """Verify the planned model, named block and attributed INSERT as a graph."""
     def ref(value, role=None):
         if not isinstance(value, list) or len(value) < 3 or (role is not None and value[0] != role):
@@ -269,10 +269,12 @@ def check_legacy_block_graph_records(records, resaved=False):
 
     expected_model = [0x100 * (i + 1) for i in range(len(GRAPH_TYPES))] + [0x3000]
     expected_block = [handle + 0x3F00 for handle in expected_model[:-1]] + [0x5200, 0x5300]
-    model, paper, block = (blocks[name] for name in ("*Model_Space", "*Paper_Space", "GEOMETRY"))
-    if members(model) != expected_model or members(paper) or members(block) != expected_block:
+    expected_paper = [handle + 0x6000 for handle in expected_block] if paper else []
+    model_block, paper_block, block = (blocks[name] for name in ("*Model_Space", "*Paper_Space", "GEOMETRY"))
+    if members(model_block) != expected_model or members(paper_block) != expected_paper or members(block) != expected_block:
         raise ValueError("block-graph ordered membership changed")
-    for handles, mode, owner in ((expected_model[:-1], 2, None), (expected_block, 0, ref(block["handle"]))):
+    for handles, mode, owner in ((expected_model[:-1], 2, None), (expected_block, 0, ref(block["handle"])),
+                                 (expected_paper, 1, None)):
         for index, (handle, kind) in enumerate(zip(handles, GRAPH_TYPES)):
             row = by_handle[handle]
             layer = layers["GEOM_A" if index < 9 else "GEOM_B"]
@@ -283,15 +285,17 @@ def check_legacy_block_graph_records(records, resaved=False):
     styles = {row["name"]: ref(row["handle"]) for row in records if row.get("object") == "STYLE"}
     if "CHAIN_STYLE" not in styles or styles["CHAIN_STYLE"] == styles.get("STANDARD"):
         raise ValueError("block-graph text style missing")
-    for handle, kind, layer, field, value, point_field, point, height_field, height in (
+    text_fields = (
             (0x5200, "TEXT", "GEOM_A", "text_value", "single", "ins_pt", [1, 2], "height", 2.5),
-            (0x5300, "MTEXT", "GEOM_B", "text", r"first\Psecond", "ins_pt", [4, 5, 0], "text_height", 3.0)):
-        row = by_handle[handle]
-        if (row.get("entity") != kind or row.get("entmode") != 0 or row.get(field) != value
-                or row.get(point_field) != point or row.get(height_field) != height
-                or ref(row["ownerhandle"], 4) != ref(block["handle"])
-                or ref(row["layer"], 5) != layers[layer] or ref(row["style"]) != styles["CHAIN_STYLE"]):
-            raise ValueError("block-graph text, style, layer or owner changed")
+            (0x5300, "MTEXT", "GEOM_B", "text", r"first\Psecond", "ins_pt", [4, 5, 0], "text_height", 3.0))
+    for offset, mode in ((0, 0), (0x6000, 1)) if expected_paper else ((0, 0),):
+        for handle, kind, layer, field, value, point_field, point, height_field, height in text_fields:
+            row = by_handle[handle + offset]
+            if (row.get("entity") != kind or row.get("entmode") != mode or row.get(field) != value
+                    or row.get(point_field) != point or row.get(height_field) != height
+                    or (mode == 0 and ref(row["ownerhandle"], 4) != ref(block["handle"]))
+                    or ref(row["layer"], 5) != layers[layer] or ref(row["style"]) != styles["CHAIN_STYLE"]):
+                raise ValueError("block-graph text, style, layer or owner changed")
     insert, attr, seqend = (by_handle[handle] for handle in (0x3000, 0x3010, 0x3011))
     if (insert.get("entity") != "INSERT" or insert.get("entmode") != 2
             or ref(insert["block_header"], 5) != ref(block["handle"])
@@ -306,24 +310,31 @@ def check_legacy_block_graph_records(records, resaved=False):
     elif (ref(insert["first_attrib"], 4), ref(insert["last_attrib"], 4)) != (0x3010, 0x3010):
         raise ValueError("legacy attribute boundaries changed")
     actual = {ref(row["handle"]) for row in records if row.get("entity") not in (None, "BLOCK", "ENDBLK")}
-    if actual != set(expected_model + expected_block + [0x3010, 0x3011]):
+    if actual != set(expected_model + expected_block + expected_paper + [0x3010, 0x3011]):
         raise ValueError("unclaimed block-graph entities")
-    return tuple(expected_model), tuple(expected_block), tuple(sorted(layers.items())), ref(block["handle"])
+    return tuple(expected_model), tuple(expected_block), tuple(expected_paper), tuple(sorted(layers.items())), ref(block["handle"])
 
 
-def check_legacy_block_graph(reader, path, resaved=False, negative_controls=False):
+def check_legacy_block_graph(reader, path, resaved=False, negative_controls=False, paper=False):
     records = json.loads(subprocess.check_output(
         [reader, "-O", "JSON", str(path)], stderr=subprocess.PIPE, timeout=60))["OBJECTS"]
-    snapshot = check_legacy_block_graph_records(records, resaved)
+    snapshot = check_legacy_block_graph_records(records, resaved, paper)
     if negative_controls:
-        for handle, field in ((0x4000, "ownerhandle"), (0x4000, "layer"),
-                              (0x4000, "next_entity"), (0x3010, "ownerhandle"),
-                              (0x3000, "block_header"), (0x5200, "style"), (0x5300, "ownerhandle")):
+        cases = [(0x4000, "ownerhandle"), (0x4000, "layer"),
+                 (0x3010, "ownerhandle"), (0x3000, "block_header"),
+                 (0x5200, "style"), (0x5300, "ownerhandle")]
+        if not resaved:
+            cases.append((0x4000, "next_entity"))
+        if paper:
+            cases.extend(((0xA000, "layer"), (0xB200, "style")))
+            if not resaved:
+                cases.append((0xA000, "next_entity"))
+        for handle, field in cases:
             changed = copy.deepcopy(records)
             row = next(row for row in changed if row.get("handle", [None])[-1] == handle)
             row[field] = [row[field][0], 0, 0, 0]
             try:
-                check_legacy_block_graph_records(changed, resaved)
+                check_legacy_block_graph_records(changed, resaved, paper)
             except ValueError:
                 continue
             raise ValueError(f"block-graph checker accepted corrupted {field}")
@@ -403,6 +414,13 @@ def main():
         path = block_legacy / "AC1015.dwg"
         compare(native_geometry(args.reader, path), {kind: values * 2 for kind, values in EXPECTED.items()},
                 "AC1015 block libdxfrw", dict.fromkeys(KINDS.values(), 4))
+        paper_legacy = Path(directory) / "paper-legacy"
+        paper_legacy.mkdir()
+        subprocess.run([args.writer, str(paper_legacy), "--legacy-paper-refusals"], check=True)
+        subprocess.run([args.writer, str(paper_legacy), "--legacy-paper-graph"], check=True)
+        paper_path = paper_legacy / "AC1015.dwg"
+        compare(native_geometry(args.reader, paper_path), {kind: values * 3 for kind, values in EXPECTED.items()},
+                "AC1015 paper libdxfrw", dict.fromkeys(KINDS.values(), 6))
         if args.dwgread:
             subprocess.run([args.writer, directory, "--legacy-chain"], check=True)
             check_basic_graph(args.dwgread, Path(directory) / "AC1015.dwg", legacy=True, planned=True)
@@ -417,6 +435,8 @@ def main():
             path = block_legacy / "AC1015.dwg"
             check_legacy_block_graph(args.dwgread, path, negative_controls=True)
             check_named_geometry(args.dwgread, path, spaces=2)
+            check_legacy_block_graph(args.dwgread, paper_path, negative_controls=True, paper=True)
+            check_named_geometry(args.dwgread, paper_path, spaces=3)
             named = Path(directory) / "named"
             named.mkdir()
             subprocess.run([args.writer, str(named), "--modern-graph"], check=True)

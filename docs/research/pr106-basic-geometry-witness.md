@@ -141,3 +141,26 @@ and fields. The generated and resaved SHA-256 hashes are
 Derived text entities remain excluded, and the control rejects a corrupted
 style reference and text owner. Paper space and arbitrary block graphs remain
 outside the planned profile.
+
+## Planned AC1015 paper space
+
+An optional paper-space provider declares concrete basic geometry, TEXT and
+MTEXT alongside the model chain. Handles must be unique across all planned
+spaces and compound children. Callbacks supply the declared paper entities in
+order, with paper-space mode and no explicit parent. Compounds and opaque
+replay in paper space remain unsupported.
+
+The generated control writes each of the nine geometry types twice in model
+space, a named block and paper space. It also writes TEXT and MTEXT in the
+named block and paper space. LibreDWG checks
+membership, layers, text styles, legacy links and the attributed INSERT graph.
+The ODA AC2018 resave preserves the checked graph and geometry. The generated
+and resaved SHA-256 hashes are
+`2cc9e3331b97a04596cdc2755f0f67d00128e9160c18932a1ce64ebc889cf037` and
+`2830d77400b769aa555a1b0139d10eeaeab482bac6f5cf60cadbf0dc09caf143`.
+The resaved file uses explicit block membership in place of legacy links.
+
+Refusal controls cover handle collisions, order and space mismatches, missing
+members, unsupported types and a destination changed during staging. Failed
+publication clears the last-frame receipt and preserves the destination.
+General paper-space graphs and producer-file qualification remain open.

@@ -8856,17 +8856,17 @@
         "state": "partial",
         "depth": 0,
         "versions": ["AC1015"],
-        "witnesses": ["tests/dwg_legacy_compound_oda.py", "tests/dwg_legacy_model_chain_optin_tests.cpp"],
+        "witnesses": ["tests/dwg_legacy_compound_oda.py", "tests/dwg_legacy_model_chain_optin_tests.cpp", "tests/dwg_basic_geometry_writer.py"],
         "owner": "src/entities/drw_entities_mtext_hatch.cpp",
-        "reason": "AC1015 bounded TEXT and MTEXT chain preserves values, positions, heights and named styles in LibreDWG before and after ODA AC1032 resave. Other fields and general graph closure remain open."
+        "reason": "AC1015 bounded TEXT and MTEXT controls check values, positions, heights and named styles in a named block and paper space. LibreDWG verifies ownership and legacy links and checks the ODA AC1032 resave. Other fields and general graph closure remain open."
       },
       "dwg_encode": {
         "state": "partial",
         "depth": 0,
         "versions": ["AC1015"],
-        "witnesses": ["tests/dwg_legacy_compound_oda.py", "tests/dwg_legacy_model_chain_optin_tests.cpp"],
+        "witnesses": ["tests/dwg_legacy_compound_oda.py", "tests/dwg_legacy_model_chain_optin_tests.cpp", "tests/dwg_basic_geometry_writer.py"],
         "owner": "src/entities/drw_entities_common_writer.cpp",
-        "reason": "AC1015 bounded TEXT and MTEXT chain preserves values, positions, heights and named styles in LibreDWG before and after ODA AC1032 resave. Other fields and general graph closure remain open."
+        "reason": "AC1015 bounded TEXT and MTEXT controls check values, positions, heights and named styles in a named block and paper space. LibreDWG verifies ownership and legacy links and checks the ODA AC1032 resave. Other fields and general graph closure remain open."
       }
     }
   },
@@ -8876,17 +8876,17 @@
         "state": "partial",
         "depth": 0,
         "versions": ["AC1015"],
-        "witnesses": ["tests/dwg_legacy_compound_oda.py", "tests/dwg_legacy_model_chain_optin_tests.cpp"],
+        "witnesses": ["tests/dwg_legacy_compound_oda.py", "tests/dwg_legacy_model_chain_optin_tests.cpp", "tests/dwg_basic_geometry_writer.py"],
         "owner": "src/entities/drw_entities_embedded_text.cpp",
-        "reason": "AC1015 bounded TEXT and MTEXT chain preserves values, positions, heights and named styles in LibreDWG before and after ODA AC1032 resave. Other fields and general graph closure remain open."
+        "reason": "AC1015 bounded TEXT and MTEXT controls check values, positions, heights and named styles in a named block and paper space. LibreDWG verifies ownership and legacy links and checks the ODA AC1032 resave. Other fields and general graph closure remain open."
       },
       "dwg_encode": {
         "state": "partial",
         "depth": 0,
         "versions": ["AC1015"],
-        "witnesses": ["tests/dwg_legacy_compound_oda.py", "tests/dwg_legacy_model_chain_optin_tests.cpp"],
+        "witnesses": ["tests/dwg_legacy_compound_oda.py", "tests/dwg_legacy_model_chain_optin_tests.cpp", "tests/dwg_basic_geometry_writer.py"],
         "owner": "src/entities/drw_entities_embedded_text.cpp",
-        "reason": "AC1015 bounded TEXT and MTEXT chain preserves values, positions, heights and named styles in LibreDWG before and after ODA AC1032 resave. Other fields and general graph closure remain open."
+        "reason": "AC1015 bounded TEXT and MTEXT controls check values, positions, heights and named styles in a named block and paper space. LibreDWG verifies ownership and legacy links and checks the ODA AC1032 resave. Other fields and general graph closure remain open."
       }
     }
   }

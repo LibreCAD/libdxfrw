@@ -1878,6 +1878,23 @@ bool dwgWriter15::encodeEntityWithSurface(DRW_Entity* ent, DRW_Polyline* surface
                 if (index != 0u) legacyPrevious = (*handles)[index - 1u];
                 if (index + 1u < handles->size()) legacyNext = (*handles)[index + 1u];
             }
+        } else if (ent->space == DRW::PaperSpace) {
+            const std::size_t index = m_paperSpaceEntityHandles.size();
+            const PendingUserBlock* contentBlock = m_legacyBlockContent.empty()
+                ? nullptr : findUserBlock(m_legacyEmptyBlock.blockRecordHandle);
+            if (m_legacyModelChainConflict
+                || (!m_legacyBlockContent.empty()
+                    && (contentBlock == nullptr || contentBlock->entityHandles.size() != m_legacyBlockContent.size()))
+                || index >= m_legacyPaperSpaceChain.size()
+                || ent->handle != m_legacyPaperSpaceChain[index].handle
+                || ent->eType != m_legacyPaperSpaceChain[index].type
+                || !isLegacyBasicEntity(ent->eType, ent)
+                || ent->parentHandle != DRW::NoHandle || hasEmittedDwgObjectHandle(ent->handle)) {
+                m_legacyModelChainConflict = true;
+                return false;
+            }
+            if (index != 0u) legacyPrevious = m_legacyPaperSpaceChain[index - 1u].handle;
+            if (index + 1u < m_legacyPaperSpaceChain.size()) legacyNext = m_legacyPaperSpaceChain[index + 1u].handle;
         } else {
             const std::size_t index = m_modelSpaceEntityHandles.size();
             const PendingUserBlock* contentBlock = m_legacyBlockContent.empty()

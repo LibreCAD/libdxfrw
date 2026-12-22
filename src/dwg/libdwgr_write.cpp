@@ -848,8 +848,8 @@ bool dwgRW::write(DRW_Interface *interface_, DRW::Version ver, bool bin) {
         return false;
     const auto releaseWriter = [this](bool success) {
         const auto* file = dynamic_cast<const dwgWriter15File*>(writer.get());
-        if (file && !file->legacyModelChainActive()
-            && (!success || file->relinked(m_lastDwgObjectFrame.objectHandle))) {
+        if (!success || (file && !file->legacyModelChainActive()
+            && file->relinked(m_lastDwgObjectFrame.objectHandle))) {
             m_lastDwgObjectFrame = {};
             m_lastDwgObjectFrameValid = false;
             m_lastDwgCompoundEntityWriteReceipt = {};
@@ -964,7 +964,8 @@ bool dwgRW::write(DRW_Interface *interface_, DRW::Version ver, bool bin) {
     auto* legacyPolylineProvider = dynamic_cast<DRW_DwgLegacyPolylineChainProvider*>(iface);
     auto* legacyInsertProvider = dynamic_cast<DRW_DwgLegacyInsertChainProvider*>(iface);
     auto* legacyBlockProvider = dynamic_cast<DRW_DwgLegacyBlockContentProvider*>(iface);
-    if (!m_requiredWriteFailure && (legacyPolylineProvider || legacyInsertProvider) && !legacyChainProvider)
+    auto* legacyPaperProvider = dynamic_cast<DRW_DwgLegacyPaperSpaceChainProvider*>(iface);
+    if (!m_requiredWriteFailure && (legacyPolylineProvider || legacyInsertProvider || legacyPaperProvider) && !legacyChainProvider)
         markDwgWriteFailure();
     if (!m_requiredWriteFailure && legacyBlockProvider && (!legacyChainProvider || !legacyInsertProvider))
         markDwgWriteFailure();
@@ -979,9 +980,12 @@ bool dwgRW::write(DRW_Interface *interface_, DRW::Version ver, bool bin) {
             ? legacyInsertProvider->dwgLegacyInsertChains() : std::vector<DRW_DwgLegacyInsertChain>{};
         const auto blockContent = legacyBlockProvider
             ? legacyBlockProvider->dwgLegacyBlockContent() : std::vector<DRW_DwgLegacyModelChainEntry>{};
+        const auto paper = legacyPaperProvider
+            ? legacyPaperProvider->dwgLegacyPaperSpaceChain() : std::vector<DRW_DwgLegacyModelChainEntry>{};
         if (legacyBlockProvider && blockContent.empty()) markDwgWriteFailure();
+        if (legacyPaperProvider && paper.empty()) markDwgWriteFailure();
         if (native == nullptr || !native->stageLegacyModelChain(
-                legacyChainProvider->dwgLegacyModelChain(), polylines, block, inserts, blockContent))
+                legacyChainProvider->dwgLegacyModelChain(), polylines, block, inserts, blockContent, paper))
             markDwgWriteFailure();
     }
 
@@ -1283,7 +1287,6 @@ bool dwgRW::write(DRW_Interface *interface_, DRW::Version ver, bool bin) {
             "dwg-finalize",
             "DWG file finalization failed");
     ok = finalOk;
-    releaseWriter(ok);
     if (ok && !filestr.fail()) {
         if (!output.commit()) {
             recordOperationDiagnostic(
@@ -1294,7 +1297,9 @@ bool dwgRW::write(DRW_Interface *interface_, DRW::Version ver, bool bin) {
         }
     } else {
         output.abort();
+        ok = false;
     }
+    releaseWriter(ok);
     if (!ok)
     {
         if (!m_lastDiagnostic.failed())
