@@ -1365,6 +1365,51 @@ bool dwgReader::walkJournalledBlockRecordEntities(
   return true;
 }
 
+namespace {
+
+struct DataStorageCandidate {
+  std::size_t sectionIndex = 0;
+  std::size_t recordIndex = 0;
+  const DRW_DataStorageRecord *record = nullptr;
+};
+
+std::vector<DataStorageCandidate> findDataStorageCandidates(
+    const DRW_Entity &entity, DRW::Version version,
+    const std::vector<DRW_DataStorageSection> &sections) {
+  const bool hasExplicitKey = !entity.dataStorageHandleKey.empty();
+  const bool hasExplicitHandle = entity.dataStorageHandle != DRW::NoHandle;
+
+  std::vector<DataStorageCandidate> candidates;
+
+  for (std::size_t sectionIndex = 0;
+       sectionIndex < sections.size(); ++sectionIndex) {
+    const DRW_DataStorageSection &section = sections[sectionIndex];
+    if (section.m_version != DRW::UNKNOWNV && section.m_version != version)
+      continue;
+
+    const DRW_DataStorageRecord *record = nullptr;
+    if (hasExplicitKey)
+      record = section.findRecordByHandleKey(entity.dataStorageHandleKey);
+    else if (hasExplicitHandle)
+      record = section.findRecordByHandle(entity.dataStorageHandle);
+    else if (entity.handle != DRW::NoHandle)
+      record = section.findRecordByHandle(entity.handle);
+
+    // An explicit key and numeric handle must identify the same record.
+    if (record == nullptr || (hasExplicitKey && hasExplicitHandle &&
+        section.findRecordByHandle(entity.dataStorageHandle) != record))
+      continue;
+
+    candidates.push_back(
+        {sectionIndex,
+         static_cast<std::size_t>(record - section.records.data()), record});
+  }
+
+  return candidates;
+}
+
+} // namespace
+
 void dwgReader::linkDataStorage(DRW_Entity &entity) {
   if (version <= DRW::AC1024 || entity.hasDsData == 0)
     return;
@@ -1375,55 +1420,8 @@ void dwgReader::linkDataStorage(DRW_Entity &entity) {
   if (entity.hasDataStorageRecord)
     return;
 
-  const bool hasExplicitKey = !entity.dataStorageHandleKey.empty();
-  const bool hasExplicitHandle = entity.dataStorageHandle != DRW::NoHandle;
-
-  struct Candidate {
-    std::size_t sectionIndex = 0;
-    std::size_t recordIndex = 0;
-    const DRW_DataStorageRecord *record = nullptr;
-  };
-  std::vector<Candidate> candidates;
-
-  for (std::size_t sectionIndex = 0;
-       sectionIndex < m_dataStorageSections.size(); ++sectionIndex) {
-    const DRW_DataStorageSection &section = m_dataStorageSections[sectionIndex];
-    if (section.m_version != DRW::UNKNOWNV && section.m_version != version)
-      continue;
-
-    const DRW_DataStorageRecord *byKey = nullptr;
-    const DRW_DataStorageRecord *byHandle = nullptr;
-    if (hasExplicitKey)
-      byKey = section.findRecordByHandleKey(entity.dataStorageHandleKey);
-    if (hasExplicitHandle)
-      byHandle = section.findRecordByHandle(entity.dataStorageHandle);
-
-    // An encoded lexical key and an encoded numeric handle are two views
-    // of one identity.  They must agree; never use one to repair the
-    // other or silently fall through to a different section.
-    if (hasExplicitKey && hasExplicitHandle) {
-      if (byKey == nullptr || byHandle == nullptr || byKey != byHandle)
-        continue;
-      candidates.push_back(
-          {sectionIndex,
-           static_cast<std::size_t>(byKey - section.records.data()), byKey});
-      continue;
-    }
-
-    const DRW_DataStorageRecord *record = nullptr;
-    if (hasExplicitKey)
-      record = byKey;
-    else if (hasExplicitHandle)
-      record = byHandle;
-    else if (entity.handle != DRW::NoHandle)
-      record = section.findRecordByHandle(entity.handle);
-    if (record == nullptr)
-      continue;
-
-    candidates.push_back(
-        {sectionIndex,
-         static_cast<std::size_t>(record - section.records.data()), record});
-  }
+  const auto candidates =
+      findDataStorageCandidates(entity, version, m_dataStorageSections);
 
   // There must be one section identity and one preferred record.  This is
   // deliberately checked before mutating the entity or link accounting.
@@ -1432,7 +1430,7 @@ void dwgReader::linkDataStorage(DRW_Entity &entity) {
     return;
   }
 
-  const Candidate &candidate = candidates.front();
+  const DataStorageCandidate &candidate = candidates.front();
   const std::size_t sectionIndex = candidate.sectionIndex;
   const std::size_t recordIndex = candidate.recordIndex;
   const DRW_DataStorageRecord *record = candidate.record;
