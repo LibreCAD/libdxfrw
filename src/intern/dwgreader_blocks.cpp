@@ -21,17 +21,27 @@ using drw_detail::maxVerifiedTableCacheSourceBytes;
 
 namespace {
 
-bool requiresAggregateDelivery(std::int16_t type) {
+bool isCompoundChildType(std::int16_t type) {
   switch (type) {
   case dwgType::ATTRIB:
   case dwgType::SEQEND:
-  case dwgType::INSERT:
-  case dwgType::MINSERT:
   case dwgType::VERTEX_2D:
   case dwgType::VERTEX_3D:
   case dwgType::VERTEX_MESH:
   case dwgType::VERTEX_PFACE:
   case dwgType::VERTEX_PFACE_FACE:
+    return true;
+  default:
+    return false;
+  }
+}
+
+bool requiresAggregateDelivery(std::int16_t type) {
+  if (isCompoundChildType(type))
+    return true;
+  switch (type) {
+  case dwgType::INSERT:
+  case dwgType::MINSERT:
   case dwgType::POLYLINE_2D:
   case dwgType::POLYLINE_3D:
   case dwgType::POLYLINE_PFACE:
@@ -1293,64 +1303,77 @@ bool dwgReader::walkJournalledBlockRecordEntities(
   try {
     std::unordered_set<std::uint32_t> handles;
     handles.reserve(bkr->entMap.size());
-    for (const std::uint32_t handle : bkr->entMap) {
-      if (handle == DRW::NoHandle || !handles.insert(handle).second) {
-        restoreState();
-        return false;
-      }
-      const auto sourceIt = ObjectMap.find(handle);
-      if (sourceIt == ObjectMap.end()) {
-        if (m_consumedCompoundChildHandles.find(handle) !=
-                m_consumedCompoundChildHandles.end() ||
-            m_consumedSeqEndHandles.find(handle) !=
-                m_consumedSeqEndHandles.end()) {
-          continue;
-        }
-        restoreState();
-        return false;
-      }
-      DwgFrameClassification classification;
-      if (!classifyDwgSourceFrame(dbuf, sourceIt->second, classification) ||
-          classification.route != DwgFrameClassification::Route::Entity) {
-        restoreState();
-        return false;
-      }
-      if (!requiresAggregateDelivery(classification.resolvedType) &&
-          !transaction.reserveAdmission(1u, 3u, classification.bodyByteSize)) {
-        restoreState();
-        return false;
-      }
-
-      DwgFrameMapLease lease;
-      if (!detachDwgSourceFrame(ObjectMap, sourceIt, lease)) {
-        restoreState();
-        return false;
-      }
-      lease.bodyByteSize = classification.bodyByteSize;
-      lease.classification.emplace(std::move(classification));
-      bool frameFailure = false;
-      const bool parsed = readMappedDwgEntity(
-          dbuf, lease, intfa, &frameFailure, offsetSpace, &transaction.output(),
-          DwgMappedEntityCompletion::Journal, &transaction);
-      if (!parsed || frameFailure) {
-        discardUnadopted(lease);
-        if (m_entityParseFailures != std::numeric_limits<std::size_t>::max()) {
-          ++m_entityParseFailures;
-        }
-        // A failed typed body is isolated to its source frame and is already
-        // quarantined by readMappedDwgEntity.  Keep the block transaction
-        // alive for the remaining entities; only a frame/identity failure
-        // can make the scope structurally unsafe to commit.
-        if (frameFailure) {
+    // Parents establish ownership and consume their declared children.
+    // Defer listed children even when the BLOCK_RECORD lists them first.
+    for (const bool childrenOnly : {false, true}) {
+      for (const std::uint32_t handle : bkr->entMap) {
+        if (!childrenOnly &&
+            (handle == DRW::NoHandle || !handles.insert(handle).second)) {
           restoreState();
           return false;
         }
-        continue;
-      }
-      if (lease.isDetached() && !transaction.adopt(lease)) {
-        discardUnadopted(lease);
-        restoreState();
-        return false;
+        if (m_quarantinedEntityHandles.find(handle) !=
+            m_quarantinedEntityHandles.end())
+          continue;
+        const auto sourceIt = ObjectMap.find(handle);
+        if (sourceIt == ObjectMap.end()) {
+          // The first pass validated the source and may have consumed it.
+          if (childrenOnly)
+            continue;
+          if (m_consumedCompoundChildHandles.find(handle) !=
+                  m_consumedCompoundChildHandles.end() ||
+              m_consumedSeqEndHandles.find(handle) !=
+                  m_consumedSeqEndHandles.end()) {
+            continue;
+          }
+          restoreState();
+          return false;
+        }
+        DwgFrameClassification classification;
+        if (!classifyDwgSourceFrame(dbuf, sourceIt->second, classification) ||
+            classification.route != DwgFrameClassification::Route::Entity) {
+          restoreState();
+          return false;
+        }
+        if (isCompoundChildType(classification.resolvedType) != childrenOnly)
+          continue;
+        if (!requiresAggregateDelivery(classification.resolvedType) &&
+            !transaction.reserveAdmission(1u, 3u, classification.bodyByteSize)) {
+          restoreState();
+          return false;
+        }
+
+        DwgFrameMapLease lease;
+        if (!detachDwgSourceFrame(ObjectMap, sourceIt, lease)) {
+          restoreState();
+          return false;
+        }
+        lease.bodyByteSize = classification.bodyByteSize;
+        lease.classification.emplace(std::move(classification));
+        bool frameFailure = false;
+        const bool parsed = readMappedDwgEntity(
+            dbuf, lease, intfa, &frameFailure, offsetSpace, &transaction.output(),
+            DwgMappedEntityCompletion::Journal, &transaction);
+        if (!parsed || frameFailure) {
+          discardUnadopted(lease);
+          if (m_entityParseFailures != std::numeric_limits<std::size_t>::max()) {
+            ++m_entityParseFailures;
+          }
+          // A failed typed body is isolated to its source frame and is already
+          // quarantined by readMappedDwgEntity.  Keep the block transaction
+          // alive for the remaining entities; only a frame/identity failure
+          // can make the scope structurally unsafe to commit.
+          if (frameFailure) {
+            restoreState();
+            return false;
+          }
+          continue;
+        }
+        if (lease.isDetached() && !transaction.adopt(lease)) {
+          discardUnadopted(lease);
+          restoreState();
+          return false;
+        }
       }
     }
     if (hasPendingCompoundStateForBlock(*bkr)) {

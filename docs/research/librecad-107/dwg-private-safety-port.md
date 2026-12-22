@@ -69,8 +69,14 @@ child, last child or SEQEND names another parent. The valid independent
 group and line must publish once, the rejected group must never publish,
 and callback order and staged-state cleanup are checked.
 
-The fixture supplies only top-level entities in the BLOCK_RECORD ownership
-list. The bundled tests also permute children within that list, including
-children before their parents. Those permutations and the rest of the
-bundled private suite remain unqualified. This control does not establish
-that the entire bundled suite compiles against the standalone provider.
+The fixture also exercises child-first, owner-first, foreign-child-before-owner
+and interleaved BLOCK_RECORD lists. The journal walk defers listed children
+until their parents have been processed, preserving the order of top-level
+callbacks. The 96 combinations cover both compound types, named blocks and
+model space, three foreign-child positions and valid controls. The public
+checks verify callback order, independent group publication, rejected-group
+nonpublication and frame dispositions.
+
+This remains a bounded synthetic equivalent of the bundled journalled
+compound cases. It does not establish that the entire bundled suite compiles
+against the standalone provider or that every private assertion is equivalent.

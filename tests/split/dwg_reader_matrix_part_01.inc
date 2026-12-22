@@ -2261,7 +2261,7 @@ void testJournalledCompoundIsolation(TestContext& t) {
     for (const bool insert : {false, true}) {
         for (const bool model : {false, true}) {
             for (unsigned foreign = 0u; foreign < 4u; ++foreign) {
-                for (unsigned arrangement = 0u; arrangement < 2u; ++arrangement) {
+                for (unsigned arrangement = 0u; arrangement < 6u; ++arrangement) {
                     const std::uint32_t owner = model ? DRW::NoHandle : record;
                     JournalBlockWriter begin, finish;
                     begin.handle = block;
@@ -2354,11 +2354,35 @@ void testJournalledCompoundIsolation(TestContext& t) {
                     frames.push_back({endBlock, journalFrame(finish)});
                     std::vector<std::uint8_t> bytes;
                     auto map = journalHandleMap(frames, bytes);
-                    // BLOCK_RECORD owns the top-level entities. Their children
-                    // are reached through the compound's own handle list.
-                    const std::vector<std::uint32_t> order = arrangement == 0u
-                        ? std::vector<std::uint32_t>{parentA, parentB, line}
-                        : std::vector<std::uint32_t>{parentB, parentA, line};
+                    // Exercise the bundled parent-first, child-first,
+                    // owner-first and foreign-child-before-owner walks.
+                    const std::uint32_t foreignHandle = foreign == 0u ? firstA
+                        : foreign == 1u ? lastA : endA;
+                    std::vector<std::uint32_t> order;
+                    switch (arrangement) {
+                    case 0u: order = {parentA, parentB, line}; break;
+                    case 1u: order = {parentB, parentA, line}; break;
+                    case 2u:
+                        order = {firstA, lastA, endA, parentA,
+                                 childB, endB, parentB, line};
+                        break;
+                    case 3u:
+                        order = {parentB, childB, endB, parentA,
+                                 firstA, lastA, endA, line};
+                        break;
+                    case 4u:
+                        order = {foreignHandle, parentB, childB, endB, parentA};
+                        for (const auto child : {firstA, lastA, endA})
+                            if (child != foreignHandle) order.push_back(child);
+                        order.push_back(line);
+                        break;
+                    default:
+                        order = {firstA, parentA, childB, parentB, lastA,
+                                 endA, endB, line};
+                        break;
+                    }
+                    const bool aFirst = arrangement == 0u || arrangement == 2u ||
+                                        arrangement == 5u;
                     JournalIsolationReader reader;
                     JournalIsolationSink sink, sweep;
                     const bool read = !map.empty() && reader.run(bytes, map, record,
@@ -2372,14 +2396,14 @@ void testJournalledCompoundIsolation(TestContext& t) {
                         ? std::vector<std::string>{"block", "endBlock", insert ? "insert" : "polyline", "line"}
                         : std::vector<std::string>{"block", insert ? "insert" : "polyline", "line", "endBlock"};
                     if (foreign == 3u) {
-                        const std::vector<std::uint32_t> parents = arrangement == 0u
+                        const std::vector<std::uint32_t> parents = aFirst
                             ? std::vector<std::uint32_t>{parentA, parentB}
                             : std::vector<std::uint32_t>{parentB, parentA};
                         const std::vector<std::string> callbacks = model
                             ? std::vector<std::string>{"block", "endBlock", insert ? "insert" : "polyline", insert ? "insert" : "polyline", "line"}
                             : std::vector<std::string>{"block", insert ? "insert" : "polyline", insert ? "insert" : "polyline", "line", "endBlock"};
                         t.expect(sink.callbacks == callbacks && sink.parents == parents
-                            && sink.childCounts == (arrangement == 0u
+                            && sink.childCounts == (aFirst
                                 ? std::vector<std::size_t>{2u, 1u} : std::vector<std::size_t>{1u, 2u}) && sink.lines == std::vector<std::uint32_t>{line}
                             && sink.reachabilities == 1u && sweep.callbacks.empty(),
                             label + " publishes both valid groups and the line");
