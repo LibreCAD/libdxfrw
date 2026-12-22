@@ -1708,6 +1708,22 @@ void writeHatchSeeds(dxfWriter* writer, const DRW_Hatch& hatch) {
 }
 }
 
+bool dxfRW::writeHatchBoundaryHandles(const DRW_HatchLoop& loop, bool emitEmpty) {
+    if (loop.m_boundaryHandles.empty() && !emitEmpty)
+        return true;
+    if (!writer->writeInt32(97, static_cast<int>(loop.m_boundaryHandles.size())))
+        return failDxfWrite();
+    for (const std::uint32_t source : loop.m_boundaryHandles) {
+        // A consumer resolver already returns the final output identity.
+        const std::uint32_t emitted = m_referenceResolver
+            ? resolveReference(source) : remapObjectHandle(source);
+        if (emitted == 0 || emitted == DRW::NoHandle
+            || !writer->writeString(330, toHexStr(emitted)))
+            return failDxfWrite();
+    }
+    return true;
+}
+
 bool dxfRW::writeHatch(DRW_Hatch *ent){
     if (ent != nullptr && typeid(*ent) == typeid(DRW_MPolygon))
         return ent->eType == DRW::MPOLYGON
@@ -1734,20 +1750,6 @@ bool dxfRW::writeHatch(DRW_Hatch *ent){
         }
         if (!preflightEntity(ent))
             return false;
-        const auto writeBoundaryHandles = [this](const DRW_HatchLoop& loop) {
-            if (!writer->writeInt32(97, static_cast<int>(loop.m_boundaryHandles.size())))
-                return failDxfWrite();
-            for (const std::uint32_t source : loop.m_boundaryHandles) {
-                // A consumer resolver returns final output identity. Applying
-                // the source map again can redirect a numeric handle alias.
-                const std::uint32_t emitted = m_referenceResolver
-                    ? resolveReference(source) : remapObjectHandle(source);
-                if (emitted == 0 || emitted == DRW::NoHandle
-                    || !writer->writeString(330, toHexStr(emitted)))
-                    return failDxfWrite();
-            }
-            return true;
-        };
         EntityRecordScope scope(*this, ent);
         writer->writeString(0, "HATCH");
         if (!writeEntity(ent))
@@ -1770,13 +1772,13 @@ bool dxfRW::writeHatch(DRW_Hatch *ent){
             writer->writeInt32(92, loop->type);
             if ((loop->type & 2) == 2) {
                 writeHatchPolylineBoundary(writer.get(), *loop, false);
-                if (!writeBoundaryHandles(*loop))
+                if (!writeHatchBoundaryHandles(*loop, true))
                     return false;
             } else {
                 //boundary path
                 writeHatchBoundaryEdges(writer.get(), *loop,
                     [](DRW_Ellipse& ellipse) { ellipse.correctAxis(); });
-                if (!writeBoundaryHandles(*loop))
+                if (!writeHatchBoundaryHandles(*loop, true))
                     return false;
             }
         }
@@ -1830,21 +1832,6 @@ bool dxfRW::writeMPolygon(DRW_MPolygon *ent){
         if (!preflightEntity(ent))
             return false;
         EntityRecordScope scope(*this, ent);
-        const auto writeBoundaryHandles = [this](const DRW_HatchLoop& loop) {
-            if (loop.m_boundaryHandles.empty())
-                return true;
-            if (!writer->writeInt32(97,
-                                    static_cast<int>(loop.m_boundaryHandles.size())))
-                return failDxfWrite();
-            for (const std::uint32_t source : loop.m_boundaryHandles) {
-                const std::uint32_t emitted = m_referenceResolver
-                    ? resolveReference(source) : remapObjectHandle(source);
-                if (emitted == 0 || emitted == DRW::NoHandle
-                    || !writer->writeString(330, toHexStr(emitted)))
-                    return failDxfWrite();
-            }
-            return true;
-        };
         const bool polylineOnly = m_dxfWriteAttemptActive
             ? m_mPolygonPolylinePathsOnlySelected : m_mPolygonPolylinePathsOnly;
         if (polylineOnly) {
@@ -1890,7 +1877,7 @@ bool dxfRW::writeMPolygon(DRW_MPolygon *ent){
                 writer->writeDouble(10, circle.endX);
                 writer->writeDouble(20, circle.endY);
                 writer->writeDouble(42, circle.bulge);
-                if (!writeBoundaryHandles(*loop))
+                if (!writeHatchBoundaryHandles(*loop, false))
                     return false;
                 continue;
             }
@@ -1913,19 +1900,19 @@ bool dxfRW::writeMPolygon(DRW_MPolygon *ent){
                     if (hasBulge)
                         writer->writeDouble(42, segment.bulge);
                 }
-                if (!writeBoundaryHandles(*loop))
+                if (!writeHatchBoundaryHandles(*loop, false))
                     return false;
                 continue;
             }
             writer->writeInt32(92, loop->type);
             if ((loop->type & 2) == 2) {
                 writeHatchPolylineBoundary(writer.get(), *loop, true);
-                if (!writeBoundaryHandles(*loop))
+                if (!writeHatchBoundaryHandles(*loop, false))
                     return false;
             } else {
                 writeHatchBoundaryEdges(writer.get(), *loop,
                     [](DRW_Ellipse& ellipse) { ellipse.correctAxis(); });
-                if (!writeBoundaryHandles(*loop))
+                if (!writeHatchBoundaryHandles(*loop, false))
                     return false;
             }
         }

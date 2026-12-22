@@ -842,6 +842,7 @@ public:
     bool writeRText(DRW_RText *ent);
     bool writeArcAlignedText(DRW_ArcAlignedText *ent);
     bool writeTolerance(DRW_Tolerance *ent);
+    bool writeHatchBoundaryHandles(const DRW_HatchLoop& loop, bool emitEmpty);
     bool writeHatch(DRW_Hatch *ent);
     bool writeMPolygon(DRW_MPolygon *ent);
     bool writeViewport(DRW_Viewport *ent);
