@@ -8,6 +8,7 @@ The receipt is a name screen, not proof of physical layout or producer fidelity.
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import subprocess
 import urllib.parse
@@ -15,6 +16,15 @@ import urllib.request
 
 COMMIT = "958072b601fdce976b7714818582c5696c3198d2"
 BASE = "https://raw.githubusercontent.com/LibreDWG/libredwg/" + COMMIT + "/"
+
+
+def normalized_name(value):
+    # LibreDWG and DWG class tables spell these names with different separators.
+    return re.sub(r"[^a-z0-9]", "", str(value).lower())
+
+
+def has_name(record, name, fields):
+    return any(name in normalized_name(record.get(field, "")) for field in fields)
 
 
 def main():
@@ -49,17 +59,22 @@ def main():
         if not objects:
             raise SystemExit("no parsed objects: " + path)
         classes = data.get("CLASSES", [])
-        vx_classes = sum("vxtablerecord" in str(c).lower()
-                         or "vx_control" in str(c).lower() for c in classes)
-        vx_records = sum("vxtablerecord" in str(o.get("object", "")).lower()
-                         or "vxtablerecord" in str(o.get("dxfname", "")).lower()
-                         for o in objects)
-        spatial = sum("spatial_index" in str(o.get("object", "")).lower()
-                      for o in objects)
+        class_fields = ("dxfname", "cppname")
+        object_fields = ("object", "dxfname")
+        vx_class_count = sum(has_name(c, "vxtablerecord", class_fields) for c in classes)
+        vx_control_count = sum(has_name(c, "vxcontrol", class_fields)
+                               or has_name(c, "vxtable", class_fields)
+                               and not has_name(c, "vxtablerecord", class_fields)
+                               for c in classes)
+        vx_records = [o for o in objects if has_name(o, "vxtablerecord", object_fields)]
+        spatial_classes = sum(has_name(c, "spatialindex", class_fields) for c in classes)
+        spatial = sum(has_name(o, "spatialindex", object_fields) for o in objects)
         samples.append({"path": path, "sha256": hashlib.sha256(raw).hexdigest(),
                         "version": raw[:6].decode("ascii", "replace"),
-                        "vx_classes": vx_classes, "vx_records": vx_records,
-                        "spatial_records": spatial})
+                        "vx_record_classes": vx_class_count, "vx_control_classes": vx_control_count,
+                        "vx_records": len(vx_records),
+                        "vx_record_type_codes": sorted({o.get("type", 0) for o in vx_records}),
+                        "spatial_classes": spatial_classes, "spatial_records": spatial})
     receipt = {"scope": "Name screening only, files under 1 MB; no physical or producer qualification",
                "commit": COMMIT, "reader": "LibreDWG 0.15 minJSON",
                "samples": samples}
