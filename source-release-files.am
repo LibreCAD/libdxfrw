@@ -35,6 +35,7 @@ EXTRA_DIST = \
     docs/STATUS.md \
     docs/UPGRADE_SUPPORT.md \
     docs/qualification/basic-dxf-geometry.md \
+    docs/qualification/header-dimension-flags.md \
     docs/qualification/header-scales.md \
     docs/qualification/header-units.md \
     docs/research/dwg-vx-fixed-libredwg-witness-2026-12-21.json \
@@ -1093,6 +1094,8 @@ EXTRA_DIST = \
     tests/graph_preservation_tests.cpp \
     tests/hardening_tests.cpp \
     tests/hatch_reference_tests.cpp \
+    tests/header_dimension_flags_oracle.py \
+    tests/header_dimension_flags_witness.cpp \
     tests/header_scales_oracle.py \
     tests/header_scales_witness.cpp \
     tests/identity_delivery_ledger_controls.h \
