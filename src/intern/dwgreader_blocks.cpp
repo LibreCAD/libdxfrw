@@ -440,8 +440,14 @@ bool dwgReader::readDwgBlocks(DRW_Interface &intfa, dwgBuffer *dbuf,
       for (const std::uint32_t entityHandle : bkr->entMap) {
         if (entityHandle == DRW::NoHandle || entityHandle == bkr->block ||
             entityHandle == bkr->endBlock ||
-            ObjectMap.find(entityHandle) == ObjectMap.end() ||
             !ownedHandles.insert(entityHandle).second) {
+          validOwnership = false;
+          invalidOwnershipHandle = entityHandle;
+          break;
+        }
+        if (m_quarantinedEntityHandles.find(entityHandle) ==
+                m_quarantinedEntityHandles.end() &&
+            ObjectMap.find(entityHandle) == ObjectMap.end()) {
           validOwnership = false;
           invalidOwnershipHandle = entityHandle;
           break;
@@ -453,6 +459,9 @@ bool dwgReader::readDwgBlocks(DRW_Interface &intfa, dwgBuffer *dbuf,
         // not be allowed into the entity walk, where they would be
         // deferred and later decoded under the wrong ownership.
         for (const std::uint32_t entityHandle : bkr->entMap) {
+          if (m_quarantinedEntityHandles.find(entityHandle) !=
+              m_quarantinedEntityHandles.end())
+            continue;
           const auto entityIt = ObjectMap.find(entityHandle);
           if (entityIt == ObjectMap.end()) {
             validOwnership = false;
@@ -580,6 +589,9 @@ bool dwgReader::readDwgBlocks(DRW_Interface &intfa, dwgBuffer *dbuf,
     bool journalEligible = version >= DRW::AC1018;
     if (journalEligible) {
       for (const std::uint32_t entityHandle : bkr->entMap) {
+        if (m_quarantinedEntityHandles.find(entityHandle) !=
+            m_quarantinedEntityHandles.end())
+          continue;
         const auto entityIt = ObjectMap.find(entityHandle);
         DwgFrameClassification classification;
         if (entityIt == ObjectMap.end() ||
@@ -1921,6 +1933,7 @@ bool dwgReader::preflightMappedPolylineOwnership(
 
   try {
     dwgReaderDetail::PolylineOwnershipPreflightIndex ownership;
+    bool structuralInvalid = false;
 
     for (const DRW_Block_Record *block : records) {
       if (block == nullptr)
@@ -2016,17 +2029,18 @@ bool dwgReader::preflightMappedPolylineOwnership(
             std::adjacent_find(sortedChildren.begin(),
                                sortedChildren.end()) !=
             sortedChildren.end();
-        if (duplicateChild &&
-            !ownership.markInvalid(
-                parentHandle, ownershipRetainedBytes,
-                dwgSafety::MaxPolylineStagingBytes)) {
-          return false;
+        if (duplicateChild) {
+          structuralInvalid = true;
+          if (!ownership.markInvalid(parentHandle, ownershipRetainedBytes,
+                                     dwgSafety::MaxPolylineStagingBytes))
+            return false;
         }
 
         for (const std::uint32_t child : sortedChildren) {
           // A parent cannot own itself. Do not register that claim, since
           // another parent may independently name the malformed parent.
           if (child == DRW::NoHandle || child == parentHandle) {
+            structuralInvalid = true;
             if (!ownership.markInvalid(
                     parentHandle, ownershipRetainedBytes,
                     dwgSafety::MaxPolylineStagingBytes)) {
@@ -2042,6 +2056,7 @@ bool dwgReader::preflightMappedPolylineOwnership(
         }
         const std::uint32_t sequenceEnd = polyline.seqEndH.ref;
         if (sequenceEnd == DRW::NoHandle || sequenceEnd == parentHandle) {
+          structuralInvalid = true;
           if (!ownership.markInvalid(
                   parentHandle, ownershipRetainedBytes,
                   dwgSafety::MaxPolylineStagingBytes)) {
@@ -2050,6 +2065,7 @@ bool dwgReader::preflightMappedPolylineOwnership(
         } else {
           const bool sequenceEndAlreadyDeclared = std::binary_search(
               sortedChildren.begin(), sortedChildren.end(), sequenceEnd);
+          structuralInvalid = structuralInvalid || sequenceEndAlreadyDeclared;
           if (!ownership.registerClaim(
                   parentHandle, sequenceEnd, ownershipRetainedBytes,
                   dwgSafety::MaxPolylineStagingBytes) ||
@@ -2140,7 +2156,9 @@ bool dwgReader::preflightMappedPolylineOwnership(
     } else {
       m_entityParseFailures += ownership.invalidOwnerCount();
     }
-    return false;
+    // Conflicting parents are contained record failures. Intrinsically
+    // malformed parents still make the ownership pass structurally unsafe.
+    return !structuralInvalid;
   } catch (...) {
     return false;
   }

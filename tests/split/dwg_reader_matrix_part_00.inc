@@ -1581,12 +1581,12 @@ void testMappedPolylineCrossBlockOwnership(TestContext& t) {
                           secondSequenceEnd);
     const std::vector<const DRW_Block_Record*> sharedRecords{
         &firstBlock, &secondBlock};
-    const bool sharedOwnerRejected = sharedFramesEncoded &&
-        !sharedReader.preflightPolylineOwnership(sharedRecords, sharedSource);
+    const bool sharedOwnerContained = sharedFramesEncoded &&
+        sharedReader.preflightPolylineOwnership(sharedRecords, sharedSource);
     t.expect(sharedFramesEncoded,
              "cross-block POLYLINE, shared VERTEX, and SEQEND source frames encode");
-    t.expect(sharedOwnerRejected,
-             "cross-block shared child is rejected by mapped ownership preflight");
+    t.expect(sharedOwnerContained,
+             "cross-block shared child is contained by mapped ownership preflight");
     bool diagnosticsMatch = sharedReader.entityFailures().size() == 2u;
     for (const auto& diagnostic : sharedReader.entityFailures()) {
         const bool firstMatches =
@@ -1601,7 +1601,7 @@ void testMappedPolylineCrossBlockOwnership(TestContext& t) {
                 dwgReader::DwgEntityFailurePhase::Aggregate &&
             (firstMatches || secondMatches);
     }
-    t.expect(sharedOwnerRejected && sharedReader.ObjectMap.empty() &&
+    t.expect(sharedOwnerContained && sharedReader.ObjectMap.empty() &&
                  sharedReader.entityParseFailures() == 2u &&
                  sharedReader.hasInvalidPolylineOwner(firstParent) &&
                  sharedReader.hasInvalidPolylineOwner(secondParent) &&
