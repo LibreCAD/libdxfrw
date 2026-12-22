@@ -7804,15 +7804,15 @@
             "docs/research/dwg-vx-fixed-libredwg-witness-2026-12-21.json"
           ],
           "owner": "src/objects/drw_objects_layer.cpp",
-          "reason": "Two pinned public AC1015 samples match LibreDWG on fixed type 71 identity, owner, name, enabled flag and handle targets. Producer provenance, custom classes and output remain unqualified."
+          "reason": "Two pinned public AC1015 samples match LibreDWG, with two AC1014 samples recorded outside this version matrix, on fixed type 71 identity, owner, name, enabled flag and handle targets. Producer provenance and custom classes remain unqualified."
         },
       "dwg_encode": {
         "state": "partial",
         "depth": 0,
         "versions": ["AC1015"],
-        "witnesses": ["tests/dwg_viewport_angle_units_tests.cpp", "tests/split/dimassoc_dwg_encoder_allocation_part_00.inc"],
+        "witnesses": ["tests/dwg_viewport_angle_units_tests.cpp", "tests/split/dimassoc_dwg_encoder_allocation_part_00.inc", "tests/dwg_vx_reference_probe.cpp", "tests/dwg_vx_reference.py", "docs/research/dwg-vx-fixed-libredwg-witness-2026-12-21.json"],
         "owner": "src/objects/drw_objects_layer.cpp",
-        "reason": "Fixed type 71 only. Null and linked R2000 viewport slots have explicit roles in the file writer. Standalone encoding and allocation retry are separate controls. The custom VX class is outside this profile."
+        "reason": "Fixed type 71 only. Generated AC1015 records and control membership match LibreDWG before and after ODA resave, including null and nonzero previous links. General viewport graphs and the custom VX class remain unqualified."
       }
     }
   },
