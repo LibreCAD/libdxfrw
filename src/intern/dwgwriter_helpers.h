@@ -26,6 +26,47 @@
 
 namespace drw_detail {
 
+// R2004 and R2007 use the same section map and stream ordering.
+static constexpr std::array<const char*, 17> kPagedDwgSectionMapOrder = {
+    "AcDb:Security",
+    "AcDb:FileDepList",
+    "AcDb:AcDsPrototype_1b",
+    "AcDb:VBAProject",
+    "AcDb:AppInfoHistory",
+    "AcDb:AppInfo",
+    "AcDb:Preview",
+    "AcDb:SummaryInfo",
+    "AcDb:RevHistory",
+    "AcDb:AcDbObjects",
+    "AcDb:ObjFreeSpace",
+    "AcDb:Template",
+    "AcDb:Handles",
+    "AcDb:Classes",
+    "AcDb:AuxHeader",
+    "AcDb:Header",
+    "AcDb:Signature",
+};
+
+static constexpr std::array<const char*, 17> kPagedDwgStreamOrder = {
+    "AcDb:SummaryInfo",
+    "AcDb:Preview",
+    "AcDb:VBAProject",
+    "AcDb:AppInfo",
+    "AcDb:AppInfoHistory",
+    "AcDb:FileDepList",
+    "AcDb:AcDsPrototype_1b",
+    "AcDb:RevHistory",
+    "AcDb:Security",
+    "AcDb:AcDbObjects",
+    "AcDb:ObjFreeSpace",
+    "AcDb:Template",
+    "AcDb:Handles",
+    "AcDb:Classes",
+    "AcDb:AuxHeader",
+    "AcDb:Header",
+    "AcDb:Signature",
+};
+
 static inline bool controlEntryCountUsesBitShort(std::int32_t objectType) noexcept {
     switch (objectType) {
     case DRW::DwgLTypeControlObjectType:

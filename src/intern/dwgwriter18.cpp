@@ -105,46 +105,6 @@ constexpr std::uint32_t kR2004AppInfoPageSize = 0x80;
 constexpr std::size_t kR2004FileHeaderSize = 0x100;
 constexpr std::uint64_t kR2004PageAlignment = 0x20;
 
-constexpr std::array<const char*, 17> kR2004SectionMapOrder = {
-    "AcDb:Security",
-    "AcDb:FileDepList",
-    "AcDb:AcDsPrototype_1b",
-    "AcDb:VBAProject",
-    "AcDb:AppInfoHistory",
-    "AcDb:AppInfo",
-    "AcDb:Preview",
-    "AcDb:SummaryInfo",
-    "AcDb:RevHistory",
-    "AcDb:AcDbObjects",
-    "AcDb:ObjFreeSpace",
-    "AcDb:Template",
-    "AcDb:Handles",
-    "AcDb:Classes",
-    "AcDb:AuxHeader",
-    "AcDb:Header",
-    "AcDb:Signature",
-};
-
-constexpr std::array<const char*, 17> kR2004StreamOrder = {
-    "AcDb:SummaryInfo",
-    "AcDb:Preview",
-    "AcDb:VBAProject",
-    "AcDb:AppInfo",
-    "AcDb:AppInfoHistory",
-    "AcDb:FileDepList",
-    "AcDb:AcDsPrototype_1b",
-    "AcDb:RevHistory",
-    "AcDb:Security",
-    "AcDb:AcDbObjects",
-    "AcDb:ObjFreeSpace",
-    "AcDb:Template",
-    "AcDb:Handles",
-    "AcDb:Classes",
-    "AcDb:AuxHeader",
-    "AcDb:Header",
-    "AcDb:Signature",
-};
-
 static std::uint32_t dataPageSizeFor(const std::string& name) {
     // ODA's R2004 section table assigns AppInfo its compact 0x80-byte pages;
     // the structural sections use the normal 0x7400-byte page capacity.
@@ -557,7 +517,7 @@ bool dwgWriter18::addRawDwgSection(const DRW_RawDwgSection& section) {
         || section.m_name == "AcDb:FileDepList"
         || section.m_name == "AcDb:SummaryInfo";
     const bool standardName = drw_detail::sectionOrderRank(
-        section.m_name, kR2004SectionMapOrder) < kR2004SectionMapOrder.size();
+        section.m_name, drw_detail::kPagedDwgSectionMapOrder) < drw_detail::kPagedDwgSectionMapOrder.size();
     const bool opaqueName = !section.m_name.empty() && !standardName;
     const bool prototypeAllowed = section.m_name == "AcDb:AcDsPrototype_1b"
         && m_version >= DRW::AC1027;
@@ -910,13 +870,13 @@ bool dwgWriter18::finalize() {
     std::vector<DataSectionDesc> streamSections = sectionDescs;
     std::sort(sectionDescs.begin(), sectionDescs.end(),
               [](const DataSectionDesc& lhs, const DataSectionDesc& rhs) {
-                  return drw_detail::sectionOrderRank(lhs.name, kR2004SectionMapOrder)
-                      < drw_detail::sectionOrderRank(rhs.name, kR2004SectionMapOrder);
+                  return drw_detail::sectionOrderRank(lhs.name, drw_detail::kPagedDwgSectionMapOrder)
+                      < drw_detail::sectionOrderRank(rhs.name, drw_detail::kPagedDwgSectionMapOrder);
               });
     std::sort(streamSections.begin(), streamSections.end(),
               [](const DataSectionDesc& lhs, const DataSectionDesc& rhs) {
-                  return drw_detail::sectionOrderRank(lhs.name, kR2004StreamOrder)
-                      < drw_detail::sectionOrderRank(rhs.name, kR2004StreamOrder);
+                  return drw_detail::sectionOrderRank(lhs.name, drw_detail::kPagedDwgStreamOrder)
+                      < drw_detail::sectionOrderRank(rhs.name, drw_detail::kPagedDwgStreamOrder);
               });
 
     std::uint32_t previewAddress = 0, summaryAddress = 0;

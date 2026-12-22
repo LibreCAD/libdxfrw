@@ -59,46 +59,6 @@ constexpr std::uint32_t kR2007EncodedHeaderSize = 0x2FD;
 constexpr std::uint64_t kR2007CrcSeed = 0;
 constexpr std::uint64_t kR2007RandomSeed = 0;
 
-constexpr std::array<const char*, 17> kR2007SectionMapOrder = {
-    "AcDb:Security",
-    "AcDb:FileDepList",
-    "AcDb:AcDsPrototype_1b",
-    "AcDb:VBAProject",
-    "AcDb:AppInfoHistory",
-    "AcDb:AppInfo",
-    "AcDb:Preview",
-    "AcDb:SummaryInfo",
-    "AcDb:RevHistory",
-    "AcDb:AcDbObjects",
-    "AcDb:ObjFreeSpace",
-    "AcDb:Template",
-    "AcDb:Handles",
-    "AcDb:Classes",
-    "AcDb:AuxHeader",
-    "AcDb:Header",
-    "AcDb:Signature",
-};
-
-constexpr std::array<const char*, 17> kR2007StreamOrder = {
-    "AcDb:SummaryInfo",
-    "AcDb:Preview",
-    "AcDb:VBAProject",
-    "AcDb:AppInfo",
-    "AcDb:AppInfoHistory",
-    "AcDb:FileDepList",
-    "AcDb:AcDsPrototype_1b",
-    "AcDb:RevHistory",
-    "AcDb:Security",
-    "AcDb:AcDbObjects",
-    "AcDb:ObjFreeSpace",
-    "AcDb:Template",
-    "AcDb:Handles",
-    "AcDb:Classes",
-    "AcDb:AuxHeader",
-    "AcDb:Header",
-    "AcDb:Signature",
-};
-
 std::uint32_t dataPageCapacityFor(const char* name) {
     // ODA 5.2 gives section-specific R2007 decompressed page capacities.
     if (std::strcmp(name, "AcDb:AppInfoHistory") == 0)
@@ -1282,8 +1242,8 @@ bool dwgWriter21::finalize() {
     // orders. Keep page IDs stable while publishing descriptors in map order
     // and placing their physical pages in stream order.
     std::vector<Section> streamSections = sections;
-    sortSections(sections, kR2007SectionMapOrder);
-    sortSections(streamSections, kR2007StreamOrder);
+    sortSections(sections, drw_detail::kPagedDwgSectionMapOrder);
+    sortSections(streamSections, drw_detail::kPagedDwgStreamOrder);
     if (!reorderPhysicalPagesForStream(streamSections, dataPages))
         return false;
 
