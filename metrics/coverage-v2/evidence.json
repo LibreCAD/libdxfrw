@@ -3673,9 +3673,10 @@
           "tests/dwg_tika_source_reference.py",
           "docs/research/pr106-tika-source-witness.md",
           "tests/dwg_ac1015_object_nulls_tests.cpp",
-          "tests/dwg_ac1015_object_nulls_native.py"
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "docs/research/dwg-xrecord-ac1024-native-resave-2026-12-22.json"
         ],
-        "reason": "Bundled and local controls plus 4/5169/10 Tika AC1024/AC1027/AC1032 records match identity, owner, cloning and ordered typed values. Tika AC1027/AC1032 cover 14080/607 values. Six-version generated pairs vary tagged group 330 and a separate handle independently. Typed readback and LibreDWG check the values and handle placement. ODA resaves retained the tagged reference and dropped the separate handle in all 22 cases with that handle. Opaque replay and graph closure remain open."
+        "reason": "Bundled and local controls plus 4/5169/10 Tika AC1024/AC1027/AC1032 records match identity, owner, cloning and ordered typed values. Tika AC1027/AC1032 cover 14080/607 values. Six-version generated pairs vary tagged group 330 and a separate handle independently. Typed readback and LibreDWG check the values and handle placement. ODA resaves retained the tagged reference and dropped the separate handle in all 22 cases with that handle. Opaque replay and graph closure remain open. Nine local AC1024 inputs and their ODA resaves match LibreDWG on 596 and 587 typed records respectively. The candidate observed 86 and 82 tagged references and no trailing references. These aggregate counts do not establish graph identity or qualify trailing handles."
       },
       "dwg_encode": {
         "state": "partial",
@@ -3750,9 +3751,10 @@
           "tests/dwg_xrecord_oracle_dump.cpp",
           "docs/research/pr106-xrecord-libredwg-witness.json",
           "tests/dwg_ac1015_object_nulls_tests.cpp",
-          "tests/dwg_ac1015_object_nulls_native.py"
+          "tests/dwg_ac1015_object_nulls_native.py",
+          "docs/research/dwg-xrecord-ac1024-native-resave-2026-12-22.json"
         ],
-        "reason": "LibreDWG comparison checks identity, owner, cloning and ordered typed data values on the bundled AC1015 fixture and nine local AC1024 files. Six-version generated pairs vary tagged group 330 and a separate handle independently. Typed readback and LibreDWG check the values and handle placement. ODA resaves retained the tagged reference and dropped the separate handle in all 22 cases with that handle. Opaque replay and graph closure remain open."
+        "reason": "LibreDWG comparison checks identity, owner, cloning and ordered typed data values on the bundled AC1015 fixture and nine local AC1024 files. Six-version generated pairs vary tagged group 330 and a separate handle independently. Typed readback and LibreDWG check the values and handle placement. ODA resaves retained the tagged reference and dropped the separate handle in all 22 cases with that handle. Opaque replay and graph closure remain open. Nine local AC1024 inputs and their ODA resaves match LibreDWG on 596 and 587 typed records respectively. The candidate observed 86 and 82 tagged references and no trailing references. These aggregate counts do not establish graph identity or qualify trailing handles."
       },
       "dwg_encode": {
         "state": "partial",

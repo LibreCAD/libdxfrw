@@ -3178,6 +3178,16 @@ target_compile_options(libdxfrw_dwg_xrecord_oracle_dump PRIVATE ${LIBDXFRW_WARNI
 target_include_directories(libdxfrw_dwg_xrecord_oracle_dump PRIVATE
     ${CMAKE_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(libdxfrw_dwg_xrecord_oracle_dump PRIVATE dxfrw)
+if(Python3_Interpreter_FOUND)
+    libdxfrw_add_test(NAME libdxfrw_dwg_xrecord_handle_summary
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_xrecord_reference.py
+            --probe $<TARGET_FILE:libdxfrw_dwg_xrecord_oracle_dump>
+            --handle-summary --expect-summary 38 5 0
+            ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/dwg/generated-dictionary-zero-ac1015.dwg
+        LABELS "dwg;xrecord;fast"
+        TIMEOUT 30)
+endif()
 if(Python3_Interpreter_FOUND AND LIBDXFRW_DWGREAD_EXECUTABLE)
     libdxfrw_add_test(NAME libdxfrw_dwg_xrecord_libredwg_reference
         COMMAND ${Python3_EXECUTABLE} -B

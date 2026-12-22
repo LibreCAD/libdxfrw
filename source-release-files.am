@@ -35,6 +35,7 @@ EXTRA_DIST = \
     docs/STATUS.md \
     docs/UPGRADE_SUPPORT.md \
     docs/research/dwg-vx-fixed-libredwg-witness-2026-12-21.json \
+    docs/research/dwg-xrecord-ac1024-native-resave-2026-12-22.json \
     docs/research/pr106-ac1024-class-witness.md \
     docs/research/pr106-dictionaryvar-libredwg-witness.json \
     docs/research/pr106-dynamic-block-witness.md \
