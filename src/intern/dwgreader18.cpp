@@ -503,10 +503,11 @@ bool dwgReader18::parseDataPage(const dwgSectionInfo& si,
         DRW_DBG("\n      header checksum= "); DRW_DBGH(bufHdr.getRawLong32());
         DRW_DBG("\n      data checksum= "); DRW_DBGH(bufHdr.getRawLong32()); DRW_DBG("\n");
 
-        // Observed stored SummaryInfo pages declare the physical size,
-        // including the 32-byte header, as uSize. The payload is cSize bytes.
-        // Keep the original header intact for checksum validation below.
-        if (si.name == "AcDb:SummaryInfo" && si.compressed == 1
+        // Stored SummaryInfo and FileDepList pages can declare the physical
+        // size, including the 32-byte header, as uSize. The payload is cSize
+        // bytes. Keep the header intact for checksum validation below.
+        if ((si.name == "AcDb:SummaryInfo" || si.name == "AcDb:FileDepList")
+            && si.compressed == 1
             && pi.size >= 32u && pi.uSize == pi.size
             && pi.cSize == pi.size - 32u && pi.cSize == si.maxSize)
             pi.uSize = pi.cSize;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "lc3_compat_check.cpp"
 #include "libdwgr.h"
+#include "intern/dwgutil.h"
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
@@ -111,6 +112,53 @@ bool readSection(const std::string& path, DRW_RawDwgSection& section) {
     return true;
 }
 
+// Some producers count the physical 32-byte header in a stored page's uSize.
+// Retain the checksum and descriptor checks when accepting this layout.
+bool checkStoredPageEnvelope(const std::filesystem::path& dir, DRW::Version version) {
+    const auto path = (dir / "stored-envelope.dwg").string();
+    auto section = dependencies(version);
+    section.m_maxSize = 128;
+    section.m_data.clear();
+    integer(section.m_data, 1, 4);
+    string32(section.m_data, "Acad:FileDepEnvelope", version >= DRW::AC1021);
+    integer(section.m_data, 0, 4);
+    dwgRW output(path.c_str());
+    Writer writer(output, section);
+    if (!output.write(&writer, version, false) || !writer.accepted) return false;
+    std::ifstream input(path, std::ios::binary);
+    std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(input)), {});
+    input.close();
+    const auto put32 = [](std::uint8_t* p, std::uint32_t v) {
+        for (unsigned i = 0; i < 4; ++i) p[i] = static_cast<std::uint8_t>(v >> (8u * i));
+    };
+    const auto get32 = [](const std::uint8_t* p) {
+        return std::uint32_t(p[0]) | (std::uint32_t(p[1]) << 8u)
+            | (std::uint32_t(p[2]) << 16u) | (std::uint32_t(p[3]) << 24u);
+    };
+    std::size_t matches = 0;
+    for (std::size_t pos = 0; pos + 160 <= bytes.size(); ++pos) {
+        if (!std::equal(section.m_data.begin(), section.m_data.end(), bytes.begin() + pos + 32))
+            continue;
+        std::uint8_t hdr[32];
+        std::copy_n(bytes.data() + pos, 32, hdr);
+        dwgCompressor::decrypt18Hdr(hdr, 32, pos);
+        if (get32(hdr) != 0x4163043bu || get32(hdr + 8) != 128u
+            || get32(hdr + 12) != 128u || get32(hdr + 16) != 0u) continue;
+        ++matches;
+        put32(hdr + 12, 160u);
+        const auto dataChecksum = get32(hdr + 28);
+        put32(hdr + 24, 0);
+        put32(hdr + 24, dwgUtil::checksum18(dataChecksum, hdr, 32));
+        dwgCompressor::decrypt18Hdr(hdr, 32, pos);
+        std::copy_n(hdr, 32, bytes.data() + pos);
+    }
+    if (matches != 1) return false;
+    { std::ofstream file(path, std::ios::binary | std::ios::trunc);
+      file.write(reinterpret_cast<const char*>(bytes.data()), bytes.size()); }
+    DRW_RawDwgSection observed;
+    return readSection(path, observed) && observed.m_data == section.m_data;
+}
+
 bool checkVersion(const std::filesystem::path& dir, DRW::Version version,
                   std::uint64_t descriptorFlag) {
     const auto source = (dir / "source.dwg").string();
@@ -194,6 +242,11 @@ int main(int argc, char** argv) {
         std::filesystem::path path;
         ~Cleanup() { std::error_code error; std::filesystem::remove_all(path, error); }
     } cleanup{dir};
+    for (const auto version : {DRW::AC1018, DRW::AC1024})
+        if (!checkStoredPageEnvelope(dir, version)) {
+            std::cerr << "FileDepList stored envelope failed for version " << version << '\n';
+            return 1;
+        }
     for (const auto version : {DRW::AC1018, DRW::AC1021, DRW::AC1024,
                                DRW::AC1027, DRW::AC1032}) {
         for (const std::uint64_t flag : {0u, 2u}) {

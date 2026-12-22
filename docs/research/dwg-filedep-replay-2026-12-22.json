@@ -40,5 +40,14 @@
     "section_sha256": "87d899e18cb112b5fa5eca337204372d4e69bd597fe9f64cc04d01f96203af7a",
     "section_bytes": 784,
     "provenance": "Public fixture; original producer not independently verified"
+  },
+  "stored_page_witness": {
+    "source": "https://github.com/LibreDWG/libredwg/blob/958072b601fdce976b7714818582c5696c3198d2/test/test-data/2004/Leader.dwg",
+    "source_sha256": "ff0a14256eb22c0547495691903976387eaedbdf80c5c4a3ba62ce5ee5a23cc0",
+    "version": "AC1018",
+    "section_sha256": "eed9bca276b9341fed6c4745330d0e25c3f557801e9031b948c031395a64f7c7",
+    "section_bytes": 262,
+    "page_layout": "Stored page uSize includes the 32-byte physical header",
+    "provenance": "Public fixture; original producer not independently verified"
   }
 }

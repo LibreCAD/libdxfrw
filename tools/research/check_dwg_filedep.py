@@ -15,6 +15,7 @@ import tempfile
 
 REFERENCE_COMMIT = "958072b601fdce976b7714818582c5696c3198d2"
 WITNESS_HASH = "8e9750fd2f6af2134d3db0fecc940fb57312ce61d8c0c7299a184f5e2ea7529a"
+STORED_WITNESS_HASH = "ff0a14256eb22c0547495691903976387eaedbdf80c5c4a3ba62ce5ee5a23cc0"
 
 
 def digest(data):
@@ -48,7 +49,7 @@ def run(args, **kwargs):
                           timeout=120, **kwargs).stdout
 
 
-def check(probe, reference, witness):
+def check(probe, reference, witness, stored_witness):
     result = {"reference_commit": REFERENCE_COMMIT,
               "scope": "FileDepList section bytes only, not whole drawing replay",
               "generated": [], "witness": None}
@@ -114,6 +115,17 @@ def check(probe, reference, witness):
                 "source_sha256": WITNESS_HASH, "version": "AC1021",
                 "section_sha256": digest(data), "section_bytes": len(data),
                 "provenance": "Public fixture; original producer not independently verified"}
+        if stored_witness:
+            if digest(stored_witness.read_bytes()) != STORED_WITNESS_HASH:
+                raise ValueError("Stored-page witness hash differs from pinned source")
+            data, _ = compare(stored_witness.resolve(), "stored-leader")
+            result["stored_page_witness"] = {
+                "source": "https://github.com/LibreDWG/libredwg/blob/" + REFERENCE_COMMIT
+                          + "/test/test-data/2004/Leader.dwg",
+                "source_sha256": STORED_WITNESS_HASH, "version": "AC1018",
+                "section_sha256": digest(data), "section_bytes": len(data),
+                "page_layout": "Stored page uSize includes the 32-byte physical header",
+                "provenance": "Public fixture; original producer not independently verified"}
     return result
 
 
@@ -123,6 +135,7 @@ def main():
     parser.add_argument("--probe", type=Path)
     parser.add_argument("--reference", type=Path)
     parser.add_argument("--witness", type=Path)
+    parser.add_argument("--stored-witness", type=Path)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     if args.instrument_source:
@@ -130,7 +143,7 @@ def main():
         return
     if not args.probe or not args.reference or not args.output:
         parser.error("--probe, --reference and --output are required")
-    result = check(args.probe.resolve(), args.reference.resolve(), args.witness)
+    result = check(args.probe.resolve(), args.reference.resolve(), args.witness, args.stored_witness)
     args.output.write_text(json.dumps(result, indent=2) + "\n")
 
 
