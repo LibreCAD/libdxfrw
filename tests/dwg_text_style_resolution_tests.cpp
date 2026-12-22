@@ -22,6 +22,22 @@ public:
     static bool rejected(const dwgWriter15& writer, const DRW_Entity& entity) {
         return writer.targetsWrongStyleKind(entity);
     }
+    static bool mlineStyles() {
+        DRW_Header header;
+        dwgWriter15 writer(nullptr, &header);
+        writer.m_writingCtx.mlineStyleMap["CUSTOM"] = 0x123u;
+        DRW_MLine line;
+        line.styleName = "Custom";
+        writer.resolveEntityMlineStyle(line);
+        if (line.styleHandle != 0x123u) return false;
+        line.styleHandle = 0x456u;
+        writer.resolveEntityMlineStyle(line);
+        if (line.styleHandle != 0x456u) return false;
+        line.styleHandle = 0u;
+        line.styleName = "Missing";
+        writer.resolveEntityMlineStyle(line);
+        return line.styleHandle == 0u;
+    }
 };
 
 namespace { bool failLongStyleAllocation=false; bool longStyleAllocationTriggered=false; }
@@ -555,6 +571,9 @@ bool unnamedShapeStyles(const std::filesystem::path& path) {
 int main(){
     auto path=std::filesystem::temp_directory_path()/("dwg-text-style-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())+".dwg");
     struct Cleanup{std::filesystem::path p;~Cleanup(){std::error_code e;std::filesystem::remove(p,e);}} cleanup{path};
+    if (!DwgBlockRecordXrefWireTestAccess::mlineStyles()) {
+        std::cerr << "MLINE style resolution failed\n"; return 1;
+    }
     if (!arcTextLinks()) { std::cerr << "ARCALIGNEDTEXT link boundary failed\n"; return 1; }
     if (!unnamedShapeStyleReferenceGuards() || !unnamedShapeStyles(path)
         || !headerStyleKinds(path)) return 1;

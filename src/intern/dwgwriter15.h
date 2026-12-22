@@ -348,6 +348,9 @@ protected:
     };
     bool resolveEntityDimensionStyle(DRW_Entity& entity,
                                      ScopedEntityDimensionStyle& restore);
+    bool resolveEntityStyles(DRW_Entity& entity, ScopedEntityDimensionStyle& dimension,
+                             DRW_Text*& text, std::uint32_t& textStyle);
+    void resolveEntityMlineStyle(DRW_Entity& entity);
     bool resolveEntityLayer(DRW_Entity &entity);
     /// Resolve named entity linetypes while keeping built-ins as DWG flags.
     bool resolveEntityLinetype(DRW_Entity &entity);

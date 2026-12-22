@@ -1699,6 +1699,27 @@ bool dwgWriter15::resolveEntityTextStyle(
     return true;
 }
 
+bool dwgWriter15::resolveEntityStyles(
+        DRW_Entity& entity, ScopedEntityDimensionStyle& dimension,
+        DRW_Text*& text, std::uint32_t& textStyle) {
+    if (targetsWrongStyleKind(entity))
+        return false;
+    if (!resolveEntityDimensionStyle(entity, dimension)) {
+        markObjectWriteFailure();
+        return false;
+    }
+    return resolveEntityTextStyle(entity, text, textStyle);
+}
+
+void dwgWriter15::resolveEntityMlineStyle(DRW_Entity& entity) {
+    auto* mline = dynamic_cast<DRW_MLine*>(&entity);
+    if (mline == nullptr || mline->styleHandle != 0 || mline->styleName.empty())
+        return;
+    const auto style = m_writingCtx.mlineStyleMap.find(toUpperCase(mline->styleName));
+    if (style != m_writingCtx.mlineStyleMap.end())
+        mline->styleHandle = style->second;
+}
+
 dwgWriter15::ScopedEntityLinetype::ScopedEntityLinetype(DRW_Entity &value) noexcept
     : entity(value), handle(value.lTypeH), flags(value.ltFlags) {}
 
@@ -1925,17 +1946,10 @@ bool dwgWriter15::encodeEntityWithSurface(DRW_Entity* ent, DRW_Polyline* surface
         }
     }
 
-    if (targetsWrongStyleKind(*ent))
-        return false;
     ScopedEntityDimensionStyle dimensionStyle;
-    if (!resolveEntityDimensionStyle(*ent, dimensionStyle)) {
-        markObjectWriteFailure();
-        return false;
-    }
-
     DRW_Text* resolvedText = nullptr;
     std::uint32_t resolvedTextStyle = 0u;
-    if (!resolveEntityTextStyle(*ent, resolvedText, resolvedTextStyle))
+    if (!resolveEntityStyles(*ent, dimensionStyle, resolvedText, resolvedTextStyle))
         return false;
 
     m_lastEntityWriteCheckpointValid = false;
@@ -1991,14 +2005,8 @@ bool dwgWriter15::encodeEntityWithSurface(DRW_Entity* ent, DRW_Polyline* surface
         markObjectWriteFailure();
         return false;
     }
-    if (ent->eType == DRW::MLINE) {
-        auto *mline = dynamic_cast<DRW_MLine *>(ent);
-        if (mline != nullptr && mline->styleHandle == 0 && !mline->styleName.empty()) {
-            auto styleIt = m_writingCtx.mlineStyleMap.find(toUpperCase(mline->styleName));
-            if (styleIt != m_writingCtx.mlineStyleMap.end())
-                mline->styleHandle = styleIt->second;
-        }
-    }
+    if (ent->eType == DRW::MLINE)
+        resolveEntityMlineStyle(*ent);
     ScopedTextStyleHandle textStyleScope(resolvedText, resolvedTextStyle);
     prepareBlockOwnedEntity(*ent);
     // R2000+ INSERT records must identify an existing BLOCK_RECORD. The

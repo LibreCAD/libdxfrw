@@ -438,17 +438,10 @@ bool dwgWriter24::encodeEntity(DRW_Entity* ent, bool useSoftPolylineVertexPointe
     if (ent == nullptr || objectWriteFailed() || blockControlEmitted())
         return false;
 
-    if (targetsWrongStyleKind(*ent))
-        return false;
     ScopedEntityDimensionStyle dimensionStyle;
-    if (!resolveEntityDimensionStyle(*ent, dimensionStyle)) {
-        markObjectWriteFailure();
-        return false;
-    }
-
     DRW_Text* resolvedText = nullptr;
     std::uint32_t resolvedTextStyle = 0u;
-    if (!resolveEntityTextStyle(*ent, resolvedText, resolvedTextStyle))
+    if (!resolveEntityStyles(*ent, dimensionStyle, resolvedText, resolvedTextStyle))
         return false;
 
     m_lastEntityWriteCheckpointValid = false;
@@ -492,15 +485,8 @@ bool dwgWriter24::encodeEntity(DRW_Entity* ent, bool useSoftPolylineVertexPointe
         markObjectWriteFailure();
         return false;
     }
-    if (ent->eType == DRW::MLINE) {
-        auto *mline = dynamic_cast<DRW_MLine *>(ent);
-        if (mline != nullptr && mline->styleHandle == 0 && !mline->styleName.empty()) {
-            if (auto styleIt = m_writingCtx.mlineStyleMap.find(
-                    drw_detail::toUpperCase(mline->styleName));
-                styleIt != m_writingCtx.mlineStyleMap.end())
-                mline->styleHandle = styleIt->second;
-        }
-    }
+    if (ent->eType == DRW::MLINE)
+        resolveEntityMlineStyle(*ent);
     ScopedTextStyleHandle textStyleScope(resolvedText, resolvedTextStyle);
     prepareBlockOwnedEntity(*ent);
     if (!canRecordBlockOwnedEntity(*ent))
