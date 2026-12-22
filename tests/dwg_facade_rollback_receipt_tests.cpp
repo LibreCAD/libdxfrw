@@ -203,6 +203,49 @@ bool checkLayerEed(const std::filesystem::path& dir, DRW::Version version, bool 
         && std::string(data[1]->c_str())=="KEPT_LAYER" && data[1]->isLayerRef();
 }
 
+// The bundled safety suite also checks wide source handles. A standalone
+// writer may replay an unchanged handle in its source version, but must
+// refuse an unresolved reference after a version change or an edit.
+struct WideEedWriter final : LC3CompatCheck {
+    explicit WideEedWriter(dwgRW& output) : output(output) {}
+    void writeEntities() override {
+        DRW_Line line;
+        line.secPoint={1,1,0};
+        line.extData.emplace_back(std::make_shared<DRW_Variant>(1001,"ACAD"));
+        auto layer=std::make_shared<DRW_Variant>(1003,"102030405060708",true);
+        layer->setDwgRawLayerReference(UINT64_C(0x0102030405060708),DRW::AC1032);
+        if (edited) layer->setLayerRefName("UNRESOLVED_LAYER");
+        line.extData.emplace_back(std::move(layer));
+        accepted=output.writeLine(&line);
+    }
+    dwgRW& output;
+    bool edited=false, accepted=false;
+};
+
+bool checkWideEed(const std::filesystem::path& dir) {
+    const auto path=(dir/"wide-eed.dwg").string();
+    dwgRW output(path.c_str());
+    const std::string sentinel="prior wide EED destination";
+    for (const bool edited : {false,true}) {
+        { std::ofstream prior(path,std::ios::binary|std::ios::trunc); prior<<sentinel; }
+        WideEedWriter invalid(output);
+        invalid.edited=edited;
+        const auto target=edited ? DRW::AC1032 : DRW::AC1027;
+        if (output.write(&invalid,target,false) || invalid.accepted) return false;
+        std::ifstream prior(path,std::ios::binary);
+        if (std::string(std::istreambuf_iterator<char>(prior),{})!=sentinel) return false;
+    }
+    WideEedWriter valid(output);
+    if (!output.write(&valid,DRW::AC1032,false) || !valid.accepted) return false;
+    dwgRW input(path.c_str()); LayerEedReader reader;
+    if (!input.read(&reader,false) || reader.lines.size()!=1) return false;
+    const auto& data=reader.lines.front().extData;
+    return data.size()==2 && data[1] && data[1]->code()==1003
+        && std::string(data[1]->c_str())=="102030405060708"
+        && data[1]->canReplayDwgRawLayerReference(DRW::AC1032)
+        && data[1]->rawDwgLayerReference()==UINT64_C(0x0102030405060708);
+}
+
 }
 
 int main() {
@@ -251,6 +294,10 @@ int main() {
             std::cerr<<"raw replay rollback failed for "<<static_cast<int>(version)<<std::endl;
             return 1;
         }
+    }
+    if (!checkWideEed(dir)) {
+        std::cerr<<"wide EED replay or refusal failed"<<std::endl;
+        return 1;
     }
     return 0;
 }

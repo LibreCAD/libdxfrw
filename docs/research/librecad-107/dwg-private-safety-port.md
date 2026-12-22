@@ -48,3 +48,12 @@ This differs from the bundled test, which drops the unresolved application
 and reports three per-reason omissions. The standalone `leftOut()` map is
 intentionally empty. The bundled layer-level omission and per-reason counts
 remain unqualified.
+
+## Wide EED layer references
+
+The same public facade test covers the bundled wide-reference case. An
+unchanged AC1032 reference retains its eight-byte value and source version
+after readback. Changing the target to AC1027 or editing the layer name
+refuses the write and preserves the destination. A subsequent AC1032 write
+on the same writer succeeds. The bundled behavior of omitting the data and
+reporting a per-reason count remains unqualified.
