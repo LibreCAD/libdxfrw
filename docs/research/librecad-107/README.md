@@ -88,3 +88,7 @@ The new named-block and paper-space group test fails without the patch
 and passes with it for R2000 and R2013. Fast passes 578/737 and round-trip
 106/139, with no regressions. The common audit passes 512/671, leaving
 159 differences. The gap is allocated only for R2000 SHAPE groups.
+
+The [embedded MTEXT spacing fix](../dwg-embedded-mtext-spacing-2026-12-22.md)
+recovers one additional fast case. Fast passes 579/737, round-trip 106/139
+and the common audit 513/671. No previously passing case regressed.
