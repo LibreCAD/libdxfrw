@@ -2100,10 +2100,9 @@ public:
     bool writeBlockEndWithHandle(const DRW_Block *footer,
                                  std::uint32_t emittedHandle);
     bool writeBlockEndCommonFields(const DRW_Block& footer);
-    bool bindSourceBlockBeginHandle(const DRW_Block *block,
-                                    std::uint32_t emittedHandle);
-    bool bindSourceBlockEndHandle(const DRW_Block *footer,
-                                  std::uint32_t emittedHandle);
+    enum class SourceBlockBoundary { Begin, End };
+    bool bindSourceBlockHandle(const DRW_Block *block, std::uint32_t emittedHandle,
+                               SourceBlockBoundary boundary);
     bool validateSourceBlockEndOwner(const DRW_Block *footer,
                                      std::uint32_t emittedOwnerHandle);
     bool writeSequenceEnd(const DRW_SeqEnd *footer,

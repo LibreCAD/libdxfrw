@@ -148,94 +148,56 @@ void writeDxfSplineBody(dxfWriter *writer, DRW_Spline *ent){
 }
 }
 
-bool dxfRW::bindSourceBlockEndHandle(const DRW_Block *footer,
-                                     std::uint32_t emittedHandle) {
-    if (footer == nullptr || footer->handle == 0
-        || footer->handle == DRW::NoHandle)
+bool dxfRW::bindSourceBlockHandle(const DRW_Block *block,
+                                  std::uint32_t emittedHandle,
+                                  SourceBlockBoundary boundary) {
+    if (block == nullptr || block->handle == 0 || block->handle == DRW::NoHandle)
         return true;
 
-    const std::uint32_t sourceHandle = footer->handle;
-    const auto reject = [this, sourceHandle](const char *message) {
-        recordOperationDiagnostic(
-            DRW::OperationPhase::Blocks,
-            DRW::OperationCause::ValidationFailure,
-            "dxf-block-end-source-identity", message, 0, false,
-            sourceHandle, true);
-        m_writeError = true;
-        return false;
+    struct Messages {
+        const char *code, *invalid, *ambiguous, *conflict, *shadowed, *duplicate;
     };
-    if (emittedHandle == 0 || emittedHandle == DRW::NoHandle)
-        return reject("source ENDBLK has no valid emitted handle");
-    if (m_writingContext.ambiguousSourceHandles.count(sourceHandle) != 0
-        || m_writingContext.writtenSourceEntityHandles.count(sourceHandle) != 0
-        || m_writingContext.sourceHandleToWrittenTableMap.count(sourceHandle) != 0
-        || m_writingContext.sourceHandleToWrittenObjectMap.count(sourceHandle) != 0)
-        return reject("source ENDBLK identity is ambiguous or already emitted");
-    if (!bindSourceEntityHandle(sourceHandle, emittedHandle))
-        return reject("source ENDBLK identity conflicts with an existing binding");
-    if (remapObjectHandle(sourceHandle) != emittedHandle)
-        return reject("source ENDBLK identity is shadowed by another handle remap");
-
-    const std::size_t mutationCheckpoint = m_dxfWriteMutations.size();
-    if (m_recordStateScopeDepth != 0) {
-        m_dxfWriteMutations.push_back({
-            DxfWriteMutationKind::WrittenSourceEntityHandleInsert,
-            {}, sourceHandle, 0, false});
-    }
-    try {
-        const auto inserted =
-            m_writingContext.writtenSourceEntityHandles.insert(sourceHandle);
-        if (!inserted.second) {
-            m_dxfWriteMutations.resize(mutationCheckpoint);
-            return reject("source ENDBLK identity was already emitted");
-        }
-    } catch (...) {
-        m_dxfWriteMutations.resize(mutationCheckpoint);
-        throw;
-    }
-    return true;
-}
-
-bool dxfRW::bindSourceBlockBeginHandle(const DRW_Block *block,
-                                       std::uint32_t emittedHandle) {
-    if (block == nullptr || block->handle == 0
-        || block->handle == DRW::NoHandle)
-        return true;
-
+    static constexpr Messages begin {
+        "dxf-block-begin-source-identity", "source BLOCK has no valid emitted handle",
+        "source BLOCK identity is ambiguous or already emitted",
+        "source BLOCK identity conflicts with an existing binding",
+        "source BLOCK identity is shadowed by another handle remap",
+        "source BLOCK identity was already emitted"};
+    static constexpr Messages end {
+        "dxf-block-end-source-identity", "source ENDBLK has no valid emitted handle",
+        "source ENDBLK identity is ambiguous or already emitted",
+        "source ENDBLK identity conflicts with an existing binding",
+        "source ENDBLK identity is shadowed by another handle remap",
+        "source ENDBLK identity was already emitted"};
+    const auto& messages = boundary == SourceBlockBoundary::Begin ? begin : end;
     const std::uint32_t sourceHandle = block->handle;
-    const auto reject = [this, sourceHandle](const char *message) {
-        recordOperationDiagnostic(
-            DRW::OperationPhase::Blocks,
-            DRW::OperationCause::ValidationFailure,
-            "dxf-block-begin-source-identity", message, 0, false,
-            sourceHandle, true);
+    const auto reject = [this, sourceHandle, &messages](const char *message) {
+        recordOperationDiagnostic(DRW::OperationPhase::Blocks,
+            DRW::OperationCause::ValidationFailure, messages.code, message,
+            0, false, sourceHandle, true);
         m_writeError = true;
         return false;
     };
     if (emittedHandle == 0 || emittedHandle == DRW::NoHandle)
-        return reject("source BLOCK has no valid emitted handle");
+        return reject(messages.invalid);
     if (m_writingContext.ambiguousSourceHandles.count(sourceHandle) != 0
         || m_writingContext.writtenSourceEntityHandles.count(sourceHandle) != 0
         || m_writingContext.sourceHandleToWrittenTableMap.count(sourceHandle) != 0
         || m_writingContext.sourceHandleToWrittenObjectMap.count(sourceHandle) != 0)
-        return reject("source BLOCK identity is ambiguous or already emitted");
+        return reject(messages.ambiguous);
     if (!bindSourceEntityHandle(sourceHandle, emittedHandle))
-        return reject("source BLOCK identity conflicts with an existing binding");
+        return reject(messages.conflict);
     if (remapObjectHandle(sourceHandle) != emittedHandle)
-        return reject("source BLOCK identity is shadowed by another handle remap");
+        return reject(messages.shadowed);
 
     const std::size_t mutationCheckpoint = m_dxfWriteMutations.size();
-    if (m_recordStateScopeDepth != 0) {
-        m_dxfWriteMutations.push_back({
-            DxfWriteMutationKind::WrittenSourceEntityHandleInsert,
-            {}, sourceHandle, 0, false});
-    }
+    if (m_recordStateScopeDepth != 0)
+        m_dxfWriteMutations.push_back({DxfWriteMutationKind::WrittenSourceEntityHandleInsert,
+                                     {}, sourceHandle, 0, false});
     try {
-        const auto inserted =
-            m_writingContext.writtenSourceEntityHandles.insert(sourceHandle);
-        if (!inserted.second) {
+        if (!m_writingContext.writtenSourceEntityHandles.insert(sourceHandle).second) {
             m_dxfWriteMutations.resize(mutationCheckpoint);
-            return reject("source BLOCK identity was already emitted");
+            return reject(messages.duplicate);
         }
     } catch (...) {
         m_dxfWriteMutations.resize(mutationCheckpoint);

@@ -1007,6 +1007,46 @@ bool testSourceIdentityGuards(const std::filesystem::path& directory) {
     return true;
 }
 
+bool testFixedBlockBoundaryIdentity(const std::filesystem::path& directory) {
+    struct Author final : dx_iface {
+        dx_data storage;
+        Author() { cData = &storage; currentBlock = storage.mBlock; }
+        void writeHeader(DRW_Header& header) override { header.vars.clear(); }
+        void writeBlocks() override {}
+        void writeEntities() override {}
+        bool finalizeDxfWrite() override { return true; }
+    };
+    for (bool binary : {false, true}) for (int collision : {0, 1, 2}) {
+        const auto path = directory / "fixed-boundary-identity.dxf";
+        std::ofstream(path) << "original";
+        DRW_Block modelBegin, paperBegin, modelEnd, paperEnd;
+        modelBegin.handle = 0xA100u; paperBegin.handle = 0xA200u;
+        modelEnd.handle = 0xA300u; paperEnd.handle = 0xA400u;
+        modelEnd.setIsEnd(true); paperEnd.setIsEnd(true);
+        if (collision == 1) paperBegin.handle = modelBegin.handle;
+        if (collision == 2) modelEnd.handle = modelBegin.handle;
+        Author author;
+        dxfRW writer(path.string().c_str());
+        author.dxfW = &writer;
+        if (!writer.setFixedSpaceBlockBeginCarriers(&modelBegin, &paperBegin)
+            || !writer.setFixedSpaceBlockEndCarriers(&modelEnd, &paperEnd))
+            return fail("fixed block boundary setup failed");
+        const bool written = writer.write(&author, DRW::AC1027, binary);
+        if (collision == 0) {
+            if (!written) return fail("distinct fixed block boundaries were rejected");
+        } else {
+            const auto diagnostic = writer.getLastDiagnostic();
+            const char* expected = collision == 1 ? "dxf-block-begin-source-identity"
+                                                  : "dxf-block-end-source-identity";
+            std::string contents;
+            if (written || diagnostic.code != expected || diagnostic.handle != 0xA100u
+                || !std::getline(std::ifstream(path), contents) || contents != "original")
+                return fail("fixed block boundary collision lost its diagnostic or destination");
+        }
+    }
+    return true;
+}
+
 bool testConsecutiveNamedBlockOwnership(const std::filesystem::path& directory) {
     for (bool binary : {false, true}) {
         dx_data data;
@@ -1732,6 +1772,7 @@ int main(int argc, char** argv) {
         && testStrictRejection(directory) && testAnonymousBlockChildOwnership(directory)
         && testMintedOverrideAndLegacyFallback(directory)
         && testSourceIdentityGuards(directory)
+        && testFixedBlockBoundaryIdentity(directory)
         && testConsecutiveNamedBlockOwnership(directory)
         && testQueuedBlockCallbacks(directory);
     if (success) std::filesystem::remove_all(directory);

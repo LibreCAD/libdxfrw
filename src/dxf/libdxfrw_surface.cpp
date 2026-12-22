@@ -1551,7 +1551,7 @@ bool dxfRW::writeBlockEndWithHandle(const DRW_Block *footer,
         }
     }
     if (version > DRW::AC1009
-        && !bindSourceBlockEndHandle(footer, emittedHandle))
+        && !bindSourceBlockHandle(footer, emittedHandle, SourceBlockBoundary::End))
         return false;
     if (!validateSourceBlockEndOwner(footer, currHandle))
         return false;
@@ -1632,7 +1632,7 @@ bool dxfRW::writeBlock(DRW_Block *bk){
     RecordStateScope state(*this, bk);
     DxfWriterRecordScope record(*writer);
     if (version > DRW::AC1009
-        && !bindSourceBlockBeginHandle(bk, blockHandle)) {
+        && !bindSourceBlockHandle(bk, blockHandle, SourceBlockBoundary::Begin)) {
         return false;
     }
     writingBlock = true;
