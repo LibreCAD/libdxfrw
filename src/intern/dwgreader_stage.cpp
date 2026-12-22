@@ -865,6 +865,30 @@ dwgReader::DwgMappedEntityOutcome dwgReader::stageMappedInsertAggregate(
     bool validChildren = true;
     std::unordered_set<std::uint32_t> declaredAttributes;
     declaredAttributes.reserve(insert.attribHandles.size());
+    // A declared frame may already have been staged by a child-first walk.
+    // Check the whole list before ownership validation so a foreign sibling
+    // cannot hide a structurally missing frame.
+    bool missingChild = false;
+    for (const dwgHandle &declared : insert.attribHandles) {
+      const std::uint32_t handle = declared.ref;
+      if (handle == DRW::NoHandle)
+        continue;
+      if (ObjectMap.find(handle) != ObjectMap.end())
+        discoveredHandles.push_back(handle);
+      else if (m_stagedAttributeIndex.find(handle) == m_stagedAttributeIndex.end())
+        missingChild = true;
+    }
+    const std::uint32_t sequenceHandle = insert.seqendH.ref;
+    if (sequenceHandle != DRW::NoHandle) {
+      if (ObjectMap.find(sequenceHandle) != ObjectMap.end())
+        discoveredHandles.push_back(sequenceHandle);
+      else if (m_stagedSeqEnds.find(sequenceHandle) == m_stagedSeqEnds.end())
+        missingChild = true;
+    }
+    if (missingChild) {
+      (void)reject();
+      return DwgMappedEntityOutcome::StructuralFailure;
+    }
     for (const dwgHandle &declared : insert.attribHandles) {
       const std::uint32_t handle = declared.ref;
       if (handle == DRW::NoHandle ||
@@ -876,7 +900,6 @@ dwgReader::DwgMappedEntityOutcome dwgReader::stageMappedInsertAggregate(
       const auto sourceIt = ObjectMap.find(handle);
       if (sourceIt == ObjectMap.end())
         continue;
-      discoveredHandles.push_back(handle);
       DwgFrameClassification classification;
       if (!classifyDwgSourceFrame(dbuf, sourceIt->second, classification) ||
           classification.route != DwgFrameClassification::Route::Entity ||
@@ -888,14 +911,12 @@ dwgReader::DwgMappedEntityOutcome dwgReader::stageMappedInsertAggregate(
         validChildren = false;
     }
 
-    const std::uint32_t sequenceHandle = insert.seqendH.ref;
     if (sequenceHandle != DRW::NoHandle) {
       if (declaredAttributes.find(sequenceHandle) != declaredAttributes.end()) {
         return reject();
       }
       const auto sourceIt = ObjectMap.find(sequenceHandle);
       if (sourceIt != ObjectMap.end()) {
-        discoveredHandles.push_back(sequenceHandle);
         DwgFrameClassification classification;
         if (!classifyDwgSourceFrame(dbuf, sourceIt->second, classification) ||
             classification.route != DwgFrameClassification::Route::Entity ||
@@ -1258,6 +1279,23 @@ dwgReader::DwgMappedEntityOutcome dwgReader::stageMappedPolylineAggregate(
     }
     if (sequenceHandle != DRW::NoHandle)
       declaredChildHandles.push_back(sequenceHandle);
+
+    const auto orphan = m_orphanPolylineVertexStates.find(polylineHandle);
+    bool missingChild = false;
+    for (const std::uint32_t handle : polyline.hadlesList) {
+      if (handle != DRW::NoHandle && ObjectMap.find(handle) == ObjectMap.end() &&
+          (orphan == m_orphanPolylineVertexStates.end() ||
+           orphan->second.childHandles.find(handle) == orphan->second.childHandles.end()))
+        missingChild = true;
+    }
+    if (sequenceHandle != DRW::NoHandle &&
+        ObjectMap.find(sequenceHandle) == ObjectMap.end() &&
+        m_stagedSeqEnds.find(sequenceHandle) == m_stagedSeqEnds.end())
+      missingChild = true;
+    if (missingChild) {
+      (void)reject();
+      return DwgMappedEntityOutcome::StructuralFailure;
+    }
 
     discoveredHandles.reserve(polyline.hadlesList.size() + 1u);
     std::vector<std::uint32_t> declaredVertexHandles;

@@ -598,6 +598,7 @@ protected:
     StagedCompound,
     CommittedCompound,
     DeferredObject,
+    StructuralFailure,
     Rejected
   };
 

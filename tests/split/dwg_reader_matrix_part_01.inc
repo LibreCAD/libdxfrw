@@ -2156,11 +2156,14 @@ public:
         setCodePage("ANSI_1252");
     }
 
+    bool blocksResult{false};
+
     bool run(std::vector<std::uint8_t>& bytes, std::vector<std::uint8_t>& map,
              std::uint32_t recordHandle, std::uint32_t blockHandle,
              std::uint32_t endHandle, const UTF8STRING& name,
              const std::vector<std::uint32_t>& order, bool malformed,
-             JournalIsolationSink& sink, JournalIsolationSink& sweep) {
+             JournalIsolationSink& sink, JournalIsolationSink& sweep,
+             bool structural = false) {
         dwgBuffer mapBuffer(map.data(), map.size());
         if (!dwgReader::readDwgHandles(&mapBuffer, 0u, map.size(), bytes.size(),
                 DwgIntegrityAddressSpace::DecodedBuffer, 77))
@@ -2192,9 +2195,10 @@ public:
         record.release();
         dwgBuffer input(bytes.data(), bytes.size(), &decoder);
         const bool blocks = dwgReader::readDwgBlocks(sink, &input);
+        blocksResult = blocks;
         dwgBuffer remaining(bytes.data(), bytes.size(), &decoder);
         const bool entities = dwgReader::readDwgEntities(sweep, &remaining);
-        return blocks && entities && ObjectMap.empty()
+        return (structural ? !blocks : blocks) && entities && ObjectMap.empty()
             && (malformed ? m_entityParseFailures != 0u : m_entityParseFailures == 0u)
             && m_pendingInsertStates.empty()
             && m_orphanAttribStates.empty() && m_pendingPolylineStates.empty()
@@ -2260,7 +2264,7 @@ void testJournalledCompoundIsolation(TestContext& t) {
         childB = 0x917u, endB = 0x918u, line = 0x919u, endBlock = 0x91au;
     for (const bool insert : {false, true}) {
         for (const bool model : {false, true}) {
-            for (unsigned foreign = 0u; foreign < 4u; ++foreign) {
+            for (unsigned foreign = 0u; foreign < 6u; ++foreign) {
                 for (unsigned arrangement = 0u; arrangement < 6u; ++arrangement) {
                     const std::uint32_t owner = model ? DRW::NoHandle : record;
                     JournalBlockWriter begin, finish;
@@ -2307,7 +2311,7 @@ void testJournalledCompoundIsolation(TestContext& t) {
                             return journalFrame(value);
                         };
                         frames.push_back({parentA, parent(parentA, {firstA, lastA}, endA)});
-                        frames.push_back({firstA, child(firstA, foreign == 0u ? parentB : parentA)});
+                        frames.push_back({firstA, child(firstA, (foreign == 0u || foreign == 5u) ? parentB : parentA)});
                         frames.push_back({lastA, child(lastA, foreign == 1u ? parentB : parentA)});
                         frames.push_back({endA, {}});
                         frames.push_back({parentB, parent(parentB, {childB}, endB)});
@@ -2336,7 +2340,7 @@ void testJournalledCompoundIsolation(TestContext& t) {
                             return journalFrame(value);
                         };
                         frames.push_back({parentA, parent(parentA, {firstA, lastA}, endA)});
-                        frames.push_back({firstA, child(firstA, foreign == 0u ? parentB : parentA)});
+                        frames.push_back({firstA, child(firstA, (foreign == 0u || foreign == 5u) ? parentB : parentA)});
                         frames.push_back({lastA, child(lastA, foreign == 1u ? parentB : parentA)});
                         frames.push_back({endA, {}});
                         frames.push_back({parentB, parent(parentB, {childB}, endB)});
@@ -2352,6 +2356,8 @@ void testJournalledCompoundIsolation(TestContext& t) {
                     frames.push_back({endB, seq(endB, parentB)});
                     frames.push_back({line, journalFrame(lineWriter)});
                     frames.push_back({endBlock, journalFrame(finish)});
+                    if (foreign >= 4u)
+                        frames.erase(frames.begin() + 4); // Declared last child has no frame.
                     std::vector<std::uint8_t> bytes;
                     auto map = journalHandleMap(frames, bytes);
                     // Exercise the bundled parent-first, child-first,
@@ -2381,12 +2387,21 @@ void testJournalledCompoundIsolation(TestContext& t) {
                                  endA, endB, line};
                         break;
                     }
+                    if (foreign >= 4u) {
+                        order.erase(std::remove(order.begin(), order.end(), lastA), order.end());
+                        for (const auto child : {firstA, endA, childB, endB})
+                            if (std::find(order.begin(), order.end(), child) == order.end())
+                                order.push_back(child);
+                        if (std::find(order.begin(), order.end(), line) == order.end())
+                            order.push_back(line);
+                    }
                     const bool aFirst = arrangement == 0u || arrangement == 2u ||
                                         arrangement == 5u;
                     JournalIsolationReader reader;
                     JournalIsolationSink sink, sweep;
                     const bool read = !map.empty() && reader.run(bytes, map, record,
-                        block, endBlock, begin.name, order, foreign != 3u, sink, sweep);
+                        block, endBlock, begin.name, order, foreign != 3u, sink, sweep,
+                        foreign >= 4u);
                     const std::string kind = insert ? "INSERT" : "POLYLINE";
                     const std::string label = kind + (model ? " model" : " named")
                         + " foreign " + std::to_string(foreign)
@@ -2395,7 +2410,11 @@ void testJournalledCompoundIsolation(TestContext& t) {
                     const std::vector<std::string> expected = model
                         ? std::vector<std::string>{"block", "endBlock", insert ? "insert" : "polyline", "line"}
                         : std::vector<std::string>{"block", insert ? "insert" : "polyline", "line", "endBlock"};
-                    if (foreign == 3u) {
+                    if (foreign >= 4u) {
+                        t.expect(!reader.blocksResult && sink.callbacks.empty()
+                            && sweep.callbacks.empty(),
+                            label + " rolls back the block for a missing declared child");
+                    } else if (foreign == 3u) {
                         const std::vector<std::uint32_t> parents = aFirst
                             ? std::vector<std::uint32_t>{parentA, parentB}
                             : std::vector<std::uint32_t>{parentB, parentA};

@@ -612,8 +612,9 @@ void dwgReader::readDwgCompoundEntity(
                                                dbuf, intfa, offsetSpace)
                   : stageLegacyInsertAggregate(std::move(e), insertPublication,
                                                dbuf, intfa, offsetSpace);
-          ret = outcome != DwgMappedEntityOutcome::Rejected;
-          if (!ret)
+          ret = outcome != DwgMappedEntityOutcome::Rejected &&
+                outcome != DwgMappedEntityOutcome::StructuralFailure;
+          if (outcome == DwgMappedEntityOutcome::Rejected)
             parsedEntityOwnerMismatch = true;
           if (m_activeMappedEntityOutcome != nullptr)
             *m_activeMappedEntityOutcome = outcome;
@@ -707,8 +708,9 @@ void dwgReader::readDwgCompoundEntity(
                                                offsetSpace)
                 : stageLegacyPolylineChain(std::move(e), polylinePublication,
                                            dbuf, intfa, offsetSpace);
-        ret = outcome != DwgMappedEntityOutcome::Rejected;
-        if (!ret)
+        ret = outcome != DwgMappedEntityOutcome::Rejected &&
+              outcome != DwgMappedEntityOutcome::StructuralFailure;
+        if (outcome == DwgMappedEntityOutcome::Rejected)
           parsedEntityOwnerMismatch = true;
         if (m_activeMappedEntityOutcome != nullptr)
           *m_activeMappedEntityOutcome = outcome;
@@ -1899,6 +1901,10 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
         }
         break;
       }
+    if (m_activeMappedEntityOutcome != nullptr &&
+        *m_activeMappedEntityOutcome == DwgMappedEntityOutcome::StructuralFailure &&
+        frameFailure != nullptr)
+      *frameFailure = true;
     if (!ret && !compoundFrameHandled) {
       // A frame only establishes byte bounds. A known typed record whose
       // body parser fails is malformed for that record and must not escape
