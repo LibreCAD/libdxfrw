@@ -386,6 +386,26 @@ protected:
     };
 
     EntityFrameCheckpoint checkpointEntityFrame() const;
+    // Shared by the legacy and three-stream entity encoders. Rollback remains
+    // explicit so callers retain their version-specific failure handling.
+    struct EntityWriteTransaction {
+        explicit EntityWriteTransaction(dwgWriter15& owner);
+        bool prepare(DRW_Entity& entity, bool useEntityHandleAllocator);
+        bool resolveLinetype(DRW_Entity& entity);
+        bool fail();
+        dwgWriter15& writer;
+        EntityFrameCheckpoint checkpoint;
+        CompoundWriteCheckpoint classCheckpoint;
+        bool hasClassCheckpoint{false};
+        bool frameStarted{false};
+    };
+    struct LegacyEntityLinks {
+        std::uint32_t previous{0};
+        std::uint32_t next{0};
+        bool child{false};
+    };
+    // Validate the predeclared block and compound chains before opening a frame.
+    bool prepareLegacyEntityLinks(DRW_Entity& entity, LegacyEntityLinks& links);
     void rollbackObjectMap(std::size_t retained);
     void rollbackEntityFrame(const EntityFrameCheckpoint& checkpoint,
                              bool frameStarted);

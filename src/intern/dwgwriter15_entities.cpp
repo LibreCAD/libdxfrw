@@ -1824,29 +1824,61 @@ bool dwgWriter15::encodeEntity(DRW_Entity *ent) {
     return encodeEntityWithSurface(ent, nullptr);
 }
 
-bool dwgWriter15::encodeEntityWithSurface(DRW_Entity* ent, DRW_Polyline* surface) {
+dwgWriter15::EntityWriteTransaction::EntityWriteTransaction(dwgWriter15& owner)
+    : writer(owner) {
+    writer.m_lastEntityWriteCheckpointValid = false;
+    writer.m_lastEntityWriteUsesCompoundCheckpoint = false;
+    writer.m_lastEntityCompoundCheckpoint = {};
+    checkpoint = writer.checkpointEntityFrame();
+}
 
-    const bool permittedInsertChild = ent != nullptr && m_insertChildPermit == ent;
-    if (permittedInsertChild) {
-        m_insertChildPermit = nullptr;
-        if ((ent->eType != DRW::ATTRIB && ent->eType != DRW::SEQEND)
-            || ent->parentHandle == DRW::NoHandle
-            || !hasEmittedDwgObjectHandle(ent->parentHandle))
-            return false;
+bool dwgWriter15::EntityWriteTransaction::prepare(
+        DRW_Entity& entity, bool useEntityHandleAllocator) {
+    if (!writer.prepareEntityEed(entity)) {
+        writer.m_entityEedWriteFailure = !entity.extData.empty();
+        return fail();
     }
-    const bool modernPolylineChild = m_version == DRW::AC1018 && ent != nullptr
-        && m_ac1021PolylineChildPermit == ent
-        && (dynamic_cast<DRW_Vertex*>(ent) != nullptr
-            || dynamic_cast<DRW_SeqEnd*>(ent) != nullptr);
-    if (modernPolylineChild)
-        m_ac1021PolylineChildPermit = nullptr;
-    if (m_legacyModelChainActive && ent != nullptr && m_blockControlEmitted) {
-        m_legacyModelChainConflict = true;
+    if (entity.handle == 0) {
+        entity.handle = useEntityHandleAllocator
+            ? writer.nextEntityHandle(entity) : writer.m_handles.next();
+    } else {
+        writer.m_handles.reserve(entity.handle);
+    }
+    // Explicit class instances need the complete rollback checkpoint.
+    if (writer.m_dwgClassInstanceHandleOwners.count(entity.handle)) {
+        classCheckpoint = writer.checkpointCompoundWrite();
+        hasClassCheckpoint = true;
+    }
+    if (!writer.resolveEntityLayer(entity)) {
+        (void)fail();
+        writer.markObjectWriteFailure();
         return false;
     }
-    if (ent == nullptr || objectWriteFailed() || m_blockControlEmitted)
+    return true;
+}
+
+bool dwgWriter15::EntityWriteTransaction::resolveLinetype(DRW_Entity& entity) {
+    // Built-in linetypes remain common-header flags rather than table links.
+    if (!writer.resolveEntityLinetype(entity)) {
+        (void)fail();
+        writer.markObjectWriteFailure();
         return false;
-    std::uint32_t legacyPrevious = 0, legacyNext = 0;
+    }
+    if (entity.eType == DRW::MLINE)
+        writer.resolveEntityMlineStyle(entity);
+    return true;
+}
+
+bool dwgWriter15::EntityWriteTransaction::fail() {
+    if (hasClassCheckpoint)
+        writer.rollbackCompoundWrite(classCheckpoint);
+    else
+        writer.rollbackEntityFrame(checkpoint, frameStarted);
+    return false;
+}
+
+bool dwgWriter15::prepareLegacyEntityLinks(DRW_Entity& entity, LegacyEntityLinks& links) {
+    auto* ent = &entity;
     const auto polylineChild = m_legacyPolylineChildOwners.find(ent->handle);
     const auto insertChild = m_legacyInsertChildOwners.find(ent->handle);
     const bool isPolylineChild = m_legacyModelChainActive
@@ -1854,6 +1886,7 @@ bool dwgWriter15::encodeEntityWithSurface(DRW_Entity* ent, DRW_Polyline* surface
     const bool isInsertChild = m_legacyModelChainActive
         && insertChild != m_legacyInsertChildOwners.end();
     const bool plannedChild = isPolylineChild || isInsertChild;
+    links.child = plannedChild;
     if (m_legacyModelChainActive) {
         if (m_activeUserBlockRecordHandle != 0) {
             const PendingUserBlock* block = findUserBlock(m_activeUserBlockRecordHandle);
@@ -1870,8 +1903,8 @@ bool dwgWriter15::encodeEntityWithSurface(DRW_Entity* ent, DRW_Polyline* surface
                 m_legacyModelChainConflict = true;
                 return false;
             }
-            if (index != 0u) legacyPrevious = m_legacyBlockContent[index - 1u].handle;
-            if (index + 1u < m_legacyBlockContent.size()) legacyNext = m_legacyBlockContent[index + 1u].handle;
+            if (index != 0u) links.previous = m_legacyBlockContent[index - 1u].handle;
+            if (index + 1u < m_legacyBlockContent.size()) links.next = m_legacyBlockContent[index + 1u].handle;
         } else if (plannedChild) {
             const auto& child = isPolylineChild ? polylineChild->second : insertChild->second;
             const auto parent = child.first;
@@ -1896,8 +1929,8 @@ bool dwgWriter15::encodeEntityWithSurface(DRW_Entity* ent, DRW_Polyline* surface
                 return false;
             }
             if (!isEnd) {
-                if (index != 0u) legacyPrevious = (*handles)[index - 1u];
-                if (index + 1u < handles->size()) legacyNext = (*handles)[index + 1u];
+                if (index != 0u) links.previous = (*handles)[index - 1u];
+                if (index + 1u < handles->size()) links.next = (*handles)[index + 1u];
             }
         } else if (ent->space == DRW::PaperSpace) {
             const std::size_t index = m_paperSpaceEntityHandles.size();
@@ -1914,8 +1947,8 @@ bool dwgWriter15::encodeEntityWithSurface(DRW_Entity* ent, DRW_Polyline* surface
                 m_legacyModelChainConflict = true;
                 return false;
             }
-            if (index != 0u) legacyPrevious = m_legacyPaperSpaceChain[index - 1u].handle;
-            if (index + 1u < m_legacyPaperSpaceChain.size()) legacyNext = m_legacyPaperSpaceChain[index + 1u].handle;
+            if (index != 0u) links.previous = m_legacyPaperSpaceChain[index - 1u].handle;
+            if (index + 1u < m_legacyPaperSpaceChain.size()) links.next = m_legacyPaperSpaceChain[index + 1u].handle;
         } else {
             const std::size_t index = m_modelSpaceEntityHandles.size();
             const PendingUserBlock* contentBlock = m_legacyBlockContent.empty()
@@ -1941,10 +1974,38 @@ bool dwgWriter15::encodeEntityWithSurface(DRW_Entity* ent, DRW_Polyline* surface
                 m_legacyModelChainConflict = true;
                 return false;
             }
-            if (index != 0u) legacyPrevious = m_legacyModelChain[index - 1u].handle;
-            if (index + 1u < m_legacyModelChain.size()) legacyNext = m_legacyModelChain[index + 1u].handle;
+            if (index != 0u) links.previous = m_legacyModelChain[index - 1u].handle;
+            if (index + 1u < m_legacyModelChain.size()) links.next = m_legacyModelChain[index + 1u].handle;
         }
     }
+    return true;
+}
+
+bool dwgWriter15::encodeEntityWithSurface(DRW_Entity* ent, DRW_Polyline* surface) {
+
+    const bool permittedInsertChild = ent != nullptr && m_insertChildPermit == ent;
+    if (permittedInsertChild) {
+        m_insertChildPermit = nullptr;
+        if ((ent->eType != DRW::ATTRIB && ent->eType != DRW::SEQEND)
+            || ent->parentHandle == DRW::NoHandle
+            || !hasEmittedDwgObjectHandle(ent->parentHandle))
+            return false;
+    }
+    const bool modernPolylineChild = m_version == DRW::AC1018 && ent != nullptr
+        && m_ac1021PolylineChildPermit == ent
+        && (dynamic_cast<DRW_Vertex*>(ent) != nullptr
+            || dynamic_cast<DRW_SeqEnd*>(ent) != nullptr);
+    if (modernPolylineChild)
+        m_ac1021PolylineChildPermit = nullptr;
+    if (m_legacyModelChainActive && ent != nullptr && m_blockControlEmitted) {
+        m_legacyModelChainConflict = true;
+        return false;
+    }
+    if (ent == nullptr || objectWriteFailed() || m_blockControlEmitted)
+        return false;
+    LegacyEntityLinks links;
+    if (!prepareLegacyEntityLinks(*ent, links))
+        return false;
 
     ScopedEntityDimensionStyle dimensionStyle;
     DRW_Text* resolvedText = nullptr;
@@ -1952,61 +2013,12 @@ bool dwgWriter15::encodeEntityWithSurface(DRW_Entity* ent, DRW_Polyline* surface
     if (!resolveEntityStyles(*ent, dimensionStyle, resolvedText, resolvedTextStyle))
         return false;
 
-    m_lastEntityWriteCheckpointValid = false;
-    m_lastEntityWriteUsesCompoundCheckpoint = false;
-    m_lastEntityCompoundCheckpoint = {};
-    EntityFrameCheckpoint checkpoint = checkpointEntityFrame();
-    CompoundWriteCheckpoint classCheckpoint;
-    bool hasClassCheckpoint = false;
-    bool frameStarted = false;
-    const auto fail = [this, &checkpoint, &classCheckpoint,
-                       &hasClassCheckpoint, &frameStarted]() {
-        if (hasClassCheckpoint)
-            rollbackCompoundWrite(classCheckpoint);
-        else
-            rollbackEntityFrame(checkpoint, frameStarted);
+    EntityWriteTransaction transaction(*this);
+    if (!transaction.prepare(*ent, true))
         return false;
-    };
-
-    if (!prepareEntityEed(*ent)) {
-        m_entityEedWriteFailure = !ent->extData.empty();
-        return fail();
-    }
-    // Honor caller-set handles (round-trip preservation); allocate a
-    // fresh one only when ent->handle is zero.  Either way, reserve
-    // the handle in the allocator so a later next() can't return it
-    // for a different entity.
-    std::uint32_t handle = ent->handle;
-    if (handle == 0) {
-        handle = nextEntityHandle(*ent);
-        ent->handle = handle;
-    } else {
-        m_handles.reserve(handle);
-    }
-    // Entity encoders normally write fixed object types.  If a caller has
-    // explicitly associated this handle with a custom class instance, keep
-    // the comprehensive rollback path for finishObject()'s class ledger.
-    if (m_dwgClassInstanceHandleOwners.find(handle)
-        != m_dwgClassInstanceHandleOwners.end()) {
-        classCheckpoint = checkpointCompoundWrite();
-        hasClassCheckpoint = true;
-    }
-    if (!resolveEntityLayer(*ent)) {
-        (void)fail();
-        markObjectWriteFailure();
-        return false;
-    }
-    // BYLAYER/BYBLOCK/CONTINUOUS are common-header flags, not named LTYPE
-    // references. Resolving them to table rows would turn the implicit state
-    // into an explicit handle (and can change the encoded linetype semantics).
     ScopedEntityLinetype linetypeScope(*ent);
-    if (!resolveEntityLinetype(*ent)) {
-        (void)fail();
-        markObjectWriteFailure();
+    if (!transaction.resolveLinetype(*ent))
         return false;
-    }
-    if (ent->eType == DRW::MLINE)
-        resolveEntityMlineStyle(*ent);
     ScopedTextStyleHandle textStyleScope(resolvedText, resolvedTextStyle);
     prepareBlockOwnedEntity(*ent);
     // R2000+ INSERT records must identify an existing BLOCK_RECORD. The
@@ -2015,10 +2027,10 @@ bool dwgWriter15::encodeEntityWithSurface(DRW_Entity* ent, DRW_Polyline* surface
     if (m_version > DRW::AC1014) {
         const auto* insert = dynamic_cast<const DRW_Insert*>(ent);
         if (insert != nullptr && insert->blockRecH.ref == DRW::NoHandle)
-            return fail();
+            return transaction.fail();
     }
     if (!canRecordBlockOwnedEntity(*ent))
-        return fail();
+        return transaction.fail();
 
     struct PlannedFrameScope {
         bool& flag;
@@ -2026,8 +2038,8 @@ bool dwgWriter15::encodeEntityWithSurface(DRW_Entity* ent, DRW_Polyline* surface
         PlannedFrameScope(bool& value, bool active) : flag(value), previous(value) { if (active) flag = true; }
         ~PlannedFrameScope() { flag = previous; }
     } plannedFrame(m_legacyPlannedFrameWriting, m_legacyModelChainActive);
-    frameStarted = true;
-    dwgBufferW& body = beginObject(handle);
+    transaction.frameStarted = true;
+    dwgBufferW& body = beginObject(ent->handle);
     bool ok = false;
     if (m_version > DRW::AC1018) {
         m_objectStrings.reset();
@@ -2036,10 +2048,10 @@ bool dwgWriter15::encodeEntityWithSurface(DRW_Entity* ent, DRW_Polyline* surface
                              &m_objectStrings, &m_objectHandles);
     } else if (m_version > DRW::AC1014) {
         m_objectHandles.reset();
-        ScopedDwgLegacyEntityLinks links(
+        ScopedDwgLegacyEntityLinks legacyLinkScope(
             m_legacyModelChainActive ? &body : nullptr,
             m_legacyModelChainActive ? &m_objectHandles : nullptr,
-            legacyPrevious, legacyNext);
+            links.previous, links.next);
         ok = surface != nullptr
             ? surface->encodeDwgWithVertexRoles(m_version, &body, &m_objectHandles, true)
             : ent->encodeDwg(m_version, &body, /*bs=*/0, nullptr, &m_objectHandles);
@@ -2049,15 +2061,15 @@ bool dwgWriter15::encodeEntityWithSurface(DRW_Entity* ent, DRW_Polyline* surface
     if (!ok) {
         if (!ent->extData.empty())
             m_entityEedWriteFailure = true;
-        return fail();
+        return transaction.fail();
     }
     finishObject();
 
     if (objectWriteFailed())
-        return fail();
+        return transaction.fail();
 
-    if (!finishEntityWrite(*ent, checkpoint, !plannedChild && !modernPolylineChild && !permittedInsertChild,
-                           permittedInsertChild, classCheckpoint, hasClassCheckpoint))
-        return fail();
+    if (!finishEntityWrite(*ent, transaction.checkpoint, !links.child && !modernPolylineChild && !permittedInsertChild,
+                           permittedInsertChild, transaction.classCheckpoint, transaction.hasClassCheckpoint))
+        return transaction.fail();
     return true;
 }

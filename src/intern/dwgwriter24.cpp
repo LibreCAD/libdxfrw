@@ -444,53 +444,16 @@ bool dwgWriter24::encodeEntity(DRW_Entity* ent, bool useSoftPolylineVertexPointe
     if (!resolveEntityStyles(*ent, dimensionStyle, resolvedText, resolvedTextStyle))
         return false;
 
-    m_lastEntityWriteCheckpointValid = false;
-    m_lastEntityWriteUsesCompoundCheckpoint = false;
-    m_lastEntityCompoundCheckpoint = {};
-    EntityFrameCheckpoint checkpoint = checkpointEntityFrame();
-    CompoundWriteCheckpoint classCheckpoint;
-    bool hasClassCheckpoint = false;
-    bool frameStarted = false;
-    const auto fail = [this, &checkpoint, &classCheckpoint,
-                       &hasClassCheckpoint, &frameStarted]() {
-        if (hasClassCheckpoint)
-            rollbackCompoundWrite(classCheckpoint);
-        else
-            rollbackEntityFrame(checkpoint, frameStarted);
+    EntityWriteTransaction transaction(*this);
+    if (!transaction.prepare(*ent, false))
         return false;
-    };
-
-    if (!prepareEntityEed(*ent)) {
-        m_entityEedWriteFailure = !ent->extData.empty();
-        return fail();
-    }
-    if (ent->handle == 0) {
-        ent->handle = m_handles.next();
-    } else {
-        m_handles.reserve(ent->handle);
-    }
-    if (m_dwgClassInstanceHandleOwners.find(ent->handle)
-        != m_dwgClassInstanceHandleOwners.end()) {
-        classCheckpoint = checkpointCompoundWrite();
-        hasClassCheckpoint = true;
-    }
-    if (!resolveEntityLayer(*ent)) {
-        (void)fail();
-        markObjectWriteFailure();
-        return false;
-    }
     ScopedEntityLinetype linetypeScope(*ent);
-    if (!resolveEntityLinetype(*ent)) {
-        (void)fail();
-        markObjectWriteFailure();
+    if (!transaction.resolveLinetype(*ent))
         return false;
-    }
-    if (ent->eType == DRW::MLINE)
-        resolveEntityMlineStyle(*ent);
     ScopedTextStyleHandle textStyleScope(resolvedText, resolvedTextStyle);
     prepareBlockOwnedEntity(*ent);
     if (!canRecordBlockOwnedEntity(*ent))
-        return fail();
+        return transaction.fail();
 
     // The outer R2018 multiline-attribute pointer is drawing-local. Resolve
     // it through the APPID identity collected before the APPID table was
@@ -524,7 +487,7 @@ bool dwgWriter24::encodeEntity(DRW_Entity* ent, bool useSoftPolylineVertexPointe
             // successful but semantically corrupt drawing, so poison the
             // writer and make the outer output transaction abort.
             m_writeError = true;
-            return fail();
+            return transaction.fail();
         }
         restoreOuterAppHandle.attribute = outerAnnotativeAttribute;
         restoreOuterAppHandle.sourceHandle =
@@ -533,7 +496,7 @@ bool dwgWriter24::encodeEntity(DRW_Entity* ent, bool useSoftPolylineVertexPointe
             outputAppHandle;
     }
 
-    frameStarted = true;
+    transaction.frameStarted = true;
     beginObject(ent->handle);
     bool ok = false;
     if (m_version > DRW::AC1018) {
@@ -552,14 +515,14 @@ bool dwgWriter24::encodeEntity(DRW_Entity* ent, bool useSoftPolylineVertexPointe
     if (!ok) {
         if (!ent->extData.empty())
             m_entityEedWriteFailure = true;
-        return fail();
+        return transaction.fail();
     }
     finishObject();
     if (objectWriteFailed())
-        return fail();
-    if (!finishEntityWrite(*ent, checkpoint, !polylineChild && !insertChild,
-                           insertChild, classCheckpoint, hasClassCheckpoint))
-        return fail();
+        return transaction.fail();
+    if (!finishEntityWrite(*ent, transaction.checkpoint, !polylineChild && !insertChild,
+                           insertChild, transaction.classCheckpoint, transaction.hasClassCheckpoint))
+        return transaction.fail();
     return true;
 }
 
