@@ -2444,4 +2444,5 @@ void testJournalledCompoundIsolation(TestContext& t) {
         }
     }
 }
+
 }

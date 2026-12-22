@@ -2024,7 +2024,9 @@ bool dwgReader::preflightMappedPolylineOwnership(
         }
 
         for (const std::uint32_t child : sortedChildren) {
-          if (child == DRW::NoHandle) {
+          // A parent cannot own itself. Do not register that claim, since
+          // another parent may independently name the malformed parent.
+          if (child == DRW::NoHandle || child == parentHandle) {
             if (!ownership.markInvalid(
                     parentHandle, ownershipRetainedBytes,
                     dwgSafety::MaxPolylineStagingBytes)) {
@@ -2039,7 +2041,7 @@ bool dwgReader::preflightMappedPolylineOwnership(
           }
         }
         const std::uint32_t sequenceEnd = polyline.seqEndH.ref;
-        if (sequenceEnd == DRW::NoHandle) {
+        if (sequenceEnd == DRW::NoHandle || sequenceEnd == parentHandle) {
           if (!ownership.markInvalid(
                   parentHandle, ownershipRetainedBytes,
                   dwgSafety::MaxPolylineStagingBytes)) {
