@@ -1,5 +1,5 @@
 {
-  "scope": "Fixed DWG type 71, AC1015 callback identity and fields only",
+  "scope": "Fixed DWG type 71, AC1014 and AC1015 callback identity and fields only",
   "reference": "LibreDWG 0.15 minJSON",
   "source_commit": "c2d9f1694eb6bc0cfd2b1234b959dc85edaf0483",
   "samples": [
@@ -61,6 +61,88 @@
         "sha256": "ee87db3bcc2de4ea9078a13526c4980f13c8195a13c3ef44fcce94be2feaf890",
         "records": 2,
         "differences": []
+      }
+    },
+    {
+      "source": "https://github.com/DomCR/ACadSharp/blob/ba961f0b85957d6519b3d192a8b7dbf1655b2c74/samples/sample_AC1014.dwg",
+      "source_revision": "ba961f0b85957d6519b3d192a8b7dbf1655b2c74",
+      "sha256": "d1ec4519be14ac49ecab5ec024ad951271e00261a1851f623a784a97ba6ede73",
+      "records": [
+        {
+          "handle": 3654,
+          "owner": 3653,
+          "on": true,
+          "xref": 0,
+          "viewport": 0,
+          "previous": 0,
+          "name_utf8_hex": ""
+        },
+        {
+          "handle": 3655,
+          "owner": 3653,
+          "on": true,
+          "xref": 0,
+          "viewport": 615,
+          "previous": 3656,
+          "name_utf8_hex": "31"
+        },
+        {
+          "handle": 3656,
+          "owner": 3653,
+          "on": true,
+          "xref": 0,
+          "viewport": 619,
+          "previous": 0,
+          "name_utf8_hex": ""
+        }
+      ],
+      "native_resave": {
+        "sha256": "ae9cb744cdde80a195118e31567beab91dc04c0e56106f6f13a16b67a4baf528",
+        "records": 3,
+        "differences": [
+          "resave changed fixed type-71 records: 3654: enabled True -> False"
+        ]
+      }
+    },
+    {
+      "source": "https://github.com/DomCR/ACadSharp/blob/ba961f0b85957d6519b3d192a8b7dbf1655b2c74/samples/sample_AC1015.dwg",
+      "source_revision": "ba961f0b85957d6519b3d192a8b7dbf1655b2c74",
+      "sha256": "8ffbdc713f5838cbbb1596a8422e2b607e5c9e79921e852cbb5abee4af76ea4e",
+      "records": [
+        {
+          "handle": 3654,
+          "owner": 3653,
+          "on": true,
+          "xref": 0,
+          "viewport": 0,
+          "previous": 0,
+          "name_utf8_hex": ""
+        },
+        {
+          "handle": 3655,
+          "owner": 3653,
+          "on": true,
+          "xref": 0,
+          "viewport": 615,
+          "previous": 3656,
+          "name_utf8_hex": "31"
+        },
+        {
+          "handle": 3656,
+          "owner": 3653,
+          "on": true,
+          "xref": 0,
+          "viewport": 619,
+          "previous": 0,
+          "name_utf8_hex": ""
+        }
+      ],
+      "native_resave": {
+        "sha256": "f4d90c74fd760b7ee19c6589c6b36fb8db53d35a0bac867b0e6cea25ae981a28",
+        "records": 3,
+        "differences": [
+          "resave changed fixed type-71 records: 3654: enabled True -> False"
+        ]
       }
     }
   ],
