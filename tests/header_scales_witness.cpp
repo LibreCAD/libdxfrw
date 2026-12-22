@@ -12,16 +12,35 @@
 #include <string>
 
 namespace {
-constexpr std::array<const char*, 8> keys{{"LTSCALE", "CMLSCALE", "CELTSCALE",
-    "DIMSCALE", "DIMASZ", "DIMEXO", "DIMDLI", "DIMRND"}};
+constexpr std::array<const char*, 20> keys{{
+    "LTSCALE", "CMLSCALE", "CELTSCALE", "DIMSCALE", "DIMASZ",
+    "DIMEXO", "DIMDLI", "DIMRND", "DIMEXE", "DIMDLE",
+    "DIMTP", "DIMTM", "DIMTXT", "DIMCEN", "DIMTSZ",
+    "DIMLFAC", "DIMTVP", "DIMTFAC", "DIMGAP", "DIMALTF"
+}};
 constexpr std::array<DRW::Version, 6> versions{{DRW::AC1015, DRW::AC1018,
     DRW::AC1021, DRW::AC1024, DRW::AC1027, DRW::AC1032}};
 constexpr std::array<const char*, 6> names{{"AC1015", "AC1018", "AC1021",
     "AC1024", "AC1027", "AC1032"}};
-constexpr double values[][8] = {
-    {1.25, 2.5, 0.75, 3.5, 0.125, 0.25, 1.5, 0.375},
-    {4.5, 0.5, 2.25, 1.25, 2.75, 0.625, 0.875, 0.0},
-    {1.0, 20.0, 1.0, 1.0, 0.18, 0.0625, 0.38, 0.5}
+constexpr double values[][20] = {
+    {
+        1.25, 2.5, 0.75, 3.5, 0.125,
+        0.25, 1.5, 0.375, 0.625, 0.25,
+        0.5, 0.75, 1.125, -0.25, 0.125,
+        2.5, 0.25, 0.75, 0.125, 3.5
+    },
+    {
+        4.5, 0.5, 2.25, 1.25, 2.75,
+        0.625, 0.875, 0.0, 1.5, 0.5,
+        0.25, 0.125, 2.25, 0.5, 0.0,
+        0.5, -0.5, 1.5, 0.375, 2.25
+    },
+    {
+        1.0, 20.0, 1.0, 1.0, 0.18,
+        0.0625, 0.38, 0.5, 0.18, 0.0,
+        0.0, 0.0, 0.18, 0.09, 0.0,
+        1.0, 0.0, 1.0, 0.09, 25.4
+    }
 };
 
 bool report(const DRW_Header& header, bool dollar) {

@@ -1,7 +1,8 @@
 # HEADER scale and dimension scalars
 
-The eight fields LTSCALE, CMLSCALE, CELTSCALE, DIMSCALE, DIMASZ, DIMEXO,
-DIMDLI and DIMRND use group 40 in DXF and BD in DWG. ODA Open Design
+The fields LTSCALE, CMLSCALE, CELTSCALE, DIMSCALE, DIMASZ, DIMEXO,
+DIMDLI, DIMRND, DIMEXE, DIMDLE, DIMTP, DIMTM, DIMTXT, DIMCEN, DIMTSZ,
+DIMLFAC, DIMTVP, DIMTFAC, DIMGAP and DIMALTF use group 40 in DXF and BD in DWG. ODA Open Design
 Specification v5.4.1 section 9 lists their DWG order and types. The pinned
 ezdxf 1.4.4 header map supplies the versioned DXF group definitions.
 
