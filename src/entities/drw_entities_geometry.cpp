@@ -466,38 +466,20 @@ bool DRW_Entity::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     case 1030:
     case 1031:
     case 1032:
-    case 1033: {
-        const int component = (code - 1010) / 10;
-        const int pointCode = code - component * 10;
-        const auto present = static_cast<std::uint8_t>(1u << component);
-        // Match the table parser's tolerant, bounded tuple policy: no earlier
-        // coordinate is overwritten and different roles/APPIDs never merge.
-        if (!curr || curr->code() != pointCode
-            || (currCoordMask & present) != 0) {
-            if (curr || component != 0)
-                DRW_DBG("WARNING: unordered/incomplete entity XDATA point retained\n");
-            if (extData.size() >= DRW_TableEntry::kMaxExtendedDataItems)
-                return false;
-            if (!reader->chargeTypedVariantNode())
-                return false;
-            curr = std::make_shared<DRW_Variant>(
-                pointCode, DRW_Coord(0.0, 0.0, 0.0));
-            currCoordMask = 0;
-            extData.push_back(curr);
-        }
-        if (component == 0)
-            curr->setCoordX(reader->getDouble());
-        else if (component == 1)
-            curr->setCoordY(reader->getDouble());
-        else
-            curr->setCoordZ(reader->getDouble());
-        currCoordMask |= present;
-        if (currCoordMask == 7) {
-            curr.reset();
-            currCoordMask = 0;
-        }
+    case 1033:
+        if (!dxfRetained::readXdataCoordinate(code, reader, curr, currCoordMask,
+                [this, &reader](int pointCode, bool unordered) {
+                    if (unordered)
+                        DRW_DBG("WARNING: unordered/incomplete entity XDATA point retained\n");
+                    if (extData.size() >= DRW_TableEntry::kMaxExtendedDataItems
+                        || !reader->chargeTypedVariantNode())
+                        return false;
+                    curr = std::make_shared<DRW_Variant>(pointCode, DRW_Coord(0, 0, 0));
+                    extData.push_back(curr);
+                    return true;
+                }))
+            return false;
         break;
-    }
     case 1040:
     case 1041:
     case 1042:
