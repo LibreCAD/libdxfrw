@@ -66,7 +66,6 @@ struct RecordSource final : Source {
         record.setDwgCommonObjectState(0, missing, false);
         dictionary.m_entries.push_back({"EMPTY", 0});
         record.m_values.emplace_back(310, std::vector<std::uint8_t>{1, 2, 3});
-        record.m_handleValues = {{330, 0x300u}, {0, 0x300u}};
     }
     void writeLayers() override {}
     void writeEntities() override {
@@ -78,16 +77,26 @@ struct RecordSource final : Source {
 };
 
 struct RecordReader final : LC3CompatCheck {
+    bool tagged = false, trailing = false;
     void addXRecord(const DRW_XRecord& record) override {
         if (record.handle != recordHandle) return;
         ++count;
-        const auto& refs = record.m_handleValues;
-        using Ref = std::pair<int, std::uint32_t>;
-        ok = !refs.empty() && refs[0] == Ref(330, 0x300u)
-            && ((resaved && refs.size() == 1) || (refs.size() == 2 && refs[1] == Ref(0, 0x300u)));
+        std::vector<std::pair<int, std::uint32_t>> expected;
+        if (tagged) expected.emplace_back(330, 0x300u);
+        if (trailing) expected.emplace_back(0, 0x300u);
+        const auto& entries = record.m_dataEntries;
+        ok = record.parentHandle == dictionaryHandle && record.m_cloning == 0
+            && record.m_handleValues == expected && record.m_values.size() == 2u
+            && entries.size() == (tagged ? 3u : 2u)
+            && entries[0].code() == 1 && entries[0].type() == DRW_Variant::STRING
+            && std::string(entries[0].c_str()) == "Payload"
+            && entries[1].code() == 310 && entries[1].type() == DRW_Variant::BINARY
+            && *entries[1].binary() == std::vector<std::uint8_t>({1, 2, 3})
+            && (!tagged || (entries[2].code() == 330 && entries[2].type() == DRW_Variant::INTEGER64
+                            && entries[2].i64_val() == 0x300));
     }
     unsigned count = 0;
-    bool resaved = false, ok = false;
+    bool ok = false;
 };
 
 DRW_RenderSettings renderEntry() {
@@ -672,6 +681,29 @@ bool checkEntryTimeFields() {
     return entry.encodeDwg(DRW::AC1015, &body);
 }
 
+bool checkRecordLinks() {
+    for (bool tagged : {false, true}) {
+        for (bool trailing : {false, true}) {
+            DRW_Header header;
+            Writer writer(nullptr, &header);
+            DRW_XRecord record;
+            record.handle = recordHandle;
+            record.parentHandle = dictionaryHandle;
+            record.m_values.emplace_back(1, UTF8STRING("Payload"));
+            if (tagged) record.m_handleValues.emplace_back(330, 0x300u);
+            if (trailing) record.m_handleValues.emplace_back(0, 0x300u);
+            // Group 330 is an RS/RLL data pair. Only the trailing reference
+            // adds a soft pointer after the common R2000 handle slots.
+            if (!writer.writeXRecord(record)
+                || !(trailing
+                    ? writer.links(recordHandle, {{4, dictionaryHandle}, {3, 0}, {4, 0x300u}})
+                    : writer.links(recordHandle, {{4, dictionaryHandle}, {3, 0}})))
+                return false;
+        }
+    }
+    return true;
+}
+
 bool checkRoles() {
     dwgRW output("");
     Source source(output);
@@ -855,7 +887,8 @@ bool checkRoles() {
 int main(int argc, char** argv) {
     if (argc == 3 && std::string(argv[2]) == "--check-spatial-refusal")
         return checkSpatialReplay(argv[1]) ? 0 : 1;
-    if (argc == 1) return checkRoles() && checkEntryTimeFields() && checkSpatialReplay() ? 0 : 1;
+    if (argc == 1)
+        return checkRoles() && checkRecordLinks() && checkEntryTimeFields() && checkSpatialReplay() ? 0 : 1;
     if (argc == 3 && (std::string(argv[2]) == "--read-empty-list"
                       || std::string(argv[2]) == "--read-light-list")) {
         dwgRW reader(argv[1]);
@@ -875,17 +908,21 @@ int main(int argc, char** argv) {
             && data.version != DRW::UNKNOWNV && std::to_string(data.spatial) == argv[4] ? 0 : 1;
     }
     if (argc == 4 && std::string(argv[2]) == "--read-record") {
+        const std::string expected(argv[3]);
+        if (expected != "none" && expected != "tagged" && expected != "tail" && expected != "both")
+            return 1;
         RecordReader data;
-        data.resaved = std::string(argv[3]) == "resaved";
+        data.tagged = expected == "tagged" || expected == "both";
+        data.trailing = expected == "tail" || expected == "both";
         dwgRW reader(argv[1]);
         return reader.read(&data, false) && data.count == 1 && data.ok ? 0 : 1;
     }
-    if (argc == 5 && (std::string(argv[2]) == "--write-entry"
-                      || std::string(argv[2]) == "--write-record"
+    const bool writeRecord = argc == 6 && std::string(argv[2]) == "--write-record";
+    if (writeRecord || (argc == 5 && (std::string(argv[2]) == "--write-entry"
                       || std::string(argv[2]) == "--write-settings"
                       || std::string(argv[2]) == "--write-index"
                       || std::string(argv[2]) == "--write-lights"
-                      || std::string(argv[2]) == "--write-material")) {
+                      || std::string(argv[2]) == "--write-material"))) {
         for (const auto& version : DRW::dwgVersionStrings) {
             if (version.second < DRW::AC1015 || std::string(argv[3]) != version.first)
                 continue;
@@ -895,8 +932,14 @@ int main(int argc, char** argv) {
                 return writer.reserveHandle(object.handle)
                     && writer.write(&source, version.second, true) && source.ok ? 0 : 1;
             };
-            if (std::string(argv[2]) == "--write-record") {
+            if (writeRecord) {
                 RecordSource source(writer, missing);
+                const std::string mode(argv[5]);
+                if (mode == "tagged" || mode == "both")
+                    source.record.m_handleValues.emplace_back(330, 0x300u);
+                if (mode == "tail" || mode == "both")
+                    source.record.m_handleValues.emplace_back(0, 0x300u);
+                if (mode != "none" && source.record.m_handleValues.empty()) return 1;
                 return write(source, source.record);
             }
             if (std::string(argv[2]) == "--write-settings") {
