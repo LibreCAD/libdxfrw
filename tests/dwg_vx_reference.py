@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Compare fixed DWG type-71 callbacks with LibreDWG's minJSON output."""
 import argparse
+import hashlib
 import json
 import subprocess
 import tempfile
@@ -106,6 +107,35 @@ def check_generated(probe, reader, oda=None):
             compare_resave(before, check(destination / "fixed.dwg"))
 
 
+def check_manifest(manifest, probe, reader=None):
+    """Check pinned ODA files against independently captured LibreDWG records."""
+    manifest = Path(manifest)
+    fixtures = json.loads(manifest.read_text(encoding="utf-8"))["fixtures"]
+    if not fixtures:
+        raise ValueError("empty fixture manifest")
+    seen = set()
+    for fixture in fixtures:
+        name = fixture["file"]
+        if Path(name).name != name or name in seen:
+            raise ValueError(f"invalid or duplicate fixture name {name}")
+        seen.add(name)
+        path = manifest.parent / name
+        data = path.read_bytes()
+        if (hashlib.sha256(data).hexdigest() != fixture["sha256"]
+                or data[:6] != fixture["version"].encode("ascii")):
+            raise ValueError(f"fixture hash or version mismatch: {name}")
+        expected = {int(handle): (*values[:-1], bytes.fromhex(values[-1]))
+                    for handle, values in fixture["records"].items()}
+        observed = subprocess.run([probe, str(path)], check=True, capture_output=True,
+                                  text=True, timeout=90)
+        compare(callbacks(observed.stdout), expected)
+        if reader:
+            raw = subprocess.run([reader, "-O", "minJSON", str(path)], check=True,
+                                 capture_output=True, timeout=90)
+            compare(reference(json.loads(raw.stdout)["OBJECTS"]), expected)
+        print(f"{name}: {len(expected)} fixed type-71 records matched")
+
+
 def self_test():
     objects = [{"object": "VX_TABLE_RECORD", "type": 71, "handle": [0, 1, 9],
                 "ownerhandle": [4, 1, 8, 8], "is_on": 1, "xref": [5, 0, 0],
@@ -145,6 +175,7 @@ def main():
     parser.add_argument("--probe")
     parser.add_argument("--dwgread")
     parser.add_argument("--generated", action="store_true")
+    parser.add_argument("--manifest", help="check pinned fixture hashes and records")
     parser.add_argument("--oda-converter")
     parser.add_argument("--compare-resave", action="store_true",
                         help="require two files to have identical fixed type-71 records")
@@ -152,6 +183,11 @@ def main():
     args = parser.parse_args()
     if args.self_test:
         self_test()
+        return
+    if args.manifest:
+        if not args.probe or args.files or args.generated or args.compare_resave:
+            parser.error("--manifest requires --probe without files or other modes")
+        check_manifest(args.manifest, args.probe, args.dwgread)
         return
     if args.generated:
         if not args.probe or not args.dwgread or args.files:

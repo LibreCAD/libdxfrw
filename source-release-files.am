@@ -1049,6 +1049,18 @@ EXTRA_DIST = \
     tests/fixtures/dxf/uhc_korean.dxf \
     tests/fixtures/generators/README.md \
     tests/fixtures/generators/lwpolyline_width.cs \
+    tests/fixtures/vx-oda/README.md \
+    tests/fixtures/vx-oda/TOOL-LICENSES.txt \
+    tests/fixtures/vx-oda/manifest.json \
+    tests/fixtures/vx-oda/oda-dwg-R13-line-control.dwg \
+    tests/fixtures/vx-oda/oda-dwg-R13-native-degree1.dwg \
+    tests/fixtures/vx-oda/oda-dwg-R13-native-degree3.dwg \
+    tests/fixtures/vx-oda/oda-dwg-R14-line-control.dwg \
+    tests/fixtures/vx-oda/oda-dwg-R14-native-degree1.dwg \
+    tests/fixtures/vx-oda/oda-dwg-R14-native-degree3.dwg \
+    tests/fixtures/vx-oda/oda-dwg-R2000-line-control.dwg \
+    tests/fixtures/vx-oda/oda-dwg-R2000-native-degree1.dwg \
+    tests/fixtures/vx-oda/oda-dwg-R2000-native-degree3.dwg \
     tests/freecad_dwg2dxf_2d_lwpolyline_check.FCMacro \
     tests/freecad_dwg2dxf_3d_2d_polyline_ocs_check.FCMacro \
     tests/freecad_dwg2dxf_3d_arc_circle_check.FCMacro \
