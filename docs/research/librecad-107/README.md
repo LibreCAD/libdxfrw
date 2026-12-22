@@ -39,8 +39,23 @@ The separate stock comparison uses `librecad-107-stock-test-bootstrap.patch`
 on a bundled-provider checkout. It removes four unavailable enum mappings
 and excludes the 64-case metadata test file. The
 [case audit](librecad-107-app-fast-audit.tsv) covers 671 common cases with
-unchanged assertions. The bundled build passed 671 and the candidate passed
-492. The private DWG safety suite still fails to compile against the
+unchanged assertions. The bundled build passed 671 and the candidate now passes
+500. The private DWG safety suite still fails to compile against the
 standalone provider. Full application qualification remains open.
 
 The supplemental embedded-height patch preserves the presence and value of group 46 in the attribute MTEXT sidecar. It reads the previous sidecar schema as well. On the 735-case fast target, two previously failing attribute import/export cases recovered with no passing cases lost, raising the result from 556 to 558. The 138-case round-trip target passed 102. The case audit above describes the earlier 556-pass prototype.
+
+
+Apply `librecad-107-embedded-height.patch` and
+`librecad-107-r12-layer-polyline.patch` after the two base patches. The latter
+projects newly created layers' constructor-default widths for R12/R14, which
+cannot store lineweights, and copies the parent layer and linetype to generated
+R12 VERTEX and SEQEND records. Retained source layers and other widths remain
+subject to codec validation. A newly created layer explicitly set to its
+constructor width is indistinguishable from the default.
+
+The full fast target now passes 564/735 and the round-trip target 105/138.
+Compared with the embedded-height prototype, six fast and three round-trip
+cases recovered without regressions. The updated 671-case audit has 171
+remaining differences. Full application and private DWG qualification remain
+open.

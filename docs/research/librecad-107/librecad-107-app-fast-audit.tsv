@@ -8,9 +8,9 @@ A linetype name DXF cannot hold saves as before	pass	pass	dxf_roundtrip_tests.cp
 A named DIMSTYLE that leaves a field unset follows the header, not the library default	pass	pass	dxf_roundtrip_tests.cpp	-	-
 An active pen carries its linetype identity into another document	pass	pass	dxf_roundtrip_tests.cpp	-	-
 An arc dimension's arc-length symbol is written as a real ARC, not Unicode text	pass	pass	dxf_roundtrip_tests.cpp	-	-
-An open polyline keeps every vertex on DXF re-save; a closed one is unchanged	pass	fail	dxf_roundtrip_tests.cpp	filter.fileExport(openGraphic, QString::fromStdString(openOut), RS2::FormatDXFRW12)	false
+An open polyline keeps every vertex on DXF re-save; a closed one is unchanged	pass	pass	dxf_roundtrip_tests.cpp	-	-
 An open polyline keeps every vertex through a DWG round-trip	pass	pass	dxf_roundtrip_tests.cpp	-	-
-An open polyline's VERTEX and SEQEND carry its own layer and linetype in R12	pass	fail	dxf_roundtrip_tests.cpp	filter.fileExport(graphic, QString::fromStdString(out12), RS2::FormatDXFRW12)	false
+An open polyline's VERTEX and SEQEND carry its own layer and linetype in R12	pass	pass	dxf_roundtrip_tests.cpp	-	-
 An open spline written to R12 ends its polyline at the spline's end	pass	pass	dxf_roundtrip_tests.cpp	-	-
 AutoCAD's sample attribute opens with its text	pass	pass	lc_attribute_export_tests.cpp	-	-
 Blanks around a linetype name string add no second record	pass	pass	dxf_roundtrip_tests.cpp	-	-
@@ -451,7 +451,7 @@ DXF record emitters fail cleanly on allocator exhaustion	pass	fail	dxf_object_te
 DXF references to table records follow them to their written handles	pass	pass	dxf_roundtrip_tests.cpp	-	-
 DXF references to the source's root dictionary name the one written	pass	pass	dxf_roundtrip_tests.cpp	-	-
 DXF registers XDATA names carried by tables and opaque objects	pass	pass	lc_dxf_appid_registration_tests.cpp	-	-
-DXF registers XDATA written in anonymous dimension and hatch blocks	pass	fail	lc_dxf_appid_registration_tests.cpp	lc::test::exportDrawing(drawing, exported, scenario == 1 ? RS2::FormatDXFRW2013 : RS2::FormatDXFRW12)	false
+DXF registers XDATA written in anonymous dimension and hatch blocks	pass	pass	lc_dxf_appid_registration_tests.cpp	-	-
 DXF registers dimension XDATA generated after the APPID table	pass	pass	lc_dxf_appid_registration_tests.cpp	-	-
 DXF registers nested and duplicate XDATA names using imported APPID identities	pass	fail	lc_dxf_appid_registration_tests.cpp	lc::test::exportDrawing(drawing, exported, format)	false
 DXF registers private marker names only for retained XDATA	pass	fail	lc_dxf_appid_registration_tests.cpp	lc::test::exportDrawing(drawing, exported, RS2::FormatDXFRW2013)	false
@@ -541,7 +541,7 @@ Dimension updates preserve leaders and ordinary dimension labels	pass	pass	dxf_r
 Ellipse extrusion transforms the OCS center and axis vector	pass	pass	dxf_object_tests.cpp	-	-
 Every DXF linetype name LibreCAD writes maps back to the same RS2::LineType	pass	pass	dxf_roundtrip_tests.cpp	-	-
 Header linetype names get a record	pass	pass	dxf_roundtrip_tests.cpp	-	-
-Linetype names on hatch pattern lines get a record in R12	pass	fail	dxf_roundtrip_tests.cpp	filter.fileExport(graphic, QString::fromStdString(out12), RS2::FormatDXFRW12)	false
+Linetype names on hatch pattern lines get a record in R12	pass	pass	dxf_roundtrip_tests.cpp	-	-
 Linetype names on polylines, texts and inserts get a record	pass	pass	dxf_roundtrip_tests.cpp	-	-
 ODA-audited native DWG exports retain lines and SHAPEs	pass	pass	lc_dxf_shape_name_tests.cpp	-	-
 Opening and saving DXF or DWG keeps leader vertices and arrow flags	pass	pass	dxf_roundtrip_tests.cpp	-	-
@@ -563,7 +563,7 @@ a DXF SHAPE that has no name is left out when the drawing is saved	pass	fail	lc_
 a DXF that declares its viewports is saved as DWG	pass	fail	lc_dxf_reopen_dwg_export_tests.cpp	exportTo(drawing, out, dwg.m_type)	false
 a DXF that declares no version keeps its bytes	pass	fail	lc_dxf_pre2007_codepage_tests.cpp	"codec.toUtf8(""\xC3\xA9"") == ""\xC3\xA9"""	"""Ã©"" == ""é"""
 a DXF with a SHAPE that has no name is read	pass	fail	lc_dxf_shape_name_tests.cpp	filter.fileImport(graphic, QString::fromStdString(src), RS2::FormatDXFRW)	false
-a SHAPE read from a DWG is left out of the DXF, which opens	pass	fail	lc_dxf_shape_name_tests.cpp	filter.fileExport(graphic, QString::fromStdString(out), dxf.m_type)	false
+a SHAPE read from a DWG is left out of the DXF, which opens	pass	pass	lc_dxf_shape_name_tests.cpp	-	-
 a block reference replaced by an edit keeps its attributes	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
 a block reference whose attribute has a dictionary or a reactor saves to DWG	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
 a block with a multi-line attribute definition keeps the definition's own text fields	pass	pass	lc_attribute_export_tests.cpp	-	-
@@ -571,7 +571,7 @@ a change of the line-spacing factor alone keeps exact line spacing	pass	fail	lc_
 a codepage codec writes bytes that are not UTF-8 as they are	pass	fail	lc_dxf_pre2007_codepage_tests.cpp	codec.fromUtf8(raw) == raw	"""45?"" == ""45\xB0"""
 a column layout in the MTEXT of an attribute is saved with the untouched text or reported	pass	fail	lc_attribute_export_tests.cpp	filter.fileExport(drawing.m_graphic, lc::test::toQString(file), to.m_format)	false
 a drawing is saved as Windows-1252 in every pre-R2007 DXF version	pass	fail	lc_dxf_pre2007_codepage_tests.cpp	filter.fileExport(graphic, QString::fromStdString(out), format)	false
-a drawing saved as DXF and opened again is saved as DWG	pass	fail	lc_dxf_reopen_dwg_export_tests.cpp	exportTo(drawing, saved, dxf.m_type)	false
+a drawing saved as DXF and opened again is saved as DWG	pass	fail	lc_dxf_reopen_dwg_export_tests.cpp	exportTo(reopened, out, dwg.m_type)	false
 a drawing with a multi-line attribute saves to DWG 2010 and 2013	pass	pass	lc_attribute_export_tests.cpp	-	-
 a format without the MTEXT of an attribute is not refused over what the MTEXT holds	pass	pass	lc_attribute_export_tests.cpp	-	-
 a hidden attribute is saved hidden the way its file had it	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
@@ -581,7 +581,7 @@ a multi-line attribute keeps its MTEXT in the formats of 2018 whatever its type 
 a multi-line attribute keeps its text in a format without the embedded MTEXT	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
 a named DXF SHAPE resolves its DWG index through SHX	pass	pass	lc_dxf_shape_name_tests.cpp	-	-
 a pasted annotative attribute is saved without its scale data	pass	fail	lc_attribute_export_tests.cpp	written	false
-a polyline read with a width is written with LibreCAD_LWPOLYLINE registered	pass	fail	lc_dxf_xdata_appid_tests.cpp	lc::test::exportDrawing(graphic, out, dxf.m_type)	false
+a polyline read with a width is written with LibreCAD_LWPOLYLINE registered	pass	pass	lc_dxf_xdata_appid_tests.cpp	-	-
 a pre-R2007 DXF declaring UTF-8 keeps its bytes	pass	pass	lc_dxf_pre2007_codepage_tests.cpp	-	-
 a pre-R2007 DXF escapes what Windows-1252 cannot hold	pass	pass	lc_dxf_pre2007_codepage_tests.cpp	-	-
 a pre-R2007 DXF in Windows-1252 imports its names and text	pass	pass	lc_dxf_pre2007_codepage_tests.cpp	-	-
@@ -602,13 +602,13 @@ an R2007+ DXF ignores $DWGCODEPAGE and keeps its UTF-8 text	pass	pass	lc_dxf_r20
 an annotative attribute changed on the text itself is saved without its scale data	pass	fail	lc_attribute_export_tests.cpp	written	false
 an annotative attribute edited the way the application edits is saved without its scale data	pass	fail	lc_attribute_export_tests.cpp	written	false
 an attribute edited again after a save and a reopen is saved with the second edit	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
-an attribute in AutoCAD's group order opens as one multi-line text	pass	fail	lc_attribute_export_tests.cpp	codesFrom(at + 1, 8) == std::vector<int>{10, 20, 30, 40, 41, 46, 71, 72}	{ 10, 20, 30, 40, 41, 71, 72, 1 } == { 10, 20, 30, 40, 41, 46, 71, 72 }
+an attribute in AutoCAD's group order opens as one multi-line text	pass	pass	lc_attribute_export_tests.cpp	-	-
 an attribute keeps its own width factor and text generation flags	pass	pass	lc_attribute_export_tests.cpp	-	-
 an attribute keeps its text style name through DWG 2000	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
 an attribute text replaced or undone or erased is written once	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
 an attribute text without its block reference is written as text	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
-an attribute with the marker LibreCAD wrote before still opens	pass	fail	lc_attribute_export_tests.cpp	codesFrom(at + 1, 8) == std::vector<int>{10, 20, 30, 40, 41, 46, 71, 72}	{ 10, 20, 30, 40, 41, 71, 72, 1 } == { 10, 20, 30, 40, 41, 46, 71, 72 }
-an edit of one property of a multi-line attribute is saved	pass	fail	lc_attribute_export_tests.cpp	codesFrom(at + 1, 8) == std::vector<int>{10, 20, 30, 40, 41, 46, 71, 72}	{ 10, 20, 30, 40, 41, 71, 72, 1 } == { 10, 20, 30, 40, 41, 46, 71, 72 }
+an attribute with the marker LibreCAD wrote before still opens	pass	pass	lc_attribute_export_tests.cpp	-	-
+an edit of one property of a multi-line attribute is saved	pass	fail	lc_attribute_export_tests.cpp	saved	false
 an edited multi-line attribute gets its own points and justification from its MTEXT	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
 an undone edit of a multi-line attribute leaves its record as the file had it	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
 an untouched annotative attribute keeps its scale data in DWG 2018	pass	fail	lc_attribute_export_tests.cpp	written	false
