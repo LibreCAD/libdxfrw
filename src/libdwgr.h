@@ -1070,6 +1070,7 @@ private:
     void captureReaderDiagnostics(bool readSucceeded);
     void resetReadDiagnostics();
     void resetWriteSkipCounters();
+    void clearLastWriteReceipt();
     void beginOperationDiagnostic(DRW::OperationKind kind);
     void recordOperationDiagnostic(DRW::OperationPhase phase,
                                    DRW::OperationCause cause,

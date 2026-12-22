@@ -301,14 +301,18 @@ void dwgRW::forgetCallerMutations(
     }
 }
 
-void dwgRW::resetWriteSkipCounters() {
-    m_writeSkipCounters = {};
-    m_requiredWriteFailure = false;
-    m_successfulEntityWrites = 0;
+void dwgRW::clearLastWriteReceipt() {
     m_lastSuccessfulEntityHandle = 0;
     m_lastDwgObjectFrame = {};
     m_lastDwgObjectFrameValid = false;
     m_lastDwgCompoundEntityWriteReceipt = {};
+}
+
+void dwgRW::resetWriteSkipCounters() {
+    m_writeSkipCounters = {};
+    m_requiredWriteFailure = false;
+    m_successfulEntityWrites = 0;
+    clearLastWriteReceipt();
     m_lastWriteTransaction.reset();
     m_dwgWriteTransactions.clear();
     m_pendingTableGraphValidation.clear();
@@ -459,10 +463,7 @@ bool dwgRW::rollbackLastDwgObjectWrite(bool restoreCallerState) {
         m_pendingTableGraphValidation.resize(transaction.pendingTableGraphCount);
     forgetCallerMutations(transaction.entityMutations);
     m_lastWriteTransaction.reset();
-    m_lastSuccessfulEntityHandle = 0;
-    m_lastDwgObjectFrame = {};
-    m_lastDwgObjectFrameValid = false;
-    m_lastDwgCompoundEntityWriteReceipt = {};
+    clearLastWriteReceipt();
     if (m_successfulEntityWrites != 0)
         --m_successfulEntityWrites;
     return true;
@@ -496,10 +497,7 @@ std::uint64_t dwgRW::beginDwgWriteTransaction(bool suppressFailureCounters,
     // An explicit scope supersedes any implicit last-write scope. The
     // transaction stack owns the rollback boundary while it is active.
     m_lastWriteTransaction.reset();
-    m_lastSuccessfulEntityHandle = 0;
-    m_lastDwgObjectFrame = {};
-    m_lastDwgObjectFrameValid = false;
-    m_lastDwgCompoundEntityWriteReceipt = {};
+    clearLastWriteReceipt();
     return token;
 }
 
@@ -555,10 +553,7 @@ bool dwgRW::rollbackDwgWriteTransaction(std::uint64_t token) {
         m_writeSkipCounters = writeSkipCounters;
     m_requiredWriteFailure = requiredWriteFailure;
     m_successfulEntityWrites = successfulEntityWrites;
-    m_lastSuccessfulEntityHandle = 0;
-    m_lastDwgObjectFrame = {};
-    m_lastDwgObjectFrameValid = false;
-    m_lastDwgCompoundEntityWriteReceipt = {};
+    clearLastWriteReceipt();
     if (trackCallerMutations) {
         restoreTableWriteStates(tableMutations);
         restoreEntityWriteStates(entityMutations);
@@ -628,10 +623,7 @@ bool dwgRW::writeObjectTransaction(
     // A direct OBJECT call starts a new implicit scope. Do not leave an
     // earlier entity checkpoint armed for rollback after this object.
     m_lastWriteTransaction.reset();
-    m_lastSuccessfulEntityHandle = 0;
-    m_lastDwgObjectFrame = {};
-    m_lastDwgObjectFrameValid = false;
-    m_lastDwgCompoundEntityWriteReceipt = {};
+    clearLastWriteReceipt();
     const auto checkpoint = writer->checkpointCompoundWrite();
     const std::vector<DwgTableWriteState> mutations = mutationTarget != nullptr
         ? std::vector<DwgTableWriteState>{captureTableWriteState(mutationTarget)}
@@ -685,10 +677,7 @@ bool dwgRW::writeFixedObjectFrameTransaction(
     // A direct OBJECT call starts a new implicit scope. Do not leave an
     // earlier entity checkpoint armed for rollback after this object.
     m_lastWriteTransaction.reset();
-    m_lastSuccessfulEntityHandle = 0;
-    m_lastDwgObjectFrame = {};
-    m_lastDwgObjectFrameValid = false;
-    m_lastDwgCompoundEntityWriteReceipt = {};
+    clearLastWriteReceipt();
     const DwgTableWriteState mutation = mutationTarget != nullptr
         ? captureTableWriteState(mutationTarget)
         : DwgTableWriteState{};
@@ -724,10 +713,7 @@ bool dwgRW::writeFixedObjectFrameTransaction(
 bool dwgRW::encodeEntityForWrite(DRW_Entity *ent,
                                  DRW_Entity *mutationTarget) {
     DwgFrameExceptionScope frameExceptionScope(writer);
-    m_lastSuccessfulEntityHandle = 0;
-    m_lastDwgObjectFrame = {};
-    m_lastDwgObjectFrameValid = false;
-    m_lastDwgCompoundEntityWriteReceipt = {};
+    clearLastWriteReceipt();
     m_lastWriteTransaction.reset();
     if (writer == nullptr || ent == nullptr)
         return recordWriteResult(WriteSkipKind::Entity, false);
@@ -1336,10 +1322,7 @@ catch (...) {
 // ready (e.g., caller invoked outside `writeEntities`).
 bool dwgRW::writeInsert(DRW_Insert *ent) {
     DwgFrameExceptionScope frameExceptionScope(writer);
-    m_lastSuccessfulEntityHandle = 0;
-    m_lastDwgObjectFrame = {};
-    m_lastDwgObjectFrameValid = false;
-    m_lastDwgCompoundEntityWriteReceipt = {};
+    clearLastWriteReceipt();
     m_lastWriteTransaction.reset();
     if (writer == nullptr || ent == nullptr)
         return recordWriteResult(WriteSkipKind::Entity, false);
@@ -1927,10 +1910,7 @@ bool dwgRW::registerUnderlayEntityClass(DRW_Underlay::Kind kind) {
 
 bool dwgRW::writePolyline(DRW_Polyline *ent) {
     DwgFrameExceptionScope frameExceptionScope(writer);
-    m_lastSuccessfulEntityHandle = 0;
-    m_lastDwgObjectFrame = {};
-    m_lastDwgObjectFrameValid = false;
-    m_lastDwgCompoundEntityWriteReceipt = {};
+    clearLastWriteReceipt();
     m_lastWriteTransaction.reset();
     if (writer == nullptr || ent == nullptr)
         return recordWriteResult(WriteSkipKind::Entity, false);
