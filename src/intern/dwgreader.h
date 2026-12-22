@@ -833,6 +833,9 @@ protected:
   [[nodiscard]] DRW_DwgClassCoverageEntry
   makeDwgClassCoverageEntry(const DRW_Class &value,
                             std::int32_t sectionDescriptorId) const;
+  void reportDwgClassesCrcMismatch(const dwgSectionInfo &section,
+                                   std::uint16_t expected, std::uint16_t observed,
+                                   bool physical, std::uint64_t offset = 0) noexcept;
   [[nodiscard]] bool stageDwgClassRecords(
       dwgBuffer &data, dwgBuffer &strings, std::uint64_t dataEndBit,
       std::uint64_t stringEndBit, std::uint32_t maxClassNum,

@@ -317,26 +317,7 @@ bool dwgReader15::readDwgClasses(){
          // parsed; track the mismatch as a diagnostic instead. (crc8 returns 0 on
          // a stream read failure; a spurious 0==0 match there is acceptable for a
          // diagnostic-only counter.)
-         ++m_classesCrcMismatch;
-         try {
-             DwgIntegrityDiagnostic diagnostic;
-             diagnostic.severity = DwgIntegritySeverity::Warning;
-             diagnostic.offsetSpace = DwgIntegrityAddressSpace::PhysicalFile;
-             diagnostic.phase = DwgIntegrityPhase::SectionParser;
-             diagnostic.kind = DwgIntegrityCheckKind::ClassesCrc;
-             diagnostic.logicalSectionId = secEnum::CLASSES;
-             diagnostic.sectionDescriptorId = si.Id;
-             diagnostic.sectionName = "AcDb:Classes";
-             diagnostic.fileOffset = crcStart;
-             diagnostic.hasFileOffset = true;
-             diagnostic.expected = crcRead;
-             diagnostic.observed = crcCalc;
-             diagnostic.hasExpected = true;
-             diagnostic.hasObserved = true;
-             addIntegrityDiagnostic(std::move(diagnostic));
-         } catch (...) {
-             // Integrity reporting is best-effort and must not alter parsing.
-         }
+         reportDwgClassesCrcMismatch(si, crcRead, crcCalc, true, crcStart);
          DRW_DBG("\nWARNING dwgReader15::readDwgClasses CRC mismatch: calc=");
          DRW_DBGH(crcCalc); DRW_DBG(" read="); DRW_DBGH(crcRead); DRW_DBG("\n");
      }

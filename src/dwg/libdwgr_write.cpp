@@ -732,56 +732,21 @@ bool dwgRW::encodeEntityForWrite(DRW_Entity *ent,
     if (writer == nullptr || ent == nullptr)
         return recordWriteResult(WriteSkipKind::Entity, false);
 
-    // The legacy MTEXT column carrier is intentionally not serializable yet.
-    // Latch the whole operation even if a consumer ignores an entity-write
-    // failure; this also covers inherited point/line/text entry points.
-    if (dynamic_cast<const DRW_MTextLegacyColumns*>(ent) != nullptr) {
-        markDwgWriteFailure();
-        return recordWriteResult(WriteSkipKind::Entity, false);
-    }
-
-    // SOLID/TRACE encode only one elevation. A rejected mismatch must not
-    // disappear from the document when a legacy callback ignores false.
-    if ((typeid(*ent) == typeid(DRW_Trace) || typeid(*ent) == typeid(DRW_Solid))
-        && !drwHasDwgSingleElevation(static_cast<const DRW_Trace&>(*ent))) {
-        markDwgWriteFailure();
-        return recordWriteResult(WriteSkipKind::Entity, false);
-    }
-
-    // 3DFACE stores its four edge-visibility flags in a bounded BS field.
-    // Keep this in the DWG route as well as the DXF writer: the encoder's
-    // unsigned narrowing cast must not turn invalid caller values into a
-    // different, apparently valid edge mask.
-    if (typeid(*ent) == typeid(DRW_3Dface)) {
-        const int flags = static_cast<const DRW_3Dface*>(ent)->invisibleflag;
-        if (flags < DRW_3Dface::NoEdge || flags > DRW_3Dface::AllEdges) {
-            markDwgWriteFailure();
-            return recordWriteResult(WriteSkipKind::Entity, false);
-        }
-    }
-
-    // TEXT's active alignment point shares the encoded elevation.  Preserve
-    // custom subclass codecs while latching refusal for the built-in codec,
-    // including calls through the inherited point and line facade entries.
-    if (typeid(*ent) == typeid(DRW_Text)
-        && !drwHasDwgTextAlignmentElevation(static_cast<const DRW_Text&>(*ent))) {
-        markDwgWriteFailure();
-        return recordWriteResult(WriteSkipKind::Entity, false);
-    }
-
-    // The same built-in HATCH codec can be reached through writeHatch or
-    // the inherited writePoint route. Do not let an ignored failed write
-    // silently omit a pattern whose angle cannot be represented.
-    if (typeid(*ent) == typeid(DRW_Hatch)
-        && !drwHasEncodableDwgHatchPatternAngles(static_cast<const DRW_Hatch&>(*ent))) {
-        markDwgWriteFailure();
-        return recordWriteResult(WriteSkipKind::Entity, false);
-    }
-
-    // VIEWPORT has a separate virtual codec, also reachable via writePoint.
-    // Preserve custom derived codecs while latching the built-in refusal.
-    if (version > DRW::AC1014 && typeid(*ent) == typeid(DRW_Viewport)
-        && !drwHasEncodableDwgViewportAngles(static_cast<const DRW_Viewport&>(*ent))) {
+    // These built-in codecs cannot represent the supplied state. Latch the
+    // refusal even when a callback ignores false, including inherited entry
+    // points. Custom subclasses retain their own codec behavior.
+    if (dynamic_cast<const DRW_MTextLegacyColumns*>(ent) != nullptr
+        || ((typeid(*ent) == typeid(DRW_Trace) || typeid(*ent) == typeid(DRW_Solid))
+            && !drwHasDwgSingleElevation(static_cast<const DRW_Trace&>(*ent)))
+        || (typeid(*ent) == typeid(DRW_3Dface)
+            && (static_cast<const DRW_3Dface*>(ent)->invisibleflag < DRW_3Dface::NoEdge
+                || static_cast<const DRW_3Dface*>(ent)->invisibleflag > DRW_3Dface::AllEdges))
+        || (typeid(*ent) == typeid(DRW_Text)
+            && !drwHasDwgTextAlignmentElevation(static_cast<const DRW_Text&>(*ent)))
+        || (typeid(*ent) == typeid(DRW_Hatch)
+            && !drwHasEncodableDwgHatchPatternAngles(static_cast<const DRW_Hatch&>(*ent)))
+        || (version > DRW::AC1014 && typeid(*ent) == typeid(DRW_Viewport)
+            && !drwHasEncodableDwgViewportAngles(static_cast<const DRW_Viewport&>(*ent)))) {
         markDwgWriteFailure();
         return recordWriteResult(WriteSkipKind::Entity, false);
     }

@@ -1089,6 +1089,36 @@ dwgReader::makeDwgClassCoverageEntry(const DRW_Class &value,
   return entry;
 }
 
+// A class CRC mismatch is diagnostic only. Keep the physical-file offset
+// for R2000 and the decoded-buffer address space for paged readers.
+void dwgReader::reportDwgClassesCrcMismatch(
+    const dwgSectionInfo &section, std::uint16_t expected,
+    std::uint16_t observed, bool physical, std::uint64_t offset) noexcept {
+  ++m_classesCrcMismatch;
+  try {
+    DwgIntegrityDiagnostic diagnostic;
+    diagnostic.severity = DwgIntegritySeverity::Warning;
+    diagnostic.offsetSpace = physical ? DwgIntegrityAddressSpace::PhysicalFile
+                                      : DwgIntegrityAddressSpace::DecodedBuffer;
+    diagnostic.phase = DwgIntegrityPhase::SectionParser;
+    diagnostic.kind = DwgIntegrityCheckKind::ClassesCrc;
+    diagnostic.logicalSectionId = secEnum::CLASSES;
+    diagnostic.sectionDescriptorId = section.Id;
+    diagnostic.sectionName = physical ? "AcDb:Classes" : section.name;
+    if (physical) {
+      diagnostic.fileOffset = offset;
+      diagnostic.hasFileOffset = true;
+    }
+    diagnostic.expected = expected;
+    diagnostic.observed = observed;
+    diagnostic.hasExpected = true;
+    diagnostic.hasObserved = true;
+    addIntegrityDiagnostic(std::move(diagnostic));
+  } catch (...) {
+    // Diagnostics must not alter class parsing.
+  }
+}
+
 void dwgReader::recordDwgClassCoverageFailure(
     DRW_DwgClassCoverageEntry coverage,
     DRW_DwgClassCoverageReason reason) noexcept {

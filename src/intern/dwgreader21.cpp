@@ -1717,24 +1717,7 @@ bool dwgReader21::readDwgClasses(){
     const std::uint16_t crcCalc = buff.crc8(
         0xc0c1, 16, static_cast<std::int32_t>(crcPosition));
     if (crcRead != 0 && crcCalc != crcRead) {
-        ++m_classesCrcMismatch;
-        try {
-            DwgIntegrityDiagnostic diagnostic;
-            diagnostic.severity = DwgIntegritySeverity::Warning;
-            diagnostic.offsetSpace = DwgIntegrityAddressSpace::DecodedBuffer;
-            diagnostic.phase = DwgIntegrityPhase::SectionParser;
-            diagnostic.kind = DwgIntegrityCheckKind::ClassesCrc;
-            diagnostic.logicalSectionId = secEnum::CLASSES;
-            diagnostic.sectionDescriptorId = si.Id;
-            diagnostic.sectionName = si.name;
-            diagnostic.expected = crcRead;
-            diagnostic.observed = crcCalc;
-            diagnostic.hasExpected = true;
-            diagnostic.hasObserved = true;
-            addIntegrityDiagnostic(std::move(diagnostic));
-        } catch (...) {
-            // Integrity reporting is best-effort and must not alter parsing.
-        }
+        reportDwgClassesCrcMismatch(si, crcRead, crcCalc, false);
         DRW_DBG("\nWARNING dwgReader21::readDwgClasses CRC mismatch: calc=");
         DRW_DBGH(crcCalc); DRW_DBG(" read="); DRW_DBGH(crcRead); DRW_DBG("\n");
     }

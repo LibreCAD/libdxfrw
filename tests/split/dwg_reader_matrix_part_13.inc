@@ -429,6 +429,37 @@ void testHeaderPublicRead(TestContext& t) {
         t.expect(warnings == (name == "crc" ? 1 : 0),
                  "public HEADER diagnostics reset between read operations: " + name);
     }
+
+    // The R2000 CLASSES CRC is a warning with a physical-file address.
+    // Corrupt only its stored checksum and check the published diagnostic.
+    auto badClasses = original;
+    const auto classesSize = std::uint32_t(badClasses[classesStart + 16u])
+        | (std::uint32_t(badClasses[classesStart + 17u]) << 8u)
+        | (std::uint32_t(badClasses[classesStart + 18u]) << 16u)
+        | (std::uint32_t(badClasses[classesStart + 19u]) << 24u);
+    const auto classesCrc = classesStart + 20u + classesSize;
+    if (classesCrc + 1u >= badClasses.size()) {
+        t.expect(false, "AC1015 CLASSES CRC fixture bounds");
+        return;
+    }
+    const auto calculated = headerTestCrc(badClasses, classesStart + 16u, classesCrc);
+    const auto stored = static_cast<std::uint16_t>(calculated ^ 1u);
+    badClasses[classesCrc] = static_cast<std::uint8_t>(stored);
+    badClasses[classesCrc + 1u] = static_cast<std::uint8_t>(stored >> 8u);
+    HeaderPublicationSink sink;
+    const bool accepted = reader.readBuffer(badClasses.data(), badClasses.size(), &sink, false);
+    const auto diagnostics = reader.getIntegrityDiagnostics();
+    const auto match = std::find_if(diagnostics.begin(), diagnostics.end(), [](const auto& d) {
+        return d.kind == DwgIntegrityCheckKind::ClassesCrc;
+    });
+    t.expect(accepted && sink.headers == 1u && match != diagnostics.end()
+                 && match->severity == DwgIntegritySeverity::Warning
+                 && match->offsetSpace == DwgIntegrityAddressSpace::PhysicalFile
+                 && match->hasFileOffset && match->fileOffset == classesStart + 16u
+                 && match->sectionName == "AcDb:Classes"
+                 && match->hasExpected && match->expected == stored
+                 && match->hasObserved && match->observed == calculated,
+             "AC1015 CLASSES CRC warning retains physical offset and values");
 }
 
 void testVersionDispatch(TestContext& t) {
@@ -1423,6 +1454,24 @@ public:
             return true;
         }
     }
+    bool decodedClassesDiagnostic() {
+        dwgSectionInfo section;
+        section.Id = 17;
+        section.name = "AcDb:Classes";
+        const auto previous = this->m_classesCrcMismatch;
+        const auto count = this->m_integrityDiagnostics.size();
+        this->reportDwgClassesCrcMismatch(section, 0x1234u, 0x5678u, false);
+        if (this->m_classesCrcMismatch != previous + 1u
+            || this->m_integrityDiagnostics.size() != count + 1u)
+            return false;
+        const auto& d = this->m_integrityDiagnostics.back();
+        return d.kind == DwgIntegrityCheckKind::ClassesCrc
+            && d.severity == DwgIntegritySeverity::Warning
+            && d.offsetSpace == DwgIntegrityAddressSpace::DecodedBuffer
+            && d.sectionDescriptorId == section.Id && d.sectionName == section.name
+            && !d.hasFileOffset && d.hasExpected && d.expected == 0x1234u
+            && d.hasObserved && d.observed == 0x5678u;
+    }
     bool classStringsMatch(std::uint32_t classNumber,
                            const DRW_Class& expected) const {
         const auto found = this->classesmap.find(classNumber);
@@ -1466,6 +1515,8 @@ void testClassHeaderTrueFlag(TestContext& t, DRW::Version version,
              std::string(label) + " physical CLASSES true bit and following class are aligned");
     t.expect(reader.readDwgClasses(),
              std::string(label) + " existing reader accepts the corrected physical section");
+    t.expect(reader.decodedClassesDiagnostic(),
+             std::string(label) + " decoded CLASSES warning retains values without a file offset");
 }
 
 class Ac1024LongClassWriter final : public dwgWriter24 {
