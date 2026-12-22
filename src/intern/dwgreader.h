@@ -843,6 +843,13 @@ protected:
   [[nodiscard]] static bool
   dwgClassBitPosition(const dwgBuffer &buffer,
                       std::uint64_t &position) noexcept;
+  [[nodiscard]] bool prepareDwgClassStringStream(
+      dwgBuffer &strings, const std::uint8_t *data, std::uint64_t sectionEndBit,
+      std::uint64_t footerEndBit, std::int32_t sectionId,
+      std::uint64_t &stringDataEndBit);
+  [[nodiscard]] bool finishPagedDwgClasses(
+      dwgBuffer &data, const dwgBuffer *strings, const dwgSectionInfo &section,
+      std::uint64_t crcPosition, std::vector<DwgStagedClass> &stagedClasses);
   [[nodiscard]] static bool
   setDwgClassBitRange(DRW_DwgClassBitRange &range, std::uint64_t start,
                       std::uint64_t end, DRW_DwgFrameOffsetSpace offsetSpace,

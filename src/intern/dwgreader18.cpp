@@ -1418,15 +1418,8 @@ bool dwgReader18::readDwgClasses(){
     // Do not let class fields decode the CRC, R2007+ trailer, or END
     // sentinel. The decompressed page buffer is intentionally larger than
     // the logical section for sparse/multi-page files.
-    const auto cursorWithinClassData = [classDataEndBit](
-            const dwgBuffer& value) {
-        std::uint64_t bitPosition = 0;
-        return value.isGood()
-            && dwgSafety::multiply(value.getPosition(), 8, bitPosition)
-            && dwgSafety::add(bitPosition, value.getBitPos(), bitPosition)
-            && bitPosition <= classDataEndBit;
-    };
-    if (!cursorWithinClassData(dataBuf)) {
+    std::uint64_t classPosition = 0;
+    if (!dwgClassBitPosition(dataBuf, classPosition) || classPosition > classDataEndBit) {
         recordFailure(DwgIntegrityCheckKind::PageGeometry, si.Id);
         return false;
     }
@@ -1435,64 +1428,19 @@ bool dwgReader18::readDwgClasses(){
     dwgBuffer *strBuf = &dataBuf;
     dwgBuffer strBuff(objData.get(), uncompSize, &decoder);
     std::uint64_t stringDataEndBit = classDataEndBit;
-    const auto cursorWithinStringData = [](const dwgBuffer& value,
-                                           std::uint64_t endBit) {
-        std::uint64_t bitPosition = 0;
-        return value.isGood()
-            && dwgSafety::multiply(value.getPosition(), 8, bitPosition)
-            && dwgSafety::add(bitPosition, value.getBitPos(), bitPosition)
-            && bitPosition <= endBit;
-    };
-    //prepare string stream for 2007+
-    if (version > DRW::AC1021) {//2007+
-        bool hasHSize = ((DRW::AC1024 <= version && 3 < appMaintenanceVersion)
-                         || DRW::AC1032 <= version);
+    // R2007+ stores strings in a separate bounded stream.
+    if (version > DRW::AC1021) {
+        const bool hasHSize = ((DRW::AC1024 <= version && 3 < appMaintenanceVersion)
+                               || DRW::AC1032 <= version);
         std::uint64_t footerEndBit = 0;
-        std::uint64_t stringStartBit = 0;
-        std::uint64_t stringSize = 0;
         if (!dwgSafety::add(bitSize, hasHSize ? 191 : 159, footerEndBit)) {
             recordFailure(DwgIntegrityCheckKind::PageGeometry, si.Id);
             return false;
         }
-        if (!readDwgClassStringFooter(strBuff, footerEndBit,
-                                      stringStartBit, stringSize)) {
-            recordFailure(DwgIntegrityCheckKind::PageRange, si.Id);
+        if (!prepareDwgClassStringStream(strBuff, objData.get(), sectionEndBit,
+                                          footerEndBit, si.Id, stringDataEndBit))
             return false;
-        }
-        if (!dwgSafety::add(stringStartBit, stringSize, stringDataEndBit)
-            || stringDataEndBit > sectionEndBit
-            || stringDataEndBit > std::numeric_limits<std::uint64_t>::max() - 7) {
-            recordFailure(DwgIntegrityCheckKind::PageGeometry, si.Id);
-            return false;
-        }
-        const std::uint64_t stringBufferSize = (stringDataEndBit + 7) / 8;
-        if (stringBufferSize == 0
-            || stringBufferSize > std::numeric_limits<std::size_t>::max()
-            || stringBufferSize > std::numeric_limits<int>::max()) {
-            recordFailure(DwgIntegrityCheckKind::PageGeometry, si.Id);
-            return false;
-        }
-        // `stringBufferSize` bounds the string-only view; it is not the CRC
-        // position.  In the extended footer it lands immediately before the
-        // high size word, which made that word (0x0010 for the local AC1024
-        // max-class case) look like the stored CRC.  ODA 10.2 places the CRC
-        // after the complete class-data area, including both size words and
-        // the end bit.  The RL-derived `crcPosition` above is that byte.
-        strBuff = dwgBuffer(objData.get(), stringBufferSize, &decoder);
         strBuf = &strBuff;
-        DRW_DBG("\nclass string start bit: ");
-        DRW_DBG(static_cast<unsigned long long>(stringStartBit));
-        DRW_DBG("\nclass string size: ");
-        DRW_DBG(static_cast<unsigned long long>(stringSize));
-        if (!strBuff.setPosition(stringStartBit >> 3)) {
-            recordFailure(DwgIntegrityCheckKind::PageRange, si.Id);
-            return false;
-        }
-        strBuff.setBitPos(static_cast<std::uint8_t>(stringStartBit & 7));
-        if (!cursorWithinStringData(strBuff, stringDataEndBit)) {
-            recordFailure(DwgIntegrityCheckKind::PageGeometry, si.Id);
-            return false;
-        }
     }
 
     /*******************************/
@@ -1509,50 +1457,7 @@ bool dwgReader18::readDwgClasses(){
 
 /***************/
 
-    if (!dataBuf.setPosition(crcPosition)) {
-        recordFailure(DwgIntegrityCheckKind::PageRange, si.Id);
-        return false;
-    }
-    const std::uint16_t crcRead = dataBuf.getRawShort16();
-    if (!dataBuf.isGood()) {
-        recordFailure(DwgIntegrityCheckKind::PageRange, si.Id);
-        return false;
-    }
-    const std::uint16_t crcCalc = dataBuf.crc8(
-        0xc0c1, 16, static_cast<std::int32_t>(crcPosition));
-    if (crcRead != 0 && crcCalc != crcRead) {
-        reportDwgClassesCrcMismatch(si, crcRead, crcCalc, false);
-        DRW_DBG("\nWARNING dwgReader18::readDwgClasses CRC mismatch: calc=");
-        DRW_DBGH(crcCalc); DRW_DBG(" read="); DRW_DBGH(crcRead); DRW_DBG("\n");
-    }
-    DRW_DBG("\nCRC: "); DRW_DBGH(crcRead);
-    bool hasCompleteEndSentinel = false;
-    if (!readDwgClassesTail(dataBuf, hasCompleteEndSentinel)) {
-        recordFailure(DwgIntegrityCheckKind::PageRange, si.Id);
-        return false;
-    }
-    DRW_DBG("\nclasses section end sentinel= ");
-    // 1.4: a complete END sentinel is checked but kept WARN-ONLY here.
-    // libdxfrw's decompressed-buffer model for AC1024 (reader24→reader21)
-    // and AC1027 (reader27→this) does not land a reliable CLASSES end
-    // sentinel at this position on valid files, so a hard fail here regresses
-    // the corpus. A short tail is reported by readDwgClassesTail and skipped.
-    // Only reader15 (AC1015), whose end sentinel is reliable, hard-fails.
-    if (hasCompleteEndSentinel)
-        checkSentinel(&dataBuf, secEnum::CLASSES, false);
-
-    //Cleanup: global store for uncompressed data of all pages
-    objData.reset();
-
-    if (!dataBuf.isGood() || !strBuf->isGood()) {
-        recordFailure(DwgIntegrityCheckKind::PageRange, si.Id);
-        return false;
-    }
-    if (!publishDwgClasses(stagedClasses)) {
-        recordFailure(DwgIntegrityCheckKind::PageGeometry, si.Id);
-        return false;
-    }
-    return true;
+    return finishPagedDwgClasses(dataBuf, strBuf, si, crcPosition, stagedClasses);
 }
 
 

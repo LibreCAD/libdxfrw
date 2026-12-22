@@ -811,6 +811,81 @@ bool dwgReader::dwgClassBitPosition(const dwgBuffer &buffer,
          dwgSafety::add(bytePosition, buffer.getBitPos(), position);
 }
 
+bool dwgReader::prepareDwgClassStringStream(
+    dwgBuffer &strings, const std::uint8_t *data, std::uint64_t sectionEndBit,
+    std::uint64_t footerEndBit, std::int32_t sectionId,
+    std::uint64_t &stringDataEndBit) {
+  const auto fail = [&](DwgIntegrityCheckKind kind) {
+    recordIntegrityDiagnostic(
+        DwgIntegritySeverity::Error, DwgIntegrityAddressSpace::DecodedBuffer,
+        DwgIntegrityPhase::SectionParser, kind, secEnum::CLASSES, sectionId,
+        "AcDb:Classes");
+    return false;
+  };
+  std::uint64_t stringStartBit = 0, stringSize = 0;
+  if (!readDwgClassStringFooter(strings, footerEndBit, stringStartBit,
+                                 stringSize))
+    return fail(DwgIntegrityCheckKind::PageRange);
+  if (!dwgSafety::add(stringStartBit, stringSize, stringDataEndBit) ||
+      stringDataEndBit > sectionEndBit ||
+      stringDataEndBit > std::numeric_limits<std::uint64_t>::max() - 7)
+    return fail(DwgIntegrityCheckKind::PageGeometry);
+  const std::uint64_t size = (stringDataEndBit + 7) / 8;
+  if (!size || size > std::numeric_limits<std::size_t>::max() ||
+      size > std::numeric_limits<int>::max())
+    return fail(DwgIntegrityCheckKind::PageGeometry);
+
+  // The string-only view ends before the footer and CRC.
+  strings = dwgBuffer(data, size, &decoder);
+  DRW_DBG("\nclass string start bit: ");
+  DRW_DBG(static_cast<unsigned long long>(stringStartBit));
+  DRW_DBG("\nclass string size: ");
+  DRW_DBG(static_cast<unsigned long long>(stringSize));
+  if (!strings.setPosition(stringStartBit >> 3))
+    return fail(DwgIntegrityCheckKind::PageRange);
+  strings.setBitPos(static_cast<std::uint8_t>(stringStartBit & 7));
+  std::uint64_t position = 0;
+  if (!dwgClassBitPosition(strings, position) || position > stringDataEndBit)
+    return fail(DwgIntegrityCheckKind::PageGeometry);
+  return true;
+}
+
+bool dwgReader::finishPagedDwgClasses(
+    dwgBuffer &data, const dwgBuffer *strings, const dwgSectionInfo &section,
+    std::uint64_t crcPosition, std::vector<DwgStagedClass> &stagedClasses) {
+  const auto fail = [&](DwgIntegrityCheckKind kind) {
+    recordIntegrityDiagnostic(
+        DwgIntegritySeverity::Error, DwgIntegrityAddressSpace::DecodedBuffer,
+        DwgIntegrityPhase::SectionParser, kind, secEnum::CLASSES, section.Id,
+        "AcDb:Classes");
+    return false;
+  };
+  if (!data.setPosition(crcPosition))
+    return fail(DwgIntegrityCheckKind::PageRange);
+  const std::uint16_t stored = data.getRawShort16();
+  if (!data.isGood())
+    return fail(DwgIntegrityCheckKind::PageRange);
+  const std::uint16_t calculated =
+      data.crc8(0xc0c1, 16, static_cast<std::int32_t>(crcPosition));
+  if (stored && calculated != stored) {
+    reportDwgClassesCrcMismatch(section, stored, calculated, false);
+    DRW_DBG("\nWARNING DWG CLASSES CRC mismatch: calc=");
+    DRW_DBGH(calculated); DRW_DBG(" read="); DRW_DBGH(stored); DRW_DBG("\n");
+  }
+  DRW_DBG("\nCRC: "); DRW_DBGH(stored);
+  bool hasSentinel = false;
+  if (!readDwgClassesTail(data, hasSentinel))
+    return fail(DwgIntegrityCheckKind::PageRange);
+  // End-sentinel mismatches remain warnings for paged readers.
+  if (hasSentinel)
+    checkSentinel(&data, secEnum::CLASSES, false);
+  if (!data.isGood() || (strings && !strings->isGood()))
+    return fail(DwgIntegrityCheckKind::PageRange);
+  if (!publishDwgClasses(stagedClasses))
+    return fail(DwgIntegrityCheckKind::PageGeometry);
+  return true;
+}
+
 // Older class sections share the data cursor with strings. Later versions
 // provide a separately bounded string stream. Stage every record before publication.
 bool dwgReader::stageDwgClassRecords(
