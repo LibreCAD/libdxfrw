@@ -1203,9 +1203,10 @@ bool DRW_MText::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
         m_dxfOrientationSnapshotValid = false;
         if (code == 11)
             return DRW_Text::parseCode(code, reader);
-        // A later rotation supersedes the earlier direction vector. Clear
-        // all components so the public geometry reflects the winning tag.
-        secPoint = DRW_Coord(0, 0, 0);
+        // Embedded attribute MTEXT exposes only the winning orientation.
+        // Standalone MTEXT retains the original vector for source inspection.
+        if (m_dxfOrientationScope.mode == DxfOrientationScope::Mode::EmbeddedAttributeMText)
+            secPoint = DRW_Coord(0, 0, 0);
         angle = reader->getDouble();
         break;
     case 44:
