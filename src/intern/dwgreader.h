@@ -1342,6 +1342,10 @@ protected:
   [[nodiscard]] bool discardDwgSourceFrame(DwgObjectMap &map,
                                            DwgObjectMap::iterator it);
   [[nodiscard]] bool quarantineMappedDwgSourceFrame(std::uint32_t handle);
+  void quarantineOwnedLegacyCompoundChildren(
+      dwgBuffer &source, std::uint32_t owner,
+      const std::vector<std::uint32_t> &handles, bool insertAttributes);
+
   [[nodiscard]] bool
   stageCurrentEntityFrame(DwgStagedFrame &frame,
                           const DRW_DwgFramePublication &publication);

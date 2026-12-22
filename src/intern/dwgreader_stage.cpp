@@ -968,6 +968,54 @@ dwgReader::DwgMappedEntityOutcome dwgReader::stageMappedInsertAggregate(
   }
 }
 
+void dwgReader::quarantineOwnedLegacyCompoundChildren(
+    dwgBuffer &source, std::uint32_t owner,
+    const std::vector<std::uint32_t> &handles, bool insertAttributes) {
+  // A corrupt child reference can point at an unrelated entity. Quarantine
+  // only frames whose decoded type and owner prove membership in this group.
+  if (owner == DRW::NoHandle)
+    return;
+  for (const std::uint32_t handle : handles) {
+    const auto found = ObjectMap.find(handle);
+    DwgSourceFrameLease borrowed;
+    DwgObjectFrame frame;
+    if (found == ObjectMap.end() ||
+        !borrowDwgSourceFrame(ObjectMap, found, borrowed) ||
+        borrowed.object.handle != handle ||
+        !frame.readAt(source, version, borrowed.object.loc))
+      continue;
+    auto &body = frame.body();
+    dwgBuffer input(body.data(), body.size(), &decoder);
+    const std::int16_t type = input.getObjType(version);
+    if (!input.isGood())
+      continue;
+    input.resetPosition();
+    const auto owned = [handle, owner, &input, &frame, this](auto &entity) {
+      return entity.parseDwg(version, &input, frame.bodyBitSize()) &&
+             input.isGood() && entity.handle == handle &&
+             entity.parentHandle == owner;
+    };
+    bool matches = false;
+    if (type == dwgType::SEQEND) {
+      DRW_SeqEnd entity;
+      matches = owned(entity);
+    } else if (insertAttributes && type == dwgType::ATTRIB) {
+      DRW_Attrib entity;
+      matches = owned(entity);
+    } else if (!insertAttributes &&
+               (type == dwgType::VERTEX_2D || type == dwgType::VERTEX_3D ||
+                type == dwgType::VERTEX_MESH || type == dwgType::VERTEX_PFACE ||
+                type == dwgType::VERTEX_PFACE_FACE)) {
+      DRW_Vertex entity;
+      matches = entity.parseDwg(version, &input, frame.bodyBitSize(), 0.0) &&
+                input.isGood() && entity.handle == handle &&
+                entity.parentHandle == owner;
+    }
+    if (matches)
+      (void)quarantineMappedDwgSourceFrame(handle);
+  }
+}
+
 dwgReader::DwgMappedEntityOutcome dwgReader::stageLegacyInsertAggregate(
     DRW_Insert &&insert, const DRW_DwgFramePublication &publication,
     dwgBuffer *dbuf, DRW_Interface &intfa,
@@ -1007,9 +1055,9 @@ dwgReader::DwgMappedEntityOutcome dwgReader::stageLegacyInsertAggregate(
   std::vector<ParsedAttrib> attributes;
   std::vector<std::uint32_t> discoveredHandles;
   std::unordered_set<std::uint32_t> visitedHandles;
-  const auto quarantineDiscovered = [this, &discoveredHandles]() {
-    for (const std::uint32_t handle : discoveredHandles)
-      (void)quarantineMappedDwgSourceFrame(handle);
+  const auto quarantineDiscovered = [this, dbuf, insertHandle, &discoveredHandles]() {
+    quarantineOwnedLegacyCompoundChildren(*dbuf, insertHandle, discoveredHandles,
+                                           true);
   };
   const bool haveNextLinks = insert.haveNextLinks != 0;
   const auto reject = [this, insertHandle, sequenceHandle, haveNextLinks, dbuf,
@@ -1846,9 +1894,9 @@ dwgReader::stageLegacyPolylineChain(DRW_Polyline &&polyline,
   std::vector<ParsedVertex> vertices;
   std::vector<std::uint32_t> discoveredHandles;
   std::unordered_set<std::uint32_t> visitedHandles;
-  const auto quarantineDiscovered = [this, &discoveredHandles]() {
-    for (const std::uint32_t handle : discoveredHandles)
-      (void)quarantineMappedDwgSourceFrame(handle);
+  const auto quarantineDiscovered = [this, dbuf, parentHandle, &discoveredHandles]() {
+    quarantineOwnedLegacyCompoundChildren(*dbuf, parentHandle, discoveredHandles,
+                                           false);
   };
   const auto reject = [this, parentHandle, sequenceHandle, haveNextLinks, dbuf,
                        &restoreLinks, &quarantineDiscovered]() {

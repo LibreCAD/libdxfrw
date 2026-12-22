@@ -1889,6 +1889,15 @@ void testAc1015LegacyPolylineChainValidation(TestContext& t) {
             &record, &input, sink);
         t.expect(encoded && !walked && sink.polylines.empty(),
                  "AC1015 foreign VERTEX, non-VERTEX tail or foreign SEQEND rejects the group");
+        if (fault == Fault::WrongTailType)
+            t.expect(!reader.isQuarantinedForTest(lastVertexHandle),
+                     "a LINE referenced as a VERTEX is not quarantined");
+        if (fault == Fault::ForeignVertex)
+            t.expect(!reader.isQuarantinedForTest(firstVertexHandle),
+                     "a foreign VERTEX is not quarantined");
+        if (fault == Fault::ForeignSequence)
+            t.expect(!reader.isQuarantinedForTest(sequenceEndHandle),
+                     "a foreign SEQEND is not quarantined");
         PolylinePublicationSink sweepSink;
         const bool swept = encoded && reader.runEntitySweep(source, sweepSink);
         t.expect(swept && sweepSink.polylines.empty() && reader.stagedStateIsEmpty()
@@ -1902,7 +1911,8 @@ void testAc1015LegacySharedInsertWalk(TestContext& t) {
     constexpr auto version = DRW::AC1015;
     constexpr std::uint32_t block = 0x50u, first = 0x10u, second = 0x13u,
         shared = 0x11u, lineHandle = 0x16u;
-    for (const bool foreignSequence : {false, true}) {
+    for (const bool foreignLine : {false, true}) {
+      for (const bool foreignSequence : {false, true}) {
         PolylineStageTestReader reader;
         reader.setReaderVersionForTest(version);
         std::vector<std::uint8_t> source;
@@ -1964,7 +1974,7 @@ void testAc1015LegacySharedInsertWalk(TestContext& t) {
         line.parentHandle = block;
         const bool encoded = parent(first, shared, 0x12u)
             && attribute(shared, first) && sequence(0x12u, first)
-            && parent(second, shared, 0x15u)
+            && parent(second, foreignLine ? lineHandle : shared, 0x15u)
             && sequence(0x15u, foreignSequence ? 0x99u : second)
             && reader.addEncodedEntityFrame(source, static_cast<std::uint32_t>(dwgType::LINE),
                 lineHandle, [&](dwgBufferW* body, dwgBufferW* handles) {
@@ -1984,6 +1994,9 @@ void testAc1015LegacySharedInsertWalk(TestContext& t) {
         t.expect(sink.inserts.size() == 1u && sink.inserts.front().handle == first
                      && sink.inserts.front().attlist.size() == 1u,
                  "legacy shared INSERT keeps the first group");
+        if (foreignLine && foreignSequence)
+            t.expect(!reader.isQuarantinedForTest(lineHandle),
+                     "a LINE referenced as an ATTRIB is not quarantined");
         if (foreignSequence)
             t.expect(sink.lines.empty(), "a foreign INSERT SEQEND cannot redirect the walk");
         else
@@ -1991,6 +2004,7 @@ void testAc1015LegacySharedInsertWalk(TestContext& t) {
                      "legacy shared INSERT continues to the following LINE");
         t.expect(reader.stagedStateIsEmpty() && reader.validateState(),
                  "legacy shared INSERT leaves valid staged state");
+      }
     }
 }
 
