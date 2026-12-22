@@ -7623,6 +7623,30 @@
         "witnesses": ["tests/split/dwg_object_vectors_part_16.inc", "tests/split/dwg_local_roundtrip_part_19.inc", "tests/split/dwg_local_roundtrip_part_20.inc", "tests/split/dwg_local_roundtrip_part_22.inc"],
         "owner": "src/entities/drw_entities_embedded_text.cpp",
         "reason": "Prompt and lock, detached version zero, outer STYLE, embedded MTEXT and APPID. Nonzero definition versions refuse. Earlier library frames remain readable. Only the lock and definition version boundary is asserted before R2018. Block membership and general annotation graphs remain open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dxf_fixture_part_06.inc"
+        ],
+        "owner": "src/entities/drw_entities_embedded_text.cpp",
+        "reason": "ASCII and binary AC1032 embedded MTEXT controls check attribute identity, orientation order, host fields and round trips. General annotation graphs and independent interoperability remain open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dxf_fixture_part_06.inc"
+        ],
+        "owner": "src/dxf/libdxfrw_text.cpp",
+        "reason": "ASCII and binary AC1032 embedded MTEXT controls check attribute identity, orientation order, host fields and round trips. General annotation graphs and independent interoperability remain open."
       }
     }
   },
@@ -7663,6 +7687,30 @@
         "witnesses": ["tests/split/dwg_object_vectors_part_16.inc"],
         "owner": "src/entities/drw_entities_embedded_text.cpp",
         "reason": "Outer annotative data, STYLE, nested MTEXT and APPID with empty and populated payloads. Block membership and general annotation graphs remain open."
+      },
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dxf_fixture_part_06.inc"
+        ],
+        "owner": "src/entities/drw_entities_embedded_text.cpp",
+        "reason": "ASCII and binary AC1032 embedded MTEXT controls check attribute identity, orientation order, host fields and round trips. General annotation graphs and independent interoperability remain open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dxf_fixture_part_06.inc"
+        ],
+        "owner": "src/dxf/libdxfrw_text.cpp",
+        "reason": "ASCII and binary AC1032 embedded MTEXT controls check attribute identity, orientation order, host fields and round trips. General annotation graphs and independent interoperability remain open."
       }
     }
   },
@@ -8729,6 +8777,34 @@
           "tests/split/dxf_whole_source_part_01.inc"
         ],
         "reason": "ASCII and binary callbacks check visibility for group 60 values 0, 1, 2 and -2 across six versions. This covers only the common visibility field."
+      }
+    }
+  },
+  "core:ENTITY:MTEXT": {
+    "operations": {
+      "dxf_read": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dxf_fixture_part_06.inc"
+        ],
+        "owner": "src/entities/drw_entities_embedded_text.cpp",
+        "reason": "ASCII and binary AC1032 orientation controls check rotation, direction and their order through read and write. General annotation graphs and independent interoperability remain open."
+      },
+      "dxf_write": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dxf_fixture_part_06.inc"
+        ],
+        "owner": "src/dxf/libdxfrw_text.cpp",
+        "reason": "ASCII and binary AC1032 orientation controls check rotation, direction and their order through read and write. General annotation graphs and independent interoperability remain open."
       }
     }
   }
