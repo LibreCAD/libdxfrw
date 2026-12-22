@@ -42,3 +42,5 @@ and excludes the 64-case metadata test file. The
 unchanged assertions. The bundled build passed 671 and the candidate passed
 492. The private DWG safety suite still fails to compile against the
 standalone provider. Full application qualification remains open.
+
+The supplemental embedded-height patch preserves the presence and value of group 46 in the attribute MTEXT sidecar. It reads the previous sidecar schema as well. On the 735-case fast target, two previously failing attribute import/export cases recovered with no passing cases lost, raising the result from 556 to 558. The 138-case round-trip target passed 102. The case audit above describes the earlier 556-pass prototype.

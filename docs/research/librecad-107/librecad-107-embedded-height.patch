@@ -1,0 +1,88 @@
+--- a/librecad/src/lib/filters/rs_filterdxfrw.cpp
++++ b/librecad/src/lib/filters/rs_filterdxfrw.cpp
+@@ -5212,7 +5212,7 @@
+     "LibreCAD_INSERT_ATTRIB_MTEXT_XDATA";
+ constexpr const char *kInsertAttribMTextCommonMarker =
+     "LibreCAD_INSERT_ATTRIB_MTEXT_COMMON";
+-constexpr int kInsertAttribMTextSchema = 3;
++constexpr int kInsertAttribMTextSchema = 4;
+ constexpr int kInsertAttribMTextXDataSchema = 1;
+ constexpr int kInsertAttribMTextCommonSchema = 2;
+ constexpr int kMaxInsertAttribMTextXDataValues = 4096;
+@@ -5570,6 +5570,8 @@
+     int alignH = 1;
+     int linespacingStyle = 1;
+     double interlin = 1.0;
++    double definedHeight = 0.0;
++    bool definedHeightPresent = false;
+     double originalHeight = 0.0;
+     double originalWidth = 0.0;
+     double originalAngle = 0.0;
+@@ -5827,7 +5829,8 @@
+   mtextPayload.push_back(std::make_shared<DRW_Variant>(
+       1070, static_cast<std::int32_t>(mtext.m_r2018AnnotativeUnknown)));
+   mtextPayload.push_back(std::make_shared<DRW_Variant>(
+-      1070, static_cast<std::int32_t>(mtext.m_r2018ReallyLocked ? 1 : 0)));
++      1070, static_cast<std::int32_t>((mtext.m_r2018ReallyLocked ? 1 : 0)
++          | (mtext.m_definedHeightPresent ? 2 : 0))));
+   mtextPayload.push_back(std::make_shared<DRW_Variant>(
+       1071, static_cast<std::int32_t>(mtext.m_backgroundColor)));
+   mtextPayload.push_back(std::make_shared<DRW_Variant>(
+@@ -5867,6 +5870,8 @@
+   mtextPayload.push_back(std::make_shared<DRW_Variant>(1040, modeled.angle));
+   mtextPayload.push_back(
+       std::make_shared<DRW_Variant>(1040, modeled.lineSpacingFactor));
++  mtextPayload.push_back(
++      std::make_shared<DRW_Variant>(1040, mtext.m_definedHeight));
+   for (double height : mtext.m_r2018ColumnHeights)
+     mtextPayload.push_back(std::make_shared<DRW_Variant>(1040, height));
+   for (std::uint8_t byte : mtext.m_r2018AnnotativeData)
+@@ -6397,7 +6402,8 @@
+           sidecar.mtext.annotativeUnknown = number;
+           break;
+         case 16:
+-          sidecar.mtext.reallyLocked = number != 0;
++          sidecar.mtext.reallyLocked = (number & 1) != 0;
++          sidecar.mtext.definedHeightPresent = mtextSchema >= 4 && (number & 2) != 0;
+           break;
+         default:
+           if (expectedAnnotativeBytes >= 0 &&
+@@ -6487,6 +6493,12 @@
+         case 11:
+           sidecar.mtext.originalSpacing = number;
+           break;
++        case 12:
++          if (mtextSchema >= 4) {
++            sidecar.mtext.definedHeight = number;
++            break;
++          }
++          [[fallthrough]];
+         default:
+           sidecar.mtext.r2018ColumnHeights.push_back(number);
+           break;
+@@ -6616,14 +6628,14 @@
+   }
+ 
+   sidecar.hasMText =
+-      foundMTextMarker && mtextSchema == kInsertAttribMTextSchema &&
++      foundMTextMarker && (mtextSchema == 3 || mtextSchema == kInsertAttribMTextSchema) &&
+       expectedColumnHeights >= 0 &&
+       static_cast<int>(sidecar.mtext.r2018ColumnHeights.size()) ==
+           expectedColumnHeights &&
+       expectedAnnotativeBytes >= 0 &&
+       static_cast<int>(sidecar.mtext.annotativeData.size()) ==
+           expectedAnnotativeBytes &&
+-      seenMText1040 >= 12 && seenMText1010 >= 6 && seenMTextStrings > 0;
++      seenMText1040 == 12 + expectedColumnHeights + (mtextSchema >= 4 ? 1 : 0) && seenMText1010 >= 6 && seenMTextStrings > 0;
+   if (foundMTextMarker && !sidecar.hasMText)
+     return std::nullopt;
+   if (foundMTextXDataMarker &&
+@@ -31912,6 +31924,8 @@
+           // being written that number is another object or none. The R2018
+           // repeats of the placement are written last, from what they
+           // repeat (completeEmbeddedMTextForDwg()).
++          mtext->m_definedHeight = saved.definedHeight;
++          mtext->m_definedHeightPresent = saved.definedHeightPresent;
+           mtext->m_backgroundFlags = saved.backgroundFlags;
+           mtext->m_backgroundScale = saved.backgroundScale;
+           mtext->m_backgroundColor = saved.backgroundColor;
