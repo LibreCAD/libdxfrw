@@ -1,6 +1,6 @@
 #line 26404 "tests/dwg_reader_matrix_tests.cpp"
 namespace {
-void testJournalledSharedPolylineChildren(TestContext& t) {
+void testJournalledSharedCompoundChildrenForType(TestContext& t, bool insert) {
     constexpr std::uint32_t record = 0x940u, block = 0x941u,
         a = 0x942u, va = 0x943u, sa = 0x944u, b = 0x945u,
         vb = 0x946u, sb = 0x947u, c = 0x948u, vc = 0x949u,
@@ -12,7 +12,7 @@ void testJournalledSharedPolylineChildren(TestContext& t) {
                 JournalBlockWriter begin, finish;
                 begin.handle = block;
                 begin.parentHandle = owner;
-                begin.name = model ? "*Model_Space" : "SHARED_POLYLINE_CHILD";
+                begin.name = model ? "*Model_Space" : "SHARED_COMPOUND_CHILD";
                 begin.color = DRW::ColorByLayer;
                 begin.setLayer(0x12u);
                 finish.handle = endBlock;
@@ -21,19 +21,39 @@ void testJournalledSharedPolylineChildren(TestContext& t) {
                 finish.setLayer(0x12u);
                 finish.name = "";
                 finish.setIsEnd(true);
-                const auto polyline = [owner](std::uint32_t parent,
-                    std::uint32_t vertex, std::uint32_t sequence) {
+                const auto parentFrame = [owner, insert](std::uint32_t parent,
+                    std::uint32_t childHandle, std::uint32_t sequence) {
+                    if (insert) {
+                        JournalInsertWriter value;
+                        value.handle = parent;
+                        value.parentHandle = owner;
+                        value.setType();
+                        dwgHandle ref;
+                        ref.ref = childHandle;
+                        value.attribHandles.push_back(ref);
+                        value.seqendH.ref = sequence;
+                        return journalFrame(value);
+                    }
                     JournalEntityWriter<DRW_Polyline> value;
                     value.handle = parent;
                     value.parentHandle = owner;
                     DRW_Vertex child;
-                    child.handle = vertex;
+                    child.handle = childHandle;
                     child.setDwgSubtype(DRW_Vertex::DwgSubtype::Vertex2D);
                     value.addVertex(child);
                     value.setDwgSeqEndHandle(sequence);
                     return journalFrame(value);
                 };
-                const auto vertex = [](std::uint32_t handle, std::uint32_t parent) {
+                const auto childFrame = [insert](std::uint32_t handle, std::uint32_t parent) {
+                    if (insert) {
+                        JournalEntityWriter<DRW_Attrib> value;
+                        value.handle = handle;
+                        value.parentHandle = parent;
+                        value.text = "value";
+                        value.tag = "TAG";
+                        value.height = 1.0;
+                        return journalFrame(value);
+                    }
                     JournalEntityWriter<DRW_Vertex> value;
                     value.handle = handle;
                     value.parentHandle = parent;
@@ -53,18 +73,18 @@ void testJournalledSharedPolylineChildren(TestContext& t) {
                 lineWriter.basePoint = DRW_Coord(1, 2, 0);
                 lineWriter.secPoint = DRW_Coord(3, 4, 0);
                 std::vector<JournalFrame> frames{{record, {0u}}, {block, journalFrame(begin)},
-                    {a, polyline(a, va, sa)}, {va, vertex(va, a)}, {sa, sequence(sa, a)},
-                    {b, polyline(b, sharedSequence ? vb : va, sharedSequence ? sa : sb)}};
+                    {a, parentFrame(a, va, sa)}, {va, childFrame(va, a)}, {sa, sequence(sa, a)},
+                    {b, parentFrame(b, sharedSequence ? vb : va, sharedSequence ? sa : sb)}};
                 std::vector<std::uint32_t> rejected{a, va, sa, b};
                 if (sharedSequence) {
-                    frames.push_back({vb, vertex(vb, b)});
+                    frames.push_back({vb, childFrame(vb, b)});
                     rejected.push_back(vb);
                 } else {
                     frames.push_back({sb, sequence(sb, b)});
                     rejected.push_back(sb);
                 }
-                frames.push_back({c, polyline(c, vc, sc)});
-                frames.push_back({vc, vertex(vc, c)});
+                frames.push_back({c, parentFrame(c, vc, sc)});
+                frames.push_back({vc, childFrame(vc, c)});
                 frames.push_back({sc, sequence(sc, c)});
                 frames.push_back({line, journalFrame(lineWriter)});
                 frames.push_back({endBlock, journalFrame(finish)});
@@ -79,17 +99,34 @@ void testJournalledSharedPolylineChildren(TestContext& t) {
                 JournalIsolationSink sink, sweep;
                 const bool read = !map.empty() && reader.run(bytes, map, record, block,
                     endBlock, begin.name, order, true, sink, sweep);
-                const std::vector<std::string> expected = model
-                    ? std::vector<std::string>{"block", "endBlock", "polyline", "line"}
-                    : std::vector<std::string>{"block", "polyline", "line", "endBlock"};
-                t.expect(read && sink.callbacks == expected && sink.parents ==
-                    std::vector<std::uint32_t>{c} && sink.lines ==
-                    std::vector<std::uint32_t>{line} && sink.reachabilities == 0u &&
-                    sweep.callbacks.empty() && reader.publishedExactly(rejected, {c, vc, sc, line}),
-                    "shared POLYLINE children reject only the conflicting groups");
+                const std::string kind = insert ? "insert" : "polyline";
+                std::vector<std::string> expected{"block"};
+                if (model) expected.push_back("endBlock");
+                if (insert) expected.push_back(kind);
+                expected.push_back(kind);
+                expected.push_back("line");
+                if (!model) expected.push_back("endBlock");
+                std::vector<std::uint32_t> parents{c};
+                std::vector<std::uint32_t> accepted{c, vc, sc, line};
+                if (insert) {
+                    rejected = {b, sharedSequence ? vb : sb};
+                    parents.insert(parents.begin(), a);
+                    accepted.insert(accepted.end(), {a, va, sa});
+                }
+                const bool matches = read && sink.callbacks == expected && sink.parents == parents
+                    && sink.childCounts == std::vector<std::size_t>(parents.size(), 1u)
+                    && sink.lines == std::vector<std::uint32_t>{line} && sink.reachabilities == 0u
+                    && sweep.callbacks.empty() && reader.publishedExactly(rejected, accepted);
+                t.expect(matches, std::string(insert ? "INSERT" : "POLYLINE")
+                    + (model ? " model" : " named") + (sharedSequence ? " sequence" : " child")
+                    + (bFirst ? " B first" : " A first"));
             }
         }
     }
+}
+void testJournalledSharedCompoundChildren(TestContext& t) {
+    testJournalledSharedCompoundChildrenForType(t, false);
+    testJournalledSharedCompoundChildrenForType(t, true);
 }
 void testJournalledCompoundSelfReference(TestContext& t) {
     constexpr std::uint32_t record = 0x930u, block = 0x931u, before = 0x932u,
@@ -1357,7 +1394,7 @@ static std::optional<int> dispatchReaderMatrixSecond(int argc, char** argv) {
         TestContext focused;
         testJournalledCompoundIsolation(focused);
         testJournalledCompoundSelfReference(focused);
-        testJournalledSharedPolylineChildren(focused);
+        testJournalledSharedCompoundChildren(focused);
         std::cout << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
         return focused.failures == 0 ? 0 : 1;
     }
@@ -1584,7 +1621,7 @@ int main(int argc, char** argv) {
     testBoundedPolylineStagingGrowth(context);
     testJournalledCompoundIsolation(context);
     testJournalledCompoundSelfReference(context);
-    testJournalledSharedPolylineChildren(context);
+    testJournalledSharedCompoundChildren(context);
     testResidualDwgEntitySweep(context);
     testPolylineStageRollbackTranscript(context);
     testLocatedPolylineCallbackPublication(context);
