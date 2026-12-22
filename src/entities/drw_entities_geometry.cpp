@@ -328,7 +328,8 @@ bool DRW_Entity::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
         ltypeScale = reader->getDouble();
         break;
     case DRW::dxfCode::INVISIBLE:
-        visible = (reader->getInt32() & 1) == 0;
+        // DXF group 60 is a scalar. Only zero denotes visible.
+        visible = reader->getInt32() == 0;
         break;
     case 420:
         color24 = reader->getInt32();
