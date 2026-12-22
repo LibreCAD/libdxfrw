@@ -259,16 +259,34 @@ bool DRW_LType::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
 *  Update the size and length of line type according to the path
 *  @author Rallaz
 */
+namespace {
+
+void setSimpleLtypeSegments(std::vector<DRW_LTypeSegment>& target,
+                            const std::vector<double>& lengths) {
+    target.clear();
+    target.reserve(lengths.size());
+    for (double length : lengths) {
+        DRW_LTypeSegment segment;
+        segment.length = length;
+        target.push_back(std::move(segment));
+    }
+}
+
+bool hasLtypeShapeHandles(const std::vector<std::uint32_t>& handles) {
+    for (std::uint32_t handle : handles)
+        if (handle != 0)
+            return true;
+    return false;
+}
+
+} // namespace
+
 bool DRW_LType::update() {
     // `path` is the legacy/simple view while `segments` carries complex dash
     // metadata. Keep a last-synchronized length snapshot so edits through
     // either public view have deterministic authority without erasing edits
     // made through the other one.
     try {
-        const auto sameLengths = [](const std::vector<double>& lhs,
-                                    const std::vector<double>& rhs) {
-            return lhs == rhs;
-        };
         const auto segmentLengths = [](const std::vector<DRW_LTypeSegment>& src) {
             std::vector<double> result;
             result.reserve(src.size());
@@ -290,56 +308,37 @@ bool DRW_LType::update() {
         bool resized = false;
 
         if (hasSynchronizedLengths) {
-            const bool pathChanged = !sameLengths(path, synchronizedLengths);
+            const bool pathChanged = path != synchronizedLengths;
             const std::vector<double> currentSegmentLengths =
                 segmentLengths(segments);
             const bool segmentsChanged =
-                !sameLengths(currentSegmentLengths, synchronizedLengths);
+                currentSegmentLengths != synchronizedLengths;
             if (pathChanged && segmentsChanged) {
-                if (!sameLengths(path, currentSegmentLengths))
+                if (path != currentSegmentLengths)
                     return false;
-                resolvedPath = path;
             } else if (pathChanged) {
-                resolvedPath = path;
                 if (resolvedPath.size() == segments.size()) {
                     for (std::size_t i = 0; i < resolvedPath.size(); ++i)
                         resolvedSegments[i].length = resolvedPath[i];
                 } else {
                     const bool complex = std::any_of(
                         segments.cbegin(), segments.cend(), hasSegmentMetadata);
-                    const bool hasShapeReferences = std::any_of(
-                        shapeHandles.cbegin(), shapeHandles.cend(),
-                        [](std::uint32_t handle) { return handle != 0; });
-                    if (complex || hasShapeReferences)
+                    if (complex || hasLtypeShapeHandles(shapeHandles))
                         return false;
-                    resolvedSegments.clear();
-                    resolvedSegments.reserve(resolvedPath.size());
-                    for (double value : resolvedPath) {
-                        DRW_LTypeSegment segment;
-                        segment.length = value;
-                        resolvedSegments.push_back(std::move(segment));
-                    }
+                    setSimpleLtypeSegments(resolvedSegments, resolvedPath);
                     resized = true;
                 }
             } else if (segmentsChanged) {
                 resolvedPath = currentSegmentLengths;
                 resized = resolvedPath.size() != synchronizedLengths.size();
-                if (resized && std::any_of(
-                        shapeHandles.cbegin(), shapeHandles.cend(),
-                        [](std::uint32_t handle) { return handle != 0; }))
+                if (resized && hasLtypeShapeHandles(shapeHandles))
                     return false;
             }
         } else if (resolvedPath.empty() && !resolvedSegments.empty()) {
             resolvedPath = segmentLengths(resolvedSegments);
         } else if (resolvedSegments.empty() && !resolvedPath.empty()) {
-            resolvedSegments.reserve(resolvedPath.size());
-            for (double value : resolvedPath) {
-                DRW_LTypeSegment segment;
-                segment.length = value;
-                resolvedSegments.push_back(std::move(segment));
-            }
-        } else if (!sameLengths(resolvedPath,
-                                segmentLengths(resolvedSegments))) {
+            setSimpleLtypeSegments(resolvedSegments, resolvedPath);
+        } else if (resolvedPath != segmentLengths(resolvedSegments)) {
             return false;
         }
 
@@ -351,10 +350,7 @@ bool DRW_LType::update() {
             return false;
         if (resolvedShapeHandles.size() != 0
             && resolvedShapeHandles.size() != resolvedPath.size()) {
-            const bool hasShapeReferences = std::any_of(
-                resolvedShapeHandles.cbegin(), resolvedShapeHandles.cend(),
-                [](std::uint32_t handle) { return handle != 0; });
-            if (hasShapeReferences)
+            if (hasLtypeShapeHandles(resolvedShapeHandles))
                 return false;
             if (!resized && hasSynchronizedLengths)
                 return false;
@@ -403,7 +399,7 @@ bool DRW_LType::update() {
         // changes its last bit. A changed pattern or a materially different
         // total still uses the freshly computed value.
         const bool unchangedPath = !hasSynchronizedLengths ||
-            sameLengths(resolvedPath, synchronizedLengths);
+            resolvedPath == synchronizedLengths;
         const bool equivalentTotal = std::isfinite(length) &&
             (total == 0.0 ? length == 0.0 : length > 0.0) &&
             (length == total ||
