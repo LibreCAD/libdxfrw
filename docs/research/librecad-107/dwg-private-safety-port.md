@@ -36,3 +36,15 @@ publication and ownership assertions. The old per-reason `leftOut()` map
 is intentionally empty in the standalone facade, so omission tests need
 an explicit decision about equivalent public diagnostics and retained data.
 The remaining private suite has yet to compile or qualify.
+
+
+## Missing-layer application data
+
+The public facade test in `tests/dwg_facade_rollback_receipt_tests.cpp`
+checks both EED application orders across the six writer versions. The
+standalone writer refuses the entity with an unresolved layer and preserves
+the destination. The same writer then succeeds with the resolved application.
+This differs from the bundled test, which drops the unresolved application
+and reports three per-reason omissions. The standalone `leftOut()` map is
+intentionally empty. The bundled layer-level omission and per-reason counts
+remain unqualified.

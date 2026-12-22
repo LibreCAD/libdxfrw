@@ -4,6 +4,8 @@
 #include <chrono>
 #include <filesystem>
 #include <iostream>
+#include <fstream>
+#include <iterator>
 
 namespace {
 struct Writer final : LC3CompatCheck {
@@ -142,6 +144,65 @@ struct FailedRawReplay final : LC3CompatCheck {
     DRW_UnsupportedObject raw;
     bool registered=false, valid=false;
 };
+
+// The standalone writer rejects unresolved EED references. Check the public
+// failure and destination rollback for both application orders.
+struct LayerEedWriter final : LC3CompatCheck {
+    explicit LayerEedWriter(dwgRW& output) : output(output) {}
+    using Values = std::vector<std::shared_ptr<DRW_Variant>>;
+    static void kept(Values& data) {
+        data.emplace_back(std::make_shared<DRW_Variant>(1001,"LC_KEPT"));
+        data.emplace_back(std::make_shared<DRW_Variant>(1003,"KEPT_LAYER",true));
+    }
+    static void lost(Values& data) {
+        data.emplace_back(std::make_shared<DRW_Variant>(1001,"LC_LOST"));
+        data.emplace_back(std::make_shared<DRW_Variant>(1003,"NO_SUCH_LAYER",true));
+    }
+    void writeLayers() override {
+        DRW_Layer layer; layer.name="KEPT_LAYER";
+        valid=output.addLayer(&layer) && valid;
+    }
+    void writeAppId() override {
+        for (const char* name : {"LC_KEPT","LC_LOST"}) {
+            DRW_AppId app; app.name=name;
+            valid=output.addAppId(&app) && valid;
+        }
+    }
+    void writeEntities() override {
+        DRW_Line line; line.secPoint={10,5,0};
+        if (includeLost && lostFirst) lost(line.extData);
+        kept(line.extData);
+        if (includeLost && !lostFirst) lost(line.extData);
+        accepted=output.writeLine(&line);
+    }
+    dwgRW& output;
+    bool lostFirst=false, includeLost=false, valid=true, accepted=false;
+};
+
+struct LayerEedReader final : LC3CompatCheck {
+    void addLine(const DRW_Line& line) override { lines.push_back(line); }
+    std::vector<DRW_Line> lines;
+};
+
+bool checkLayerEed(const std::filesystem::path& dir, DRW::Version version, bool lostFirst) {
+    const auto path=(dir/"layer-eed.dwg").string();
+    { std::ofstream prior(path,std::ios::binary); prior<<"prior destination"; }
+    dwgRW output(path.c_str()); LayerEedWriter invalid(output);
+    invalid.includeLost=true; invalid.lostFirst=lostFirst;
+    if (output.write(&invalid,version,false) || !invalid.valid || invalid.accepted)
+        return false;
+    { std::ifstream prior(path,std::ios::binary);
+      if (std::string(std::istreambuf_iterator<char>(prior),{})!="prior destination") return false; }
+    LayerEedWriter valid(output);
+    if (!output.write(&valid,version,false) || !valid.valid || !valid.accepted) return false;
+    dwgRW input(path.c_str()); LayerEedReader reader;
+    if (!input.read(&reader,false) || reader.lines.size()!=1) return false;
+    const auto& data=reader.lines[0].extData;
+    return data.size()==2 && data[0] && data[1]
+        && std::string(data[0]->c_str())=="LC_KEPT"
+        && std::string(data[1]->c_str())=="KEPT_LAYER" && data[1]->isLayerRef();
+}
+
 }
 
 int main() {
@@ -155,6 +216,12 @@ int main() {
     } cleanup{dir};
     for (const auto version : {DRW::AC1015,DRW::AC1018,DRW::AC1021,
                                DRW::AC1024,DRW::AC1027,DRW::AC1032}) {
+        for (const bool lostFirst : {false,true}) {
+            if (!checkLayerEed(dir,version,lostFirst)) {
+                std::cerr<<"layer EED readback failed for "<<static_cast<int>(version)<<std::endl;
+                return 1;
+            }
+        }
         const auto path=(dir/(std::to_string(static_cast<int>(version))+".dwg")).string();
         dwgRW output(path.c_str()); Writer writer(output);
         if (!output.write(&writer,version,false) || !writer.valid) {
