@@ -787,6 +787,8 @@ tests/dwg_eed_layer_write_tests.cpp
 tests/dwg_ellipse_geometry_reader_tests.cpp
 tests/dwg_ellipse_wcs_test.h
 tests/dwg_entity_table_ref_diagnostic_tests.cpp
+tests/dwg_facade_attribute_ownership_tests.cpp
+tests/dwg_facade_rollback_receipt_tests.cpp
 tests/dwg_field_handle_count_security_tests.cpp
 tests/dwg_field_list_count_security_tests.cpp
 tests/dwg_fixture_tests.cpp
@@ -820,6 +822,7 @@ tests/dwg_legacy_model_chain_libredwg.py
 tests/dwg_legacy_model_chain_optin_tests.cpp
 tests/dwg_legacy_polyline_chain_libredwg.py
 tests/dwg_legacy_polyline_chain_tests.cpp
+tests/dwg_legacy_text_chain_libredwg.py
 tests/dwg_libredwg_compound_owner_reference.py
 tests/dwg_libredwg_dynamic_reference.py
 tests/dwg_libredwg_polyline_reference.py
