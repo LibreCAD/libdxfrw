@@ -97,3 +97,34 @@ records now emit the required hard-owner extension-dictionary null and
 hard-pointer xref, plot-style and material nulls. Direct `encodeDwg` retains
 its existing untyped-null policy. The profile does not cover arbitrary
 extension dictionaries, reactors, external references or producer files.
+
+## Planned AC1015 named layers
+
+The AC1015 model-space control now repeats the nine basic types on each of
+two named layers, using the explicit legacy chain. LibreDWG checks the layer
+table, all 18 identities, block boundaries, explicit neighbor links and
+geometry. Corrupted space modes, layer references and boundaries are rejected.
+An ODA AC2018 resave preserved the same identities, layer assignments and
+geometry. The generated and resaved files had SHA-256 hashes
+`84d35bf1bb93bf7985a51adfed288365995501ca4821a2c5cd11f66aff19950c` and
+`f6dda236791027d912745e12c8df1599bf99f42c7701e726b6d83ffe517234dc`,
+respectively. The modern resave uses block membership in place of legacy
+neighbor links. The automated test covers the generated file; ODA resave is an
+additional local interoperability check. Paper-space and named-block output
+remain outside the AC1015 planned-chain profile.
+
+## Planned AC1015 named block
+
+The explicit block-content provider now accepts the nine basic geometry types
+above. The generated control writes each type on two named layers in model
+space and in one named block, with an attributed INSERT referencing that block.
+LibreDWG checks the exact identities, layer references, block ownership and
+legacy neighbor links, plus the INSERT, ATTRIB and SEQEND relationships. The
+same graph and geometry survive an ODA AC2018 resave. The generated and resaved
+SHA-256 hashes are
+`955cc3f579bb5b5634d976ff116b0e6f0a30f83a191f4d3255fc4cda6297dc43` and
+`99e53a18a3523dff48bd33afc7667f12044d16f150327619294921248096d30a`.
+The automated test also rejects corrupted graph records, an unsupported text
+plan and a derived entity supplied in place of the concrete planned type.
+This profile excludes paper-space output, arbitrary block graphs and text in
+the named block.

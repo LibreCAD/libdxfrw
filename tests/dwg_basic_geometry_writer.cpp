@@ -29,7 +29,7 @@ struct GeometrySource : LC3CompatCheck {
     void writeHeader(DRW_Header& header) override { header.vars.clear(); }
 
     void writeEntities() override {
-        std::uint32_t nextHandle = 0x100u;
+        std::uint32_t nextHandle = firstHandle;
         for (bool defaults : {false, true}) {
             const auto assign = [&](DRW_Entity& entity) {
                 if (explicitLegacy) {
@@ -113,6 +113,7 @@ struct GeometrySource : LC3CompatCheck {
     bool ok = true;
     bool explicitLegacy = false;
     bool graphProfile = false;
+    std::uint32_t firstHandle = 0x100u;
     DRW::Space graphSpace = DRW::ModelSpace;
     std::uint32_t graphOwner = 0;
 };
@@ -145,7 +146,7 @@ struct ModernGeometryGraph final : GeometrySource {
 
 // The explicit R2000 chain fixes both boundary links before each frame is
 // emitted. Use nonconsecutive handles to exercise the actual link roles.
-struct LegacyGeometrySource final : GeometrySource, DRW_DwgLegacyModelChainProvider {
+struct LegacyGeometrySource : GeometrySource, DRW_DwgLegacyModelChainProvider {
     explicit LegacyGeometrySource(dwgRW& output) : GeometrySource(output) {
         explicitLegacy = true;
     }
@@ -164,6 +165,101 @@ struct LegacyGeometrySource final : GeometrySource, DRW_DwgLegacyModelChainProvi
         return plan;
     }
 };
+
+// Named layers must also resolve in the planned R2000 model-space profile.
+struct LegacyNamedGeometrySource : LegacyGeometrySource {
+    explicit LegacyNamedGeometrySource(dwgRW& output) : LegacyGeometrySource(output) {
+        graphProfile = true;
+    }
+
+    void writeLayers() override {
+        for (const char* name : {"GEOM_A", "GEOM_B"}) {
+            DRW_Layer layer;
+            layer.name = name;
+            ok = writer.addLayer(&layer) && ok;
+        }
+    }
+
+};
+
+// Exercise every basic geometry type inside the explicitly planned block.
+struct LegacyBlockGeometrySource final : LegacyNamedGeometrySource,
+        DRW_DwgLegacyInsertChainProvider, DRW_DwgLegacyBlockContentProvider,
+        DRW_DwgDefaultPlotStyleProvider {
+    static constexpr std::uint32_t record = 0x8000u, block = 0x8010u, end = 0x8001u;
+    static constexpr std::uint32_t insert = 0x3000u, attribute = 0x3010u, seqend = 0x3011u;
+    enum class Fault { None, UnsupportedPlan, DerivedEntity };
+    explicit LegacyBlockGeometrySource(dwgRW& output, Fault fault = Fault::None)
+        : LegacyNamedGeometrySource(output), fault(fault) {}
+    const Fault fault;
+    bool sawDerivedRefusal = false;
+
+    std::vector<DRW_DwgLegacyModelChainEntry> dwgLegacyModelChain() const override {
+        auto plan = LegacyGeometrySource::dwgLegacyModelChain();
+        plan.push_back({insert, DRW::INSERT});
+        return plan;
+    }
+    DRW_DwgLegacyEmptyBlock dwgLegacyEmptyBlock() const override {
+        return {"GEOMETRY", record, block, end};
+    }
+    std::vector<DRW_DwgLegacyInsertChain> dwgLegacyInsertChains() const override {
+        return {{insert, record, {attribute}, seqend}};
+    }
+    std::vector<DRW_DwgLegacyModelChainEntry> dwgLegacyBlockContent() const override {
+        auto plan = LegacyGeometrySource::dwgLegacyModelChain();
+        for (auto& entry : plan) entry.handle += 0x3F00u;
+        if (fault == Fault::UnsupportedPlan) plan.front().type = DRW::TEXT;
+        return plan;
+    }
+    void writeBlocks() override {
+        graphOwner = writer.defineBlock("GEOMETRY", DRW_Coord{});
+        if (graphOwner != record || !writer.beginBlockContent(graphOwner)) { ok = false; return; }
+        if (fault == Fault::DerivedEntity) {
+            struct DerivedEllipse : DRW_Ellipse {} entity;
+            entity.handle = 0x4000u;
+            sawDerivedRefusal = !writer.writeEllipse(&entity);
+            ok = sawDerivedRefusal && !writer.endBlockContent();
+            return;
+        }
+        firstHandle = 0x4000u;
+        GeometrySource::writeEntities();
+        ok = writer.endBlockContent() && ok;
+        firstHandle = 0x100u;
+        graphOwner = 0;
+    }
+    void writeEntities() override {
+        GeometrySource::writeEntities();
+        DRW_Insert entity;
+        entity.handle = insert;
+        entity.name = "GEOMETRY";
+        auto attr = std::make_shared<DRW_Attrib>();
+        attr->handle = attribute;
+        attr->tag = "FIRST";
+        attr->text = "ONE";
+        attr->height = 0.5;
+        attr->secPoint = attr->basePoint;
+        entity.attlist = {attr};
+        ok = writer.writeInsert(&entity) && ok;
+    }
+};
+
+bool legacyBlockRefusals(const std::string& directory) {
+    const auto path = directory + "/refusal.tmp";
+    for (auto fault : {LegacyBlockGeometrySource::Fault::UnsupportedPlan,
+                       LegacyBlockGeometrySource::Fault::DerivedEntity}) {
+        std::ofstream(path) << "original";
+        dwgRW writer(path.c_str());
+        LegacyBlockGeometrySource source(writer, fault);
+        DRW::DwgObjectFrameReceipt frame;
+        std::string contents;
+        if (writer.write(&source, DRW::AC1015, true) || !source.ok
+            || (fault == LegacyBlockGeometrySource::Fault::DerivedEntity && !source.sawDerivedRefusal)
+            || writer.getLastDwgObjectFrame(frame)
+            || !std::getline(std::ifstream(path), contents) || contents != "original")
+            return false;
+    }
+    return true;
+}
 
 // R2000 implicitly follows handle + 1. Exercise each owner independently,
 // including a rolled-back speculative frame and an out-of-order callback.
@@ -404,6 +500,20 @@ bool boundaries(const std::string& directory) {
 }
 
 int main(int argc, char** argv) {
+    if (argc == 3 && std::string(argv[2]) == "--legacy-block-refusals")
+        return legacyBlockRefusals(argv[1]) ? 0 : 1;
+    if (argc == 3 && std::string(argv[2]) == "--legacy-block-graph") {
+        const auto path = std::string(argv[1]) + "/AC1015.dwg";
+        dwgRW writer(path.c_str());
+        LegacyBlockGeometrySource source(writer);
+        return writer.write(&source, DRW::AC1015, true) && source.ok ? 0 : 1;
+    }
+    if (argc == 3 && std::string(argv[2]) == "--legacy-named-graph") {
+        const auto path = std::string(argv[1]) + "/AC1015.dwg";
+        dwgRW writer(path.c_str());
+        LegacyNamedGeometrySource source(writer);
+        return writer.write(&source, DRW::AC1015, true) && source.ok ? 0 : 1;
+    }
     if (argc == 3 && std::string(argv[2]) == "--modern-graph") {
         const DRW::Version versions[] = {DRW::AC1018, DRW::AC1021, DRW::AC1024,
                                         DRW::AC1027, DRW::AC1032};

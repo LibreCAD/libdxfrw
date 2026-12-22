@@ -157,7 +157,7 @@
           "tests/dwg_basic_geometry_native.py",
           "docs/research/pr106-basic-geometry-witness.md"
         ],
-        "reason": "Generated field scan and whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave."
+        "reason": "Generated field scan and whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
       }
     }
   },
@@ -203,7 +203,7 @@
           "tests/dwg_basic_geometry_native.py",
           "docs/research/pr106-basic-geometry-witness.md"
         ],
-        "reason": "Generated field scan and whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave."
+        "reason": "Generated field scan and whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
       }
     }
   },
@@ -249,7 +249,7 @@
           "tests/dwg_basic_geometry_native.py",
           "docs/research/pr106-basic-geometry-witness.md"
         ],
-        "reason": "Generated field scan and whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. AC1015 LINE controls check ordered membership across named blocks and both spaces. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave."
+        "reason": "Generated field scan and whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. AC1015 LINE controls check ordered membership across named blocks and both spaces. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
       }
     }
   },
@@ -297,7 +297,7 @@
           "tests/dwg_basic_geometry_native.py",
           "docs/research/pr106-basic-geometry-witness.md"
         ],
-        "reason": "Generated field scan and whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave."
+        "reason": "Generated field scan and whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
       }
     }
   },
@@ -3190,7 +3190,7 @@
           "tests/dwg_basic_geometry_native.py",
           "docs/research/pr106-basic-geometry-witness.md"
         ],
-        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave."
+        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
       }
     }
   },
@@ -3230,7 +3230,7 @@
           "tests/dwg_basic_geometry_native.py",
           "docs/research/pr106-basic-geometry-witness.md"
         ],
-        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave."
+        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
       }
     }
   },
@@ -3270,7 +3270,7 @@
           "tests/dwg_basic_geometry_native.py",
           "docs/research/pr106-basic-geometry-witness.md"
         ],
-        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave."
+        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
       }
     }
   },
@@ -3310,7 +3310,7 @@
           "tests/dwg_basic_geometry_native.py",
           "docs/research/pr106-basic-geometry-witness.md"
         ],
-        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave."
+        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
       }
     }
   },
@@ -3350,7 +3350,7 @@
           "tests/dwg_basic_geometry_native.py",
           "docs/research/pr106-basic-geometry-witness.md"
         ],
-        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave."
+        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
       }
     }
   },
