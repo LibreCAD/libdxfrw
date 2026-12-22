@@ -8949,5 +8949,121 @@
           "reason": "Preplanned model-space INSERT and POLYLINE output emits distinct SEQEND handles. LibreDWG checks ownership before and after ODA resave and null neighbors in the source. General owners, other versions and full common fields remain unqualified."
         }
       }
+    },
+  "core:ENTITY:VERTEX_2D": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/entities/drw_entities_mtext_hatch.cpp",
+        "witnesses": [
+          "tests/dwg_legacy_polyline_chain_tests.cpp"
+        ],
+        "reason": "Generated planned 2D and 3D polyline readback checks vertex subtype, handles, ownership and coordinates. Other versions, malformed records and full field parity remain unqualified."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/entities/drw_entities_geometry.cpp",
+        "witnesses": [
+          "tests/dwg_legacy_polyline_chain_tests.cpp",
+          "tests/dwg_legacy_compound_oda.py"
+        ],
+        "reason": "Planned model-space 2D and 3D vertices have independently checked coordinates and ownership before and after ODA resave. Other owners, versions and full field parity remain unqualified."
+      }
     }
+  },
+  "core:ENTITY:VERTEX_3D": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/entities/drw_entities_mtext_hatch.cpp",
+        "witnesses": [
+          "tests/dwg_legacy_polyline_chain_tests.cpp"
+        ],
+        "reason": "Generated planned 2D and 3D polyline readback checks vertex subtype, handles, ownership and coordinates. Other versions, malformed records and full field parity remain unqualified."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/entities/drw_entities_geometry.cpp",
+        "witnesses": [
+          "tests/dwg_legacy_polyline_chain_tests.cpp",
+          "tests/dwg_legacy_compound_oda.py"
+        ],
+        "reason": "Planned model-space 2D and 3D vertices have independently checked coordinates and ownership before and after ODA resave. Other owners, versions and full field parity remain unqualified."
+      }
+    }
+  },
+  "oda:20.4.11:VERTEX_2D": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/entities/drw_entities_mtext_hatch.cpp",
+        "witnesses": [
+          "tests/dwg_legacy_polyline_chain_tests.cpp"
+        ],
+        "reason": "Generated planned 2D and 3D polyline readback checks vertex subtype, handles, ownership and coordinates. Other versions, malformed records and full field parity remain unqualified."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/entities/drw_entities_geometry.cpp",
+        "witnesses": [
+          "tests/dwg_legacy_polyline_chain_tests.cpp",
+          "tests/dwg_legacy_compound_oda.py"
+        ],
+        "reason": "Planned model-space 2D and 3D vertices have independently checked coordinates and ownership before and after ODA resave. Other owners, versions and full field parity remain unqualified."
+      }
+    }
+  },
+  "oda:20.4.12:VERTEX_3D": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/entities/drw_entities_mtext_hatch.cpp",
+        "witnesses": [
+          "tests/dwg_legacy_polyline_chain_tests.cpp"
+        ],
+        "reason": "Generated planned 2D and 3D polyline readback checks vertex subtype, handles, ownership and coordinates. Other versions, malformed records and full field parity remain unqualified."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015"
+        ],
+        "owner": "src/entities/drw_entities_geometry.cpp",
+        "witnesses": [
+          "tests/dwg_legacy_polyline_chain_tests.cpp",
+          "tests/dwg_legacy_compound_oda.py"
+        ],
+        "reason": "Planned model-space 2D and 3D vertices have independently checked coordinates and ownership before and after ODA resave. Other owners, versions and full field parity remain unqualified."
+      }
+    }
+  }
 }

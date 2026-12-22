@@ -69,6 +69,11 @@ def check(reader, path, legacy):
             if (item["entity"] != ("SEQEND" if child == end else child_kind)
                     or item["ownerhandle"][-1] != handle):
                 raise ValueError(f"wrong child at {child:X} in {path}")
+            if kind in ("POLYLINE_2D", "POLYLINE_3D") and child != end:
+                index = children.index(child)
+                expected_point = [index, index * 2, 0 if kind == "POLYLINE_2D" else index + 1]
+                if item["point"] != expected_point:
+                    raise ValueError(f"wrong vertex point at {child:X} in {path}")
             expected.add(child)
     if set(by_handle) != expected or len(entities) != len(expected):
         raise ValueError(f"extra, missing or duplicate entity in {path}")
