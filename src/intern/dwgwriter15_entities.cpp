@@ -1115,6 +1115,17 @@ dwgWriter15::StyleTargetKind dwgWriter15::styleTargetKind(std::uint32_t handle) 
     return (it->second.flags & 1) != 0 ? StyleTargetKind::Shape : StyleTargetKind::Text;
 }
 
+bool dwgWriter15::matchesRegisteredTextStyle(const DRW_Text& text) const {
+    const auto found = m_writingCtx.styleMap.find(toUpperCase(text.style));
+    if (found == m_writingCtx.styleMap.end()
+        || styleTargetKind(found->second) != StyleTargetKind::Text)
+        return false;
+    const auto handle = text.styleH.ref;
+    return (handle == found->second
+            || (handle == 0u && found->second == DRW::DwgStandardTextStyleHandle))
+        && (text.styleH.ref64 == 0u || text.styleH.ref64 == found->second);
+}
+
 bool dwgWriter15::targetsWrongStyleKind(const DRW_Entity& entity) const noexcept {
     const auto textTargetsShape = [this](const DRW_Text& text) {
         return styleTargetKind(text.styleH.ref) == StyleTargetKind::Shape;

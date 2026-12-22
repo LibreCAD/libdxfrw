@@ -1283,6 +1283,9 @@ dwgReader::stagePendingAttribute(std::shared_ptr<DRW_Attrib> attribute,
     return DwgMappedEntityOutcome::Rejected;
   }
 
+  attribute->style = findTableName(DRW::STYLE, attribute->styleH.ref);
+  if (attribute->mtext)
+    attribute->mtext->style = findTableName(DRW::STYLE, attribute->mtext->styleH.ref);
   const std::uint32_t owner = attribute->parentHandle;
   const auto pendingIt = m_pendingInsertStates.find(owner);
   if (pendingIt != m_pendingInsertStates.end()) {

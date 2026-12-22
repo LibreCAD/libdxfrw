@@ -491,7 +491,6 @@ void dwgReader::readDwgCompoundEntity(
             ret = false;
             break;
           }
-          a->style = findTableName(DRW::STYLE, a->styleH.ref);
           if (!a->m_r2018OuterAnnotativeData.empty())
             a->m_r2018OuterAnnotativeAppIdName =
                 findAppIdName(a->m_r2018OuterAnnotativeAppHandle);
@@ -521,6 +520,8 @@ void dwgReader::readDwgCompoundEntity(
         entryParse(*a, buff, bs, localRet);
         if (localRet) {
           a->style = findTableName(DRW::STYLE, a->styleH.ref);
+          if (a->mtext)
+            a->mtext->style = findTableName(DRW::STYLE, a->mtext->styleH.ref);
           if (!a->m_r2018OuterAnnotativeData.empty())
             a->m_r2018OuterAnnotativeAppIdName =
                 findAppIdName(a->m_r2018OuterAnnotativeAppHandle);

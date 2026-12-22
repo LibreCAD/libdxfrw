@@ -59,8 +59,29 @@ bool wireOrder() {
 class Author final : public LC3CompatCheck {
 public:
     explicit Author(dwgRW& writer) : writer_(writer) {}
+    void writeTextstyles() override {
+        DRW_Textstyle style;
+        style.name = "ISO3098";
+        if (writer_.addTextstyle(&style)) style_ = style.handle;
+        style.name = "NESTED_STYLE";
+        style.handle = 0;
+        if (writer_.addTextstyle(&style)) nestedStyle_ = style.handle;
+    }
     void writeBlocks() override {
         block_ = writer_.defineBlock("SPACING", DRW_Coord{}, 0);
+        if (!block_ || !style_ || !nestedStyle_ || !writer_.beginBlockContent(block_)) return;
+        DRW_Attdef definition;
+        definition.tag = "DEFINITION";
+        definition.text = "fallback";
+        definition.prompt = "prompt";
+        definition.height = 2.5;
+        definition.styleH.ref = style_;
+        definition.m_attributeType = 4;
+        definition.mtext = std::make_unique<DRW_MText>();
+        definition.mtext->text = "embedded definition";
+        definition.mtext->height = 2.5;
+        definition.mtext->styleH.ref = nestedStyle_;
+        definitionOk_ = writer_.writeAttdef(&definition) && writer_.endBlockContent();
     }
     void writeEntities() override {
         auto t = sample();
@@ -75,15 +96,17 @@ public:
             attribute->tag = "TAG" + std::to_string(style);
             attribute->text = "fallback";
             attribute->height = 2.5;
+            attribute->styleH.ref = style_;
             attribute->m_attributeType = 2;
             attribute->mtext = std::make_unique<DRW_MText>();
             attribute->mtext->text = "embedded" + std::to_string(style);
             attribute->mtext->height = 2.5;
+            attribute->mtext->styleH.ref = nestedStyle_;
             attribute->mtext->linespacingStyle = style;
             attribute->mtext->interlin = 1.25;
             insert.attlist.push_back(attribute);
         }
-        ok = block_ != 0 && writer_.writeMText(&t) && writer_.writeInsert(&insert)
+        ok = definitionOk_ && writer_.writeMText(&t) && writer_.writeInsert(&insert)
             && writer_.writeLine(&line);
     }
     bool finalizeDwgWrite() override { return ok; }
@@ -91,6 +114,9 @@ public:
 private:
     dwgRW& writer_;
     std::uint32_t block_ = 0;
+    std::uint32_t style_ = 0;
+    std::uint32_t nestedStyle_ = 0;
+    bool definitionOk_ = false;
 };
 
 class Reader final : public LC3CompatCheck {
@@ -108,11 +134,19 @@ public:
             std::cerr << "extents read: width=" << t.m_r2018ExtentsWidth
                       << " height=" << t.m_r2018ExtentsHeight << '\n';
     }
+    void addAttDef(const DRW_Attdef& definition) override {
+        if (definition.tag == "DEFINITION" && definition.style == "ISO3098"
+            && definition.mtext && definition.mtext->style == "NESTED_STYLE"
+            && definition.mtext->text == "embedded definition")
+            ++definitions;
+    }
     void addInsert(const DRW_Insert& insert) override {
         if (insert.attlist.size() != 3) return;
         for (std::size_t i = 0; i < insert.attlist.size(); ++i) {
             const auto& attribute = insert.attlist[i];
             if (!attribute || !attribute->mtext
+                || attribute->style != "ISO3098"
+                || attribute->mtext->style != "NESTED_STYLE"
                 || attribute->mtext->linespacingStyle != i
                 || attribute->mtext->interlin != 1.25
                 || attribute->mtext->text != "embedded" + std::to_string(i))
@@ -125,6 +159,7 @@ public:
     }
     int texts = 0;
     int spacingGroups = 0;
+    int definitions = 0;
     int lines = 0;
     bool correct = false;
 };
@@ -149,5 +184,5 @@ int main(int argc, char** argv) {
     dwgRW reader(path.string().c_str());
     Reader capture;
     return reader.read(&capture, false) && capture.texts == 1
-        && capture.lines == 1 && capture.spacingGroups == 1 && capture.correct ? 0 : 1;
+        && capture.lines == 1 && capture.spacingGroups == 1 && capture.definitions == 1 && capture.correct ? 0 : 1;
 }

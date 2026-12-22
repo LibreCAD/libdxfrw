@@ -1,0 +1,12 @@
+--- a/librecad/src/lib/filters/rs_filterdxfrw.cpp
++++ b/librecad/src/lib/filters/rs_filterdxfrw.cpp
+@@ -32053,6 +32053,9 @@
+         setMultilineAttribPlacement(attrib, *mtext, data, sidecar,
+                                     firstPointEdited, shownValue);
+         if (m_dwgW != nullptr) {
++          // A downgrade to single-line ATTRIB still needs the style handle.
++          attrib.styleH.ref = dwgWriteHandleByName(
++              m_dwgWriteTextStyleHandleByName, attrib.style);
+           // The MTEXT refers to the text style and the layer of its
+           // attribute by the handles they have in the file being written.
+           mtext->styleH.ref = dwgWriteHandleByName(

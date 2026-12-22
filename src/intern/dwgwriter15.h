@@ -204,6 +204,7 @@ public:
     /// Return the existing or newly allocated output handle, or zero for an
     /// invalid table name.
     std::uint32_t addTextstyle(const DRW_Textstyle& ts);
+    bool matchesRegisteredTextStyle(const DRW_Text& text) const;
     // Assigns the writer's output handle back to `ucs` for source-reference
     // remapping before the deferred UCS table is emitted. Returns false for
     // an invalid name.

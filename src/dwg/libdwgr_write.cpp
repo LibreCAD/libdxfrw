@@ -1420,9 +1420,7 @@ bool dwgRW::writeInsert(DRW_Insert *ent) {
                 || (attrib->parentHandle != DRW::NoHandle && attrib->parentHandle != ent->handle)
                 || attrib->space != DRW::ModelSpace || !plainTag(attrib->tag)
                 || !plainAscii(attrib->text)
-                || attrib->style != "STANDARD"
-                || (attrib->styleH.ref != 0u && attrib->styleH.ref != DRW::DwgStandardTextStyleHandle)
-                || (attrib->styleH.ref64 != 0u && attrib->styleH.ref64 != DRW::DwgStandardTextStyleHandle)
+                || !legacyWriter->matchesRegisteredTextStyle(*attrib)
                 || attrib->lockPosition || attrib->attVersion != 0u || attrib->m_attributeType != 1u
                 || attrib->attribFlags != 0u || attrib->m_fieldLength != 0 || attrib->textgen != 0
                 || attrib->alignH != DRW_Text::HLeft || attrib->alignV != DRW_Text::VBaseLine

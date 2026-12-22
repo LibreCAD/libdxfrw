@@ -92,3 +92,10 @@ and passes with it for R2000 and R2013. Fast passes 578/737 and round-trip
 The [embedded MTEXT spacing fix](../dwg-embedded-mtext-spacing-2026-12-22.md)
 recovers one additional fast case. Fast passes 579/737, round-trip 106/139
 and the common audit 513/671. No previously passing case regressed.
+
+Apply `librecad-107-attribute-style.patch` after the SHAPE handle-gap
+patch. It assigns the outer attribute's style handle for DWG output,
+including the R2000 single-line downgrade. The [library style
+regression](../dwg-attribute-style-2026-12-22.md) verifies registered
+references and independent readback. Fast now passes 584/737,
+round-trip 106/139 and the common audit 518/671, with no regressions.

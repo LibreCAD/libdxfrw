@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "lc3_compat_check.cpp"
 #include "libdwgr.h"
+#include "intern/dwg_fixed_handles.h"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -48,7 +49,7 @@ enum class Mode { Normal, Rotated, ScaleUniform, ScaleXUnit, ScaleNonuniform, Sc
                   ZeroPlanSeq, ReservedPlanAttr, ReservedPlanSeq, InjectedSeqend,
                   InjectedException, InjectedLateException, BadXScale, BadYScale, BadZScale, BadScaleNan,
                   BadExtrusion, ZeroExtrusion, NanExtrusion, BadPosition, BadRotation, BadRowSpacing, BadColSpacing,
-                  BadStyle, BadMText, BadAttVersion, BadAttributeType, BadLock,
+                  NamedStyle, MismatchedStyle, ShapeStyle, BadStyle, BadMText, BadAttVersion, BadAttributeType, BadLock,
                   BadXRecord, BadAnnotative, BadAlignmentZ, BadUnicodeText, BadUnicodeTag,
                   DuplicateTag, RetainedAttrHandles, OverBudgetPlan, EarlyNodAlias, EarlyGroupAlias,
                   LateNodAlias, LateGroupAlias, DictionaryAlias, DefaultDictionaryAlias,
@@ -112,6 +113,14 @@ struct Adapter : LC3CompatCheck, DRW_DwgLegacyModelChainProvider,
             rejectedAlias=!output.writeDictionaryWithDefault(&d);}
         if(mode==Mode::GroupMember){DRW_Group g;g.handle=0xF20u;g.parentHandle=DRW::DwgAcadGroupDictionaryHandle;
             g.name="SAFE_GROUP";g.m_entityHandles={kFirst};groupWritten=output.writeGroup(&g);}
+    }
+    void writeTextstyles() override {
+        namedStyle = 0;
+        if (mode != Mode::NamedStyle && mode != Mode::MismatchedStyle && mode != Mode::ShapeStyle) return;
+        DRW_Textstyle style;
+        style.name = mode == Mode::ShapeStyle ? "SHAPE_FONT" : "ISO3098";
+        if (mode == Mode::ShapeStyle) { style.flags = 1; style.font = "shapes.shx"; }
+        if (output.addTextstyle(&style)) namedStyle = style.handle;
     }
     void writeBlocks() override {
         blockResult=0;
@@ -177,6 +186,17 @@ struct Adapter : LC3CompatCheck, DRW_DwgLegacyModelChainProvider,
         if(mode==Mode::BadRotation)first.angle=std::numeric_limits<double>::infinity();
         if(mode==Mode::BadRowSpacing)first.rowspace=.5;
         if(mode==Mode::BadColSpacing)first.colspace=.5;
+        if(mode==Mode::NamedStyle || mode==Mode::MismatchedStyle || mode==Mode::ShapeStyle) {
+            const char* name = mode == Mode::ShapeStyle ? "SHAPE_FONT" : "ISO3098";
+            for (auto& attr : first.attlist) {
+                attr->style = name;
+                attr->styleH.ref = namedStyle;
+            }
+            second.attlist[0]->style = name;
+            second.attlist[0]->styleH.ref = namedStyle;
+            if (mode == Mode::MismatchedStyle)
+                first.attlist[0]->styleH.ref = DRW::DwgStandardTextStyleHandle;
+        }
         if(mode==Mode::BadStyle)first.attlist[0]->style="OTHER_STYLE";
         if(mode==Mode::BadMText)first.attlist[0]->mtext=std::make_unique<DRW_MText>();
         if(mode==Mode::BadAttVersion)first.attlist[0]->attVersion=1;
@@ -283,9 +303,22 @@ struct Adapter : LC3CompatCheck, DRW_DwgLegacyModelChainProvider,
             &&firstReceipt.frames[0].frame.generation!=secondReceipt.frames[0].frame.generation;
     }
     dwgRW& output;Mode mode=Mode::Normal;std::uint32_t blockResult=0;
+    std::uint32_t namedStyle=0;
     bool firstWrite=false,secondWrite=false,mutationPreserved=true,exceptionObserved=false;
     bool rejectedAlias=false,groupRegistered=false,groupWritten=false;std::size_t aliasSlot=0;
     Receipt firstReceipt,secondReceipt;
+};
+struct NamedStyleReadback : LC3CompatCheck {
+    int attributes = 0;
+    bool correct = true;
+    void addInsert(const DRW_Insert& value) override {
+        for (const auto& attr : value.attlist) {
+            ++attributes;
+            if (!attr || attr->style != "ISO3098" || attr->styleH.ref == 0u
+                || attr->styleH.ref == DRW::DwgStandardTextStyleHandle)
+                correct = false;
+        }
+    }
 };
 struct ScaleReadback : LC3CompatCheck {
     std::vector<std::array<double,3>> values;
@@ -305,6 +338,15 @@ int main(int argc,char**argv){
     auto success=[&](Mode mode){adapter.mode=mode;return output.write(&adapter,DRW::AC1015,true)&&adapter.receiptValid();};
     if(!success(Mode::Normal)){std::cerr<<"normal insert/receipts failed\n";return 1;}
     if(keep)std::filesystem::copy_file(path,dir/"two-inserts.dwg");
+    if (!success(Mode::NamedStyle)) { std::cerr << "named style insert failed\n"; return 1; }
+    if (keep) std::filesystem::copy_file(path, dir/"named-style-inserts.dwg");
+    {
+        dwgR reader(path.c_str());
+        NamedStyleReadback readback;
+        if (!reader.read(&readback, false) || readback.attributes != 3 || !readback.correct) {
+            std::cerr << "named style readback failed\n"; return 1;
+        }
+    }
     if(!success(Mode::Rotated)){std::cerr<<"rotated insert failed\n";return 1;}
     if(keep)std::filesystem::copy_file(path,dir/"rotated-insert.dwg");
     for(const auto& item:{std::make_pair(Mode::ScaleUniform,"scale-uniform.dwg"),
@@ -339,7 +381,7 @@ int main(int argc,char**argv){
         Mode::ReservedPlanAttr,Mode::ReservedPlanSeq,Mode::InjectedSeqend,Mode::InjectedException,
         Mode::InjectedLateException,Mode::BadXScale,Mode::BadYScale,Mode::BadZScale,Mode::BadScaleNan,
         Mode::BadExtrusion,Mode::ZeroExtrusion,Mode::NanExtrusion,Mode::BadPosition,Mode::BadRotation,Mode::BadRowSpacing,Mode::BadColSpacing,
-        Mode::BadStyle,Mode::BadMText,Mode::BadAttVersion,Mode::BadAttributeType,Mode::BadLock,
+        Mode::MismatchedStyle,Mode::ShapeStyle,Mode::BadStyle,Mode::BadMText,Mode::BadAttVersion,Mode::BadAttributeType,Mode::BadLock,
         Mode::BadXRecord,Mode::BadAnnotative,Mode::BadAlignmentZ,Mode::BadUnicodeText,Mode::BadUnicodeTag,
         Mode::DuplicateTag,Mode::RetainedAttrHandles,Mode::OverBudgetPlan,
         Mode::EarlyNodAlias,Mode::EarlyGroupAlias,Mode::LateNodAlias,Mode::LateGroupAlias,
@@ -355,6 +397,9 @@ int main(int argc,char**argv){
             {std::ofstream f(path,std::ios::binary);f<<"prior destination";}
             adapter.mode=mode;adapter.aliasSlot=slot;adapter.exceptionObserved=false;adapter.rejectedAlias=false;
             if(output.write(&adapter,DRW::AC1015,true)){std::cerr<<"accepted invalid mode="<<int(mode)<<" slot="<<slot<<"\n";return 1;}
+            if(mode == Mode::ShapeStyle && adapter.namedStyle == 0u) {
+                std::cerr << "shape style was not registered\n"; return 1;
+            }
             {std::ifstream f(path,std::ios::binary);if(std::string(std::istreambuf_iterator<char>(f),{})!="prior destination")return 1;}
             if(alias&&mode!=Mode::EarlyNodAlias&&mode!=Mode::EarlyGroupAlias&&!adapter.rejectedAlias){std::cerr<<"alias not rejected mode="<<int(mode)<<" slot="<<slot<<"\n";return 1;}
             if((mode==Mode::InjectedException||mode==Mode::InjectedLateException)&&!adapter.exceptionObserved){std::cerr<<"exception hook did not run\n";return 1;}
