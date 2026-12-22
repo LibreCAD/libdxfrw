@@ -3179,6 +3179,11 @@ target_include_directories(libdxfrw_dwg_xrecord_oracle_dump PRIVATE
     ${CMAKE_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(libdxfrw_dwg_xrecord_oracle_dump PRIVATE dxfrw)
 if(Python3_Interpreter_FOUND)
+    libdxfrw_add_test(NAME libdxfrw_dwg_xrecord_native_graph_controls
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_SOURCE_DIR}/tools/research/dwg_xrecord_native_graph.py --self-test
+        LABELS "dwg;xrecord;fast"
+        TIMEOUT 30)
     libdxfrw_add_test(NAME libdxfrw_dwg_xrecord_handle_summary
         COMMAND ${Python3_EXECUTABLE} -B
             ${CMAKE_CURRENT_SOURCE_DIR}/dwg_xrecord_reference.py

@@ -1547,6 +1547,7 @@ tools/metrics.py
 tools/normalize_drawing_result.py
 tools/probe_installed_package.py
 tools/probe_shared_abi_package.py
+tools/research/dwg_xrecord_native_graph.py
 tools/run_fast_focus.py
 tools/run_independent_dxf.py
 tools/run_parser_security_libfuzzer.py

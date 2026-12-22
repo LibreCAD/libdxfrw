@@ -3,7 +3,7 @@
   "oracle": "LibreDWG 0.15 typed XRECORD data, owner and cloning comparison; trailing handle counts are from libdxfrw only.",
   "native": "ODA File Converter 27.1.0.0, ACAD2010 DWG, recursive conversion. Resave hashes identify the observed outputs and may vary on rerun.",
   "source_provenance": "Local AC1024 samples, producer provenance unverified. Source hashes also appear in pr106-xrecord-libredwg-witness.json.",
-  "reproduction": "Convert the nine pinned inputs to ACAD2010 DWG with ODA File Converter. Run tests/dwg_xrecord_reference.py --probe <probe> --handle-summary <files> and separately --probe <probe> --dwgread <dwgread> <files>.",
+  "reproduction": "Convert the nine pinned inputs to ACAD2010 DWG with ODA File Converter. Run tests/dwg_xrecord_reference.py --probe <probe> --handle-summary <files> and separately --probe <probe> --dwgread <dwgread> <files>. Run tools/research/dwg_xrecord_native_graph.py <source> <resave> to compare named paths using LibreDWG.",
   "files": [
     {
       "file": "architectural_example-imperial.dwg",
@@ -24,6 +24,20 @@
         "oracle_matched": 169,
         "opaque": 0,
         "oracle_values": 5320
+      },
+      "named_graph": {
+        "source_paths": 145,
+        "resave_paths": 169,
+        "same_paths": 141,
+        "source_only": 4,
+        "resave_only": 28,
+        "changed": {},
+        "source_edges": {
+          "owned": 282
+        },
+        "resave_edges": {
+          "owned": 320
+        }
       }
     },
     {
@@ -45,6 +59,20 @@
         "oracle_matched": 35,
         "opaque": 0,
         "oracle_values": 4395
+      },
+      "named_graph": {
+        "source_paths": 11,
+        "resave_paths": 35,
+        "same_paths": 7,
+        "source_only": 4,
+        "resave_only": 28,
+        "changed": {},
+        "source_edges": {
+          "owned": 93
+        },
+        "resave_edges": {
+          "owned": 131
+        }
       }
     },
     {
@@ -66,6 +94,20 @@
         "oracle_matched": 32,
         "opaque": 0,
         "oracle_values": 4398
+      },
+      "named_graph": {
+        "source_paths": 8,
+        "resave_paths": 32,
+        "same_paths": 4,
+        "source_only": 4,
+        "resave_only": 28,
+        "changed": {},
+        "source_edges": {
+          "owned": 80
+        },
+        "resave_edges": {
+          "owned": 119
+        }
       }
     },
     {
@@ -87,6 +129,20 @@
         "oracle_matched": 32,
         "opaque": 0,
         "oracle_values": 3970
+      },
+      "named_graph": {
+        "source_paths": 4,
+        "resave_paths": 32,
+        "same_paths": 4,
+        "source_only": 0,
+        "resave_only": 28,
+        "changed": {},
+        "source_edges": {
+          "owned": 95
+        },
+        "resave_edges": {
+          "owned": 136
+        }
       }
     },
     {
@@ -108,6 +164,20 @@
         "oracle_matched": 32,
         "opaque": 0,
         "oracle_values": 3970
+      },
+      "named_graph": {
+        "source_paths": 4,
+        "resave_paths": 32,
+        "same_paths": 4,
+        "source_only": 0,
+        "resave_only": 28,
+        "changed": {},
+        "source_edges": {
+          "owned": 95
+        },
+        "resave_edges": {
+          "owned": 136
+        }
       }
     },
     {
@@ -129,6 +199,22 @@
         "oracle_matched": 59,
         "opaque": 0,
         "oracle_values": 7841
+      },
+      "named_graph": {
+        "source_paths": 66,
+        "resave_paths": 59,
+        "same_paths": 30,
+        "source_only": 36,
+        "resave_only": 29,
+        "changed": {},
+        "source_edges": {
+          "owned": 180,
+          "missing": 1
+        },
+        "resave_edges": {
+          "owned": 180,
+          "missing": 6
+        }
       }
     },
     {
@@ -150,6 +236,22 @@
         "oracle_matched": 90,
         "opaque": 0,
         "oracle_values": 9525
+      },
+      "named_graph": {
+        "source_paths": 110,
+        "resave_paths": 90,
+        "same_paths": 62,
+        "source_only": 48,
+        "resave_only": 28,
+        "changed": {},
+        "source_edges": {
+          "owned": 273,
+          "missing": 1
+        },
+        "resave_edges": {
+          "owned": 260,
+          "missing": 8
+        }
       }
     },
     {
@@ -171,6 +273,22 @@
         "oracle_matched": 77,
         "opaque": 0,
         "oracle_values": 9242
+      },
+      "named_graph": {
+        "source_paths": 111,
+        "resave_paths": 77,
+        "same_paths": 49,
+        "source_only": 62,
+        "resave_only": 28,
+        "changed": {},
+        "source_edges": {
+          "owned": 226,
+          "missing": 1
+        },
+        "resave_edges": {
+          "owned": 200,
+          "missing": 11
+        }
       }
     },
     {
@@ -192,7 +310,24 @@
         "oracle_matched": 61,
         "opaque": 0,
         "oracle_values": 7659
+      },
+      "named_graph": {
+        "source_paths": 69,
+        "resave_paths": 61,
+        "same_paths": 33,
+        "source_only": 36,
+        "resave_only": 28,
+        "changed": {},
+        "source_edges": {
+          "owned": 190,
+          "missing": 1
+        },
+        "resave_edges": {
+          "owned": 190,
+          "missing": 6
+        }
       }
     }
-  ]
+  ],
+  "graph_scope": "Named dictionary edges from the root and extension dictionaries owned by same-handle, same-type anchors. Anchor equality is heuristic. Ordered xdata and cloning are compared exactly on common paths. Missing paths do not establish global record loss."
 }
