@@ -40,7 +40,7 @@ on a bundled-provider checkout. It removes four unavailable enum mappings
 and excludes the 64-case metadata test file. The
 [case audit](librecad-107-app-fast-audit.tsv) covers 671 common cases with
 unchanged assertions. The bundled build passed 671 and the candidate now passes
-500. The private DWG safety suite still fails to compile against the
+505. The private DWG safety suite still fails to compile against the
 standalone provider. Full application qualification remains open.
 
 The supplemental embedded-height patch preserves the presence and value of group 46 in the attribute MTEXT sidecar. It reads the previous sidecar schema as well. On the 735-case fast target, two previously failing attribute import/export cases recovered with no passing cases lost, raising the result from 556 to 558. The 138-case round-trip target passed 102. The case audit above describes the earlier 556-pass prototype.
@@ -59,3 +59,10 @@ Compared with the embedded-height prototype, six fast and three round-trip
 cases recovered without regressions. The updated 671-case audit has 171
 remaining differences. Full application and private DWG qualification remain
 open.
+
+
+The AC1015 compound-link fix raises the fast target to 569/735 and the
+common audit to 505/671, with no regressions. The round-trip target remains
+105/138. The independent [link check](../dwg-ac1015-compound-link-slots-2026-12-22.md)
+covers explicit pointer boundaries and the unchanged implicit-collision
+refusal.

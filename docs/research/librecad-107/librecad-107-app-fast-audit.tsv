@@ -569,16 +569,16 @@ a block reference whose attribute has a dictionary or a reactor saves to DWG	pas
 a block with a multi-line attribute definition keeps the definition's own text fields	pass	pass	lc_attribute_export_tests.cpp	-	-
 a change of the line-spacing factor alone keeps exact line spacing	pass	fail	lc_attribute_export_tests.cpp	mtext.linespacingStyle == 2	1 == 2
 a codepage codec writes bytes that are not UTF-8 as they are	pass	fail	lc_dxf_pre2007_codepage_tests.cpp	codec.fromUtf8(raw) == raw	"""45?"" == ""45\xB0"""
-a column layout in the MTEXT of an attribute is saved with the untouched text or reported	pass	fail	lc_attribute_export_tests.cpp	filter.fileExport(drawing.m_graphic, lc::test::toQString(file), to.m_format)	false
+a column layout in the MTEXT of an attribute is saved with the untouched text or reported	pass	pass	lc_attribute_export_tests.cpp	-	-
 a drawing is saved as Windows-1252 in every pre-R2007 DXF version	pass	fail	lc_dxf_pre2007_codepage_tests.cpp	filter.fileExport(graphic, QString::fromStdString(out), format)	false
 a drawing saved as DXF and opened again is saved as DWG	pass	fail	lc_dxf_reopen_dwg_export_tests.cpp	exportTo(reopened, out, dwg.m_type)	false
 a drawing with a multi-line attribute saves to DWG 2010 and 2013	pass	pass	lc_attribute_export_tests.cpp	-	-
 a format without the MTEXT of an attribute is not refused over what the MTEXT holds	pass	pass	lc_attribute_export_tests.cpp	-	-
-a hidden attribute is saved hidden the way its file had it	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+a hidden attribute is saved hidden the way its file had it	pass	pass	lc_attribute_export_tests.cpp	-	-
 a justified single-line attribute does not move when it is saved	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
-a multi-line attribute edited the way the application edits is written once	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+a multi-line attribute edited the way the application edits is written once	pass	pass	lc_attribute_export_tests.cpp	-	-
 a multi-line attribute keeps its MTEXT in the formats of 2018 whatever its type says	pass	pass	lc_attribute_export_tests.cpp	-	-
-a multi-line attribute keeps its text in a format without the embedded MTEXT	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+a multi-line attribute keeps its text in a format without the embedded MTEXT	pass	pass	lc_attribute_export_tests.cpp	-	-
 a named DXF SHAPE resolves its DWG index through SHX	pass	pass	lc_dxf_shape_name_tests.cpp	-	-
 a pasted annotative attribute is saved without its scale data	pass	fail	lc_attribute_export_tests.cpp	written	false
 a polyline read with a width is written with LibreCAD_LWPOLYLINE registered	pass	pass	lc_dxf_xdata_appid_tests.cpp	-	-
@@ -588,7 +588,7 @@ a pre-R2007 DXF in Windows-1252 imports its names and text	pass	pass	lc_dxf_pre2
 a pre-R2007 DXF is Windows-1252 text unless it names another codepage	pass	pass	lc_dxf_pre2007_codepage_tests.cpp	-	-
 a pre-R2007 DXF keeps every Windows-1252 byte through a read and a write	pass	pass	lc_dxf_pre2007_codepage_tests.cpp	-	-
 a pre-R2007 DXF still decodes with its $DWGCODEPAGE	pass	pass	lc_dxf_r2007_codepage_tests.cpp	-	-
-a right-to-left attribute is noted once in its record	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+a right-to-left attribute is noted once in its record	pass	pass	lc_attribute_export_tests.cpp	-	-
 a rotated attribute read from DXF keeps its angle in the formats of 2018	pass	pass	lc_attribute_export_tests.cpp	-	-
 a standalone MTEXT is saved with the alignment and the direction and the spacing of the drawing	pass	pass	lc_attribute_export_tests.cpp	-	-
 a standalone MTEXT keeps a rotation made in the drawing	pass	fail	lc_attribute_export_tests.cpp	written.size() == 1	0 == 1
@@ -604,13 +604,13 @@ an annotative attribute edited the way the application edits is saved without it
 an attribute edited again after a save and a reopen is saved with the second edit	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
 an attribute in AutoCAD's group order opens as one multi-line text	pass	pass	lc_attribute_export_tests.cpp	-	-
 an attribute keeps its own width factor and text generation flags	pass	pass	lc_attribute_export_tests.cpp	-	-
-an attribute keeps its text style name through DWG 2000	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+an attribute keeps its text style name through DWG 2000	pass	fail	lc_attribute_export_tests.cpp	"text->getStyle().compare(""iso3098"", Qt::CaseInsensitive) == 0"	10 == 0
 an attribute text replaced or undone or erased is written once	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
 an attribute text without its block reference is written as text	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
 an attribute with the marker LibreCAD wrote before still opens	pass	pass	lc_attribute_export_tests.cpp	-	-
-an edit of one property of a multi-line attribute is saved	pass	fail	lc_attribute_export_tests.cpp	saved	false
+an edit of one property of a multi-line attribute is saved	pass	fail	lc_attribute_export_tests.cpp	actual.getLineSpacingStyle() == expected.getLineSpacingStyle()	0 == 1
 an edited multi-line attribute gets its own points and justification from its MTEXT	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
-an undone edit of a multi-line attribute leaves its record as the file had it	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+an undone edit of a multi-line attribute leaves its record as the file had it	pass	fail	lc_attribute_export_tests.cpp	actual.getLineSpacingStyle() == expected.getLineSpacingStyle()	0 == 1
 an untouched annotative attribute keeps its scale data in DWG 2018	pass	fail	lc_attribute_export_tests.cpp	written	false
 an untouched attribute at 75 and 150 degrees is not taken for edited	pass	pass	lc_attribute_export_tests.cpp	-	-
 an untouched attribute keeps the value another program stored	pass	pass	lc_attribute_export_tests.cpp	-	-
@@ -650,7 +650,7 @@ the first point of a single-line attribute with nothing to draw stays at its ali
 the line types of a dimension style in R2000 and R2004 XDATA are registered	pass	pass	lc_dxf_xdata_appid_tests.cpp	-	-
 the points of an extruded multi-line attribute stay in its own coordinate system	pass	fail	lc_attribute_export_tests.cpp	text->getInsertionPoint().distanceTo(RS_Vector(variant.m_own[2], variant.m_own[3])) < 1e-9	10.0 < 0.000000001
 the single-line and the standalone fixture open as the texts they describe	pass	pass	lc_attribute_export_tests.cpp	-	-
-the value of an edited multi-line attribute follows its text	pass	fail	lc_attribute_export_tests.cpp	lc::test::exportDrawing(drawing.m_graphic, file, to.m_format)	false
+the value of an edited multi-line attribute follows its text	pass	fail	lc_attribute_export_tests.cpp	attributeValueIn(out, to) == plain	"""big tall next 50%%D 1^ 2"" == ""big tall next 50%%D 1^ 2"""
 toDxfString: Unicode passes through unchanged	pass	pass	dxf_string_codec_tests.cpp	-	-
 toDxfString: boundary chars around the [11, 175] fast-path	pass	pass	dxf_string_codec_tests.cpp	-	-
 toDxfString: caretCodes=false leaves control characters and carets as-is	pass	pass	dxf_string_codec_tests.cpp	-	-

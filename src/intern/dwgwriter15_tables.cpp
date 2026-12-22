@@ -939,15 +939,23 @@ bool dwgWriter15::emitDeferredBlockControl() {
             return nullptr;
         std::sort(entityHandleScratch.begin(), entityHandleScratch.end());
         if (m_version == DRW::AC1015 && !entityHandleScratch.empty()) {
-            // Children removed from BLOCK_RECORD still occupy handles. Check
-            // the slot after the final compound, preserving the legacy
-            // refusal when it aliases an unrelated object.
-            const auto last = linkedFileWriter
-                ? linkedFileWriter->compoundTail(entityHandleScratch.back())
+            // Children are removed from BLOCK_RECORD but still occupy
+            // handles. Inspect the final root and its compound tail.
+            const auto root = linkedFileWriter
+                ? linkedFileWriter->lastRoot(entityHandleScratch)
                 : entityHandleScratch.back();
-            if (last >= std::numeric_limits<std::uint32_t>::max() - 1u
-                || hasEmittedDwgObjectHandle(last + 1u)) return nullptr;
-            advanceSeed |= last + 1u == seed;
+            if (!root) return nullptr;
+            const auto last = linkedFileWriter
+                ? linkedFileWriter->compoundTail(root) : root;
+            if (last >= std::numeric_limits<std::uint32_t>::max() - 1u)
+                return nullptr;
+            const bool occupied = hasEmittedDwgObjectHandle(last + 1u);
+            // A staged compound has explicit links on its parent and
+            // SEQEND. Its following handle need not be reserved for an
+            // implicit successor. Unstaged frames still require that slot.
+            if (occupied && (!linkedFileWriter
+                || !linkedFileWriter->hasExplicitLinkSlots(root))) return nullptr;
+            advanceSeed |= !occupied && last + 1u == seed;
             auto* file = dynamic_cast<dwgWriter15File*>(this);
             if (file && !file->orderMembers(entityHandleScratch)) return nullptr;
         }

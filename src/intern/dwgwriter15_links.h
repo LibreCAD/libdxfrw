@@ -14,6 +14,18 @@ public:
     bool encodeEntity(DRW_Entity* entity) override;
     bool writeDwgHandles() override;
     bool orderMembers(std::vector<std::uint32_t>& handles);
+    std::uint32_t lastRoot(const std::vector<std::uint32_t>& handles) const {
+        for (auto it = handles.rbegin(); it != handles.rend(); ++it) {
+            const auto link = links.find(*it);
+            if (link == links.end() || !link->second.owner)
+                return *it;
+        }
+        return 0;
+    }
+    bool hasExplicitLinkSlots(std::uint32_t handle) const {
+        const auto it = links.find(handle);
+        return it != links.end() && it->second.bit != 0 && !it->second.owner;
+    }
     std::uint32_t compoundTail(std::uint32_t parent) const {
         auto tail = parent;
         while (tail < std::numeric_limits<std::uint32_t>::max()) {

@@ -846,6 +846,28 @@ libdxfrw_add_test(NAME libdxfrw_dwg_ac1021_polyline_group_targets
     TIMEOUT 30)
 
 
+add_executable(libdxfrw_dwg_ac1015_compound_link_slots_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1015_compound_link_slots_tests.cpp)
+target_compile_features(libdxfrw_dwg_ac1015_compound_link_slots_tests PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_ac1015_compound_link_slots_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_ac1015_compound_link_slots_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_ac1015_compound_link_slots_tests PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_dwg_ac1015_compound_link_slots
+    COMMAND libdxfrw_dwg_ac1015_compound_link_slots_tests
+    LABELS "dwg;fast;AC1015;legacy-chain;polyline"
+)
+
+find_program(LIBDXFRW_COMPOUND_LINK_DWGREAD NAMES dwgread)
+if(LIBDXFRW_COMPOUND_LINK_DWGREAD)
+    libdxfrw_add_test(NAME libdxfrw_dwg_ac1015_compound_link_reference
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1015_compound_link_reference.py
+            --probe $<TARGET_FILE:libdxfrw_dwg_ac1015_compound_link_slots_tests>
+            --dwgread ${LIBDXFRW_COMPOUND_LINK_DWGREAD}
+        LABELS "dwg;AC1015;legacy-chain;independent-output"
+        TIMEOUT 60)
+endif()
+
 add_executable(libdxfrw_dwg_legacy_model_chain_optin_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_legacy_model_chain_optin_tests.cpp)
 target_compile_features(libdxfrw_dwg_legacy_model_chain_optin_tests PRIVATE cxx_std_17)
