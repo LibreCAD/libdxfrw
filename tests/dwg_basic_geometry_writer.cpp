@@ -593,32 +593,43 @@ bool boundaries(const std::string& directory) {
 }
 
 // Exercise HEADER values through the complete DWG file writer and reader.
+enum class HeaderProfile { Units, Flags, Drafting };
+
+struct HeaderFields {
+    const char* const* names;
+    unsigned count;
+};
+
+static HeaderFields headerFields(HeaderProfile profile) {
+    static const char* const units[] = {"LUNITS", "LUPREC", "AUNITS", "AUPREC"};
+    static const char* const flags[] = {"ORTHOMODE", "REGENMODE", "FILLMODE", "QTEXTMODE",
+                                       "MIRRTEXT", "LIMCHECK", "ATTMODE"};
+    static const char* const drafting[] = {"PLINEGEN", "PSLTSCALE", "USRTIMER", "SKPOLY",
+                                         "ANGDIR", "SPLFRAME", "PLIMCHECK", "VISRETAIN", "DISPSILH"};
+    if (profile == HeaderProfile::Drafting) return {drafting, 9u};
+    if (profile == HeaderProfile::Flags) return {flags, 7u};
+    return {units, 4u};
+}
+
 struct UnitHeaderSource final : GeometrySource {
-    UnitHeaderSource(dwgRW& output, const int* values, bool flagProfile = false)
-        : GeometrySource(output), units(values), flags(flagProfile) {}
+    UnitHeaderSource(dwgRW& output, const int* values, HeaderProfile profile)
+        : GeometrySource(output), units(values), fields(headerFields(profile)) {}
     void writeHeader(DRW_Header& header) override {
         header.vars.clear();
-        const char* unitsNames[] = {"LUNITS", "LUPREC", "AUNITS", "AUPREC"};
-        const char* flagNames[] = {"ORTHOMODE", "REGENMODE", "FILLMODE", "QTEXTMODE",
-                                   "MIRRTEXT", "LIMCHECK", "ATTMODE"};
-        const char* const* names = flags ? flagNames : unitsNames;
-        for (unsigned i = 0; i < (flags ? 7u : 4u); ++i) header.addInt(names[i], units[i], 70);
+        for (unsigned i = 0; i < fields.count; ++i)
+            header.addInt(fields.names[i], units[i], 70);
     }
     const int* units;
-    bool flags;
+    HeaderFields fields;
 };
 
 struct UnitHeaderReader final : LC3CompatCheck {
-    explicit UnitHeaderReader(bool flagProfile = false) : flags(flagProfile) {}
+    explicit UnitHeaderReader(HeaderProfile profile) : fields(headerFields(profile)) {}
     bool received = false;
-    bool flags;
+    HeaderFields fields;
     void addHeader(const DRW_Header* header) override {
-        const char* unitsNames[] = {"LUNITS", "LUPREC", "AUNITS", "AUPREC"};
-        const char* flagNames[] = {"ORTHOMODE", "REGENMODE", "FILLMODE", "QTEXTMODE",
-                                   "MIRRTEXT", "LIMCHECK", "ATTMODE"};
-        const char* const* names = flags ? flagNames : unitsNames;
-        for (unsigned i = 0; i < (flags ? 7u : 4u); ++i) {
-            const char* name = names[i];
+        for (unsigned i = 0; i < fields.count; ++i) {
+            const char* name = fields.names[i];
             auto found = header->vars.find(name);
             if (found == header->vars.end()) found = header->vars.find(std::string("$") + name);
             if (found == header->vars.end() || !found->second
@@ -630,15 +641,17 @@ struct UnitHeaderReader final : LC3CompatCheck {
 };
 
 int main(int argc, char** argv) {
-    if (argc == 3 && (std::string(argv[1]) == "--unit-header-read"
-                      || std::string(argv[1]) == "--flag-header-read")) {
+    const std::string mode = argc > 1 ? argv[1] : "";
+    const HeaderProfile profile = mode.find("--more-header") == 0 ? HeaderProfile::Drafting
+        : mode.find("--flag-header") == 0 ? HeaderProfile::Flags : HeaderProfile::Units;
+    if (argc == 3 && (mode == "--unit-header-read" || mode == "--flag-header-read"
+                      || mode == "--more-header-read")) {
         dwgRW reader(argv[2]);
-        UnitHeaderReader source(std::string(argv[1]) == "--flag-header-read");
+        UnitHeaderReader source(profile);
         return reader.read(&source, true) && source.received ? 0 : 1;
     }
-    if (argc == 3 && (std::string(argv[1]) == "--unit-header-write"
-                      || std::string(argv[1]) == "--flag-header-write")) {
-        const bool flags = std::string(argv[1]) == "--flag-header-write";
+    if (argc == 3 && (mode == "--unit-header-write" || mode == "--flag-header-write"
+                      || mode == "--more-header-write")) {
         const DRW::Version versions[] = {DRW::AC1015, DRW::AC1018, DRW::AC1021,
                                         DRW::AC1024, DRW::AC1027, DRW::AC1032};
         const char* names[] = {"AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"};
@@ -647,11 +660,17 @@ int main(int argc, char** argv) {
             {4, 5, 2, 4}, {5, 6, 3, 3}};
         const int flagValues[][7] = {{0, 1, 0, 1, 0, 1, 0}, {1, 0, 1, 0, 1, 0, 1},
             {0, 0, 1, 1, 1, 0, 2}, {1, 1, 0, 0, 0, 1, 2}};
+        const int draftingValues[][9] = {{0, 1, 0, 1, 0, 1, 0, 1, 0},
+            {1, 0, 1, 0, 1, 0, 1, 0, 1}, {0, 0, 1, 1, 0, 0, 1, 1, 0}};
+        const unsigned count = profile == HeaderProfile::Drafting ? 3u
+            : profile == HeaderProfile::Flags ? 4u : 9u;
         for (unsigned i = 0; i < 6; ++i) {
-            for (unsigned j = 0; j < (flags ? 4u : 9u); ++j) {
+            for (unsigned j = 0; j < count; ++j) {
                 const auto path = std::string(argv[2]) + "/" + names[i] + "-" + std::to_string(j) + ".dwg";
                 dwgRW writer(path.c_str());
-                UnitHeaderSource source(writer, flags ? flagValues[j] : units[j], flags);
+                const int* values = profile == HeaderProfile::Drafting ? draftingValues[j]
+                    : profile == HeaderProfile::Flags ? flagValues[j] : units[j];
+                UnitHeaderSource source(writer, values, profile);
                 if (!writer.write(&source, versions[i], true) || !source.ok) return 1;
             }
         }

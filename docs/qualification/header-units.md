@@ -51,3 +51,19 @@ or run the `libdxfrw_independent_header_flags` and
 `libdxfrw_dwg_header_flags_native` CTest cases with their respective options
 enabled. ODA resaves derive from generated files and carry the same provenance
 limit as the unit controls.
+
+# Additional drafting settings
+
+PLINEGEN, PSLTSCALE, USRTIMER, SKPOLY, ANGDIR, SPLFRAME, PLIMCHECK,
+VISRETAIN and DISPSILH are covered by three asymmetric bit profiles.
+The independent DXF test checks 72 conversions and the DWG test checks
+18 generated files and 18 same-version ODA resaves across six versions.
+Use `--more-flags` for these profiles or run the
+`libdxfrw_independent_header_drafting` and
+`libdxfrw_dwg_header_drafting_native` CTest cases with the respective
+oracle options enabled. The resaves have the same provenance limits as the
+unit controls.
+
+SPLFRAME is absent from the pinned DXF reference candidate list. Its
+applicability is recorded separately in the inventory from ODA section 9
+and the ezdxf 1.4.4 header map.

@@ -308,8 +308,10 @@ static int convertUnitHeader(int argc, char** argv) {
         if (code == 0 && reader->getString() == "ENDSEC") break;
         if ((code == 9 || code == 70 || code == 1) && !header.parseCode(code, reader)) return 4;
     }
-    const std::vector<const char*> keys = std::string(argv[1]) == "--convert-flag-header"
-        ? std::vector<const char*>{"$ORTHOMODE", "$REGENMODE", "$FILLMODE", "$QTEXTMODE",
+    const std::vector<const char*> keys = std::string(argv[1]) == "--convert-more-header"
+        ? std::vector<const char*>{"$PLINEGEN", "$PSLTSCALE", "$USRTIMER", "$SKPOLY",
+                                  "$ANGDIR", "$SPLFRAME", "$PLIMCHECK", "$VISRETAIN", "$DISPSILH"}
+        : std::string(argv[1]) == "--convert-flag-header" ? std::vector<const char*>{"$ORTHOMODE", "$REGENMODE", "$FILLMODE", "$QTEXTMODE",
                                   "$MIRRTEXT", "$LIMCHECK", "$ATTMODE"}
         : std::vector<const char*>{"$LUNITS", "$LUPREC", "$AUNITS", "$AUPREC"};
     for (const char* key : keys) {
@@ -336,7 +338,8 @@ static int convertUnitHeader(int argc, char** argv) {
 
 int main(int argc, char** argv) {
     if (argc > 1 && (std::string(argv[1]) == "--convert-unit-header"
-                     || std::string(argv[1]) == "--convert-flag-header"))
+                     || std::string(argv[1]) == "--convert-flag-header"
+                     || std::string(argv[1]) == "--convert-more-header"))
         return convertUnitHeader(argc, argv);
     constexpr std::array<const char*, 6> realKeys{{
         "TDCREATE", "TDUPDATE", "TDINDWG", "TDUSRTIMER", "DIMTFAC", "DIMGAP"}};

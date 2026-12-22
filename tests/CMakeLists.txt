@@ -441,6 +441,13 @@ if(LIBDXFRW_ENABLE_DWG_HEADER_UNITS_ORACLE)
             --dwgread ${LIBDXFRW_HEADER_UNITS_DWGREAD}
             --oda ${LIBDXFRW_HEADER_UNITS_ODA} --flags
         LABELS "dwg;header;flags;independent;native" TIMEOUT 600)
+    libdxfrw_add_test(NAME libdxfrw_dwg_header_drafting_native
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_header_units_native.py
+            --codec $<TARGET_FILE:libdxfrw_dwg_basic_geometry_writer>
+            --dwgread ${LIBDXFRW_HEADER_UNITS_DWGREAD}
+            --oda ${LIBDXFRW_HEADER_UNITS_ODA} --more-flags
+        LABELS "dwg;header;flags;independent;native" TIMEOUT 600)
 endif()
 
 option(LIBDXFRW_ENABLE_ODA_UCS_WITNESS
@@ -5188,6 +5195,10 @@ libdxfrw_add_test(NAME libdxfrw_independent_header_units
 
 libdxfrw_add_test(NAME libdxfrw_independent_header_flags
     COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B ${CMAKE_CURRENT_SOURCE_DIR}/dxf_header_units_oracle.py $<TARGET_FILE:libdxfrw_dwg_modern_header_defaults_tests> --flags
+    LABELS "advisory;independent;dxf;header;flags" TIMEOUT 90)
+
+libdxfrw_add_test(NAME libdxfrw_independent_header_drafting
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B ${CMAKE_CURRENT_SOURCE_DIR}/dxf_header_units_oracle.py $<TARGET_FILE:libdxfrw_dwg_modern_header_defaults_tests> --more-flags
     LABELS "advisory;independent;dxf;header;flags" TIMEOUT 90)
 
 libdxfrw_add_test(NAME libdxfrw_independent_default_material
