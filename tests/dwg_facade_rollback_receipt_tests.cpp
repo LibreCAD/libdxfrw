@@ -35,6 +35,37 @@ struct Reader final : LC3CompatCheck {
     }
     unsigned count=0;
 };
+
+// A class definition may be reused after CLASSES, but a new definition or
+// instance cannot be added once the physical class table has been written.
+struct FrozenClasses final : LC3CompatCheck {
+    explicit FrozenClasses(dwgRW& output) : output(output) {}
+    void writeDwgClasses() override {
+        first.m_objectType=1900;
+        first.m_isCustomClass=true;
+        first.m_className="AcDbLateClass";
+        first.m_recordName="LATECLASS";
+        registered=output.registerRawDwgObjectClass(&first);
+    }
+    void writeEntities() override {
+        const auto token=output.beginDwgWriteTransaction(true,false,true);
+        if (!token || !registered) return;
+        const bool reused=output.registerRawDwgObjectClass(&first);
+        auto instance=first;
+        instance.m_handle=0xF123u;
+        const bool acceptedInstance=output.registerRawDwgObjectClass(&instance);
+        auto other=first;
+        other.m_objectType=1901;
+        other.m_className="AcDbAnotherLateClass";
+        other.m_recordName="ANOTHERLATECLASS";
+        const bool acceptedClass=output.registerRawDwgObjectClass(&other);
+        valid=reused && !acceptedInstance && !acceptedClass
+            && output.rollbackDwgWriteTransaction(token);
+    }
+    dwgRW& output;
+    DRW_UnsupportedObject first;
+    bool registered=false, valid=false;
+};
 }
 
 int main() {
@@ -57,6 +88,12 @@ int main() {
         dwgRW input(path.c_str()); Reader reader;
         if (!input.read(&reader,false) || reader.count!=1) {
             std::cerr<<"rollback readback failed for "<<static_cast<int>(version)<<std::endl;
+            return 1;
+        }
+        const auto frozenPath=(dir/"frozen.dwg").string();
+        dwgRW frozenOutput(frozenPath.c_str()); FrozenClasses frozen(frozenOutput);
+        if (!frozenOutput.write(&frozen,version,false) || !frozen.valid) {
+            std::cerr<<"frozen class registration failed for "<<static_cast<int>(version)<<std::endl;
             return 1;
         }
     }
