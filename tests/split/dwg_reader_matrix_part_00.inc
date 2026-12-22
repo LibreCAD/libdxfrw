@@ -1706,7 +1706,7 @@ void testMappedPolylineCrossBlockOwnership(TestContext& t) {
              "same-block child conflict quarantines both parent frames, the shared VERTEX, and both SEQENDs while preserving per-parent diagnostics");
 }
 
-void testAc1015LegacyPolylineVertexCycle(TestContext& t) {
+void testAc1015LegacyPolylineChainValidation(TestContext& t) {
     constexpr DRW::Version version = DRW::AC1015;
     constexpr std::uint32_t parentHandle = 0x2B000u;
     constexpr std::uint32_t firstVertexHandle = 0x2B001u;
@@ -1717,12 +1717,14 @@ void testAc1015LegacyPolylineVertexCycle(TestContext& t) {
     constexpr std::uint32_t vertexType = 0x0Bu;
     constexpr std::uint32_t sequenceEndType = 0x06u;
 
+    enum class Fault { None, Cycle, ForeignVertex, WrongTailType, ForeignSequence };
+
     const auto encodeCase = [version, parentHandle, firstVertexHandle,
                              lastVertexHandle, sequenceEndHandle,
                              polylineType, vertexType, sequenceEndType](
                                PolylineStageTestReader& reader,
                                std::vector<std::uint8_t>& source,
-                               bool cycle) {
+                               Fault fault) {
         DRW_Polyline polyline;
         polyline.handle = parentHandle;
         polyline.flags = 8;
@@ -1762,17 +1764,29 @@ void testAc1015LegacyPolylineVertexCycle(TestContext& t) {
                 handles->swap(exactHandles);
                 return handles->isGood();
             }, version);
-        const auto appendVertex = [&reader, &source, cycle, parentHandle,
+        const auto appendVertex = [&reader, &source, fault, parentHandle,
                                    firstVertexHandle, vertexType, version](
                                      std::uint32_t handle,
                                      std::uint32_t previous,
                                      std::uint32_t next) {
+            if (fault == Fault::WrongTailType && handle != firstVertexHandle) {
+                DRW_Line line;
+                line.handle = handle;
+                line.parentHandle = parentHandle;
+                return reader.addEncodedEntityFrame(source,
+                    static_cast<std::uint32_t>(dwgType::LINE), handle,
+                    [&line, version](dwgBufferW* body, dwgBufferW* handles) {
+                        return DrwEntityEncodeTestAccess::encodeLine(
+                            line, version, body, nullptr, handles);
+                    }, version);
+            }
             DRW_Vertex vertex;
             vertex.handle = handle;
-            vertex.parentHandle = parentHandle;
+            vertex.parentHandle = fault == Fault::ForeignVertex && handle == firstVertexHandle
+                ? 0x2B099u : parentHandle;
             vertex.basePoint.x = handle == firstVertexHandle ? 1.0 : 2.0;
             vertex.setDwgSubtype(DRW_Vertex::DwgSubtype::Vertex3D);
-            if (cycle && handle == firstVertexHandle)
+            if (fault == Fault::Cycle && handle == firstVertexHandle)
                 next = firstVertexHandle;
             return reader.addEncodedEntityFrame(
                 source, vertexType, handle,
@@ -1788,7 +1802,7 @@ void testAc1015LegacyPolylineVertexCycle(TestContext& t) {
 
         DRW_SeqEnd sequenceEnd;
         sequenceEnd.handle = sequenceEndHandle;
-        sequenceEnd.parentHandle = parentHandle;
+        sequenceEnd.parentHandle = fault == Fault::ForeignSequence ? 0x2B099u : parentHandle;
         const bool sequenceEncoded = reader.addEncodedEntityFrame(
             source, sequenceEndType, sequenceEndHandle,
             [&sequenceEnd, version](dwgBufferW* body, dwgBufferW* handles) {
@@ -1802,7 +1816,7 @@ void testAc1015LegacyPolylineVertexCycle(TestContext& t) {
     validReader.setReaderVersionForTest(version);
     std::vector<std::uint8_t> validSource;
     PolylinePublicationSink validSink;
-    const bool validEncoded = encodeCase(validReader, validSource, false);
+    const bool validEncoded = encodeCase(validReader, validSource, Fault::None);
     const bool validWalked = validEncoded
         && validReader.runEntitySweep(validSource, validSink);
     t.expect(validEncoded,
@@ -1833,7 +1847,7 @@ void testAc1015LegacyPolylineVertexCycle(TestContext& t) {
     cycleReader.setReaderVersionForTest(version);
     std::vector<std::uint8_t> cycleSource;
     PolylinePublicationSink cycleSink;
-    const bool cycleEncoded = encodeCase(cycleReader, cycleSource, true);
+    const bool cycleEncoded = encodeCase(cycleReader, cycleSource, Fault::Cycle);
     const bool cycleWalked = cycleEncoded
         && cycleReader.runEntitySweep(cycleSource, cycleSink);
     t.expect(cycleEncoded,
@@ -1860,6 +1874,27 @@ void testAc1015LegacyPolylineVertexCycle(TestContext& t) {
              "AC1015 cyclic POLYLINE rejection leaves no staged compound state");
     t.expect(cycleReader.validateState(),
              "AC1015 cyclic POLYLINE rejection leaves valid quarantine bookkeeping");
+    for (const Fault fault : {Fault::ForeignVertex, Fault::WrongTailType, Fault::ForeignSequence}) {
+        PolylineStageTestReader reader;
+        reader.setReaderVersionForTest(version);
+        std::vector<std::uint8_t> source;
+        PolylinePublicationSink sink;
+        const bool encoded = encodeCase(reader, source, fault);
+        DRW_Block_Record record;
+        record.name = "*Model_Space";
+        DwgBlockOwnershipTestAccess::setLegacyEntityChain(
+            record, parentHandle, sequenceEndHandle);
+        dwgBuffer input(source.data(), source.size());
+        const bool walked = encoded && reader.walkBlockRecordEntities(
+            &record, &input, sink);
+        t.expect(encoded && !walked && sink.polylines.empty(),
+                 "AC1015 foreign VERTEX, non-VERTEX tail or foreign SEQEND rejects the group");
+        PolylinePublicationSink sweepSink;
+        const bool swept = encoded && reader.runEntitySweep(source, sweepSink);
+        t.expect(swept && sweepSink.polylines.empty() && reader.stagedStateIsEmpty()
+                     && reader.validateState(),
+                 "AC1015 malformed POLYLINE leaves valid staged state");
+    }
 }
 void testAc1015LegacySharedPolylineWalk(TestContext& t) {
     constexpr auto version = DRW::AC1015;
