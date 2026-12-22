@@ -117,13 +117,23 @@ public:
         auto* observed=writer.get(); facade.writer=std::move(writer); facade.version=version;
         std::uint32_t block=0;
         if (named) { block=observed->defineBlock("OTHER_SCOPE",DRW_Coord(0.,0.,0.)); if (!block || !observed->beginBlockContent(block)) return false; }
+        const auto beforeMap = observed->m_objectMap.size();
         DRW_Polyline poly; if (paper) poly.space=DRW::PaperSpace;
         poly.addVertex(DRW_Vertex(0.,0.,0.,0.)); poly.addVertex(DRW_Vertex(5.,0.,0.,0.));
         if (!facade.writePolyline(&poly) || observed->m_ac1021PolylineChildPermit) return false;
         const auto& entities=named ? observed->findUserBlock(block)->entityHandles : (paper ? observed->m_paperSpaceEntityHandles : observed->m_modelSpaceEntityHandles);
-        const auto expected = (version == DRW::AC1018 || version == DRW::AC1024)
-            && (paper || named) ? 1u : 4u;
-        return entities.size()==expected && entities.front()==poly.handle;
+        // The block owns only the POLYLINE. Both vertices and SEQEND still
+        // have distinct records in the compound write.
+        DRW::DwgCompoundEntityWriteReceipt receipt;
+        return entities.size() == 1u && entities.front() == poly.handle
+            && observed->m_objectMap.size() == beforeMap + 4u
+            && facade.getLastDwgCompoundEntityWriteReceipt(receipt)
+            && receipt.valid && receipt.frames.size() == 4u
+            && receipt.frames[0].frame.objectHandle == poly.handle
+            && receipt.frames[1].frame.objectHandle == poly.vertlist[0]->handle
+            && receipt.frames[2].frame.objectHandle == poly.vertlist[1]->handle
+            && receipt.frames[3].role == DRW::DwgCompoundEntityFrameRole::SeqEnd
+            && receipt.frames[3].frame.objectHandle == poly.dwgSeqEndHandle();
     }
 
     static bool run(DRW::Version version, bool is3d, bool paper, bool explicitModel,
@@ -378,10 +388,14 @@ int main() {
     }
     for (auto version : {DRW::AC1018,DRW::AC1024})
         if (!DwgBlockRecordXrefWireTestAccess::collision(version)) { std::cerr << "collision rollback failed " << int(version) << "\n"; return 1; }
-    for (auto version : {DRW::AC1018,DRW::AC1024}) for (int scope : {1,2})
-        if (!DwgBlockRecordXrefWireTestAccess::checkScope(version,scope==1,scope==2)) { std::cerr << "scope membership failed " << int(version) << " " << scope << "\n"; return 1; }
-    for (auto version : {DRW::AC1027,DRW::AC1032})
-        if (!DwgBlockRecordXrefWireTestAccess::checkScope(version,false,false)) { std::cerr << "unchanged version failed " << int(version) << "\n"; return 1; }
+    for (auto version : {DRW::AC1018, DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
+        for (int scope : {0, 1, 2}) {
+            if (!DwgBlockRecordXrefWireTestAccess::checkScope(version, scope == 1, scope == 2)) {
+                std::cerr << "scope membership failed " << int(version) << " " << scope << '\n';
+                return 1;
+            }
+        }
+    }
     const auto path = std::filesystem::temp_directory_path()
         / ("polyline-modern-membership-" + std::to_string(
             std::chrono::steady_clock::now().time_since_epoch().count()) + ".dwg");
