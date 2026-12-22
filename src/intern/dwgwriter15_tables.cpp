@@ -1989,11 +1989,9 @@ bool dwgWriter15::emitLayerRecord(std::uint32_t handle, const DRW_Layer& lay) {
                             &layerCopy.extData, &appIdRefs, &layerRefs,
                             fileCodePageId()))
         return false;
-    // ODA §20.4.54 requires role-bearing XDic, xref and plot-style
-    // handles for caller-supplied R2000 layers as well as synthesized layer 0.
-    const bool typedWriterNulls = m_version == DRW::AC1015
-        || (handle == DRW::DwgLayer0Handle && !m_haveLayer0);
-    if (!layerCopy.encodeDwgForWriter(m_version, &body, sb, hb, typedWriterNulls))
+    // ODA §20.4.54 requires role-bearing null handles for layer fields,
+    // including caller-supplied layers in the paged formats.
+    if (!layerCopy.encodeDwgForWriter(m_version, &body, sb, hb, true))
         return false;
 
     if (!finishTableRecord(handle)) return false;

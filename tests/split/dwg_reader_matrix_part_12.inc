@@ -106,17 +106,13 @@ void testLayerZeroDefaults(TestContext& t, DRW::Version version,
         dwgRW reader("");
         const bool read = reader.readBuffer(bytes.data(), bytes.size(), &sink, false);
         const bool synthesized = mode == 0 && version >= DRW::AC1018;
-        // R2000 also needs typed nulls on caller-supplied layer 0.
-        const bool typedLayerPointers = mode == 0 || version == DRW::AC1015;
-        const auto plotStyleNullRole = typedLayerPointers
-            ? DRW::DwgHardPointer : DRW::DwgNullReference;
-        const auto materialNullRole = typedLayerPointers && version >= DRW::AC1021
+        // File output uses role-bearing nulls for every layer record.
+        const auto plotStyleNullRole = DRW::DwgHardPointer;
+        const auto materialNullRole = version >= DRW::AC1021
             ? DRW::DwgHardPointer : DRW::DwgNullReference;
         t.expect(read && sink.layerZeroCount == 1u && sink.lines == 1u
                      && sink.layerZeroFlag == (synthesized ? 1u : 0u)
-                     && sink.layerZeroXrefCode
-                         == ((typedLayerPointers || (mode == 3 && version >= DRW::AC1018))
-                                 ? DRW::DwgHardPointer : 0u)
+                     && sink.layerZeroXrefCode == DRW::DwgHardPointer
                      && sink.layerZeroXrefRef == 0u
                      && sink.layerZeroPlotStyle.ref64 == 0u
                      && sink.layerZeroMaterial.ref64 == 0u
@@ -725,7 +721,7 @@ void testLegacySyntheticTableNullRoles(TestContext& t) {
     for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021,
                                DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
         for (const bool synthetic : {false, true}) {
-            const bool typed = synthetic && version == DRW::AC1015;
+            const bool typed = synthetic;
             DRW_Layer layer;
             layer.name = "0";
             layer.plotStyleHandle.ref = 0x71u;

@@ -9,7 +9,8 @@ import subprocess
 import tempfile
 
 from dwg_basic_geometry_witness import compare, libredwg_geometry
-from dwg_basic_geometry_writer import COUNTS, EXPECTED, VERSIONS, check_basic_graph, check_legacy_links
+from dwg_basic_geometry_writer import (COUNTS, EXPECTED, VERSIONS, check_basic_graph,
+                                       check_legacy_links, check_named_geometry, check_named_graph)
 
 
 def check_owners(reader, path, profile):
@@ -76,6 +77,19 @@ def main():
             check_legacy_links(args.dwgread, outgoing / name)
         subprocess.run([args.oda_converter, str(subset), str(legacy), "ACAD2000",
                         "DWG", "0", "0", "*.dwg"], check=True, timeout=90, capture_output=True)
+        named_in, named_out = (Path(directory) / name for name in ("named-in", "named-out"))
+        named_in.mkdir()
+        named_out.mkdir()
+        subprocess.run([args.writer, str(named_in), "--modern-graph"], check=True, timeout=90)
+        subprocess.run([args.oda_converter, str(named_in), str(named_out), "ACAD2018",
+                        "DWG", "0", "0", "*.dwg"], check=True, timeout=180, capture_output=True)
+        for version in VERSIONS[1:]:
+            source, result = (folder / (version + ".dwg") for folder in (named_in, named_out))
+            if not result.is_file() or result.with_suffix(".dwg.err").exists():
+                raise ValueError(f"ODA rejected named graph {version}")
+            if check_named_graph(args.dwgread, source) != check_named_graph(args.dwgread, result):
+                raise ValueError(f"ODA changed named graph identities for {version}")
+            check_named_geometry(args.dwgread, result)
         for name in ("custom.dwg", "chain.dwg"):
             check_legacy_links(args.dwgread, legacy / name)
         for version in (*VERSIONS, "default", "single", "mixed", "auto", "retry", "seed", "object",

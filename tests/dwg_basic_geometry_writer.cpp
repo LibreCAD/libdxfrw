@@ -30,13 +30,18 @@ struct GeometrySource : LC3CompatCheck {
 
     void writeEntities() override {
         std::uint32_t nextHandle = 0x100u;
-        const auto assign = [&](DRW_Entity& entity) {
-            if (explicitLegacy) {
-                entity.handle = nextHandle;
-                nextHandle += 0x100u;
-            }
-        };
         for (bool defaults : {false, true}) {
+            const auto assign = [&](DRW_Entity& entity) {
+                if (explicitLegacy) {
+                    entity.handle = nextHandle;
+                    nextHandle += 0x100u;
+                }
+                if (graphProfile) {
+                    entity.layer = defaults ? "GEOM_B" : "GEOM_A";
+                    entity.space = graphSpace;
+                    entity.parentHandle = graphOwner;
+                }
+            };
             DRW_Line line;
             line.basePoint = defaults ? DRW_Coord{-1, -2, 0} : DRW_Coord{1, 2, 3};
             line.secPoint = defaults ? DRW_Coord{3, 4, 0} : DRW_Coord{4, 5, 6};
@@ -107,6 +112,35 @@ struct GeometrySource : LC3CompatCheck {
     dwgRW& writer;
     bool ok = true;
     bool explicitLegacy = false;
+    bool graphProfile = false;
+    DRW::Space graphSpace = DRW::ModelSpace;
+    std::uint32_t graphOwner = 0;
+};
+
+// Exercise distinct model, paper and named-block ownership with named layers.
+struct ModernGeometryGraph final : GeometrySource {
+    explicit ModernGeometryGraph(dwgRW& output) : GeometrySource(output) { graphProfile = true; }
+
+    void writeLayers() override {
+        for (const char* name : {"GEOM_A", "GEOM_B"}) {
+            DRW_Layer layer;
+            layer.name = name;
+            ok = writer.addLayer(&layer) && ok;
+        }
+    }
+    void writeBlocks() override {
+        graphOwner = writer.defineBlock("GEOMETRY", DRW_Coord{});
+        if (!graphOwner || !writer.beginBlockContent(graphOwner)) { ok = false; return; }
+        GeometrySource::writeEntities();
+        ok = writer.endBlockContent() && ok;
+        graphOwner = 0;
+    }
+    void writeEntities() override {
+        GeometrySource::writeEntities();
+        graphSpace = DRW::PaperSpace;
+        GeometrySource::writeEntities();
+        graphSpace = DRW::ModelSpace;
+    }
 };
 
 // The explicit R2000 chain fixes both boundary links before each frame is
@@ -370,6 +404,21 @@ bool boundaries(const std::string& directory) {
 }
 
 int main(int argc, char** argv) {
+    if (argc == 3 && std::string(argv[2]) == "--modern-graph") {
+        const DRW::Version versions[] = {DRW::AC1018, DRW::AC1021, DRW::AC1024,
+                                        DRW::AC1027, DRW::AC1032};
+        const char* names[] = {"AC1018", "AC1021", "AC1024", "AC1027", "AC1032"};
+        for (unsigned i = 0; i < 5; ++i) {
+            const auto path = std::string(argv[1]) + "/" + names[i] + ".dwg";
+            dwgRW writer(path.c_str());
+            ModernGeometryGraph source(writer);
+            if (!writer.write(&source, versions[i], true) || !source.ok) {
+                std::cerr << "DWG graph write failed: " << names[i] << '\n';
+                return 1;
+            }
+        }
+        return 0;
+    }
     if (argc == 3 && std::string(argv[2]) == "--legacy-boundaries")
         return boundaries(argv[1]) ? 0 : 1;
     if (argc == 3 && std::string(argv[2]) == "--legacy-chain") {

@@ -521,18 +521,16 @@ bool DRW_Layer::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
         putCommonObjectHandlePrefix(
             hb, kLayerControl, static_cast<std::int32_t>(reactorHandles.size()),
             xDictFlag, &reactorHandles, xDictHandle, DRW::DwgSoftPointer, false,
-            version == DRW::AC1015 && typedWriterNulls);
+            typedWriterNulls);
         dwgHandle xref = makeRefW(xrefBlockHandle.ref, DRW::DwgHardPointer);
-        if (version == DRW::AC1015 && typedWriterNulls && xref.ref == 0u)
+        if (typedWriterNulls && xref.ref == 0u)
             xref.code = DRW::DwgHardPointer;
-        // Preserve an explicitly typed null; legacy untyped nulls stay
-        // unchanged.
+        // Preserve explicitly typed nulls for callers of encodeDwg too.
         if (version >= DRW::AC1018 && xrefBlockHandle.ref == 0u &&
             xrefBlockHandle.code == DRW::DwgHardPointer)
             xref.code = DRW::DwgHardPointer;
         hb->putHandle(xref);
-        // Synthesized layer 0 needs role-5 nulls for absent hard pointers.
-        // ODA rejects the untyped nulls in AC1015 and AC1027 as malformed.
+        // Writer output needs role-5 nulls for absent hard pointers.
         const bool typedLayerPointers = typedWriterNulls
             && (version == DRW::AC1015 || version == DRW::AC1018
                 || version == DRW::AC1021 || version == DRW::AC1024

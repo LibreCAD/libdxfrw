@@ -79,3 +79,21 @@ controls for the graph checker.
 This graph profile contains only model-space entities on layer 0. It does not
 qualify arbitrary owners, reactors, extension dictionaries, named layers,
 paper-space membership, producer files or native CAD applications.
+
+## Named layers and block ownership
+
+A second generated profile covers AC1018 through AC1032. It writes all nine
+basic types twice in each of model space, paper space and one named block,
+using two named layers. LibreDWG checks exclusive block membership, entity
+order, space modes, explicit named-block owners, layer references and layer
+table ownership. The same identities and geometry are checked after ODA
+AC2018 resave. Negative controls corrupt an owner, layer and membership.
+ODA may bind previously null plot-style and material references during resave.
+The checker validates the target types when those references are present.
+
+This control exposed malformed null handle roles in caller-supplied layers.
+ODA rejected the generated drawings at the first named layer. Writer-layer
+records now emit the required hard-owner extension-dictionary null and
+hard-pointer xref, plot-style and material nulls. Direct `encodeDwg` retains
+its existing untyped-null policy. The profile does not cover arbitrary
+extension dictionaries, reactors, external references or producer files.

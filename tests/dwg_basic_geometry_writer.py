@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from dwg_basic_geometry_witness import compare, libredwg_geometry, native_geometry
+from dwg_basic_geometry_witness import KINDS, compare, libredwg_geometry, native_geometry
 
 VERSIONS = ("AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032")
 COUNTS = dict.fromkeys("LPCAERXSF", 2)
@@ -115,6 +115,86 @@ def check_graph_rejections(reader, path, legacy):
         raise ValueError(f"graph check accepted corrupted {case}")
 
 
+def check_named_graph_records(records):
+    """Check ownership and named layers in the modern three-space profile."""
+    def ref(value, role=None):
+        if not isinstance(value, list) or len(value) < 3 or (role is not None and value[0] != role):
+            raise ValueError(f"invalid named-graph reference {value}")
+        return value[-1]
+
+    by_handle = {ref(row["handle"]): row for row in records if "handle" in row}
+    if 0 in by_handle or len(by_handle) != sum("handle" in row for row in records):
+        raise ValueError("duplicate or null named-graph identity")
+    layers = {row["name"]: row for row in records if row.get("object") == "LAYER"}
+    blocks = {row["name"]: row for row in records if row.get("object") == "BLOCK_HEADER"}
+    control, = [row for row in records if row.get("object") == "LAYER_CONTROL"]
+    if set(layers) != {"0", "GEOM_A", "GEOM_B"} or set(blocks) != {"*Model_Space", "*Paper_Space", "GEOMETRY"}:
+        raise ValueError("named-graph layer or block set changed")
+    layer_handles = {name: ref(row["handle"]) for name, row in layers.items()}
+    if [ref(item, 2) for item in control["entries"]] != list(layer_handles.values()):
+        raise ValueError("named layer control membership changed")
+    for row in layers.values():
+        if ref(row["ownerhandle"], 4) != ref(control["handle"]) or ref(row["xref"], 5):
+            raise ValueError("named layer ownership or xref changed")
+        for field, kind in (("plotstyle", "PLACEHOLDER"), ("material", "MATERIAL"), ("ltype", "LTYPE")):
+            if field not in row:
+                continue
+            target = ref(row[field], 5)
+            # ODA may bind previously null defaults during resave.
+            if target and by_handle.get(target, {}).get("object") != kind:
+                raise ValueError(f"named layer {field} has an invalid target")
+
+    seen = set()
+    snapshot = []
+    for name, mode in (("*Model_Space", 2), ("*Paper_Space", 1), ("GEOMETRY", 0)):
+        block = blocks[name]
+        owner = ref(block["handle"])
+        members = [ref(item, 3) for item in block["entities"]]
+        if len(members) != len(GRAPH_TYPES) or any(h in seen for h in members):
+            raise ValueError(f"duplicate or missing {name} members")
+        seen.update(members)
+        for index, (handle, kind) in enumerate(zip(members, GRAPH_TYPES)):
+            row = by_handle[handle]
+            layer = layer_handles["GEOM_A" if index < 9 else "GEOM_B"]
+            if row.get("entity") != kind or row.get("entmode") != mode or ref(row["layer"], 5) != layer:
+                raise ValueError(f"wrong type, space or layer for {name} member {index}")
+            if mode == 0 and ref(row["ownerhandle"], 4) != owner:
+                raise ValueError(f"wrong owner for {name} member {index}")
+        snapshot.append((name, owner, tuple(members)))
+    actual = {ref(row["handle"]) for row in records if row.get("entity") not in (None, "BLOCK", "ENDBLK")}
+    if seen != actual:
+        raise ValueError("unclaimed named-graph entities")
+    return tuple(snapshot), tuple(sorted(layer_handles.items()))
+
+
+def check_named_graph(reader, path, negative_controls=False):
+    records = json.loads(subprocess.check_output(
+        [reader, "-O", "JSON", str(path)], stderr=subprocess.PIPE, timeout=60))["OBJECTS"]
+    snapshot = check_named_graph_records(records)
+    if negative_controls:
+        for case in ("owner", "layer", "membership"):
+            changed = copy.deepcopy(records)
+            block, = [row for row in changed if row.get("object") == "BLOCK_HEADER" and row["name"] == "GEOMETRY"]
+            member = next(row for row in changed if row.get("handle", [None])[-1] == block["entities"][0][-1])
+            if case == "owner":
+                member["ownerhandle"] = [4, 0, 0, 0]
+            elif case == "layer":
+                member["layer"] = [5, 0, 0, 0]
+            else:
+                block["entities"] = block["entities"][1:]
+            try:
+                check_named_graph_records(changed)
+            except ValueError:
+                continue
+            raise ValueError(f"named graph check accepted corrupted {case}")
+    return snapshot
+
+
+def check_named_geometry(reader, path):
+    compare(libredwg_geometry(reader, path), {kind: values * 3 for kind, values in EXPECTED.items()},
+            str(path), dict.fromkeys(KINDS.values(), 6))
+
+
 def check_legacy_links(reader, path):
     """Check the same physical identities before and after native resaves."""
     if path.with_suffix(".dwg.err").exists():
@@ -186,6 +266,13 @@ def main():
             check_basic_graph(args.dwgread, Path(directory) / "AC1015.dwg", legacy=True, planned=True)
             check_graph_rejections(args.dwgread, Path(directory) / "AC1015.dwg", legacy=True)
             check_graph_rejections(args.dwgread, Path(directory) / "AC1018.dwg", legacy=False)
+            named = Path(directory) / "named"
+            named.mkdir()
+            subprocess.run([args.writer, str(named), "--modern-graph"], check=True)
+            for version in VERSIONS[1:]:
+                path = named / (version + ".dwg")
+                check_named_graph(args.dwgread, path, negative_controls=version == "AC1018")
+                check_named_geometry(args.dwgread, path)
     print("Six DWG versions: default and explicit basic geometry match"
           + (" LibreDWG" if args.dwgread else " libdxfrw readback"))
 
