@@ -2,7 +2,9 @@
 
 The fields LTSCALE, CMLSCALE, CELTSCALE, DIMSCALE, DIMASZ, DIMEXO,
 DIMDLI, DIMRND, DIMEXE, DIMDLE, DIMTP, DIMTM, DIMTXT, DIMCEN, DIMTSZ,
-DIMLFAC, DIMTVP, DIMTFAC, DIMGAP and DIMALTF use group 40 in DXF and BD in DWG. ODA Open Design
+DIMLFAC, DIMTVP, DIMTFAC, DIMGAP, DIMALTF, PDSIZE, PLINEWID, THICKNESS,
+TRACEWID, SKETCHINC, FILLETRAD, CHAMFERA through CHAMFERD, ELEVATION,
+PELEVATION and DIMALTRND use group 40 in DXF and BD in DWG. ODA Open Design
 Specification v5.4.1 section 9 lists their DWG order and types. The pinned
 ezdxf 1.4.4 header map supplies the versioned DXF group definitions.
 
@@ -11,7 +13,7 @@ encodings, observes the typed values, and checks both output encodings with
 ezdxf's tag readers. This gives 72 conversions across AC1015 through AC1032.
 The DWG oracle checks 18 generated files and 18 same-version ODA resaves
 using LibreDWG and libdxfrw callbacks. The profiles include fractional,
-default and zero dimension-rounding values.
+default, negative and zero values.
 
 Run `ctest -R 'libdxfrw_(independent_header_scales|dwg_header_scales_native)' --output-on-failure`
 with `LIBDXFRW_ENABLE_INDEPENDENT_DXF_ORACLE` and
