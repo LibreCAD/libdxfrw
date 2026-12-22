@@ -48,6 +48,8 @@ bool isLegacyBasicEntity(DRW::ETYPE type, const DRW_Entity* entity = nullptr) {
     case DRW::CIRCLE: return entity == nullptr || typeid(*entity) == typeid(DRW_Circle);
     case DRW::ELLIPSE: return entity == nullptr || typeid(*entity) == typeid(DRW_Ellipse);
     case DRW::LINE: return entity == nullptr || typeid(*entity) == typeid(DRW_Line);
+    case DRW::TEXT: return entity == nullptr || typeid(*entity) == typeid(DRW_Text);
+    case DRW::MTEXT: return entity == nullptr || typeid(*entity) == typeid(DRW_MText);
     case DRW::POINT: return entity == nullptr || typeid(*entity) == typeid(DRW_Point);
     case DRW::RAY: return entity == nullptr || typeid(*entity) == typeid(DRW_Ray);
     case DRW::SOLID: return entity == nullptr || typeid(*entity) == typeid(DRW_Solid);
@@ -1677,11 +1679,11 @@ dwgWriter15::ScopedTextStyleHandle::~ScopedTextStyleHandle() {
 
 bool dwgWriter15::resolveEntityTextStyle(
         DRW_Entity& entity, DRW_Text*& text, std::uint32_t& handle) const {
-    if (entity.eType != DRW::TEXT
+    if ((entity.eType != DRW::TEXT && entity.eType != DRW::MTEXT)
         || dynamic_cast<DRW_RText*>(&entity) != nullptr
         || dynamic_cast<DRW_ArcAlignedText*>(&entity) != nullptr
         || dynamic_cast<DRW_Attrib*>(&entity) != nullptr
-        || dynamic_cast<DRW_MText*>(&entity) != nullptr)
+        || (entity.eType == DRW::TEXT && dynamic_cast<DRW_MText*>(&entity) != nullptr))
         return true;
     auto* candidate = dynamic_cast<DRW_Text*>(&entity);
     if (candidate == nullptr || candidate->styleH.ref != 0u

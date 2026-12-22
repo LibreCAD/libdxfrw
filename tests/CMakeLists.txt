@@ -879,6 +879,16 @@ libdxfrw_add_test(NAME libdxfrw_dwg_legacy_model_chain_optin
     LABELS "dwg;fast;legacy-chain"
     TIMEOUT 30)
 
+if(LIBDXFRW_BASIC_GEOMETRY_DWGREAD)
+    libdxfrw_add_test(NAME libdxfrw_dwg_legacy_text_chain_libredwg
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_legacy_text_chain_libredwg.py
+            --writer $<TARGET_FILE:libdxfrw_dwg_legacy_model_chain_optin_tests>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+        LABELS "dwg;AC1015;legacy-chain;text;independent-output"
+        TIMEOUT 120)
+endif()
+
 
 add_executable(libdxfrw_dwg_legacy_polyline_chain_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_legacy_polyline_chain_tests.cpp)

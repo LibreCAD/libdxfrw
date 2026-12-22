@@ -290,6 +290,55 @@ struct SingletonAdapter : LC3CompatCheck, DRW_DwgLegacyModelChainProvider,
     dwgRW& output; bool valid=false;
 };
 
+// A mixed text chain exercises links across distinct text encodings and a
+// nonmonotonic handle sequence. The exact-type check must reject ATTRIBs.
+struct TextAdapter : LC3CompatCheck, DRW_DwgLegacyModelChainProvider,
+                     DRW_DwgDefaultPlotStyleProvider {
+    explicit TextAdapter(dwgRW& writer) : output(writer) {
+        style.name="CHAIN_STYLE"; style.font="txt"; style.handle=0xA00u;
+    }
+    std::vector<DRW_DwgLegacyModelChainEntry> dwgLegacyModelChain() const override {
+        return {{0x451u,DRW::TEXT},{0x130u,DRW::MTEXT},{0x999u,DRW::LINE}};
+    }
+    void writeTextstyles() override { styleWritten=output.addTextstyle(&style); }
+    void writeEntities() override {
+        if (spoof) {
+            DRW_Attrib attribute; attribute.eType=DRW::TEXT; attribute.handle=0x451u;
+            (void)output.writeText(&attribute);
+            return;
+        }
+        DRW_Text text; text.handle=0x451u; text.text="single"; text.style="CHAIN_STYLE";
+        text.height=2.5; text.basePoint={1,2,0};
+        DRW_MText multi; multi.handle=0x130u; multi.text="first\\Psecond";
+        multi.style="CHAIN_STYLE"; multi.height=3.0; multi.basePoint={4,5,0};
+        DRW_Line line; line.handle=0x999u; line.basePoint={0,0,0}; line.secPoint={1,1,0};
+        valid=styleWritten && output.writeText(&text) && check(0x451u,0u,0x130u)
+            && output.writeMText(&multi) && check(0x130u,0x451u,0x999u)
+            && output.writeLine(&line) && check(0x999u,0x130u,0u);
+    }
+    bool check(std::uint32_t handle,std::uint32_t prev,std::uint32_t next) {
+        DRW::DwgObjectFrameReceipt frame;
+        if (!output.getLastDwgObjectFrame(frame) || frame.objectHandle!=handle) return false;
+        std::vector<std::uint64_t> actual;
+        for (const auto& occurrence:frame.occurrences)
+            if (occurrence.stream==DRW::DwgObjectHandleStream::Handles
+                && occurrence.token.code==DRW::DwgSoftPointer)
+                actual.push_back(occurrence.token.reference);
+        return actual==std::vector<std::uint64_t>{prev,next};
+    }
+    dwgRW& output; DRW_Textstyle style;
+    bool spoof=false, styleWritten=false, valid=false;
+};
+struct TextCapture : LC3CompatCheck {
+    void addText(const DRW_Text& text) override {
+        if (text.handle==0x451u && text.text=="single" && text.style=="CHAIN_STYLE") ++single;
+    }
+    void addMText(const DRW_MText& text) override {
+        if (text.handle==0x130u && text.text=="first\\Psecond" && text.style=="CHAIN_STYLE") ++multi;
+    }
+    int single=0,multi=0;
+};
+
 struct Capture : LC3CompatCheck {
     void addLine(const DRW_Line& e) override { if(e.handle==handles[0]) ++line; }
     void addCircle(const DRW_Circle& e) override { if(e.handle==handles[1]) ++circle; }
@@ -363,6 +412,20 @@ int main(int argc,char**argv) {
     const auto singletonPath=(dir/"chain-singleton.dwg").string();
     dwgRW singletonOutput(singletonPath.c_str()); SingletonAdapter singleton(singletonOutput);
     if(!singletonOutput.write(&singleton,DRW::AC1015,true)||!singleton.valid) return 1;
+    const auto textPath=(dir/"chain-text.dwg").string();
+    dwgRW textOutput(textPath.c_str()); TextAdapter textAdapter(textOutput);
+    if (!textOutput.write(&textAdapter,DRW::AC1015,true) || !textAdapter.valid) {
+        std::cerr<<"planned text chain failed\n"; return 1;
+    }
+    { dwgRW textReader(textPath.c_str()); TextCapture captured;
+      if (!textReader.read(&captured,false) || captured.single!=1 || captured.multi!=1) {
+          std::cerr<<"planned text readback failed\n"; return 1;
+      } }
+    textAdapter.spoof=true;
+    if (textOutput.write(&textAdapter,DRW::AC1015,true)) {
+        std::cerr<<"planned text accepted an attribute subtype\n"; return 1;
+    }
+    if(keep)std::cout<<"TEXT OUTPUT "<<textPath<<'\n';
     if(keep)std::cout<<"OUTPUT "<<path<<'\n';
     std::cout<<"AC1015 bounded legacy model chain PASS\n";return 0;
 }

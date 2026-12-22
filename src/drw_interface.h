@@ -1019,9 +1019,10 @@ struct DRW_DwgLegacyModelChainEntry {
 };
 
 /** Opt in to bounded AC1015 model-space entity link emission. The plan must
- * name every concrete basic geometry entity and separately planned POLYLINE
+ * name every concrete basic entity and separately planned POLYLINE
  * or attributed INSERT in exact callback order. Basic geometry includes LINE,
- * POINT, CIRCLE, ARC, ELLIPSE, RAY, XLINE, SOLID and 3DFACE. Handles
+ * POINT, CIRCLE, ARC, ELLIPSE, RAY, XLINE, SOLID, 3DFACE, TEXT and MTEXT.
+ * Handles
  * must be unique, at least 0x30, below UINT32_MAX and not previously reserved;
  * the plan reserves them before other generated objects. An empty plan,
  * unplanned compounds or blocks, paper space, raw replay and unplanned entities
