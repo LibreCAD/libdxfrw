@@ -585,7 +585,7 @@ bool dwgWriter15::stageLegacyModelChain(
                 || entry.handle == std::numeric_limits<std::uint32_t>::max()
                 || m_handles.isUnavailable(entry.handle)
                 || !seen.insert(entry.handle).second
-                || !isLegacyBlockEntityType(entry.type))
+                || !isLegacyBasicEntityType(entry.type))
                 return false;
         }
         if (polylineParents.size() != polylines.size()

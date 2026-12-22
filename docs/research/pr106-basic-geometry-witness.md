@@ -126,5 +126,18 @@ SHA-256 hashes are
 `99e53a18a3523dff48bd33afc7667f12044d16f150327619294921248096d30a`.
 The automated test also rejects corrupted graph records, an unsupported text
 plan and a derived entity supplied in place of the concrete planned type.
-This profile excludes paper-space output, arbitrary block graphs and text in
-the named block.
+This geometry-only control excludes paper-space output, arbitrary block graphs
+and text in the named block.
+
+## Planned AC1015 named-block text
+
+The same block-content profile also accepts concrete TEXT and MTEXT. The
+generated control assigns different named layers and a registered text style.
+LibreDWG checks text values, insertion points, heights, style references,
+owners and neighbor links. The ODA AC2018 resave preserves the checked graph
+and fields. The generated and resaved SHA-256 hashes are
+`821120b8780efacb50573f8abbebae00ddd11d7df274cb55d7759af9a995fff8` and
+`1c63fbce847bf6a587cd6b24b5f121af04acb625d0ca2fb5f06578c9c12e8145`.
+Derived text entities remain excluded, and the control rejects a corrupted
+style reference and text owner. Paper space and arbitrary block graphs remain
+outside the planned profile.

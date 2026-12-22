@@ -188,11 +188,19 @@ struct LegacyBlockGeometrySource final : LegacyNamedGeometrySource,
         DRW_DwgDefaultPlotStyleProvider {
     static constexpr std::uint32_t record = 0x8000u, block = 0x8010u, end = 0x8001u;
     static constexpr std::uint32_t insert = 0x3000u, attribute = 0x3010u, seqend = 0x3011u;
+    static constexpr std::uint32_t textHandle = 0x5200u, mtextHandle = 0x5300u;
     enum class Fault { None, UnsupportedPlan, DerivedEntity };
     explicit LegacyBlockGeometrySource(dwgRW& output, Fault fault = Fault::None)
-        : LegacyNamedGeometrySource(output), fault(fault) {}
+        : LegacyNamedGeometrySource(output), fault(fault) {
+        style.name = "CHAIN_STYLE";
+        style.font = "txt";
+        style.handle = 0x9000u;
+    }
     const Fault fault;
     bool sawDerivedRefusal = false;
+    DRW_Textstyle style;
+
+    void writeTextstyles() override { ok = writer.addTextstyle(&style) && ok; }
 
     std::vector<DRW_DwgLegacyModelChainEntry> dwgLegacyModelChain() const override {
         auto plan = LegacyGeometrySource::dwgLegacyModelChain();
@@ -208,7 +216,9 @@ struct LegacyBlockGeometrySource final : LegacyNamedGeometrySource,
     std::vector<DRW_DwgLegacyModelChainEntry> dwgLegacyBlockContent() const override {
         auto plan = LegacyGeometrySource::dwgLegacyModelChain();
         for (auto& entry : plan) entry.handle += 0x3F00u;
-        if (fault == Fault::UnsupportedPlan) plan.front().type = DRW::TEXT;
+        plan.push_back({textHandle, DRW::TEXT});
+        plan.push_back({mtextHandle, DRW::MTEXT});
+        if (fault == Fault::UnsupportedPlan) plan.front().type = DRW::ATTRIB;
         return plan;
     }
     void writeBlocks() override {
@@ -223,6 +233,13 @@ struct LegacyBlockGeometrySource final : LegacyNamedGeometrySource,
         }
         firstHandle = 0x4000u;
         GeometrySource::writeEntities();
+        DRW_Text text;
+        text.handle = textHandle; text.parentHandle = record; text.style = style.name;
+        text.layer = "GEOM_A"; text.text = "single"; text.height = 2.5; text.basePoint = {1, 2, 0};
+        DRW_MText multi;
+        multi.handle = mtextHandle; multi.parentHandle = record; multi.style = style.name;
+        multi.layer = "GEOM_B"; multi.text = "first\\Psecond"; multi.height = 3.0; multi.basePoint = {4, 5, 0};
+        ok = writer.writeText(&text) && writer.writeMText(&multi) && ok;
         ok = writer.endBlockContent() && ok;
         firstHandle = 0x100u;
         graphOwner = 0;

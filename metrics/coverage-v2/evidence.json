@@ -371,9 +371,9 @@
         "state": "partial",
         "depth": 0,
         "versions": ["AC1015"],
-        "witnesses": ["tests/dwg_legacy_compound_oda.py", "tests/dwg_legacy_model_chain_optin_tests.cpp"],
+        "witnesses": ["tests/dwg_basic_geometry_writer.py", "tests/dwg_basic_geometry_writer.cpp", "tests/dwg_legacy_compound_oda.py", "tests/dwg_legacy_model_chain_optin_tests.cpp"],
         "owner": "src/entities/drw_entities_embedded_text.cpp",
-        "reason": "AC1015 bounded TEXT and MTEXT chain preserves values, positions, heights and named styles in LibreDWG before and after ODA AC1032 resave. Other fields and general graph closure remain open."
+        "reason": "AC1015 bounded TEXT and MTEXT chain preserves values, positions, heights and named styles in LibreDWG before and after ODA AC1032 resave. A planned named-block control also checks values, insertion points, heights, layer and style references, owners and links before and after ODA resave. Other fields and general graph closure remain open."
       }
     }
   },
@@ -392,8 +392,8 @@
         "depth": 0,
         "versions": ["AC1015", "AC1032"],
         "owner": "src/entities/drw_entities_common_writer.cpp",
-        "witnesses": ["tests/dwg_mtext_r2018_extents_tests.cpp", "tests/dwg_legacy_compound_oda.py", "tests/dwg_legacy_model_chain_optin_tests.cpp"],
-        "reason": "ODA 20.4.46 asymmetric redundant extents, column and following LINE controls; native AC1032 producer qualification remains open. AC1015 bounded TEXT and MTEXT chain preserves values, positions, heights and named styles in LibreDWG before and after ODA AC1032 resave. Other fields and general graph closure remain open."
+        "witnesses": ["tests/dwg_basic_geometry_writer.py", "tests/dwg_basic_geometry_writer.cpp", "tests/dwg_mtext_r2018_extents_tests.cpp", "tests/dwg_legacy_compound_oda.py", "tests/dwg_legacy_model_chain_optin_tests.cpp"],
+        "reason": "ODA 20.4.46 asymmetric redundant extents, column and following LINE controls; native AC1032 producer qualification remains open. AC1015 bounded TEXT and MTEXT chain preserves values, positions, heights and named styles in LibreDWG before and after ODA AC1032 resave. A planned named-block control also checks values, insertion points, heights, layer and style references, owners and links before and after ODA resave. Other fields and general graph closure remain open."
       }
     }
   },

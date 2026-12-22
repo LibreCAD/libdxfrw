@@ -78,10 +78,6 @@ bool dwgWriter15::isLegacyBasicEntityType(DRW::ETYPE type) noexcept {
     return isLegacyBasicEntity(type);
 }
 
-bool dwgWriter15::isLegacyBlockEntityType(DRW::ETYPE type) noexcept {
-    return isLegacyBasicEntity(type) && type != DRW::TEXT && type != DRW::MTEXT;
-}
-
 // GEODATA (AcDbGeoData, custom class 506) - class registration required.
 // Standard preamble + DRW_GeoData::encodeDwg sandwich. Encoder writes its own
 // common-handle prefix into hb (the preamble does not) plus several
@@ -1841,8 +1837,7 @@ bool dwgWriter15::encodeEntityWithSurface(DRW_Entity* ent, DRW_Polyline* surface
         if (m_activeUserBlockRecordHandle != 0) {
             const PendingUserBlock* block = findUserBlock(m_activeUserBlockRecordHandle);
             const std::size_t index = block != nullptr ? block->entityHandles.size() : 0u;
-            const bool supported = isLegacyBlockEntityType(ent->eType)
-                && isLegacyBasicEntity(ent->eType, ent);
+            const bool supported = isLegacyBasicEntity(ent->eType, ent);
             if (m_legacyModelChainConflict || plannedChild || block == nullptr
                 || m_activeUserBlockRecordHandle != m_legacyEmptyBlock.blockRecordHandle
                 || index >= m_legacyBlockContent.size() || !supported

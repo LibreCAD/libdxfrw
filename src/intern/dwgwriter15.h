@@ -111,7 +111,6 @@ public:
     const DRW_DwgLegacyInsertChain* legacyInsertPlan(std::uint32_t parent) const noexcept;
     bool legacyModelChainActive() const noexcept { return m_legacyModelChainActive; }
     static bool isLegacyBasicEntityType(DRW::ETYPE type) noexcept;
-    static bool isLegacyBlockEntityType(DRW::ETYPE type) noexcept;
     bool legacyBlockContentWriting() const noexcept {
         return m_legacyModelChainActive && m_activeUserBlockRecordHandle != 0;
     }

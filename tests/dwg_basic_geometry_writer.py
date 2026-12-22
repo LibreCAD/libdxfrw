@@ -268,7 +268,7 @@ def check_legacy_block_graph_records(records, resaved=False):
         return result
 
     expected_model = [0x100 * (i + 1) for i in range(len(GRAPH_TYPES))] + [0x3000]
-    expected_block = [handle + 0x3F00 for handle in expected_model[:-1]]
+    expected_block = [handle + 0x3F00 for handle in expected_model[:-1]] + [0x5200, 0x5300]
     model, paper, block = (blocks[name] for name in ("*Model_Space", "*Paper_Space", "GEOMETRY"))
     if members(model) != expected_model or members(paper) or members(block) != expected_block:
         raise ValueError("block-graph ordered membership changed")
@@ -280,6 +280,18 @@ def check_legacy_block_graph_records(records, resaved=False):
                 raise ValueError("block-graph geometry type, space or layer changed")
             if owner is not None and ref(row["ownerhandle"], 4) != owner:
                 raise ValueError("block-graph geometry owner changed")
+    styles = {row["name"]: ref(row["handle"]) for row in records if row.get("object") == "STYLE"}
+    if "CHAIN_STYLE" not in styles or styles["CHAIN_STYLE"] == styles.get("STANDARD"):
+        raise ValueError("block-graph text style missing")
+    for handle, kind, layer, field, value, point_field, point, height_field, height in (
+            (0x5200, "TEXT", "GEOM_A", "text_value", "single", "ins_pt", [1, 2], "height", 2.5),
+            (0x5300, "MTEXT", "GEOM_B", "text", r"first\Psecond", "ins_pt", [4, 5, 0], "text_height", 3.0)):
+        row = by_handle[handle]
+        if (row.get("entity") != kind or row.get("entmode") != 0 or row.get(field) != value
+                or row.get(point_field) != point or row.get(height_field) != height
+                or ref(row["ownerhandle"], 4) != ref(block["handle"])
+                or ref(row["layer"], 5) != layers[layer] or ref(row["style"]) != styles["CHAIN_STYLE"]):
+            raise ValueError("block-graph text, style, layer or owner changed")
     insert, attr, seqend = (by_handle[handle] for handle in (0x3000, 0x3010, 0x3011))
     if (insert.get("entity") != "INSERT" or insert.get("entmode") != 2
             or ref(insert["block_header"], 5) != ref(block["handle"])
@@ -306,7 +318,7 @@ def check_legacy_block_graph(reader, path, resaved=False, negative_controls=Fals
     if negative_controls:
         for handle, field in ((0x4000, "ownerhandle"), (0x4000, "layer"),
                               (0x4000, "next_entity"), (0x3010, "ownerhandle"),
-                              (0x3000, "block_header")):
+                              (0x3000, "block_header"), (0x5200, "style"), (0x5300, "ownerhandle")):
             changed = copy.deepcopy(records)
             row = next(row for row in changed if row.get("handle", [None])[-1] == handle)
             row[field] = [row[field][0], 0, 0, 0]

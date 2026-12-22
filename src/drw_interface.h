@@ -1092,7 +1092,7 @@ public:
 
 /** Separate opt-in for a nonempty definition of the single block declared by
  * DRW_DwgLegacyInsertChainProvider. Entries are concrete LINE, POINT, CIRCLE,
- * ARC, ELLIPSE, RAY, XLINE, SOLID or 3DFACE entities in their exact
+ * ARC, ELLIPSE, RAY, XLINE, SOLID, 3DFACE, TEXT or MTEXT entities in their exact
  * block-content callback order; all identities are
  * reserved before emission. Emit the complete list in one begin/end scope
  * before model entities. Other content remains outside this profile. */
