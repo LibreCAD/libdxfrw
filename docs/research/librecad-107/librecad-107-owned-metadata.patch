@@ -1,0 +1,323 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index dfa4a549f..05f656cc0 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -152,12 +152,29 @@ file (GLOB_RECURSE AUTO_EXCLUDED_SOURCES
+       "${PROJECT_SOURCE_DIR}/librecad/src/lib/scripting/*.*"
+ )
+ 
++option(LIBRECAD_USE_INSTALLED_LIBDXFRW "Use an installed libdxfrw package" OFF)
++set(LIBDXFRW_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libraries/libdxfrw"
++    CACHE PATH "Source directory of the libdxfrw provider")
++if(LIBRECAD_USE_INSTALLED_LIBDXFRW)
++    find_package(libdxfrw CONFIG REQUIRED)
++    get_target_property(LIBDXFRW_INCLUDE_DIRS libdxfrw::libdxfrw
++                        INTERFACE_INCLUDE_DIRECTORIES)
++    foreach(_include IN LISTS LIBDXFRW_INCLUDE_DIRS)
++        list(APPEND LIBDXFRW_INTERNAL_INCLUDE_DIRS "${_include}/intern")
++    endforeach()
++    list(APPEND LIBDXFRW_INCLUDE_DIRS ${LIBDXFRW_INTERNAL_INCLUDE_DIRS})
++    set(LIBDXFRW_ALL_FILES "")
++else()
++    set(LIBDXFRW_INCLUDE_DIRS "${LIBDXFRW_SOURCE_DIR}/src"
++                             "${LIBDXFRW_SOURCE_DIR}/src/intern")
++    include("${LIBDXFRW_SOURCE_DIR}/libdxfrw_sources.cmake")
++endif()
++
+ set (SHARED_INCLUDES
+      ${Boost_INCLUDE_DIRS}
+      libraries/jwwlib/src
+      libraries/lciconengine
+-     libraries/libdxfrw/src
+-     libraries/libdxfrw/src/intern
++     ${LIBDXFRW_INCLUDE_DIRS}
+      libraries/muparser/include
+      libraries/shapelib/src
+      librecad/res/arrows
+@@ -385,7 +402,6 @@ set (LIBRECAD_RES
+      licenses/licenses.qrc
+ )
+ 
+-include("${CMAKE_CURRENT_SOURCE_DIR}/libraries/libdxfrw/libdxfrw_sources.cmake")
+ 
+ # Shared sources: All from SOURCES except main, consoles, and tests
+ set (SHARED_SOURCES
+@@ -2274,6 +2290,9 @@ target_link_libraries (librecad_lib PRIVATE
+                        LibreCAD::OpenType
+                        Qt6::Core Qt6::Widgets Qt6::Gui Qt6::PrintSupport Qt6::Svg Qt6::Network
+ )
++if(LIBRECAD_USE_INSTALLED_LIBDXFRW)
++    target_link_libraries(librecad_lib PUBLIC libdxfrw::libdxfrw)
++endif()
+ set_property (TARGET librecad_lib PROPERTY AUTOUIC_OPTIONS --connections string)
+ 
+ # Filter work otherwise pulls the complete application library into a compile
+diff --git a/librecad/src/lib/engine/document/lc_dwgadvancedmetadata.h b/librecad/src/lib/engine/document/lc_dwgadvancedmetadata.h
+index 51fa85a33..a37e366b6 100644
+--- a/librecad/src/lib/engine/document/lc_dwgadvancedmetadata.h
++++ b/librecad/src/lib/engine/document/lc_dwgadvancedmetadata.h
+@@ -1562,6 +1562,9 @@ public:
+   };
+ 
+   struct MaterialRecord {
++    // The retained DWG tail excludes the detached strings needed for DXF.
++    // Preserve parsed MATERIAL fields through document copies and exports.
++    std::shared_ptr<const DRW_Material> dxfSource;
+     std::uint32_t handle = 0;
+     std::uint32_t parentHandle = 0;
+     std::string name;
+@@ -4282,6 +4285,8 @@ public:
+     record.numReactors = material.reactorCount();
+     record.xDictFlag = material.extensionDictionaryFlag();
+     record.hasDsData = material.hasDataStorageBinaryData();
++    if (material.hasDwgRawData())
++      record.dxfSource = std::make_shared<DRW_Material>(material);
+     record.rawData = material.dwgRawData();
+     record.rawDataBitSize = material.dwgRawDataBitSize();
+     record.rawDataVersion = material.dwgRawDataVersion();
+diff --git a/librecad/src/lib/filters/rs_filterdxfrw.cpp b/librecad/src/lib/filters/rs_filterdxfrw.cpp
+index ce34250b9..aceb8010b 100644
+--- a/librecad/src/lib/filters/rs_filterdxfrw.cpp
++++ b/librecad/src/lib/filters/rs_filterdxfrw.cpp
+@@ -4279,7 +4279,7 @@ bool RS_FilterDXFRW::fileImport(RS_Graphic &g, const QString &file,
+     }
+   } stackGuard{&m_xrefStack, thisFileAbs, stackInsertedSelf};
+   // add some variables that need to be there for DXF drawings:
+-  m_graphic->addVariable("$DIMSTYLE", "Standard", 2);
++  m_graphic->addVariable("$DIMSTYLE", QStringLiteral("Standard"), 2);
+   m_dimStyle = "Standard";
+   m_codePage = "ANSI_1252";
+   m_textStyle = "Standard";
+@@ -7086,7 +7086,19 @@ void RS_FilterDXFRW::addTrace(const DRW_Trace &data) {
+         1013, DRW_Coord(data.fourPoint.x, data.fourPoint.y, data.fourPoint.z)));
+     payload.push_back(std::make_shared<DRW_Variant>(
+         1040, reflectedOcs ? -data.thickness : data.thickness));
+-    appendTypeSidecar(entity, marker, std::move(payload));
++    // Older exports carry this marker in block entities. Reuse it only
++    // when all four coordinates and the thickness match the native record.
++    const auto saved = parseTypedConversionSidecar(entity);
++    const auto samePoint = [](const DRW_Coord &a, const DRW_Coord &b) {
++      return a.x == b.x && a.y == b.y && a.z == b.z;
++    };
++    if (!saved || saved->marker != marker ||
++        !samePoint(saved->coords[0], data.basePoint) ||
++        !samePoint(saved->coords[1], data.secPoint) ||
++        !samePoint(saved->coords[2], data.thirdPoint) ||
++        !samePoint(saved->coords[3], data.fourPoint) ||
++        saved->thickness != (reflectedOcs ? -data.thickness : data.thickness))
++      appendTypeSidecar(entity, marker, std::move(payload));
+   }
+ 
+   m_currentContainer->addEntity(entity);
+@@ -12601,6 +12613,9 @@ bool RS_FilterDXFRW::fileExport(RS_Graphic &g, const QString &file,
+       noteDataOnly(r.handle, r.parentHandle, r.replayState, DRW::AC1015);
+     for (const auto &r : metadata.fieldLists())
+       noteDataOnly(r.handle, r.parentHandle, r.replayState, DRW::AC1015);
++    for (const auto &r : metadata.materials())
++      if (r.dxfSource)
++        noteDataOnly(r.handle, r.parentHandle, r.replayState, DRW::AC1014);
+     for (const auto &r : metadata.mlineStyles())
+       noteDataOnly(r.handle, r.parentHandle, r.replayState);
+     for (const auto &r : metadata.layouts())
+@@ -12625,6 +12640,7 @@ bool RS_FilterDXFRW::fileExport(RS_Graphic &g, const QString &file,
+     for (const std::uint32_t h : m_dxfSuppressedObjectHandles)
+       m_dxfEmittedObjectHandles.erase(h);
+ 
++    std::vector<DRW_Block_Record> sortOwners;
+     std::vector<DRW_Dictionary> namedDicts;
+     std::set<std::uint32_t> emittedDictHandles;
+     for (const auto &d : metadata.dictionaries()) {
+@@ -12636,6 +12652,30 @@ bool RS_FilterDXFRW::fileExport(RS_Graphic &g, const QString &file,
+         continue;
+       if (m_dxfSuppressedObjectHandles.count(d.handle) != 0)
+         continue;
++      const std::uint32_t parent = static_cast<std::uint32_t>(d.parentHandle);
++      // Model/paper-space sort tables are owned through the block's
++      // extension dictionary. Restore both edges when the dictionary
++      // and draw-order table agree on the same space and child.
++      const auto space = metadata.spaceBlockRecords().find(parent);
++      const bool sortOwner = space != metadata.spaceBlockRecords().end() &&
++          parent != sourceRootHandle && d.entries.size() == 1 &&
++          d.entries.front().name == "ACAD_SORTENTS" &&
++          emittedObjectHandles.count(d.entries.front().handle) != 0;
++      if (sortOwner) {
++        const auto &tables = metadata.sortEntsTables();
++        const std::string key = normalizeDwgTableName(space->second);
++        if ((key != "*MODEL_SPACE" && key != "*PAPER_SPACE") ||
++            std::none_of(tables.begin(), tables.end(), [&](const auto &table) {
++              return table.handle == d.entries.front().handle &&
++                     table.parentHandle == d.handle &&
++                     table.blockOwnerHandle == parent;
++            }))
++          return false;
++        auto &owner = sortOwners.emplace_back();
++        owner.handle = parent;
++        owner.name = space->second;
++        owner.xDictHandle = d.handle;
++      }
+       if (rawObjectHandles.count(d.handle) != 0)
+         continue; // DXF-read dict already round-tripped via the raw net
+       if (neededParents.count(d.handle) == 0)
+@@ -12658,8 +12698,8 @@ bool RS_FilterDXFRW::fileExport(RS_Graphic &g, const QString &file,
+       // writeObjectOwner emits "C"). If the explicit parent is itself an
+       // emitted dict, keep it (remapped); otherwise fall back to C so the
+       // dict is never itself a dangling-owner object.
+-      std::uint32_t parent = static_cast<std::uint32_t>(d.parentHandle);
+-      if (parent == sourceRootHandle || neededParents.count(parent) == 0)
++      if (parent == sourceRootHandle ||
++          (!sortOwner && neededParents.count(parent) == 0))
+         dict.parentHandle = 0;
+       else
+         dict.parentHandle = static_cast<int>(remapOf(parent));
+@@ -12688,6 +12728,8 @@ bool RS_FilterDXFRW::fileExport(RS_Graphic &g, const QString &file,
+         rootEntries.emplace_back(entryName,
+                                  m_dxfW->toHexStrHandle(remapOf(d.handle)));
+     }
++    if (!sortOwners.empty())
++      m_dxfW->setSourceBlockRecords(std::move(sortOwners));
+     if (!namedDicts.empty())
+       m_dxfW->setNamedDictObjects(namedDicts);
+     for (const std::uint32_t h : m_dxfEmittedNamedDictHandles)
+@@ -12744,7 +12786,14 @@ bool RS_FilterDXFRW::fileExport(RS_Graphic &g, const QString &file,
+       m_dxfW->setRootDictEntries(rootEntries);
+   }
+ 
+-  //    bool success = m_dxfW->write(this, exportVersion, false); //ascii
++  // The codec writes mandatory LTYPE rows before the filter callbacks.
++  std::vector<DRW_LType> canonicalLineTypes;
++  for (const char *name : {"BYLAYER", "BYBLOCK", "CONTINUOUS"}) {
++    if (const auto *source =
++            m_graphic->dwgAdvancedMetadata().findLineTypeTableEntryByName(name))
++      canonicalLineTypes.push_back(*source);
++  }
++  m_dxfW->setCanonicalLineTypeMetadata(std::move(canonicalLineTypes));
+   const bool success =
+       m_dxfW->write(this, exportVersion, binary) && !m_writeFailed; // binary
+   m_writeLeftOut = m_dxfW->leftOut();
+@@ -18187,6 +18236,19 @@ void RS_FilterDXFRW::writeHeader(DRW_Header &data) {
+     auto value = it.value();
+     int code = value.getCode();
+     auto key = it.key().toStdString();
++    // Legacy DXF has no slots for these modern settings. Omit only the
++    // application's generated defaults, keeping nondefault values subject
++    // to the writer's lossless validation.
++    if (m_dxfW && m_dxfW->getVersion() <= DRW::AC1014
++        && (((key == "$JOINSTYLE" || key == "$ENDCAPS")
++              && value.getType() == RS2::VariableInt && value.getInt() == 1)
++            || (key == "$INSUNITS" && value.getType() == RS2::VariableInt
++                && value.getInt() == 0)
++            || (key == "$PSVPSCALE" && value.getType() == RS2::VariableDouble
++                && value.getDouble() == 1.0))) {
++      ++it;
++      continue;
++    }
+     switch (value.getType()) {
+     case RS2::VariableInt:
+       data.addInt(key, value.getInt(), code);
+@@ -19958,6 +20020,13 @@ void RS_FilterDXFRW::writeLayers() {
+       if (const auto *sourceLayer =
+               m_graphic->dwgAdvancedMetadata().findLayerTableEntryByName(
+                   lay.name)) {
++        // A layer cannot inherit its own color. Preserve an explicit source
++        // color only when the editable pen has no usable color.
++        if (lay.color == DRW::ColorByLayer && lay.color24 < 0 &&
++            sourceLayer->color != DRW::ColorByLayer) {
++          lay.color = sourceLayer->color;
++          lay.color24 = sourceLayer->color24;
++        }
+         std::uint32_t plotStyle = sourceLayer->plotStyleHandle.ref;
+         if (plotStyle == 0 && !sourceLayer->handlePlotS.empty())
+           plotStyle = static_cast<std::uint32_t>(
+@@ -20854,7 +20923,28 @@ void RS_FilterDXFRW::writeDimstyles() {
+         m_writeFailed = true;
+         continue;
+       }
+-      if (!restoreTableEntryExtData(dst, sourceStyle->extData)) {
++      // Base styles regenerate the editable tolerance adjustment. Avoid
++      // replaying its source group twice. Keep other XDATA and reject
++      // ambiguous or extended copies through the normal writer checks.
++      auto sourceData = sourceStyle->extData;
++      std::string app;
++      if (m_dxfW && dst.extData.size() == 3 &&
++          readXDataMarker(dst.extData.front(), app) == XDataReadResult::Valid &&
++          app == "ACAD_DSTYLE_DIMTALN") {
++        for (auto it = sourceData.begin(); sourceData.end() - it >= 3; ++it) {
++          std::int64_t tag, value;
++          if (readXDataMarker(it[0], app) == XDataReadResult::Valid &&
++              app == "ACAD_DSTYLE_DIMTALN" &&
++              readXDataInteger(it[1], 1070, tag) == XDataReadResult::Valid &&
++              tag == 392 &&
++              readXDataInteger(it[2], 1070, value) == XDataReadResult::Valid &&
++              (it + 3 == sourceData.end() || (it[3] && it[3]->code() == 1001))) {
++            sourceData.erase(it, it + 3);
++            break;
++          }
++        }
++      }
++      if (!restoreTableEntryExtData(dst, sourceData)) {
+         RS_DEBUG->print(RS_Debug::D_WARNING,
+                         "RS_FilterDXFRW: cannot restore DXF "
+                         "DIMSTYLE XDATA");
+@@ -27078,7 +27168,9 @@ void RS_FilterDXFRW::writeObjects() {
+     for (const auto &record : metadata.materials()) {
+       if (!emitTyped(record.handle, record.replayState))
+         continue;
+-      DRW_Material material = materialFromMetadata(record);
++      DRW_Material material = record.dxfSource
++                                  ? *record.dxfSource
++                                  : materialFromMetadata(record);
+       material.handle = m_dxfW->remapHandle(material.handle);
+       material.parentHandle = resolveOwner(record.parentHandle);
+       noteDxfWrite(m_dxfW->writeMaterial(&material));
+diff --git a/librecad/src/lib/filters/tests/dxf_object_tests.cpp b/librecad/src/lib/filters/tests/dxf_object_tests.cpp
+index 2d5fc5536..adecd840f 100644
+--- a/librecad/src/lib/filters/tests/dxf_object_tests.cpp
++++ b/librecad/src/lib/filters/tests/dxf_object_tests.cpp
+@@ -1759,7 +1759,7 @@ class FailingDxfWriter final : public dxfWriter {
+ public:
+   FailingDxfWriter() : dxfWriter(nullptr) {}
+ 
+-  bool writeString(int, std::string) override {
++  bool writeString(int, std::string_view) override {
+     ++calls;
+     return false;
+   }
+diff --git a/librecad/src/lib/filters/tests/lc_filter_writer_lifetime_tests.cpp b/librecad/src/lib/filters/tests/lc_filter_writer_lifetime_tests.cpp
+index ce34677d1..bb3b3d75b 100644
+--- a/librecad/src/lib/filters/tests/lc_filter_writer_lifetime_tests.cpp
++++ b/librecad/src/lib/filters/tests/lc_filter_writer_lifetime_tests.cpp
+@@ -249,3 +249,34 @@ TEST_CASE("Callback exceptions release the writer and allow same-instance cross-
+         verifySaved(path, retryFormat);
+     }
+ }
++
++TEST_CASE("Material replay belongs to the drawing and follows invalidation",
++          "[filter-writer-lifetime][material]") {
++    settings();
++    RS_Graphic first;
++    RS_Graphic second;
++    auto& metadata = first.dwgAdvancedMetadata();
++    {
++        DRW_Material source;
++        source.handle = 0x123;
++        source.m_name = "source";
++        source.m_description = "retained";
++        source.m_diffuseMapFileName = "original.png";
++        REQUIRE(source.setDwgRawData({0x12, 0x34}, 16, DRW::AC1021));
++        metadata.addMaterial(source);
++        source.m_diffuseMapFileName = "edited.png";
++    }
++    REQUIRE(metadata.materials().size() == 1);
++    const auto& record = metadata.materials().front();
++    REQUIRE(record.dxfSource);
++    CHECK(record.dxfSource->m_diffuseMapFileName == "original.png");
++    CHECK(second.dwgAdvancedMetadata().materials().empty());
++    first.setModified(true);
++    CHECK(record.replayState == LC_DwgAdvancedMetadata::ReplayState::ReplayAllowed);
++    std::weak_ptr<const DRW_Material> retained = record.dxfSource;
++    metadata.invalidateAllReplayable();
++    CHECK(record.replayState == LC_DwgAdvancedMetadata::ReplayState::ReplayInvalidated);
++    metadata.clear();
++    CHECK(retained.expired());
++    CHECK(second.dwgAdvancedMetadata().materials().empty());
++}

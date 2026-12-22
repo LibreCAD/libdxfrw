@@ -1,0 +1,47 @@
+diff --git a/librecad/src/main/console_dxf2dwg.cpp b/librecad/src/main/console_dxf2dwg.cpp
+index dea97fa87..b74ac7e92 100644
+--- a/librecad/src/main/console_dxf2dwg.cpp
++++ b/librecad/src/main/console_dxf2dwg.cpp
+@@ -376,3 +376,9 @@ int consoleDwgAdmissionReport(int argc, char** argv) {
+     return EXIT_FAILURE;
+ #endif
+ }
++
++// Scratch qualification entry point using the production conversion path.
++int consoleDxf2dxf(int argc, char** argv) {
++    return runConversion(argc, argv, "dxf2dxf", "dxf", "dxf",
++                         RS2::FormatDXFRW, true);
++}
+diff --git a/librecad/src/main/console_dxf2dwg.h b/librecad/src/main/console_dxf2dwg.h
+index feb4e87e1..57d5dac1e 100644
+--- a/librecad/src/main/console_dxf2dwg.h
++++ b/librecad/src/main/console_dxf2dwg.h
+@@ -26,6 +26,7 @@
+ 
+ int consoleDxf2dwg(int argc, char** argv);
+ int consoleDwg2dxf(int argc, char** argv);
++int consoleDxf2dxf(int argc, char** argv);
+ int consoleDwgAdmissionReport(int argc, char** argv);
+ 
+ #endif // CONSOLE_DXF2DWG_H
+diff --git a/librecad/src/main/main.cpp b/librecad/src/main/main.cpp
+index 8f0828a2c..b9ffa6cca 100644
+--- a/librecad/src/main/main.cpp
++++ b/librecad/src/main/main.cpp
+@@ -292,6 +292,7 @@ int main(int argc, char** argv) {
+     //
+     QStringList consoleCommands = LC_Console::converterCommandNames();
+     consoleCommands.append(QStringLiteral("dwg-admission-report"));
++    consoleCommands.append(QStringLiteral("dxf2dxf"));
+     const LC_Console::CommandContext consoleCommand =
+         LC_Console::detectCommand(argc, argv, consoleCommands);
+     if (!consoleCommand.commandName.isEmpty()) {
+@@ -310,6 +311,8 @@ int main(int argc, char** argv) {
+             return console_dwg2svg(argc, argv);
+         if (command == "dxf2dwg")
+             return consoleDxf2dwg(argc, argv);
++        if (command == "dxf2dxf")
++            return consoleDxf2dxf(argc, argv);
+         if (command == "dwg2dxf")
+             return consoleDwg2dxf(argc, argv);
+         if (command == "dwg-admission-report")
