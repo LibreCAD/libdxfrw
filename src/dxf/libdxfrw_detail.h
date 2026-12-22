@@ -16,7 +16,6 @@
 
 
 #include "libdxfrw_preamble.h"
-#include <initializer_list>
 
 #define FIRSTHANDLE 48
 
@@ -117,14 +116,19 @@ static inline bool hasDxfAppReferenceGroup(
 struct DxfReadRoute {
     using Handler = bool (dxfRW::*)();
     Handler handler;
-    std::initializer_list<const char*> names;
+    // Keep the aliases inside each static route. The two largest sets
+    // (backgrounds and render settings) use all twelve entries.
+    const char* names[12];
 
     template <std::size_t N, typename Match>
     static Handler find(const DxfReadRoute (&routes)[N], Match matches) {
         for (const auto& route : routes)
-            for (const char* name : route.names)
+            for (const char* name : route.names) {
+                if (!name)
+                    break;
                 if (matches(name))
                     return route.handler;
+            }
         return nullptr;
     }
 };
