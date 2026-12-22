@@ -3254,6 +3254,14 @@ target_compile_options(libdxfrw_dwg_spatial_index_oracle_dump PRIVATE ${LIBDXFRW
 target_include_directories(libdxfrw_dwg_spatial_index_oracle_dump PRIVATE
     ${CMAKE_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(libdxfrw_dwg_spatial_index_oracle_dump PRIVATE dxfrw)
+add_executable(libdxfrw_dwg_spatial_index_frame_probe
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_spatial_index_frame_probe.cpp)
+target_compile_features(libdxfrw_dwg_spatial_index_frame_probe PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_spatial_index_frame_probe PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_spatial_index_frame_probe PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_spatial_index_frame_probe PRIVATE dxfrw)
+set(LIBDXFRW_SPATIAL_INDEX_AC1032_FRAME "" CACHE FILEPATH
+    "Optional independently extracted pinned AC1032 spatial-index frame")
 set(LIBDXFRW_SPATIAL_INDEX_WITNESS "" CACHE FILEPATH
     "Optional pinned public AC1014 spatial index witness")
 set(LIBDXFRW_SPATIAL_INDEX_DWGREAD "" CACHE FILEPATH
@@ -3263,6 +3271,14 @@ if(Python3_Interpreter_FOUND)
         COMMAND ${Python3_EXECUTABLE} -B
             ${CMAKE_CURRENT_SOURCE_DIR}/dwg_spatial_index_reference.py --self-test
         LABELS "dwg;spatial-index;fast" TIMEOUT 30)
+    if(LIBDXFRW_SPATIAL_INDEX_AC1032_FRAME)
+        libdxfrw_add_test(NAME libdxfrw_dwg_spatial_index_ac1032_frame
+            COMMAND ${Python3_EXECUTABLE} -B
+                ${CMAKE_CURRENT_SOURCE_DIR}/dwg_spatial_index_ac1032_frame.py
+                --frame ${LIBDXFRW_SPATIAL_INDEX_AC1032_FRAME}
+                --probe $<TARGET_FILE:libdxfrw_dwg_spatial_index_frame_probe>
+            LABELS "dwg;spatial-index;external" TIMEOUT 120)
+    endif()
     if(LIBDXFRW_SPATIAL_INDEX_WITNESS)
         set(_spatial_dwgread_args)
         if(LIBDXFRW_SPATIAL_INDEX_DWGREAD)
