@@ -14,6 +14,12 @@ import subprocess
 DICTIONARIES = {"DICTIONARY", "DICTIONARYWDFLT"}
 
 
+class JsonObject(dict):
+    def __init__(self, pairs):
+        super().__init__(pairs)
+        self.duplicate_keys = len(self) != len(pairs)
+
+
 def target(handle):
     return handle[-1] if handle else 0
 
@@ -38,7 +44,10 @@ def graph(objects):
         if h in ancestors:
             edges["cycles"] += 1
             return
-        for name, ref in dictionary.get("items", {}).items():
+        items = dictionary.get("items", {})
+        if getattr(items, "duplicate_keys", False):
+            raise ValueError("duplicate dictionary entry name")
+        for name, ref in items.items():
             child = index.get(target(ref))
             if child is None:
                 edges["missing"] += 1
@@ -104,14 +113,21 @@ def self_test():
     try:
         graph(source + [source[0]])
     except ValueError:
+        pass
+    else:
+        raise ValueError("duplicate handle accepted")
+    duplicate_items = JsonObject([("item", [0, 2]), ("item", [0, 2])])
+    try:
+        graph([obj(1, "DICTIONARY", 0, items=duplicate_items), *source[1:]])
+    except ValueError:
         return
-    raise ValueError("duplicate handle accepted")
+    raise ValueError("duplicate dictionary entry accepted")
 
 
 def read(executable, path):
     result = subprocess.run([executable, "-O", "minJSON", path], check=True,
                             capture_output=True, timeout=90)
-    return json.loads(result.stdout)["OBJECTS"]
+    return json.loads(result.stdout, object_pairs_hook=JsonObject)["OBJECTS"]
 
 
 def main():
