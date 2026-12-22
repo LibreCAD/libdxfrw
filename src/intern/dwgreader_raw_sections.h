@@ -108,6 +108,13 @@ bool captureRawSections(
         if (readSummary(section)) raw.push_back(std::move(section));
         else DRW_DBG("Warning: unable to capture optional SummaryInfo section\n");
     }
+    // FileDepList commonly carries descriptor value 2 (ODA section 17).
+    // Preserve that value with the decoded bytes; value 1 denotes encryption.
+    const auto dependencies = sections.find(secEnum::FILEDEP);
+    if (dependencies != sections.end() && dependencies->second.Id >= 0
+        && (dependencies->second.encrypted == 0 || dependencies->second.encrypted == 2)
+        && !captureSection(dependencies->second, "AcDb:FileDepList", false))
+        DRW_DBG("Warning: unable to capture optional FileDepList section\n");
     if (!capture(secEnum::PROTOTYPE, "AcDb:AcDsPrototype_1b", true)
         || !capture(secEnum::VBAPROY, "AcDb:VBAProject", false))
         return false;

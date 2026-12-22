@@ -554,6 +554,7 @@ bool dwgWriter18::addRawDwgSection(const DRW_RawDwgSection& section) {
     // mismatched (or unknown) source version would create invalid replay.
     const bool supportedName = section.m_name == "AcDb:AcDsPrototype_1b"
         || section.m_name == "AcDb:VBAProject"
+        || section.m_name == "AcDb:FileDepList"
         || section.m_name == "AcDb:SummaryInfo";
     const bool standardName = drw_detail::sectionOrderRank(
         section.m_name, kR2004SectionMapOrder) < kR2004SectionMapOrder.size();
@@ -562,15 +563,19 @@ bool dwgWriter18::addRawDwgSection(const DRW_RawDwgSection& section) {
         && m_version >= DRW::AC1027;
     const bool vbaAllowed = section.m_name == "AcDb:VBAProject"
         && m_version >= DRW::AC1018;
+    const bool dependenciesAllowed = section.m_name == "AcDb:FileDepList"
+        && m_version >= DRW::AC1018;
     const bool summaryAllowed = section.m_name == "AcDb:SummaryInfo"
         && m_version >= DRW::AC1018 && validSummaryInfo(section);
     if ((!supportedName && !opaqueName) || section.m_version != m_version
-        || (!opaqueName && !prototypeAllowed && !vbaAllowed && !summaryAllowed)
+        || (!opaqueName && !prototypeAllowed && !vbaAllowed
+            && !dependenciesAllowed && !summaryAllowed)
         || (m_version < DRW::AC1021 && section.m_name.size() > 63))
         return false;
     if ((section.m_encoding != 1 && section.m_encoding != 2
          && section.m_encoding != 4)
-        || section.m_encrypted != 0
+        || (section.m_encrypted != 0
+            && !(dependenciesAllowed && section.m_encrypted == 2))
         || section.m_data.size() > dwgSafety::MaxBufferSize
         || section.m_maxSize > dwgSafety::MaxBufferSize
         || (section.m_maxSize != 0
@@ -799,7 +804,7 @@ bool dwgWriter18::finalize() {
             maxPageSize = dataPageSizeFor(name);
         if (maxPageSize == 0 || maxPageSize > dwgSafety::MaxPageCap
             || !validR2004SectionEncoding(compressionType)
-            || encrypted != 0)
+            || (encrypted != 0 && !(name == "AcDb:FileDepList" && encrypted == 2)))
             return false;
         DataSectionDesc section;
         section.sectionId = sectionId;
@@ -835,7 +840,8 @@ bool dwgWriter18::finalize() {
         if (section.m_data.size() > std::numeric_limits<std::uint32_t>::max()
             || (section.m_encoding != 1 && section.m_encoding != 2
                 && section.m_encoding != 4)
-            || section.m_encrypted != 0)
+            || (section.m_encrypted != 0
+                && !(section.m_name == "AcDb:FileDepList" && section.m_encrypted == 2)))
             return false;
         // R2004 source descriptors use 2 for compressed pages; R2007+ uses
         // 4 for interleaved Reed-Solomon pages. This writer emits stored R2004

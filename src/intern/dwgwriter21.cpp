@@ -1139,7 +1139,9 @@ bool dwgWriter21::finalize() {
                              std::uint64_t maxSizeOverride) {
         if (name == nullptr || *name == '\0')
             return false;
-        if ((encoding != 1 && encoding != 4) || encrypted != 0)
+        if ((encoding != 1 && encoding != 4)
+            || (encrypted != 0 && !(std::strcmp(name, "AcDb:FileDepList") == 0
+                                    && encrypted == 2)))
             return false;
         if (std::any_of(sections.cbegin(), sections.cend(),
                         [name](const Section& section) {
@@ -1250,6 +1252,7 @@ bool dwgWriter21::finalize() {
         // raw-section carrier. R2007+ section maps instead require the
         // interleaved Reed-Solomon encoding marker (4).
         const std::uint64_t encoding = section.m_name == "AcDb:SummaryInfo" ? 1
+            : section.m_name == "AcDb:FileDepList" ? 4
             : section.m_encoding == 2 ? 4 : section.m_encoding;
         if (!appendSection(section.m_name.c_str(),
                            section.m_data.empty() ? nullptr : section.m_data.data(),

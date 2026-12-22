@@ -792,6 +792,7 @@ tests/dwg_facade_attribute_ownership_tests.cpp
 tests/dwg_facade_rollback_receipt_tests.cpp
 tests/dwg_field_handle_count_security_tests.cpp
 tests/dwg_field_list_count_security_tests.cpp
+tests/dwg_file_dependency_section_tests.cpp
 tests/dwg_fixture_tests.cpp
 tests/dwg_group_handle_count_security_tests.cpp
 tests/dwg_group_member_role_adapter_tests.cpp

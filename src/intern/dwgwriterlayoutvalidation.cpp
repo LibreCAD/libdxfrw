@@ -1027,7 +1027,8 @@ ValidationResult validateR2007(const R2007Snapshot& snapshot) {
                 || section.maxSize > dwgSafety::MaxBufferSize
                 || section.maxSize > dwgSafety::MaxPageCap
                 || (section.encoding != 1 && section.encoding != 4)
-                || section.encrypted != 0
+                || (section.encrypted != 0
+                    && !(section.name == "AcDb:FileDepList" && section.encrypted == 2))
                 || std::find(sectionNames.cbegin(), sectionNames.cend(),
                              section.name) != sectionNames.cend())
                 return fail(ValidationCategory::Topology);

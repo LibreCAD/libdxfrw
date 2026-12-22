@@ -1403,6 +1403,15 @@ libdxfrw_add_test(NAME libdxfrw_dwg_summary_section
     COMMAND libdxfrw_dwg_summary_section_tests
     LABELS "fast;dwg;summary;transaction" TIMEOUT 30)
 
+add_executable(libdxfrw_dwg_file_dependency_section_tests dwg_file_dependency_section_tests.cpp)
+target_compile_features(libdxfrw_dwg_file_dependency_section_tests PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_file_dependency_section_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_file_dependency_section_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_file_dependency_section_tests PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_dwg_file_dependency_section
+    COMMAND libdxfrw_dwg_file_dependency_section_tests
+    LABELS "fast;dwg;section;transaction" TIMEOUT 60)
+
 set(LIBDXFRW_SUMMARY_WITNESS_DIR "" CACHE PATH "Optional pinned SummaryInfo DWG witnesses")
 set(LIBDXFRW_SUMMARY_ODA "" CACHE FILEPATH "Optional ODA converter for SummaryInfo qualification")
 find_package(Python3 COMPONENTS Interpreter QUIET)
