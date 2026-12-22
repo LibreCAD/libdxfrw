@@ -57,3 +57,20 @@ after readback. Changing the target to AC1027 or editing the layer name
 refuses the write and preserves the destination. A subsequent AC1032 write
 on the same writer succeeds. The bundled behavior of omitting the data and
 reporting a per-reason count remains unqualified.
+
+## Journalled compound ownership
+
+`libdxfrw_dwg_journalled_compound_isolation` exercises synthetic AC1018
+BLOCK_RECORD scopes through the reader's block and entity passes. The
+observable assertions use the public interface callbacks and frame receipts.
+For INSERT and POLYLINE, both named blocks and model space are covered with
+the two parent orders. Each has a valid control and cases where the first
+child, last child or SEQEND names another parent. The valid independent
+group and line must publish once, the rejected group must never publish,
+and callback order and staged-state cleanup are checked.
+
+The fixture supplies only top-level entities in the BLOCK_RECORD ownership
+list. The bundled tests also permute children within that list, including
+children before their parents. Those permutations and the rest of the
+bundled private suite remain unqualified. This control does not establish
+that the entire bundled suite compiles against the standalone provider.

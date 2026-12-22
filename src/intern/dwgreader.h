@@ -1361,6 +1361,9 @@ protected:
                      DRW_Interface &intfa,
                      std::shared_ptr<LegacyTableDelivery> table = nullptr,
                      bool deferCommit = false);
+  [[nodiscard]] bool validateMappedCompoundChildOwner(
+      dwgBuffer *dbuf, const objHandle &object, std::int16_t type,
+      std::uint32_t owner);
   [[nodiscard]] bool stageDeclaredCompoundChild(
       dwgBuffer *dbuf, std::uint32_t handle, DRW_Interface &intfa,
       DwgIntegrityAddressSpace offsetSpace);

@@ -1589,6 +1589,11 @@ libdxfrw_add_test(NAME libdxfrw_dwg_polyline_staging_growth
     LABELS "fast;security;dwg;AC1015;polyline;vertex-chain;generated;graph;cycle;no-publication;transaction"
     TIMEOUT 30)
 
+libdxfrw_add_test(NAME libdxfrw_dwg_journalled_compound_isolation
+    COMMAND libdxfrw_dwg_reader_matrix_tests --journalled-compound-isolation
+    LABELS "fast;dwg;AC1018;compound;ownership;transaction;generated"
+    TIMEOUT 30)
+
 libdxfrw_add_test(NAME libdxfrw_dwg_insert_staging_index
     COMMAND libdxfrw_dwg_reader_matrix_tests --insert-staging-index
     LABELS "fast;security;dwg;AC1015;insert;attrib-chain;generated;graph;cycle;transaction;no-publication"

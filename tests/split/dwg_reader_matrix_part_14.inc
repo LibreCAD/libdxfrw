@@ -1138,6 +1138,12 @@ static std::optional<int> dispatchReaderMatrixSecond(int argc, char** argv) {
                   << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
         return focused.failures == 0 ? 0 : 1;
     }
+    if (argc == 2 && std::string(argv[1]) == "--journalled-compound-isolation") {
+        TestContext focused;
+        testJournalledCompoundIsolation(focused);
+        std::cout << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return focused.failures == 0 ? 0 : 1;
+    }
     if (argc == 2 && std::string(argv[1]) == "--polyline-staging-growth") {
         TestContext focused;
         testBoundedPolylineStagingGrowth(focused);
@@ -1358,6 +1364,7 @@ int main(int argc, char** argv) {
     testR2007CrcLiteralVectors(context);
     testDisjointRangeIndex(context);
     testBoundedPolylineStagingGrowth(context);
+    testJournalledCompoundIsolation(context);
     testResidualDwgEntitySweep(context);
     testPolylineStageRollbackTranscript(context);
     testLocatedPolylineCallbackPublication(context);

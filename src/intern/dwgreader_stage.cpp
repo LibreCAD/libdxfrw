@@ -760,6 +760,52 @@ dwgReader::stagePendingInsert(DRW_Insert &&insert,
   return tryCommitPendingInsert(inserted->first, intfa);
 }
 
+// Check ownership before staging a declared child. A child that names a
+// different compound must never become an orphan in that compound's state.
+bool dwgReader::validateMappedCompoundChildOwner(
+    dwgBuffer *dbuf, const objHandle &object, std::int16_t type,
+    std::uint32_t owner) {
+  if (dbuf == nullptr || owner == DRW::NoHandle)
+    return false;
+  try {
+    dwgBuffer cursor = dbuf->forkIndependent();
+    DwgObjectFrame frame;
+    if (!frame.readAt(cursor, version, object.loc))
+      return false;
+    auto &body = frame.body();
+    dwgBuffer input(body.data(), body.size(), &decoder);
+    if (input.getObjType(version) != type || !input.isGood())
+      return false;
+    input.resetPosition();
+    const auto matches = [&](DRW_Entity &child, bool parsed) {
+      return parsed && input.isGood() && child.handle == object.handle &&
+             child.parentHandle == owner;
+    };
+    switch (type) {
+    case dwgType::ATTRIB: {
+      DRW_Attrib child;
+      return matches(child, child.parseDwg(version, &input, frame.bodyBitSize()));
+    }
+    case dwgType::SEQEND: {
+      DRW_SeqEnd child;
+      return matches(child, child.parseDwg(version, &input, frame.bodyBitSize()));
+    }
+    case dwgType::VERTEX_2D:
+    case dwgType::VERTEX_3D:
+    case dwgType::VERTEX_MESH:
+    case dwgType::VERTEX_PFACE:
+    case dwgType::VERTEX_PFACE_FACE: {
+      DRW_Vertex child;
+      return matches(child, child.parseDwg(version, &input, frame.bodyBitSize(), 0.0));
+    }
+    default:
+      return false;
+    }
+  } catch (...) {
+    return false;
+  }
+}
+
 bool dwgReader::stageDeclaredCompoundChild(
     dwgBuffer *dbuf, std::uint32_t handle, DRW_Interface &intfa,
     DwgIntegrityAddressSpace offsetSpace) {
@@ -816,6 +862,7 @@ dwgReader::DwgMappedEntityOutcome dwgReader::stageMappedInsertAggregate(
     discoveredHandles.reserve(insert.attribHandles.size() + 1u);
     std::vector<std::uint32_t> declaredAttributeHandles;
     declaredAttributeHandles.reserve(insert.attribHandles.size());
+    bool validChildren = true;
     std::unordered_set<std::uint32_t> declaredAttributes;
     declaredAttributes.reserve(insert.attribHandles.size());
     for (const dwgHandle &declared : insert.attribHandles) {
@@ -836,6 +883,9 @@ dwgReader::DwgMappedEntityOutcome dwgReader::stageMappedInsertAggregate(
           classification.resolvedType != dwgType::ATTRIB) {
         return reject();
       }
+      if (!validateMappedCompoundChildOwner(dbuf, sourceIt->second,
+                                           classification.resolvedType, insertHandle))
+        validChildren = false;
     }
 
     const std::uint32_t sequenceHandle = insert.seqendH.ref;
@@ -852,8 +902,14 @@ dwgReader::DwgMappedEntityOutcome dwgReader::stageMappedInsertAggregate(
             classification.resolvedType != dwgType::SEQEND) {
           return reject();
         }
+        if (!validateMappedCompoundChildOwner(dbuf, sourceIt->second,
+                                             classification.resolvedType, insertHandle))
+          validChildren = false;
       }
     }
+
+    if (!validChildren)
+      return reject();
 
     const DwgMappedEntityOutcome parentOutcome =
         stagePendingInsert(std::move(insert), publication, intfa);
@@ -1221,7 +1277,9 @@ dwgReader::DwgMappedEntityOutcome dwgReader::stageMappedPolylineAggregate(
       DwgFrameClassification classification;
       if (!classifyDwgSourceFrame(dbuf, sourceIt->second, classification) ||
           classification.route != DwgFrameClassification::Route::Entity ||
-          !isVertexType(classification.resolvedType)) {
+          !isVertexType(classification.resolvedType) ||
+          !validateMappedCompoundChildOwner(dbuf, sourceIt->second,
+                                            classification.resolvedType, polylineHandle)) {
         return reject();
       }
     }
@@ -1236,7 +1294,9 @@ dwgReader::DwgMappedEntityOutcome dwgReader::stageMappedPolylineAggregate(
       DwgFrameClassification classification;
       if (!classifyDwgSourceFrame(dbuf, sequenceIt->second, classification) ||
           classification.route != DwgFrameClassification::Route::Entity ||
-          classification.resolvedType != dwgType::SEQEND) {
+          classification.resolvedType != dwgType::SEQEND ||
+          !validateMappedCompoundChildOwner(dbuf, sequenceIt->second,
+                                            classification.resolvedType, polylineHandle)) {
         return reject();
       }
     }
