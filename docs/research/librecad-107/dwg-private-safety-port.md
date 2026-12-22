@@ -22,10 +22,13 @@ The public test in `tests/dwg_facade_rollback_receipt_tests.cpp` also
 checks that a staged class instance disappears on transaction rollback.
 After CLASSES emission, an existing definition can be reused while new
 definitions and instances are refused. The facade callbacks exercise both
-policies on all six writer versions. These checks cover class-instance
-rollback and late registration without exposing the private writer probe.
-They do not establish equivalence for every raw-object replay assertion in
-the bundled suite.
+policies on all six writer versions. The test reads the emitted class report
+to check source metadata, including the extended fields where the version
+supports them. A failed raw replay removes its predeclared instance while
+retaining the definition. A speculative retry restores the public skip
+counter on rollback. These checks cover observable behavior without exposing
+the private writer probe. They do not establish equivalence for every
+raw-object replay assertion in the bundled suite.
 
 Continue mapping private cases to observable behavior before replacing the
 bundled test target. Block-walk and disowned-child tests need equivalent

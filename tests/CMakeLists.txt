@@ -944,9 +944,10 @@ if(LIBDXFRW_ENABLE_ODA_BASIC_GEOMETRY)
             ${CMAKE_CURRENT_SOURCE_DIR}/dwg_legacy_compound_oda.py
             --polyline $<TARGET_FILE:libdxfrw_dwg_legacy_polyline_chain_tests>
             --insert $<TARGET_FILE:libdxfrw_dwg_legacy_insert_chain_tests>
+            --text $<TARGET_FILE:libdxfrw_dwg_legacy_model_chain_optin_tests>
             --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
             --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
-        LABELS "dwg;AC1015;legacy-chain;polyline;insert;native;independent-output"
+        LABELS "dwg;AC1015;legacy-chain;polyline;insert;text;native;independent-output"
         TIMEOUT 300)
 endif()
 
