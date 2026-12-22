@@ -97,5 +97,15 @@ Apply `librecad-107-attribute-style.patch` after the SHAPE handle-gap
 patch. It assigns the outer attribute's style handle for DWG output,
 including the R2000 single-line downgrade. The [library style
 regression](../dwg-attribute-style-2026-12-22.md) verifies registered
-references and independent readback. Fast now passes 584/737,
-round-trip 106/139 and the common audit 518/671, with no regressions.
+references and independent readback. An earlier checkpoint reported
+584/737 fast cases. A fresh full source-provider run at `f82ef15c6` measured
+580/737 fast cases with four skips and 106/139 round-trip cases. The common
+audit has 514 passes, 153 failures and four skips. The
+[receipt](librecad-107-current-source-receipt.json) lists the failures and
+skips and records the comparison with the previous source-provider run.
+
+Run the isolated `librecad_dxf_fast_tests` and
+`librecad_dxf_roundtrip_tests` executables with `--rng-seed 1 --reporter xml
+--out <file>` and `QT_QPA_PLATFORM=offscreen`. The receipt records the
+source diff hash and patch hashes. The stock-test bootstrap applies only to
+the separate bundled-provider comparison.
