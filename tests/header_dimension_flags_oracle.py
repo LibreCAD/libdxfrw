@@ -6,6 +6,7 @@ from io import StringIO
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 KEYS = (
@@ -143,6 +144,15 @@ def check_dwg(codec, dwgread, oda, root):
 
 
 def main():
+    global KEYS, VALUES
+    layout = "--layout" in sys.argv
+    if layout:
+        sys.argv.remove("--layout")
+        KEYS = ("DIMJUST", "DIMALTZ", "DIMUPT", "DIMFRAC", "DIMLUNIT", "DIMDSEP", "DIMTMOVE",
+                "DIMSD1", "DIMSD2", "DIMTOLJ", "DIMTZIN", "DIMALTTZ", "DIMATFIT", "DIMADEC")
+        VALUES = ((1, 1, 1, 1, 2, 44, 1, 1, 0, 1, 8, 1, 2, 3),
+                  (3, 2, 0, 2, 4, 46, 2, 0, 1, 2, 4, 2, 3, 5),
+                  (0, 0, 0, 0, 1, 59, 0, 0, 0, 0, 0, 0, 0, 0))
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("dxf", "dwg"))
     parser.add_argument("--codec", required=True)

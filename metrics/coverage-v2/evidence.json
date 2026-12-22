@@ -9571,9 +9571,9 @@
   },
   "header:$DIMADEC": {
     "operations": {
-      "dxf_read": {
-        "state": "partial",
-        "depth": 0,
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -9581,16 +9581,56 @@
           "AC1024",
           "AC1027",
           "AC1032"
-        ],
-        "witnesses": [
-          "tests/split/dwg_reader_matrix_part_12.inc"
         ],
         "owner": "src/header/drw_header_codec.cpp",
-        "reason": "ASCII and binary file export and adapter reimport check the $DIMADEC group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMADEC, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMADEC, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMADEC, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMADEC, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMADEC, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMADEC, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
       },
-      "dxf_write": {
-        "state": "partial",
-        "depth": 0,
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -9599,11 +9639,179 @@
           "AC1027",
           "AC1032"
         ],
+        "owner": "src/header/drw_header_codec.cpp",
         "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMADEC, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMADEC, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMADEC, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMADEC, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMADEC, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMADEC, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
           "tests/split/dwg_reader_matrix_part_12.inc"
         ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMADEC, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMADEC, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMADEC, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMADEC, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMADEC, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMADEC, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
         "owner": "src/header/drw_header_write.cpp",
-        "reason": "ASCII and binary file export and adapter reimport check the $DIMADEC group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMADEC, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMADEC, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMADEC, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMADEC, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMADEC, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMADEC, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
       }
     }
   },
@@ -9855,9 +10063,9 @@
   },
   "header:$DIMATFIT": {
     "operations": {
-      "dxf_read": {
-        "state": "partial",
-        "depth": 0,
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -9865,16 +10073,56 @@
           "AC1024",
           "AC1027",
           "AC1032"
-        ],
-        "witnesses": [
-          "tests/split/dwg_reader_matrix_part_12.inc"
         ],
         "owner": "src/header/drw_header_codec.cpp",
-        "reason": "ASCII and binary file export and adapter reimport check the $DIMATFIT group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMATFIT, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMATFIT, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMATFIT, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMATFIT, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMATFIT, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMATFIT, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
       },
-      "dxf_write": {
-        "state": "partial",
-        "depth": 0,
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -9883,11 +10131,179 @@
           "AC1027",
           "AC1032"
         ],
+        "owner": "src/header/drw_header_codec.cpp",
         "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMATFIT, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMATFIT, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMATFIT, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMATFIT, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMATFIT, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMATFIT, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
           "tests/split/dwg_reader_matrix_part_12.inc"
         ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMATFIT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMATFIT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMATFIT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMATFIT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMATFIT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMATFIT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
         "owner": "src/header/drw_header_write.cpp",
-        "reason": "ASCII and binary file export and adapter reimport check the $DIMATFIT group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMATFIT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMATFIT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMATFIT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMATFIT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMATFIT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMATFIT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
       }
     }
   },
@@ -10139,9 +10555,9 @@
   },
   "header:$DIMDSEP": {
     "operations": {
-      "dxf_read": {
-        "state": "partial",
-        "depth": 0,
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -10149,16 +10565,56 @@
           "AC1024",
           "AC1027",
           "AC1032"
-        ],
-        "witnesses": [
-          "tests/split/dwg_reader_matrix_part_12.inc"
         ],
         "owner": "src/header/drw_header_codec.cpp",
-        "reason": "ASCII and binary file export and adapter reimport check the $DIMDSEP group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMDSEP, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMDSEP, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMDSEP, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMDSEP, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMDSEP, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMDSEP, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
       },
-      "dxf_write": {
-        "state": "partial",
-        "depth": 0,
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -10167,11 +10623,179 @@
           "AC1027",
           "AC1032"
         ],
+        "owner": "src/header/drw_header_codec.cpp",
         "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMDSEP, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMDSEP, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMDSEP, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMDSEP, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMDSEP, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMDSEP, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
           "tests/split/dwg_reader_matrix_part_12.inc"
         ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMDSEP, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMDSEP, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMDSEP, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMDSEP, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMDSEP, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMDSEP, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
         "owner": "src/header/drw_header_write.cpp",
-        "reason": "ASCII and binary file export and adapter reimport check the $DIMDSEP group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMDSEP, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMDSEP, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMDSEP, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMDSEP, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMDSEP, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMDSEP, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
       }
     }
   },
@@ -10215,9 +10839,9 @@
   },
   "header:$DIMLUNIT": {
     "operations": {
-      "dxf_read": {
-        "state": "partial",
-        "depth": 0,
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -10225,16 +10849,56 @@
           "AC1024",
           "AC1027",
           "AC1032"
-        ],
-        "witnesses": [
-          "tests/split/dwg_reader_matrix_part_12.inc"
         ],
         "owner": "src/header/drw_header_codec.cpp",
-        "reason": "ASCII and binary file export and adapter reimport check the $DIMLUNIT group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMLUNIT, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMLUNIT, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMLUNIT, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMLUNIT, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMLUNIT, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMLUNIT, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
       },
-      "dxf_write": {
-        "state": "partial",
-        "depth": 0,
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -10243,11 +10907,179 @@
           "AC1027",
           "AC1032"
         ],
+        "owner": "src/header/drw_header_codec.cpp",
         "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMLUNIT, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMLUNIT, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMLUNIT, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMLUNIT, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMLUNIT, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMLUNIT, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
           "tests/split/dwg_reader_matrix_part_12.inc"
         ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMLUNIT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMLUNIT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMLUNIT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMLUNIT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMLUNIT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMLUNIT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
         "owner": "src/header/drw_header_write.cpp",
-        "reason": "ASCII and binary file export and adapter reimport check the $DIMLUNIT group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMLUNIT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMLUNIT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMLUNIT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMLUNIT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMLUNIT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMLUNIT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
       }
     }
   },
@@ -10329,9 +11161,9 @@
   },
   "header:$DIMTMOVE": {
     "operations": {
-      "dxf_read": {
-        "state": "partial",
-        "depth": 0,
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -10339,16 +11171,56 @@
           "AC1024",
           "AC1027",
           "AC1032"
-        ],
-        "witnesses": [
-          "tests/split/dwg_reader_matrix_part_12.inc"
         ],
         "owner": "src/header/drw_header_codec.cpp",
-        "reason": "ASCII and binary file export and adapter reimport check the $DIMTMOVE group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMTMOVE, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMTMOVE, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMTMOVE, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMTMOVE, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMTMOVE, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMTMOVE, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
       },
-      "dxf_write": {
-        "state": "partial",
-        "depth": 0,
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -10357,11 +11229,179 @@
           "AC1027",
           "AC1032"
         ],
+        "owner": "src/header/drw_header_codec.cpp",
         "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMTMOVE, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMTMOVE, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMTMOVE, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMTMOVE, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMTMOVE, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMTMOVE, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
           "tests/split/dwg_reader_matrix_part_12.inc"
         ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMTMOVE, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMTMOVE, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMTMOVE, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMTMOVE, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMTMOVE, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMTMOVE, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
         "owner": "src/header/drw_header_write.cpp",
-        "reason": "ASCII and binary file export and adapter reimport check the $DIMTMOVE group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMTMOVE, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMTMOVE, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMTMOVE, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMTMOVE, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMTMOVE, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMTMOVE, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
       }
     }
   },
@@ -28128,6 +29168,2220 @@
           },
           "AC1032": {
             "profile": "AC1032 HEADER $DIMAUNIT, group 40, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
+      }
+    }
+  },
+  "header:$DIMJUST": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMJUST, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMJUST, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMJUST, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMJUST, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMJUST, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMJUST, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMJUST, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMJUST, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMJUST, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMJUST, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMJUST, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMJUST, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMJUST, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMJUST, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMJUST, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMJUST, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMJUST, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMJUST, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMJUST, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMJUST, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMJUST, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMJUST, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMJUST, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMJUST, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
+      }
+    }
+  },
+  "header:$DIMALTZ": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMALTZ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMALTZ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMALTZ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMALTZ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMALTZ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMALTZ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMALTZ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMALTZ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMALTZ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMALTZ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMALTZ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMALTZ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMALTZ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMALTZ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMALTZ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMALTZ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMALTZ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMALTZ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMALTZ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMALTZ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMALTZ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMALTZ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMALTZ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMALTZ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
+      }
+    }
+  },
+  "header:$DIMUPT": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMUPT, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMUPT, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMUPT, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMUPT, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMUPT, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMUPT, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMUPT, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMUPT, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMUPT, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMUPT, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMUPT, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMUPT, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMUPT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMUPT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMUPT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMUPT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMUPT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMUPT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMUPT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMUPT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMUPT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMUPT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMUPT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMUPT, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
+      }
+    }
+  },
+  "header:$DIMSD1": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMSD1, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMSD1, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMSD1, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMSD1, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMSD1, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMSD1, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMSD1, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMSD1, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMSD1, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMSD1, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMSD1, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMSD1, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMSD1, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMSD1, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMSD1, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMSD1, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMSD1, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMSD1, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMSD1, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMSD1, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMSD1, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMSD1, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMSD1, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMSD1, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
+      }
+    }
+  },
+  "header:$DIMSD2": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMSD2, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMSD2, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMSD2, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMSD2, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMSD2, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMSD2, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMSD2, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMSD2, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMSD2, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMSD2, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMSD2, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMSD2, B scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMSD2, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMSD2, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMSD2, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMSD2, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMSD2, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMSD2, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMSD2, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMSD2, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMSD2, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMSD2, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMSD2, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMSD2, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
+      }
+    }
+  },
+  "header:$DIMTOLJ": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMTOLJ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMTOLJ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMTOLJ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMTOLJ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMTOLJ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMTOLJ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMTOLJ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMTOLJ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMTOLJ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMTOLJ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMTOLJ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMTOLJ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMTOLJ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMTOLJ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMTOLJ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMTOLJ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMTOLJ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMTOLJ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMTOLJ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMTOLJ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMTOLJ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMTOLJ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMTOLJ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMTOLJ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
+      }
+    }
+  },
+  "header:$DIMTZIN": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMTZIN, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMTZIN, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMTZIN, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMTZIN, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMTZIN, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMTZIN, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMTZIN, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMTZIN, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMTZIN, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMTZIN, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMTZIN, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMTZIN, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMTZIN, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMTZIN, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMTZIN, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMTZIN, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMTZIN, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMTZIN, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMTZIN, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMTZIN, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMTZIN, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMTZIN, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMTZIN, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMTZIN, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
+      }
+    }
+  },
+  "header:$DIMALTTZ": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMALTTZ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMALTTZ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMALTTZ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMALTTZ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMALTTZ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMALTTZ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMALTTZ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMALTTZ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMALTTZ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMALTTZ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMALTTZ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMALTTZ, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMALTTZ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMALTTZ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMALTTZ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMALTTZ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMALTTZ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMALTTZ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMALTTZ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMALTTZ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMALTTZ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMALTTZ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMALTTZ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMALTTZ, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
+      }
+    }
+  },
+  "header:$DIMFRAC": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMFRAC, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMFRAC, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMFRAC, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMFRAC, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMFRAC, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMFRAC, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER DIMFRAC, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER DIMFRAC, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMFRAC, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMFRAC, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMFRAC, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMFRAC, BS scalar",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMFRAC, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMFRAC, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMFRAC, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMFRAC, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMFRAC, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMFRAC, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/header_dimension_flags_witness.cpp",
+          "tests/header_dimension_flags_oracle.py",
+          "docs/qualification/header-dimension-flags.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Six-version dimension layout scalar profiles match independent DXF tags and DWG decoding, typed callbacks and ODA resave readback.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $DIMFRAC, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $DIMFRAC, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMFRAC, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMFRAC, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMFRAC, group 70, ASCII and binary",
+            "fields": "tests/header_dimension_flags_witness.cpp",
+            "independent": "docs/qualification/header-dimension-flags.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/header_dimension_flags_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMFRAC, group 70, ASCII and binary",
             "fields": "tests/header_dimension_flags_witness.cpp",
             "independent": "docs/qualification/header-dimension-flags.md",
             "graph": "n/a: scalar HEADER setting with no ownership references",

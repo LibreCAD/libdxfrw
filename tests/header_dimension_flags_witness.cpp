@@ -11,17 +11,31 @@
 #include <string>
 
 namespace {
+#ifdef LIBDXFRW_HEADER_DIMENSION_LAYOUT
+constexpr std::array<const char*, 14> keys{{
+    "DIMJUST", "DIMALTZ", "DIMUPT", "DIMFRAC", "DIMLUNIT", "DIMDSEP", "DIMTMOVE",
+    "DIMSD1", "DIMSD2", "DIMTOLJ", "DIMTZIN", "DIMALTTZ", "DIMATFIT", "DIMADEC"
+}};
+#else
 constexpr std::array<const char*, 20> keys{{
     "DIMTOL", "DIMLIM", "DIMTIH", "DIMTOH", "DIMSE1",
     "DIMSE2", "DIMTAD", "DIMZIN", "DIMAZIN", "DIMALT",
     "DIMALTD", "DIMTOFL", "DIMSAH", "DIMTIX", "DIMSOXD",
     "DIMDEC", "DIMTDEC", "DIMALTU", "DIMALTTD", "DIMAUNIT"
 }};
+#endif
 constexpr std::array<DRW::Version, 6> versions{{DRW::AC1015, DRW::AC1018,
     DRW::AC1021, DRW::AC1024, DRW::AC1027, DRW::AC1032}};
 constexpr std::array<const char*, 6> names{{"AC1015", "AC1018", "AC1021",
     "AC1024", "AC1027", "AC1032"}};
-constexpr int values[][20] = {
+#ifdef LIBDXFRW_HEADER_DIMENSION_LAYOUT
+constexpr int values[][keys.size()] = {
+    {1, 1, 1, 1, 2, 44, 1, 1, 0, 1, 8, 1, 2, 3},
+    {3, 2, 0, 2, 4, 46, 2, 0, 1, 2, 4, 2, 3, 5},
+    {0, 0, 0, 0, 1, 59, 0, 0, 0, 0, 0, 0, 0, 0}
+};
+#else
+constexpr int values[][keys.size()] = {
     {
         1, 0, 1, 0, 1,
         0, 1, 8, 2, 1,
@@ -41,6 +55,7 @@ constexpr int values[][20] = {
         2, 2, 1, 2, 0
     }
 };
+#endif
 
 bool report(const DRW_Header& header, bool dollar) {
     for (const char* key : keys) {

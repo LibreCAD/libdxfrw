@@ -372,6 +372,7 @@ header:$DIMEXE	header	$DIMEXE	DXF 2012 header
 header:$DIMEXO	header	$DIMEXO	DXF 2012 header
 header:$DIMFAC	header	$DIMFAC	DXF 2012 header
 header:$DIMGAP	header	$DIMGAP	DXF 2012 header
+header:$DIMFRAC	header	$DIMFRAC	ODA 5.4.1 section 9 HEADER and ezdxf 1.4.4 HEADER_VAR_MAP
 header:$DIMJUST	header	$DIMJUST	DXF 2012 header
 header:$DIMLDRBLK	header	$DIMLDRBLK	DXF 2012 header
 header:$DIMLFAC	header	$DIMLFAC	DXF 2012 header
