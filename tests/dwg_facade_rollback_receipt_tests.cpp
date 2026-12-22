@@ -46,6 +46,18 @@ struct FrozenClasses final : LC3CompatCheck {
         first.m_className="AcDbLateClass";
         first.m_recordName="LATECLASS";
         registered=output.registerRawDwgObjectClass(&first);
+        if (!registered) return;
+        const auto token=output.beginDwgWriteTransaction(true,false,true);
+        if (!token) return;
+        auto instance=first;
+        instance.m_handle=0xF123u;
+        std::uint16_t classNumber=0;
+        const bool staged=output.registerRawDwgObjectClass(&instance)
+            && output.getDwgClassInstanceClass(instance.m_handle,classNumber)
+            && classNumber==first.m_objectType;
+        const bool rolledBack=output.rollbackDwgWriteTransaction(token);
+        rollbackValid=staged && rolledBack
+            && !output.getDwgClassInstanceClass(instance.m_handle,classNumber);
     }
     void writeEntities() override {
         const auto token=output.beginDwgWriteTransaction(true,false,true);
@@ -59,12 +71,12 @@ struct FrozenClasses final : LC3CompatCheck {
         other.m_className="AcDbAnotherLateClass";
         other.m_recordName="ANOTHERLATECLASS";
         const bool acceptedClass=output.registerRawDwgObjectClass(&other);
-        valid=reused && !acceptedInstance && !acceptedClass
-            && output.rollbackDwgWriteTransaction(token);
+        const bool rolledBack=output.rollbackDwgWriteTransaction(token);
+        valid=rollbackValid && reused && !acceptedInstance && !acceptedClass && rolledBack;
     }
     dwgRW& output;
     DRW_UnsupportedObject first;
-    bool registered=false, valid=false;
+    bool registered=false, rollbackValid=false, valid=false;
 };
 }
 

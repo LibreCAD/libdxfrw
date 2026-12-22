@@ -18,6 +18,15 @@ also covered by `tests/dwg_facade_attribute_ownership_tests.cpp`. The
 public test checks both ATTRIB and out-of-block ATTDEF across six versions
 and verifies that a failed write preserves the existing destination.
 
+The public test in `tests/dwg_facade_rollback_receipt_tests.cpp` also
+checks that a staged class instance disappears on transaction rollback.
+After CLASSES emission, an existing definition can be reused while new
+definitions and instances are refused. The facade callbacks exercise both
+policies on all six writer versions. These checks cover class-instance
+rollback and late registration without exposing the private writer probe.
+They do not establish equivalence for every raw-object replay assertion in
+the bundled suite.
+
 Continue mapping private cases to observable behavior before replacing the
 bundled test target. Block-walk and disowned-child tests need equivalent
 publication and ownership assertions. The old per-reason `leftOut()` map
