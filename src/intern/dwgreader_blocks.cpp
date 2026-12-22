@@ -1831,10 +1831,10 @@ bool dwgReader::readMappedDwgEntity(dwgBuffer *dbuf, DwgFrameMapLease &lease,
     return false;
 
   case DwgMappedEntityOutcome::StructuralFailure:
-    if (frameFailure != nullptr)
-      *frameFailure = true;
-    // Fall through to discard the detached source.
   case DwgMappedEntityOutcome::Rejected:
+    if (outcome == DwgMappedEntityOutcome::StructuralFailure &&
+        frameFailure != nullptr)
+      *frameFailure = true;
     if (!lease.isDetached())
       return false;
     if (!discardFailed() && frameFailure != nullptr)
