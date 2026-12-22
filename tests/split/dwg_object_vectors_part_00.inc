@@ -584,6 +584,11 @@ public:
     return encodeDwgCommon(version, body, strings);
   }
 
+  bool encodeCommonHandles(DRW::Version version, dwgBufferW* body,
+                           dwgBufferW* handles) {
+    return encodeDwgEntHandle(version, body, handles);
+  }
+
   void setDwgType(std::uint16_t value) { oType = value; }
   std::uint16_t dwgType() const { return oType; }
 };
