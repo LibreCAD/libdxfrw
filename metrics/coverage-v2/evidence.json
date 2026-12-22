@@ -915,8 +915,8 @@
   "header:$LUNITS": {
     "operations": {
       "dwg_decode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -927,13 +927,54 @@
         ],
         "owner": "src/header/drw_header_codec.cpp",
         "witnesses": [
-          "tests/split/dwg_reader_matrix_part_11.inc"
+          "tests/split/dwg_reader_matrix_part_11.inc",
+          "tests/dwg_header_units_native.py",
+          "tests/dwg_basic_geometry_writer.cpp",
+          "docs/qualification/header-units.md"
         ],
-        "reason": "Six-version HEADER reader matrix preserves distinct unit and precision values; independent qualification remains open."
+        "reason": "Six-version full-file controls match LibreDWG and same-version ODA resaves for every legal scalar value.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER LUNITS, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER LUNITS, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER LUNITS, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER LUNITS, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER LUNITS, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER LUNITS, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
       },
       "dwg_encode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -944,13 +985,60 @@
         ],
         "owner": "src/header/drw_header_codec.cpp",
         "witnesses": [
-          "tests/dwg_modern_header_default_tests.cpp"
+          "tests/dwg_modern_header_default_tests.cpp",
+          "tests/dwg_header_units_native.py",
+          "tests/dwg_basic_geometry_writer.cpp",
+          "docs/qualification/header-units.md"
         ],
-        "reason": "Explicit adjacent BS fields follow ODA section 9 with boundary sentinels; native qualification remains open."
+        "reason": "Six-version full-file controls match LibreDWG and same-version ODA resaves for every legal scalar value.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER LUNITS, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER LUNITS, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER LUNITS, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER LUNITS, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER LUNITS, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER LUNITS, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          }
+        }
       },
       "dxf_read": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -961,13 +1049,53 @@
         ],
         "owner": "src/header/drw_header_codec.cpp",
         "witnesses": [
-          "tests/dwg_modern_header_default_tests.cpp"
+          "tests/dwg_modern_header_default_tests.cpp",
+          "tests/dxf_header_units_oracle.py",
+          "docs/qualification/header-units.md"
         ],
-        "reason": "ASCII and binary HEADER group 70 projection controls; independent qualification remains open."
+        "reason": "Independent ezdxf versioned group-70 controls cover all legal scalar values and ASCII/binary conversions.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $LUNITS, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $LUNITS, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $LUNITS, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $LUNITS, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $LUNITS, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $LUNITS, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
       },
       "dxf_write": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -978,17 +1106,63 @@
         ],
         "owner": "src/header/drw_header_write.cpp",
         "witnesses": [
-          "tests/dwg_modern_header_default_tests.cpp"
+          "tests/dwg_modern_header_default_tests.cpp",
+          "tests/dxf_header_units_oracle.py",
+          "docs/qualification/header-units.md"
         ],
-        "reason": "ASCII and binary HEADER group 70 projection controls; independent qualification remains open."
+        "reason": "Independent ezdxf versioned group-70 controls cover all legal scalar values and ASCII/binary conversions.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $LUNITS, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $LUNITS, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $LUNITS, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $LUNITS, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $LUNITS, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $LUNITS, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          }
+        }
       }
     }
   },
   "header:$LUPREC": {
     "operations": {
       "dwg_decode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -999,13 +1173,54 @@
         ],
         "owner": "src/header/drw_header_codec.cpp",
         "witnesses": [
-          "tests/split/dwg_reader_matrix_part_11.inc"
+          "tests/split/dwg_reader_matrix_part_11.inc",
+          "tests/dwg_header_units_native.py",
+          "tests/dwg_basic_geometry_writer.cpp",
+          "docs/qualification/header-units.md"
         ],
-        "reason": "Six-version HEADER reader matrix preserves distinct unit and precision values; independent qualification remains open."
+        "reason": "Six-version full-file controls match LibreDWG and same-version ODA resaves for every legal scalar value.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER LUPREC, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER LUPREC, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER LUPREC, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER LUPREC, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER LUPREC, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER LUPREC, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
       },
       "dwg_encode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -1016,13 +1231,60 @@
         ],
         "owner": "src/header/drw_header_codec.cpp",
         "witnesses": [
-          "tests/dwg_modern_header_default_tests.cpp"
+          "tests/dwg_modern_header_default_tests.cpp",
+          "tests/dwg_header_units_native.py",
+          "tests/dwg_basic_geometry_writer.cpp",
+          "docs/qualification/header-units.md"
         ],
-        "reason": "Explicit adjacent BS fields follow ODA section 9 with boundary sentinels; native qualification remains open."
+        "reason": "Six-version full-file controls match LibreDWG and same-version ODA resaves for every legal scalar value.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER LUPREC, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER LUPREC, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER LUPREC, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER LUPREC, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER LUPREC, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER LUPREC, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          }
+        }
       },
       "dxf_read": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -1033,13 +1295,53 @@
         ],
         "owner": "src/header/drw_header_codec.cpp",
         "witnesses": [
-          "tests/dwg_modern_header_default_tests.cpp"
+          "tests/dwg_modern_header_default_tests.cpp",
+          "tests/dxf_header_units_oracle.py",
+          "docs/qualification/header-units.md"
         ],
-        "reason": "ASCII and binary HEADER group 70 projection controls; independent qualification remains open."
+        "reason": "Independent ezdxf versioned group-70 controls cover all legal scalar values and ASCII/binary conversions.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $LUPREC, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $LUPREC, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $LUPREC, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $LUPREC, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $LUPREC, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $LUPREC, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
       },
       "dxf_write": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -1050,17 +1352,63 @@
         ],
         "owner": "src/header/drw_header_write.cpp",
         "witnesses": [
-          "tests/dwg_modern_header_default_tests.cpp"
+          "tests/dwg_modern_header_default_tests.cpp",
+          "tests/dxf_header_units_oracle.py",
+          "docs/qualification/header-units.md"
         ],
-        "reason": "ASCII and binary HEADER group 70 projection controls; independent qualification remains open."
+        "reason": "Independent ezdxf versioned group-70 controls cover all legal scalar values and ASCII/binary conversions.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $LUPREC, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $LUPREC, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $LUPREC, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $LUPREC, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $LUPREC, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $LUPREC, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          }
+        }
       }
     }
   },
   "header:$AUNITS": {
     "operations": {
       "dwg_decode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -1071,13 +1419,54 @@
         ],
         "owner": "src/header/drw_header_codec.cpp",
         "witnesses": [
-          "tests/split/dwg_reader_matrix_part_11.inc"
+          "tests/split/dwg_reader_matrix_part_11.inc",
+          "tests/dwg_header_units_native.py",
+          "tests/dwg_basic_geometry_writer.cpp",
+          "docs/qualification/header-units.md"
         ],
-        "reason": "Six-version HEADER reader matrix preserves distinct unit and precision values; independent qualification remains open."
+        "reason": "Six-version full-file controls match LibreDWG and same-version ODA resaves for every legal scalar value.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER AUNITS, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER AUNITS, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER AUNITS, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER AUNITS, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER AUNITS, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER AUNITS, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
       },
       "dwg_encode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -1088,13 +1477,60 @@
         ],
         "owner": "src/header/drw_header_codec.cpp",
         "witnesses": [
-          "tests/dwg_modern_header_default_tests.cpp"
+          "tests/dwg_modern_header_default_tests.cpp",
+          "tests/dwg_header_units_native.py",
+          "tests/dwg_basic_geometry_writer.cpp",
+          "docs/qualification/header-units.md"
         ],
-        "reason": "Explicit adjacent BS fields follow ODA section 9 with boundary sentinels; native qualification remains open."
+        "reason": "Six-version full-file controls match LibreDWG and same-version ODA resaves for every legal scalar value.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER AUNITS, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER AUNITS, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER AUNITS, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER AUNITS, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER AUNITS, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER AUNITS, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          }
+        }
       },
       "dxf_read": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -1105,13 +1541,53 @@
         ],
         "owner": "src/header/drw_header_codec.cpp",
         "witnesses": [
-          "tests/dwg_modern_header_default_tests.cpp"
+          "tests/dwg_modern_header_default_tests.cpp",
+          "tests/dxf_header_units_oracle.py",
+          "docs/qualification/header-units.md"
         ],
-        "reason": "ASCII and binary HEADER group 70 projection controls; independent qualification remains open."
+        "reason": "Independent ezdxf versioned group-70 controls cover all legal scalar values and ASCII/binary conversions.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $AUNITS, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $AUNITS, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $AUNITS, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $AUNITS, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $AUNITS, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $AUNITS, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
       },
       "dxf_write": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -1122,17 +1598,63 @@
         ],
         "owner": "src/header/drw_header_write.cpp",
         "witnesses": [
-          "tests/dwg_modern_header_default_tests.cpp"
+          "tests/dwg_modern_header_default_tests.cpp",
+          "tests/dxf_header_units_oracle.py",
+          "docs/qualification/header-units.md"
         ],
-        "reason": "ASCII and binary HEADER group 70 projection controls; independent qualification remains open."
+        "reason": "Independent ezdxf versioned group-70 controls cover all legal scalar values and ASCII/binary conversions.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $AUNITS, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $AUNITS, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $AUNITS, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $AUNITS, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $AUNITS, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $AUNITS, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          }
+        }
       }
     }
   },
   "header:$AUPREC": {
     "operations": {
       "dwg_decode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -1143,13 +1665,54 @@
         ],
         "owner": "src/header/drw_header_codec.cpp",
         "witnesses": [
-          "tests/split/dwg_reader_matrix_part_11.inc"
+          "tests/split/dwg_reader_matrix_part_11.inc",
+          "tests/dwg_header_units_native.py",
+          "tests/dwg_basic_geometry_writer.cpp",
+          "docs/qualification/header-units.md"
         ],
-        "reason": "Six-version HEADER reader matrix preserves distinct unit and precision values; independent qualification remains open."
+        "reason": "Six-version full-file controls match LibreDWG and same-version ODA resaves for every legal scalar value.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER AUPREC, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER AUPREC, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER AUPREC, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER AUPREC, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER AUPREC, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER AUPREC, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
       },
       "dwg_encode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -1160,13 +1723,60 @@
         ],
         "owner": "src/header/drw_header_codec.cpp",
         "witnesses": [
-          "tests/dwg_modern_header_default_tests.cpp"
+          "tests/dwg_modern_header_default_tests.cpp",
+          "tests/dwg_header_units_native.py",
+          "tests/dwg_basic_geometry_writer.cpp",
+          "docs/qualification/header-units.md"
         ],
-        "reason": "Explicit adjacent BS fields follow ODA section 9 with boundary sentinels; native qualification remains open."
+        "reason": "Six-version full-file controls match LibreDWG and same-version ODA resaves for every legal scalar value.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER AUPREC, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER AUPREC, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER AUPREC, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER AUPREC, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER AUPREC, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER AUPREC, BS scalar",
+            "fields": "tests/dwg_basic_geometry_writer.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dwg_header_units_native.py"
+          }
+        }
       },
       "dxf_read": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -1177,13 +1787,53 @@
         ],
         "owner": "src/header/drw_header_codec.cpp",
         "witnesses": [
-          "tests/dwg_modern_header_default_tests.cpp"
+          "tests/dwg_modern_header_default_tests.cpp",
+          "tests/dxf_header_units_oracle.py",
+          "docs/qualification/header-units.md"
         ],
-        "reason": "ASCII and binary HEADER group 70 projection controls; independent qualification remains open."
+        "reason": "Independent ezdxf versioned group-70 controls cover all legal scalar values and ASCII/binary conversions.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $AUPREC, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $AUPREC, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $AUPREC, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $AUPREC, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $AUPREC, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $AUPREC, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
       },
       "dxf_write": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -1194,9 +1844,55 @@
         ],
         "owner": "src/header/drw_header_write.cpp",
         "witnesses": [
-          "tests/dwg_modern_header_default_tests.cpp"
+          "tests/dwg_modern_header_default_tests.cpp",
+          "tests/dxf_header_units_oracle.py",
+          "docs/qualification/header-units.md"
         ],
-        "reason": "ASCII and binary HEADER group 70 projection controls; independent qualification remains open."
+        "reason": "Independent ezdxf versioned group-70 controls cover all legal scalar values and ASCII/binary conversions.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $AUPREC, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $AUPREC, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $AUPREC, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $AUPREC, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $AUPREC, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $AUPREC, group 70, ASCII and binary",
+            "fields": "tests/dwg_modern_header_default_tests.cpp",
+            "independent": "docs/qualification/header-units.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "tests/dxf_header_units_oracle.py"
+          }
+        }
       }
     }
   },

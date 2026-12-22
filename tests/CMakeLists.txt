@@ -417,6 +417,25 @@ if(LIBDXFRW_ENABLE_ODA_BASIC_GEOMETRY)
         TIMEOUT 300)
 endif()
 
+option(LIBDXFRW_ENABLE_DWG_HEADER_UNITS_ORACLE
+    "Check DWG HEADER units with ODA and LibreDWG" OFF)
+if(LIBDXFRW_ENABLE_DWG_HEADER_UNITS_ORACLE)
+    find_program(LIBDXFRW_HEADER_UNITS_ODA NAMES ODAFileConverter)
+    find_program(LIBDXFRW_HEADER_UNITS_DWGREAD NAMES dwgread)
+    if(NOT LIBDXFRW_PYTHON_EXECUTABLE OR NOT LIBDXFRW_HEADER_UNITS_ODA
+       OR NOT LIBDXFRW_HEADER_UNITS_DWGREAD)
+        message(FATAL_ERROR "HEADER units oracle requires Python, ODAFileConverter and dwgread")
+    endif()
+    libdxfrw_add_test(NAME libdxfrw_dwg_header_units_native
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_header_units_native.py
+            --codec $<TARGET_FILE:libdxfrw_dwg_basic_geometry_writer>
+            --dwgread ${LIBDXFRW_HEADER_UNITS_DWGREAD}
+            --oda ${LIBDXFRW_HEADER_UNITS_ODA}
+        LABELS "dwg;header;units;independent;native"
+        TIMEOUT 600)
+endif()
+
 option(LIBDXFRW_ENABLE_ODA_UCS_WITNESS
     "Check generated UCS records with ODA File Converter and LibreDWG" OFF)
 if(LIBDXFRW_ENABLE_ODA_UCS_WITNESS)
@@ -5155,6 +5174,11 @@ libdxfrw_add_test(NAME libdxfrw_field_retained_owner_budget
     TIMEOUT 30)
 
 if(LIBDXFRW_ENABLE_INDEPENDENT_DXF_ORACLE)
+libdxfrw_add_test(NAME libdxfrw_independent_header_units
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B ${CMAKE_CURRENT_SOURCE_DIR}/dxf_header_units_oracle.py $<TARGET_FILE:libdxfrw_dwg_modern_header_defaults_tests>
+    LABELS "advisory;independent;dxf;header;units"
+    TIMEOUT 90)
+
 libdxfrw_add_test(NAME libdxfrw_independent_default_material
     COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B ${CMAKE_CURRENT_SOURCE_DIR}/dxf_default_material_oracle.py $<TARGET_FILE:dwg2dxf>
     LABELS "advisory;independent;dxf;material;generated"

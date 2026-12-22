@@ -34,6 +34,7 @@ EXTRA_DIST = \
     docs/SOURCE_RELEASE.md \
     docs/STATUS.md \
     docs/UPGRADE_SUPPORT.md \
+    docs/qualification/header-units.md \
     docs/research/dwg-vx-fixed-libredwg-witness-2026-12-21.json \
     docs/research/dwg-xrecord-ac1024-native-resave-2026-12-22.json \
     docs/research/pr106-ac1024-class-witness.md \
@@ -803,6 +804,7 @@ EXTRA_DIST = \
     tests/dwg_hatch_encoder_allocation_tests.cpp \
     tests/dwg_hatch_pattern_angle_units_tests.cpp \
     tests/dwg_header_required_versions_tests.cpp \
+    tests/dwg_header_units_native.py \
     tests/dwg_helix_block_callback_tests.cpp \
     tests/dwg_id_buffer_count_security_tests.cpp \
     tests/dwg_idbuffer_rc_range_tests.cpp \
@@ -943,6 +945,7 @@ EXTRA_DIST = \
     tests/dxf_fourth_corner_tests.cpp \
     tests/dxf_hatch_boundary_payload_tests.cpp \
     tests/dxf_hatch_pattern_angle_units_tests.cpp \
+    tests/dxf_header_units_oracle.py \
     tests/dxf_hex_tests.cpp \
     tests/dxf_idbuffer_reference_oracle.py \
     tests/dxf_idbuffer_reference_tests.cpp \
