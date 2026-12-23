@@ -81,26 +81,8 @@ bool dx_iface::hasUnchangedDwgAssociativeDimensionDependencies() const noexcept 
             return false;
         std::unordered_map<std::uint32_t, const DRW_Entity*> entities;
         std::unordered_map<std::uint32_t, std::string> sections;
-        const auto indexEntities = [&entities, &sections](
-                const dx_ifaceBlock* block, const char* section) {
-            if (block == nullptr)
-                return true;
-            for (const DRW_Entity* entity : block->ent) {
-                if (entity == nullptr || entity->handle == 0u
-                    || entity->handle == DRW::NoHandle)
-                    continue;
-                if (!entities.emplace(entity->handle, entity).second)
-                    return false;
-                sections.emplace(entity->handle, section);
-            }
-            return true;
-        };
-        if (!indexEntities(cData->mBlock, "ENTITIES"))
+        if (!indexDwgEntitySections(*cData, entities, sections, isFixedSpaceBlock))
             return false;
-        for (const dx_ifaceBlock* block : cData->blocks)
-            if (!indexEntities(block,
-                    isFixedSpaceBlock(block) ? "ENTITIES" : "BLOCKS"))
-                return false;
         for (const auto& entry : m_dwgAssociativeDimensionDependencies) {
             const DwgAssociativeDimensionDependencySource& source =
                 entry.second;

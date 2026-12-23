@@ -21,6 +21,33 @@ bool appendAssociativeDwgOutputExtData(const DRW_AssociativeObject& source,
     }
     return true;
 }
+// Both preparation and source validation require the same unambiguous
+// entity identities and section assignments.
+bool indexDwgEntitySections(
+        const dx_data& data,
+        std::unordered_map<std::uint32_t, const DRW_Entity*>& entities,
+        std::unordered_map<std::uint32_t, std::string>& sections,
+        bool (*isFixedSpace)(const dx_ifaceBlock*)) {
+    const auto indexBlock = [&](const dx_ifaceBlock* block, const char* section) {
+        if (block == nullptr)
+            return true;
+        for (const DRW_Entity* entity : block->ent) {
+            if (entity == nullptr || entity->handle == 0u
+                || entity->handle == DRW::NoHandle)
+                continue;
+            if (!entities.emplace(entity->handle, entity).second)
+                return false;
+            sections.emplace(entity->handle, section);
+        }
+        return true;
+    };
+    if (!indexBlock(data.mBlock, "ENTITIES"))
+        return false;
+    for (const dx_ifaceBlock* block : data.blocks)
+        if (!indexBlock(block, isFixedSpace(block) ? "ENTITIES" : "BLOCKS"))
+            return false;
+    return true;
+}
 } // namespace
 
 namespace {
@@ -1022,26 +1049,9 @@ bool dx_iface::prepareDwgAssociativeDimensionDependencies(
 
         std::unordered_map<std::uint32_t, const DRW_Entity*> entitiesByHandle;
         std::unordered_map<std::uint32_t, std::string> entitySections;
-        const auto indexEntities = [&entitiesByHandle, &entitySections](
-                const dx_ifaceBlock* block, const char* section) {
-            if (block == nullptr)
-                return true;
-            for (const DRW_Entity* entity : block->ent) {
-                if (entity == nullptr || entity->handle == 0u
-                    || entity->handle == DRW::NoHandle)
-                    continue;
-                if (!entitiesByHandle.emplace(entity->handle, entity).second)
-                    return false;
-                entitySections.emplace(entity->handle, section);
-            }
-            return true;
-        };
-        if (!indexEntities(cData->mBlock, "ENTITIES"))
+        if (!indexDwgEntitySections(*cData, entitiesByHandle, entitySections,
+                                    isFixedSpaceBlock))
             return reject("dimension entity handles are ambiguous");
-        for (const dx_ifaceBlock* block : cData->blocks)
-            if (!indexEntities(block,
-                    isFixedSpaceBlock(block) ? "ENTITIES" : "BLOCKS"))
-                return reject("dimension entity handles are ambiguous");
 
         const auto isDimensionDependency = [&associativeByHandle,
                 &isDimensionBodyName](
