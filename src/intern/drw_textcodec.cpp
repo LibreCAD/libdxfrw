@@ -14,6 +14,28 @@
 #include "drw_cptable_iso8859_4.h"
 
 namespace {
+struct ExactIso8859Table {
+    const char* name;
+    const int* values;
+};
+
+const ExactIso8859Table* exactIso8859Table(const char* name) noexcept {
+    static constexpr ExactIso8859Table tables[] = {
+        {"ISO8859-1", DRW_TableISO8859_1}, {"ISO8859-2", DRW_TableISO8859_2},
+        {"ISO8859-3", DRW_TableISO8859_3}, {"ISO8859-4", DRW_TableISO8859_4},
+        {"ISO8859-5", DRW_TableISO8859_5}, {"ISO8859-6", DRW_TableISO8859_6},
+        {"ISO8859-7", DRW_TableISO8859_7}, {"ISO8859-8", DRW_TableISO8859_8},
+        {"ISO8859-9", DRW_TableISO8859_9}, {"ISO8859-10", DRW_TableISO8859_10},
+        {"ISO8859-11", DRW_TableISO8859_11}, {"ISO8859-13", DRW_TableISO8859_13},
+        {"ISO8859-14", DRW_TableISO8859_14}, {"ISO8859-15", DRW_TableISO8859_15}
+    };
+    if (name != nullptr)
+        for (const auto& table : tables)
+            if (std::strcmp(name, table.name) == 0)
+                return &table;
+    return nullptr;
+}
+
 template <typename Source, typename Key>
 bool codePageNameEquals(const Source& source, const Key& key) noexcept {
     if (source.size() != key.size()) return false;
@@ -1182,47 +1204,8 @@ DRW_CodePageResolution DRW_TextCodec::resolveCodePage(
     if (implementedName)
         return {declaration, requested, declaration.selectedName,
                 DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::strcmp(requested, "ISO8859-1") == 0)
-        return {declaration, requested, "ISO8859-1",
-                DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::strcmp(requested, "ISO8859-2") == 0)
-        return {declaration, requested, "ISO8859-2",
-                DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::strcmp(requested, "ISO8859-3") == 0)
-        return {declaration, requested, "ISO8859-3",
-                DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::strcmp(requested, "ISO8859-5") == 0)
-        return {declaration, requested, "ISO8859-5",
-                DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::strcmp(requested, "ISO8859-6") == 0)
-        return {declaration, requested, "ISO8859-6",
-                DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::strcmp(requested, "ISO8859-7") == 0)
-        return {declaration, requested, "ISO8859-7",
-                DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::strcmp(requested, "ISO8859-8") == 0)
-        return {declaration, requested, "ISO8859-8",
-                DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::strcmp(requested, "ISO8859-9") == 0)
-        return {declaration, requested, "ISO8859-9",
-                DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::strcmp(requested, "ISO8859-10") == 0)
-        return {declaration, requested, "ISO8859-10",
-                DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::strcmp(requested, "ISO8859-11") == 0)
-        return {declaration, requested, "ISO8859-11",
-                DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::strcmp(requested, "ISO8859-13") == 0)
-        return {declaration, requested, "ISO8859-13",
-                DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::strcmp(requested, "ISO8859-14") == 0)
-        return {declaration, requested, "ISO8859-14",
-                DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::strcmp(requested, "ISO8859-15") == 0)
-        return {declaration, requested, "ISO8859-15",
-                DRW_CodePageMappingStatus::ExactImplementationAvailable};
-    if (requested != nullptr && std::strcmp(requested, "ISO8859-4") == 0)
-        return {declaration, requested, "ISO8859-4",
+    if (const auto* table = exactIso8859Table(requested))
+        return {declaration, requested, table->name,
                 DRW_CodePageMappingStatus::ExactImplementationAvailable};
     return {declaration, requested, nullptr,
             declaration.kind == DRW_CodePageKind::Unknown && requested == nullptr
@@ -1233,34 +1216,8 @@ std::unique_ptr<DRW_Converter> DRW_TextCodec::createExactCodePageConverter(std::
     const auto resolved = resolveCodePage(name, DRW_CodePageMappingPolicy::ExactNamed);
     if (resolved.status != DRW_CodePageMappingStatus::ExactImplementationAvailable
         || resolved.decoderName == nullptr) return nullptr;
-    if (std::strcmp(resolved.decoderName, "ISO8859-1") == 0)
-        return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_1, CPLENGTHCOMMON);
-    if (std::strcmp(resolved.decoderName, "ISO8859-2") == 0)
-        return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_2, CPLENGTHCOMMON);
-    if (std::strcmp(resolved.decoderName, "ISO8859-3") == 0)
-        return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_3, CPLENGTHCOMMON);
-    if (std::strcmp(resolved.decoderName, "ISO8859-5") == 0)
-        return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_5, CPLENGTHCOMMON);
-    if (std::strcmp(resolved.decoderName, "ISO8859-6") == 0)
-        return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_6, CPLENGTHCOMMON);
-    if (std::strcmp(resolved.decoderName, "ISO8859-7") == 0)
-        return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_7, CPLENGTHCOMMON);
-    if (std::strcmp(resolved.decoderName, "ISO8859-8") == 0)
-        return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_8, CPLENGTHCOMMON);
-    if (std::strcmp(resolved.decoderName, "ISO8859-9") == 0)
-        return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_9, CPLENGTHCOMMON);
-    if (std::strcmp(resolved.decoderName, "ISO8859-10") == 0)
-        return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_10, CPLENGTHCOMMON);
-    if (std::strcmp(resolved.decoderName, "ISO8859-11") == 0)
-        return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_11, CPLENGTHCOMMON);
-    if (std::strcmp(resolved.decoderName, "ISO8859-13") == 0)
-        return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_13, CPLENGTHCOMMON);
-    if (std::strcmp(resolved.decoderName, "ISO8859-14") == 0)
-        return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_14, CPLENGTHCOMMON);
-    if (std::strcmp(resolved.decoderName, "ISO8859-15") == 0)
-        return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_15, CPLENGTHCOMMON);
-    if (std::strcmp(resolved.decoderName, "ISO8859-4") == 0)
-        return std::make_unique<DRW_ConvTable>(DRW_TableISO8859_4, CPLENGTHCOMMON);
+    if (const auto* table = exactIso8859Table(resolved.decoderName))
+        return std::make_unique<DRW_ConvTable>(table->values, CPLENGTHCOMMON);
     // Reuse the existing canonical converter construction, without changing
     // any caller's codec, DXF metadata, version or future input policy.
     DRW_TextCodec canonical;
