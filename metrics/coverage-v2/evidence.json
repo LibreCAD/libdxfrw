@@ -6811,59 +6811,495 @@
   },
   "core:ENTITY:INSERT": {
     "operations": {
-      "dwg_encode": {
-        "state": "partial",
-        "depth": 0,
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_table.cpp",
+        "witnesses": [
+          "tests/insert_profile_witness.cpp",
+          "tests/insert_profile_oracle.py",
+          "docs/qualification/insert-profile.md"
+        ],
+        "reason": "Named-block references, transforms, extrusion and display checked independently. Attributes, arrays and arbitrary graphs remain outside this profile.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/dwg/libdwgr_write.cpp",
         "witnesses": [
+          "tests/insert_profile_witness.cpp",
+          "tests/insert_profile_oracle.py",
+          "docs/qualification/insert-profile.md",
           "tests/dwg_legacy_insert_chain_tests.cpp",
           "tests/dwg_legacy_compound_oda.py"
         ],
-        "reason": "Preplanned AC1015 model-space output for two attributed INSERTs. LibreDWG checks parent and child neighbors in the source, ordered membership after ODA resave, ATTRIB ownership and a distinct SEQEND for each parent. Unplanned compounds, other owners and full field parity remain open."
+        "reason": "Named-block references, transforms, extrusion and display checked independently. Attributes, arrays and arbitrary graphs remain outside this profile.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md",
+            "readback": "tests/insert_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md",
+            "readback": "tests/insert_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md",
+            "readback": "tests/insert_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md",
+            "readback": "tests/insert_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md",
+            "readback": "tests/insert_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md",
+            "readback": "tests/insert_profile_oracle.py"
+          }
+        }
       },
       "dxf_read": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
-          "AC1015"
-        ],
-        "witnesses": [
-          "tests/split/dxf_fixture_part_11.inc"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/entities/drw_entities_annotation.cpp",
-        "reason": "ASCII and binary scale-presence masks check omitted-axis defaults, explicit output and following LINE alignment. Compound attributes and general interoperability remain open."
-      },
-      "dxf_write": {
-        "state": "partial",
-        "depth": 0,
-        "versions": [
-          "AC1015"
-        ],
         "witnesses": [
+          "tests/insert_profile_witness.cpp",
+          "tests/insert_profile_oracle.py",
+          "docs/qualification/insert-profile.md",
           "tests/split/dxf_fixture_part_11.inc"
         ],
+        "reason": "Named-block references, transforms, extrusion and display checked independently. Attributes, arrays and arbitrary graphs remain outside this profile.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
         "owner": "src/dxf/libdxfrw_dimension.cpp",
-        "reason": "ASCII and binary scale-presence masks check omitted-axis defaults, explicit output and following LINE alignment. Compound attributes and general interoperability remain open."
+        "witnesses": [
+          "tests/insert_profile_witness.cpp",
+          "tests/insert_profile_oracle.py",
+          "docs/qualification/insert-profile.md",
+          "tests/split/dxf_fixture_part_11.inc"
+        ],
+        "reason": "Named-block references, transforms, extrusion and display checked independently. Attributes, arrays and arbitrary graphs remain outside this profile.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md",
+            "readback": "tests/insert_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md",
+            "readback": "tests/insert_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md",
+            "readback": "tests/insert_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md",
+            "readback": "tests/insert_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md",
+            "readback": "tests/insert_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md",
+            "readback": "tests/insert_profile_oracle.py"
+          }
+        }
       }
     }
   },
   "oda:20.4.9:INSERT": {
     "operations": {
-      "dwg_encode": {
-        "state": "partial",
-        "depth": 0,
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_table.cpp",
+        "witnesses": [
+          "tests/insert_profile_witness.cpp",
+          "tests/insert_profile_oracle.py",
+          "docs/qualification/insert-profile.md"
+        ],
+        "reason": "Named-block references, transforms, extrusion and display checked independently. Attributes, arrays and arbitrary graphs remain outside this profile.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/dwg/libdwgr_write.cpp",
         "witnesses": [
+          "tests/insert_profile_witness.cpp",
+          "tests/insert_profile_oracle.py",
+          "docs/qualification/insert-profile.md",
           "tests/dwg_legacy_insert_chain_tests.cpp",
           "tests/dwg_legacy_compound_oda.py"
         ],
-        "reason": "Preplanned AC1015 model-space output for two attributed INSERTs. LibreDWG checks parent and child neighbors in the source, ordered membership after ODA resave, ATTRIB ownership and a distinct SEQEND for each parent. Unplanned compounds, other owners and full field parity remain open."
+        "reason": "Named-block references, transforms, extrusion and display checked independently. Attributes, arrays and arbitrary graphs remain outside this profile.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md",
+            "readback": "tests/insert_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md",
+            "readback": "tests/insert_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md",
+            "readback": "tests/insert_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md",
+            "readback": "tests/insert_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md",
+            "readback": "tests/insert_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md",
+            "readback": "tests/insert_profile_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_annotation.cpp",
+        "witnesses": [
+          "tests/insert_profile_witness.cpp",
+          "tests/insert_profile_oracle.py",
+          "docs/qualification/insert-profile.md"
+        ],
+        "reason": "Named-block references, transforms, extrusion and display checked independently. Attributes, arrays and arbitrary graphs remain outside this profile.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_dimension.cpp",
+        "witnesses": [
+          "tests/insert_profile_witness.cpp",
+          "tests/insert_profile_oracle.py",
+          "docs/qualification/insert-profile.md"
+        ],
+        "reason": "Named-block references, transforms, extrusion and display checked independently. Attributes, arrays and arbitrary graphs remain outside this profile.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md",
+            "readback": "tests/insert_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md",
+            "readback": "tests/insert_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md",
+            "readback": "tests/insert_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md",
+            "readback": "tests/insert_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md",
+            "readback": "tests/insert_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 unadorned model-space INSERT, named block with LINE, scale, rotation and extrusion",
+            "fields": "tests/insert_profile_witness.cpp",
+            "independent": "tests/insert_profile_oracle.py",
+            "graph": "docs/qualification/insert-profile.md",
+            "readback": "tests/insert_profile_oracle.py"
+          }
+        }
       }
     }
   },

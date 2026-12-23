@@ -39,6 +39,7 @@ docs/qualification/header-modern-dimension.md
 docs/qualification/header-orthographic-ucs.md
 docs/qualification/header-scales.md
 docs/qualification/header-units.md
+docs/qualification/insert-profile.md
 docs/qualification/line-profile.md
 docs/qualification/lwpolyline-profile.md
 docs/qualification/mtext-profile.md
@@ -1124,6 +1125,8 @@ tests/image_writer_version_allocation_tests.cpp
 tests/imagedef_identity_controls.h
 tests/independent_dxf_runtime_tests.py
 tests/independent_dxf_scalar_walker.h
+tests/insert_profile_oracle.py
+tests/insert_profile_witness.cpp
 tests/layer_table_allocation_tests.cpp
 tests/layer_test_helpers.h
 tests/layout_associations_tests.cpp
