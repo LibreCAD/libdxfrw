@@ -179,40 +179,36 @@ bool dx_iface::wantsDwgAc1024AppIdSource(
         && cData->importGeneration != 0u && handle == 0x12u;
 }
 
-void dx_iface::addDwgAc1024AppIdSource(
-        const DRW_DwgAc1024AppIdSource& source) noexcept {
-    auto& proof = m_dwgAerialMaterialAppId;
+namespace {
+template <typename Proof, typename Source, typename Attempt>
+void retainDwgMaterialAppIdSource(
+        Proof& proof, const Source& source, const dx_data* data, bool wanted,
+        bool identity, Attempt attempt) noexcept {
     const auto reject = [&proof]() noexcept {
         proof = {};
         proof.failed = true;
     };
-    if (!wantsDwgAc1024AppIdSource(source.m_raw.m_handle)
-        || !cData->dwgReadOutcome.attempted
-        || cData->sourceFormat != dx_source_format::DWG
-        || proof.rawSeen || proof.failed
-        || source.m_raw.m_version != DRW::AC1024
-        || source.m_raw.m_objectType != DRW::DwgAppIdObjectType
-        || source.m_raw.m_recordName != "AppId"
-        || source.m_raw.m_isEntity || source.m_raw.m_isCustomClass
-        || source.m_raw.m_hasClassDefinition
-        || source.m_raw.m_rawBytes.empty()
-        || source.m_raw.m_rawBytes.size() > 4096u
-        || source.m_raw.m_objectSize != source.m_raw.m_rawBytes.size()
-        || source.m_raw.m_objectOffset != source.m_sourceOffset
-        || source.m_raw.m_bodyBitSize
-            > static_cast<std::uint64_t>(source.m_raw.m_objectSize) * 8u
+    const auto& raw = source.m_raw;
+    if (!wanted || !identity || data == nullptr
+        || !data->dwgReadOutcome.attempted
+        || data->sourceFormat != dx_source_format::DWG
+        || proof.rawSeen || proof.failed || raw.m_version != DRW::AC1024
+        || raw.m_rawBytes.empty() || raw.m_rawBytes.size() > 4096u
+        || raw.m_objectSize != raw.m_rawBytes.size()
+        || raw.m_objectOffset != source.m_sourceOffset
+        || raw.m_bodyBitSize > static_cast<std::uint64_t>(raw.m_objectSize) * 8u
         || (source.m_sourceOffsetSpace != DRW_DwgFrameOffsetSpace::PhysicalFile
             && source.m_sourceOffsetSpace != DRW_DwgFrameOffsetSpace::DecodedBuffer)) {
         reject();
         return;
     }
     try {
-        proof.owner = cData;
-        proof.generation = cData->importGeneration;
-        const auto attempt = aerialMaterialAppIdClassAttempt();
-        if (attempt != 0u)
-            proof.attempt = attempt;
-        proof.raw = source.m_raw;
+        proof.owner = data;
+        proof.generation = data->importGeneration;
+        const auto currentAttempt = attempt();
+        if (currentAttempt != 0u)
+            proof.attempt = currentAttempt;
+        proof.raw = raw;
         proof.sourceOffset = source.m_sourceOffset;
         proof.sourceMapOrdinal = source.m_sourceMapOrdinal;
         proof.sourceOffsetSpace = source.m_sourceOffsetSpace;
@@ -220,6 +216,18 @@ void dx_iface::addDwgAc1024AppIdSource(
     } catch (...) {
         reject();
     }
+}
+} // namespace
+
+void dx_iface::addDwgAc1024AppIdSource(
+        const DRW_DwgAc1024AppIdSource& source) noexcept {
+    const auto& raw = source.m_raw;
+    const bool identity = raw.m_objectType == DRW::DwgAppIdObjectType
+        && raw.m_recordName == "AppId" && !raw.m_isEntity
+        && !raw.m_isCustomClass && !raw.m_hasClassDefinition;
+    retainDwgMaterialAppIdSource(m_dwgAerialMaterialAppId, source, cData,
+        wantsDwgAc1024AppIdSource(raw.m_handle), identity,
+        [this]() noexcept { return aerialMaterialAppIdClassAttempt(); });
 }
 
 bool dx_iface::wantsDwgAc1024AppIdControlSource(
@@ -230,42 +238,11 @@ bool dx_iface::wantsDwgAc1024AppIdControlSource(
 
 void dx_iface::addDwgAc1024AppIdControlSource(
         const DRW_DwgAc1024AppIdControlSource& source) noexcept {
-    auto& proof = m_dwgAerialMaterialAppIdControl;
-    const auto reject = [&proof]() noexcept {
-        proof = {};
-        proof.failed = true;
-    };
-    if (!wantsDwgAc1024AppIdControlSource(source.m_raw.m_handle)
-        || !cData->dwgReadOutcome.attempted
-        || cData->sourceFormat != dx_source_format::DWG
-        || proof.rawSeen || proof.failed
-        || source.m_raw.m_version != DRW::AC1024
-        || source.m_raw.m_objectType != DRW::DwgAppIdControlObjectType
-        || source.m_raw.m_rawBytes.empty()
-        || source.m_raw.m_rawBytes.size() > 4096u
-        || source.m_raw.m_objectSize != source.m_raw.m_rawBytes.size()
-        || source.m_raw.m_objectOffset != source.m_sourceOffset
-        || source.m_raw.m_bodyBitSize
-            > static_cast<std::uint64_t>(source.m_raw.m_objectSize) * 8u
-        || (source.m_sourceOffsetSpace != DRW_DwgFrameOffsetSpace::PhysicalFile
-            && source.m_sourceOffsetSpace != DRW_DwgFrameOffsetSpace::DecodedBuffer)) {
-        reject();
-        return;
-    }
-    try {
-        proof.owner = cData;
-        proof.generation = cData->importGeneration;
-        const auto attempt = aerialMaterialAppIdClassAttempt();
-        if (attempt != 0u)
-            proof.attempt = attempt;
-        proof.raw = source.m_raw;
-        proof.sourceOffset = source.m_sourceOffset;
-        proof.sourceMapOrdinal = source.m_sourceMapOrdinal;
-        proof.sourceOffsetSpace = source.m_sourceOffsetSpace;
-        proof.rawSeen = true;
-    } catch (...) {
-        reject();
-    }
+    const auto& raw = source.m_raw;
+    retainDwgMaterialAppIdSource(m_dwgAerialMaterialAppIdControl, source, cData,
+        wantsDwgAc1024AppIdControlSource(raw.m_handle),
+        raw.m_objectType == DRW::DwgAppIdControlObjectType,
+        [this]() noexcept { return aerialMaterialAppIdClassAttempt(); });
 }
 
 void dx_iface::retainAerialMaterialAppIdPublication(
