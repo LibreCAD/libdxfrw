@@ -1006,6 +1006,11 @@ bool DRW_ObjControl::parseDwg(DRW::Version version, dwgBuffer *buf,
           "*********************************************\n");
   if (!ret)
     return fail();
+  // R2007 controls declare the data/handle split in the object header.
+  // Zero cannot identify either stream, including for an otherwise readable
+  // inline payload. Historical full-frame profiles still have a nonzero size.
+  if (version == DRW::AC1021 && objSize == 0u)
+    return fail();
   dwgBuffer hBuff = *buf;
   dwgBuffer *hBuf = buf;
   const std::uint64_t totalBits = static_cast<std::uint64_t>(buf->size()) * 8u;
