@@ -284,6 +284,53 @@ struct MLeaderGraphSource final : LC3CompatCheck {
     bool accepted = true;
 };
 
+struct MLeaderGraphCapture final : LC3CompatCheck {
+    DRW_MLeader entity;
+    DRW_MLeaderStyle style;
+    unsigned entityCount = 0, styleCount = 0;
+    void addMLeader(const DRW_MLeader* p) override {
+        if (p) { entity = *p; ++entityCount; }
+    }
+    void addMLeaderStyle(const DRW_MLeaderStyle* p) override {
+        if (p) { style = *p; ++styleCount; }
+    }
+};
+
+struct MLeaderGraphReplay final : LC3CompatCheck {
+    MLeaderGraphReplay(dwgRW& writer, MLeaderGraphCapture& capture)
+        : writer(writer), capture(capture) {
+        dictionary.handle = 0xA601u;
+        dictionary.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
+        dictionary.cloning = 1;
+        dictionary.hardOwner = 1;
+        dictionary.m_entries = {{"TAIL_STYLE", 0xB900u}};
+        capture.style.handle = 0xB900u;
+        capture.style.parentHandle = dictionary.handle;
+        capture.style.setDwgCommonObjectState(0, 1, false);
+        capture.entity.handle = 0;
+        capture.entity.parentHandle = 0;
+        // The caller supplies the destination style mapping.
+        capture.entity.styleHandle.ref = capture.style.handle;
+    }
+    void writeHeader(DRW_Header& h) override { h.vars.clear(); }
+    void writeDwgClasses() override {
+        accepted = writer.registerDwgNamedObjectDictionaryEntry(
+            "ACAD_MLEADERSTYLE", dictionary.handle) && accepted;
+        accepted = writer.registerMLeaderStyleObjectClass(&capture.style) && accepted;
+    }
+    void writeObjects() override {
+        accepted = writer.writeDictionary(&dictionary) && accepted;
+        accepted = writer.writeMLeaderStyle(&capture.style) && accepted;
+    }
+    void writeEntities() override {
+        accepted = writer.writeMLeader(&capture.entity) && accepted;
+    }
+    dwgRW& writer;
+    MLeaderGraphCapture& capture;
+    DRW_Dictionary dictionary;
+    bool accepted = true;
+};
+
 template<class Dimension>
 struct Source final : LC3CompatCheck {
     Source(dwgRW& writer, DRW::Version version) : writer(writer), version(version) {
@@ -491,6 +538,16 @@ int main(int argc, char** argv) {
     std::cout << std::setprecision(17);
     if (argc < 2) return 2;
     const std::string mode = argv[1];
+    if (mode == "--replay-mleader-graph" && argc == 5) {
+        const auto version = versionFor(argv[2]);
+        if (version == DRW::UNKNOWNV) return 2;
+        dwgRW input(argv[3]), output(argv[4]);
+        MLeaderGraphCapture capture;
+        if (!input.read(&capture, false) || capture.entityCount != 1
+            || capture.styleCount != 1) return 1;
+        MLeaderGraphReplay replay(output, capture);
+        return output.write(&replay, version, true) && replay.accepted ? 0 : 1;
+    }
     if (mode == "--write-mleader-graphs" && argc == 3) {
         for (const auto version : {DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
             const char* name = version == DRW::AC1024 ? "AC1024"

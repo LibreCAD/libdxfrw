@@ -44042,7 +44042,7 @@
           "tests/dwg_dimension_native_oracle.py",
           "docs/qualification/linear-dimension-profile.md"
         ],
-        "reason": "Seven pinned ACadSharp versions compare 105 MULTILEADER callbacks with LibreDWG. Three generated controls check tail fields and named style ownership. General graph and replay closure remain open."
+        "reason": "Seven pinned ACadSharp versions compare 105 MULTILEADER callbacks with LibreDWG. Three generated controls check tail fields, named style ownership and explicitly remapped replay. General graph and automatic replay closure remain open."
       },
       "dwg_encode": {
         "state": "partial",
@@ -44081,7 +44081,7 @@
           "tests/dwg_dimension_native_oracle.py",
           "docs/qualification/linear-dimension-profile.md"
         ],
-        "reason": "Seven pinned ACadSharp versions compare 105 MULTILEADER callbacks with LibreDWG. Three generated controls check tail fields and named style ownership. General graph and replay closure remain open."
+        "reason": "Seven pinned ACadSharp versions compare 105 MULTILEADER callbacks with LibreDWG. Three generated controls check tail fields, named style ownership and explicitly remapped replay. General graph and automatic replay closure remain open."
       },
       "dwg_encode": {
         "state": "partial",

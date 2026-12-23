@@ -69,5 +69,7 @@ Three additional generated drawings use a named MLEADERSTYLE, its dictionary
 owner, the standard text style and a leader line. The callback checks the
 style links and geometry. With LibreDWG available, the control checks
 model-space membership, dictionary ownership and the target types and roles
-of the style and text-style references. General graph and replay behavior
-remain outside this bounded generated profile.
+of the style and text-style references. The control also reads and writes
+each drawing with an explicit caller-supplied style-handle mapping, checking
+the resulting graph and geometry again. General graph closure and automatic
+remapping remain outside this bounded generated profile.
