@@ -345,6 +345,7 @@ header:$DIMADEC	header	$DIMADEC	DXF 2012 header
 header:$DIMALT	header	$DIMALT	DXF 2012 header
 header:$DIMALTD	header	$DIMALTD	DXF 2012 header
 header:$DIMALTF	header	$DIMALTF	DXF 2012 header
+header:$DIMALTMZF	header	$DIMALTMZF	ODA 5.4.1 section 9 HEADER
 header:$DIMALTRND	header	$DIMALTRND	DXF 2012 header
 header:$DIMALTTD	header	$DIMALTTD	DXF 2012 header
 header:$DIMALTTZ	header	$DIMALTTZ	DXF 2012 header
@@ -371,8 +372,10 @@ header:$DIMDSEP	header	$DIMDSEP	DXF 2012 header
 header:$DIMEXE	header	$DIMEXE	DXF 2012 header
 header:$DIMEXO	header	$DIMEXO	DXF 2012 header
 header:$DIMFAC	header	$DIMFAC	DXF 2012 header
+header:$DIMFXL	header	$DIMFXL	ODA 5.4.1 section 9 HEADER
 header:$DIMGAP	header	$DIMGAP	DXF 2012 header
 header:$DIMFRAC	header	$DIMFRAC	ODA 5.4.1 section 9 HEADER and ezdxf 1.4.4 HEADER_VAR_MAP
+header:$DIMJOGANG	header	$DIMJOGANG	ODA 5.4.1 section 9 HEADER
 header:$DIMJUST	header	$DIMJUST	DXF 2012 header
 header:$DIMLDRBLK	header	$DIMLDRBLK	DXF 2012 header
 header:$DIMLFAC	header	$DIMLFAC	DXF 2012 header
@@ -380,6 +383,7 @@ header:$DIMLIM	header	$DIMLIM	DXF 2012 header
 header:$DIMLUNIT	header	$DIMLUNIT	DXF 2012 header
 header:$DIMLWD	header	$DIMLWD	DXF 2012 header
 header:$DIMLWE	header	$DIMLWE	DXF 2012 header
+header:$DIMMZF	header	$DIMMZF	ODA 5.4.1 section 9 HEADER
 header:$DIMPOST	header	$DIMPOST	DXF 2012 header
 header:$DIMRND	header	$DIMRND	DXF 2012 header
 header:$DIMSAH	header	$DIMSAH	DXF 2012 header

@@ -401,6 +401,13 @@ target_compile_options(libdxfrw_header_dimension_layout_witness PRIVATE ${LIBDXF
 target_include_directories(libdxfrw_header_dimension_layout_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(libdxfrw_header_dimension_layout_witness PRIVATE dxfrw)
 
+add_executable(libdxfrw_dwg_header_modern_dimension_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_header_modern_dimension_witness.cpp)
+target_compile_features(libdxfrw_dwg_header_modern_dimension_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_header_modern_dimension_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_header_modern_dimension_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_header_modern_dimension_witness PRIVATE dxfrw)
+
 add_executable(libdxfrw_header_scales_witness
     ${CMAKE_CURRENT_SOURCE_DIR}/header_scales_witness.cpp)
 target_compile_features(libdxfrw_header_scales_witness PRIVATE cxx_std_17)
@@ -480,6 +487,13 @@ if(LIBDXFRW_ENABLE_DWG_HEADER_UNITS_ORACLE)
         COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
             ${CMAKE_CURRENT_SOURCE_DIR}/header_dimension_flags_oracle.py dwg --layout
             --codec $<TARGET_FILE:libdxfrw_header_dimension_layout_witness>
+            --dwgread ${LIBDXFRW_HEADER_UNITS_DWGREAD}
+            --oda ${LIBDXFRW_HEADER_UNITS_ODA}
+        LABELS "dwg;header;dimension;independent;native" TIMEOUT 600)
+    libdxfrw_add_test(NAME libdxfrw_dwg_header_modern_dimension_native
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_header_modern_dimension_oracle.py
+            --codec $<TARGET_FILE:libdxfrw_dwg_header_modern_dimension_witness>
             --dwgread ${LIBDXFRW_HEADER_UNITS_DWGREAD}
             --oda ${LIBDXFRW_HEADER_UNITS_ODA}
         LABELS "dwg;header;dimension;independent;native" TIMEOUT 600)

@@ -157,7 +157,7 @@
           "tests/dwg_basic_geometry_native.py",
           "docs/research/pr106-basic-geometry-witness.md"
         ],
-        "reason": "Generated field scan and whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018\u2013AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
+        "reason": "Generated field scan and whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
       }
     }
   },
@@ -203,7 +203,7 @@
           "tests/dwg_basic_geometry_native.py",
           "docs/research/pr106-basic-geometry-witness.md"
         ],
-        "reason": "Generated field scan and whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018\u2013AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
+        "reason": "Generated field scan and whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
       }
     }
   },
@@ -249,7 +249,7 @@
           "tests/dwg_basic_geometry_native.py",
           "docs/research/pr106-basic-geometry-witness.md"
         ],
-        "reason": "Generated field scan and whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. AC1015 LINE controls check ordered membership across named blocks and both spaces. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018\u2013AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
+        "reason": "Generated field scan and whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. AC1015 LINE controls check ordered membership across named blocks and both spaces. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
       }
     }
   },
@@ -297,7 +297,7 @@
           "tests/dwg_basic_geometry_native.py",
           "docs/research/pr106-basic-geometry-witness.md"
         ],
-        "reason": "Generated field scan and whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018\u2013AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
+        "reason": "Generated field scan and whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
       }
     }
   },
@@ -4281,7 +4281,7 @@
           "tests/dwg_basic_geometry_native.py",
           "docs/research/pr106-basic-geometry-witness.md"
         ],
-        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018\u2013AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
+        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
       }
     }
   },
@@ -4321,7 +4321,7 @@
           "tests/dwg_basic_geometry_native.py",
           "docs/research/pr106-basic-geometry-witness.md"
         ],
-        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018\u2013AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
+        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
       }
     }
   },
@@ -4361,7 +4361,7 @@
           "tests/dwg_basic_geometry_native.py",
           "docs/research/pr106-basic-geometry-witness.md"
         ],
-        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018\u2013AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
+        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
       }
     }
   },
@@ -4401,7 +4401,7 @@
           "tests/dwg_basic_geometry_native.py",
           "docs/research/pr106-basic-geometry-witness.md"
         ],
-        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018\u2013AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
+        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
       }
     }
   },
@@ -4441,7 +4441,7 @@
           "tests/dwg_basic_geometry_native.py",
           "docs/research/pr106-basic-geometry-witness.md"
         ],
-        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018\u2013AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
+        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
       }
     }
   },
@@ -31386,6 +31386,322 @@
             "independent": "docs/qualification/header-dimension-flags.md",
             "graph": "n/a: scalar HEADER setting with no ownership references",
             "readback": "tests/header_dimension_flags_oracle.py"
+          }
+        }
+      }
+    }
+  },
+  "header:$DIMALTMZF": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_header_modern_dimension_witness.cpp",
+          "tests/dwg_header_modern_dimension_oracle.py",
+          "docs/qualification/header-modern-dimension.md"
+        ],
+        "reason": "Three scalar profiles match LibreDWG and public callbacks before and after ODA resave in the listed versions. ODA normalizes a zero jog angle. Earlier versions and DXF remain unqualified.",
+        "qualification": {
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMALTMZF, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMALTMZF, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMALTMZF, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_header_modern_dimension_witness.cpp",
+          "tests/dwg_header_modern_dimension_oracle.py",
+          "docs/qualification/header-modern-dimension.md"
+        ],
+        "reason": "Three scalar profiles match LibreDWG and public callbacks before and after ODA resave in the listed versions. ODA normalizes a zero jog angle. Earlier versions and DXF remain unqualified.",
+        "qualification": {
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMALTMZF, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-modern-dimension.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMALTMZF, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-modern-dimension.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMALTMZF, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-modern-dimension.md"
+          }
+        }
+      }
+    }
+  },
+  "header:$DIMFXL": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_header_modern_dimension_witness.cpp",
+          "tests/dwg_header_modern_dimension_oracle.py",
+          "docs/qualification/header-modern-dimension.md"
+        ],
+        "reason": "Three scalar profiles match LibreDWG and public callbacks before and after ODA resave in the listed versions. ODA normalizes a zero jog angle. Earlier versions and DXF remain unqualified.",
+        "qualification": {
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMFXL, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMFXL, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMFXL, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_header_modern_dimension_witness.cpp",
+          "tests/dwg_header_modern_dimension_oracle.py",
+          "docs/qualification/header-modern-dimension.md"
+        ],
+        "reason": "Three scalar profiles match LibreDWG and public callbacks before and after ODA resave in the listed versions. ODA normalizes a zero jog angle. Earlier versions and DXF remain unqualified.",
+        "qualification": {
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMFXL, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-modern-dimension.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMFXL, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-modern-dimension.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMFXL, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-modern-dimension.md"
+          }
+        }
+      }
+    }
+  },
+  "header:$DIMJOGANG": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_header_modern_dimension_witness.cpp",
+          "tests/dwg_header_modern_dimension_oracle.py",
+          "docs/qualification/header-modern-dimension.md"
+        ],
+        "reason": "Three scalar profiles match LibreDWG and public callbacks before and after ODA resave in the listed versions. ODA normalizes a zero jog angle. Earlier versions and DXF remain unqualified.",
+        "qualification": {
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMJOGANG, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMJOGANG, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMJOGANG, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_header_modern_dimension_witness.cpp",
+          "tests/dwg_header_modern_dimension_oracle.py",
+          "docs/qualification/header-modern-dimension.md"
+        ],
+        "reason": "Three scalar profiles match LibreDWG and public callbacks before and after ODA resave in the listed versions. ODA normalizes a zero jog angle. Earlier versions and DXF remain unqualified.",
+        "qualification": {
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMJOGANG, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-modern-dimension.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMJOGANG, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-modern-dimension.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMJOGANG, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-modern-dimension.md"
+          }
+        }
+      }
+    }
+  },
+  "header:$DIMMZF": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_header_modern_dimension_witness.cpp",
+          "tests/dwg_header_modern_dimension_oracle.py",
+          "docs/qualification/header-modern-dimension.md"
+        ],
+        "reason": "Three scalar profiles match LibreDWG and public callbacks before and after ODA resave in the listed versions. ODA normalizes a zero jog angle. Earlier versions and DXF remain unqualified.",
+        "qualification": {
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMMZF, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMMZF, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMMZF, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_header_modern_dimension_witness.cpp",
+          "tests/dwg_header_modern_dimension_oracle.py",
+          "docs/qualification/header-modern-dimension.md"
+        ],
+        "reason": "Three scalar profiles match LibreDWG and public callbacks before and after ODA resave in the listed versions. ODA normalizes a zero jog angle. Earlier versions and DXF remain unqualified.",
+        "qualification": {
+          "AC1024": {
+            "profile": "AC1024 HEADER DIMMZF, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-modern-dimension.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER DIMMZF, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-modern-dimension.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER DIMMZF, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-modern-dimension.md"
           }
         }
       }

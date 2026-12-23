@@ -36,6 +36,7 @@ EXTRA_DIST = \
     docs/UPGRADE_SUPPORT.md \
     docs/qualification/basic-dxf-geometry.md \
     docs/qualification/header-dimension-flags.md \
+    docs/qualification/header-modern-dimension.md \
     docs/qualification/header-scales.md \
     docs/qualification/header-units.md \
     docs/research/dwg-vx-fixed-libredwg-witness-2026-12-21.json \
@@ -806,6 +807,8 @@ EXTRA_DIST = \
     tests/dwg_hatch_ellipse_edge_dwg_tests.cpp \
     tests/dwg_hatch_encoder_allocation_tests.cpp \
     tests/dwg_hatch_pattern_angle_units_tests.cpp \
+    tests/dwg_header_modern_dimension_oracle.py \
+    tests/dwg_header_modern_dimension_witness.cpp \
     tests/dwg_header_required_versions_tests.cpp \
     tests/dwg_header_units_native.py \
     tests/dwg_helix_block_callback_tests.cpp \
