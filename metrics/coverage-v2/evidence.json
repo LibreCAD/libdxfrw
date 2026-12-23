@@ -31476,6 +31476,7 @@
         "state": "verified",
         "depth": 3,
         "versions": [
+          "AC1021",
           "AC1024",
           "AC1027",
           "AC1032"
@@ -31488,6 +31489,12 @@
         ],
         "reason": "Three scalar profiles match LibreDWG and public callbacks before and after ODA resave in the listed versions. ODA normalizes a zero jog angle. Earlier versions and DXF remain unqualified.",
         "qualification": {
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMFXL, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
           "AC1024": {
             "profile": "AC1024 HEADER DIMFXL, BD scalar",
             "fields": "tests/dwg_header_modern_dimension_witness.cpp",
@@ -31512,6 +31519,7 @@
         "state": "verified",
         "depth": 4,
         "versions": [
+          "AC1021",
           "AC1024",
           "AC1027",
           "AC1032"
@@ -31524,6 +31532,13 @@
         ],
         "reason": "Three scalar profiles match LibreDWG and public callbacks before and after ODA resave in the listed versions. ODA normalizes a zero jog angle. Earlier versions and DXF remain unqualified.",
         "qualification": {
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMFXL, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-modern-dimension.md"
+          },
           "AC1024": {
             "profile": "AC1024 HEADER DIMFXL, BD scalar",
             "fields": "tests/dwg_header_modern_dimension_witness.cpp",
@@ -31555,6 +31570,7 @@
         "state": "verified",
         "depth": 3,
         "versions": [
+          "AC1021",
           "AC1024",
           "AC1027",
           "AC1032"
@@ -31567,6 +31583,12 @@
         ],
         "reason": "Three scalar profiles match LibreDWG and public callbacks before and after ODA resave in the listed versions. ODA normalizes a zero jog angle. Earlier versions and DXF remain unqualified.",
         "qualification": {
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMJOGANG, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
           "AC1024": {
             "profile": "AC1024 HEADER DIMJOGANG, BD scalar",
             "fields": "tests/dwg_header_modern_dimension_witness.cpp",
@@ -31591,6 +31613,7 @@
         "state": "verified",
         "depth": 4,
         "versions": [
+          "AC1021",
           "AC1024",
           "AC1027",
           "AC1032"
@@ -31603,6 +31626,13 @@
         ],
         "reason": "Three scalar profiles match LibreDWG and public callbacks before and after ODA resave in the listed versions. ODA normalizes a zero jog angle. Earlier versions and DXF remain unqualified.",
         "qualification": {
+          "AC1021": {
+            "profile": "AC1021 HEADER DIMJOGANG, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-modern-dimension.md"
+          },
           "AC1024": {
             "profile": "AC1024 HEADER DIMJOGANG, BD scalar",
             "fields": "tests/dwg_header_modern_dimension_witness.cpp",

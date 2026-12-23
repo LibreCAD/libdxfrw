@@ -11,7 +11,7 @@ import tempfile
 
 KEYS = ("DIMFXL", "DIMJOGANG", "DIMALTMZF", "DIMMZF")
 VALUES = ((1.25, 0.375, 2.5, 3.75), (4.5, 0.875, 1.25, 2.25), (0.0, 0.0, 1.0, 1.0))
-VERSIONS = (("AC1024", 2010), ("AC1027", 2013), ("AC1032", 2018))
+VERSIONS = (("AC1021", 2007), ("AC1024", 2010), ("AC1027", 2013), ("AC1032", 2018))
 
 
 def run(*args):
@@ -22,9 +22,10 @@ def check(codec, dwgread, path, version, values):
     if path.read_bytes()[:6] != version.encode("ascii"):
         raise AssertionError((path, "wrong DWG version"))
     native = json.loads(run(dwgread, "-O", "JSON", str(path)))["HEADER"]
-    callback = dict(line.split("=", 1) for line in run(codec, "--read", str(path)).splitlines())
-    expected = dict(zip(KEYS, values))
-    for label, actual in (("LibreDWG", {key: native.get(key) for key in KEYS}),
+    callback = dict(line.split("=", 1) for line in run(codec, "--read-2007" if version == "AC1021" else "--read", str(path)).splitlines())
+    keys = KEYS[:2] if version == "AC1021" else KEYS
+    expected = dict(zip(keys, values))
+    for label, actual in (("LibreDWG", {key: native.get(key) for key in keys}),
                           ("callback", {key: float(value) for key, value in callback.items()})):
         if actual.keys() != expected.keys() or any(
                 actual[key] is None or not math.isclose(actual[key], value, rel_tol=1e-12, abs_tol=1e-12)
@@ -60,7 +61,7 @@ def main():
                 # ODA replaces a zero jog angle with its default of 45 degrees.
                 normalized = (values[0], values[1] or math.pi / 4, values[2], values[3])
                 check(args.codec, args.dwgread, path, version, normalized)
-    print("9 generated DWGs and 9 ODA resaves passed")
+    print("12 generated DWGs and 12 ODA resaves passed")
 
 
 if __name__ == "__main__":
