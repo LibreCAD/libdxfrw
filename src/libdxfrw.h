@@ -842,6 +842,7 @@ public:
     bool writeRText(DRW_RText *ent);
     bool writeArcAlignedText(DRW_ArcAlignedText *ent);
     bool writeTolerance(DRW_Tolerance *ent);
+    bool writeHatchBoundaryHandles(const DRW_HatchLoop& loop, bool emitEmpty);
     bool writeHatch(DRW_Hatch *ent);
     bool writeMPolygon(DRW_MPolygon *ent);
     bool writeViewport(DRW_Viewport *ent);
@@ -2084,7 +2085,10 @@ public:
     class WriteAttemptScope;
     class RecordStateScope;
     class EntityRecordScope;
+    bool writeDxfInfiniteLine(DRW_Ray *ent, bool xline);
     bool preflightEntity(const DRW_Entity *ent);
+    bool preflightDxfDisplayFields(const DRW_Entity& ent, const char* recordName,
+                                   bool checkTrueColor = false);
     bool writeEntityReferenceGroups(const DRW_Entity *ent);
     bool preflightTableEntry(const DRW_TableEntry *ent);
     bool resolveSortEntsEntityHandle(std::uint32_t source,
@@ -2099,10 +2103,9 @@ public:
     bool writeBlockEndWithHandle(const DRW_Block *footer,
                                  std::uint32_t emittedHandle);
     bool writeBlockEndCommonFields(const DRW_Block& footer);
-    bool bindSourceBlockBeginHandle(const DRW_Block *block,
-                                    std::uint32_t emittedHandle);
-    bool bindSourceBlockEndHandle(const DRW_Block *footer,
-                                  std::uint32_t emittedHandle);
+    enum class SourceBlockBoundary { Begin, End };
+    bool bindSourceBlockHandle(const DRW_Block *block, std::uint32_t emittedHandle,
+                               SourceBlockBoundary boundary);
     bool validateSourceBlockEndOwner(const DRW_Block *footer,
                                      std::uint32_t emittedOwnerHandle);
     bool writeSequenceEnd(const DRW_SeqEnd *footer,
@@ -2182,6 +2185,7 @@ public:
     bool writeExtDataRange(const Range& values, GetPointer getPointer);
     std::uint32_t resolveReference(std::uint32_t handle) const;
     std::uint32_t remapObjectHandle(std::uint32_t handle) const noexcept;
+    bool remapOptionalReference(std::uint32_t source, std::uint32_t& emitted) const;
 
     bool setError(const DRW::error lastError);
     bool failDxfReadBudget();

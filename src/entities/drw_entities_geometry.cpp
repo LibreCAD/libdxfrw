@@ -14,6 +14,7 @@
 
 #include "drw_entities_preamble.h"
 #include "intern/dxfretainedfields.h"
+#include "intern/dwgeedstaging.h"
 #line 53
 
 
@@ -328,7 +329,8 @@ bool DRW_Entity::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
         ltypeScale = reader->getDouble();
         break;
     case DRW::dxfCode::INVISIBLE:
-        visible = (reader->getInt32() & 1) == 0;
+        // DXF group 60 is a scalar. Only zero denotes visible.
+        visible = reader->getInt32() == 0;
         break;
     case 420:
         color24 = reader->getInt32();
@@ -438,21 +440,19 @@ bool DRW_Entity::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     case 1003:
     case 1004:
     case 1005:
-        if (extData.size() >= DRW_TableEntry::kMaxExtendedDataItems)
+    case 1040:
+    case 1041:
+    case 1042:
+    case 1070:
+    case 1071:
+        if (extData.size() >= DRW_TableEntry::kMaxExtendedDataItems
+            || !dxfRetained::readXdataScalar(code, reader, m_dxfRetainedStringLease,
+                [this](int valueCode, auto&& value) {
+                    extData.push_back(std::make_shared<DRW_Variant>(
+                        valueCode, std::forward<decltype(value)>(value)));
+                    return true;
+                }))
             return false;
-        if (!reader->chargeTypedVariantNode())
-            return false;
-        {
-            DxfReadRetainedLeaseCheckpoint retainedCheckpoint(
-                m_dxfRetainedStringLease);
-            std::string value = reader->takeString();
-            if (!retainDxfReadBytes(m_dxfRetainedStringLease,
-                                    reader->retainedByteBudget(), value.size()))
-                return false;
-            extData.push_back(std::make_shared<DRW_Variant>(code,
-                                                            std::move(value)));
-            retainedCheckpoint.commit();
-        }
         break;
     case 1010:
     case 1011:
@@ -465,56 +465,19 @@ bool DRW_Entity::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     case 1030:
     case 1031:
     case 1032:
-    case 1033: {
-        const int component = (code - 1010) / 10;
-        const int pointCode = code - component * 10;
-        const auto present = static_cast<std::uint8_t>(1u << component);
-        // Match the table parser's tolerant, bounded tuple policy: no earlier
-        // coordinate is overwritten and different roles/APPIDs never merge.
-        if (!curr || curr->code() != pointCode
-            || (currCoordMask & present) != 0) {
-            if (curr || component != 0)
-                DRW_DBG("WARNING: unordered/incomplete entity XDATA point retained\n");
-            if (extData.size() >= DRW_TableEntry::kMaxExtendedDataItems)
-                return false;
-            if (!reader->chargeTypedVariantNode())
-                return false;
-            curr = std::make_shared<DRW_Variant>(
-                pointCode, DRW_Coord(0.0, 0.0, 0.0));
-            currCoordMask = 0;
-            extData.push_back(curr);
-        }
-        if (component == 0)
-            curr->setCoordX(reader->getDouble());
-        else if (component == 1)
-            curr->setCoordY(reader->getDouble());
-        else
-            curr->setCoordZ(reader->getDouble());
-        currCoordMask |= present;
-        if (currCoordMask == 7) {
-            curr.reset();
-            currCoordMask = 0;
-        }
-        break;
-    }
-    case 1040:
-    case 1041:
-    case 1042:
-        if (extData.size() >= DRW_TableEntry::kMaxExtendedDataItems)
+    case 1033:
+        if (!dxfRetained::readXdataCoordinate(code, reader, curr, currCoordMask,
+                [this, &reader](int pointCode, bool unordered) {
+                    if (unordered)
+                        DRW_DBG("WARNING: unordered/incomplete entity XDATA point retained\n");
+                    if (extData.size() >= DRW_TableEntry::kMaxExtendedDataItems
+                        || !reader->chargeTypedVariantNode())
+                        return false;
+                    curr = std::make_shared<DRW_Variant>(pointCode, DRW_Coord(0, 0, 0));
+                    extData.push_back(curr);
+                    return true;
+                }))
             return false;
-        if (!reader->chargeTypedVariantNode())
-            return false;
-        extData.push_back(std::make_shared<DRW_Variant>(code,
-                                                         reader->getDouble()));
-        break;
-    case 1070:
-    case 1071:
-        if (extData.size() >= DRW_TableEntry::kMaxExtendedDataItems)
-            return false;
-        if (!reader->chargeTypedVariantNode())
-            return false;
-        extData.push_back(std::make_shared<DRW_Variant>(code,
-                                                         reader->getInt32()));
         break;
     default:
         break;
@@ -605,24 +568,13 @@ bool DRW_Entity::parseDwg(DRW::Version version, dwgBuffer *buf, dwgBuffer* strBu
     std::vector<std::shared_ptr<DRW_Variant>> parsedExtData;
     std::vector<PendingHandleRef> parsedAppIdResolutions;
     std::vector<PendingHandleRef> parsedLayerRefResolutions;
-    try {
-        for (DwgEedChunk& chunk : eedChunks) {
-            const std::size_t appIndex =
-                extData.size() + parsedExtData.size();
-            parsedExtData.push_back(
-                std::make_shared<DRW_Variant>(1001, std::string{}));
-            parsedAppIdResolutions.push_back({appIndex, chunk.appHandle});
-            for (DRW_Variant& item : chunk.items)
-                parsedExtData.push_back(
-                    std::make_shared<DRW_Variant>(std::move(item)));
-            for (const DwgEedHandleRef& ref : chunk.layerRefs) {
-                parsedLayerRefResolutions.push_back(
-                    {appIndex + 1 + ref.itemIndex, ref.handleRef});
-            }
-        }
-    } catch (...) {
+    const auto makeValue = [](auto&&... args) {
+        return std::make_shared<DRW_Variant>(std::forward<decltype(args)>(args)...);
+    };
+    if (!drw_detail::stageDwgEed(eedChunks, extData.size(), parsedExtData,
+                                 parsedAppIdResolutions, parsedLayerRefResolutions,
+                                 makeValue))
         return false;
-    }
     DRW_DBG(" [bidi-debug pre-graphFlag bufpos="); DRW_DBG(buf->getPosition()); DRW_DBG(" bitpos="); DRW_DBG(buf->getBitPos()); DRW_DBG("]\n");
     bool graphFlag = false;
     if (!readBoundedBit(*buf, bodyEndBit, graphFlag))
@@ -870,36 +822,10 @@ bool DRW_Entity::parseDwg(DRW::Version version, dwgBuffer *buf, dwgBuffer* strBu
     if (!buf->isGood() || !bodyWithinBounds())
         return false;
 
-    const std::size_t oldExtDataSize = extData.size();
-    const std::size_t oldAppResolutionSize =
-        pendingAppIdResolutions.size();
-    const std::size_t oldLayerResolutionSize =
-        pendingLayerRefResolutions.size();
-    const auto rollbackEed = [this, oldExtDataSize,
-                              oldAppResolutionSize, oldLayerResolutionSize]() {
-        extData.resize(oldExtDataSize);
-        pendingAppIdResolutions.resize(oldAppResolutionSize);
-        pendingLayerRefResolutions.resize(oldLayerResolutionSize);
-    };
-    if (parsedExtData.size() > DRW_TableEntry::kMaxExtendedDataItems
-        || extData.size() > DRW_TableEntry::kMaxExtendedDataItems
-        || parsedExtData.size()
-               > DRW_TableEntry::kMaxExtendedDataItems - extData.size())
-        return false;
-    try {
-        extData.insert(extData.end(), parsedExtData.begin(),
-                       parsedExtData.end());
-        pendingAppIdResolutions.insert(
-            pendingAppIdResolutions.end(), parsedAppIdResolutions.begin(),
-            parsedAppIdResolutions.end());
-        pendingLayerRefResolutions.insert(
-            pendingLayerRefResolutions.end(),
-            parsedLayerRefResolutions.begin(), parsedLayerRefResolutions.end());
-    } catch (...) {
-        rollbackEed();
-        return false;
-    }
-    return true;
+    return drw_detail::publishDwgEed(
+        extData, parsedExtData, DRW_TableEntry::kMaxExtendedDataItems,
+        pendingAppIdResolutions, parsedAppIdResolutions,
+        pendingLayerRefResolutions, parsedLayerRefResolutions);
 }
 
 bool DRW_Entity::parseDwgEntHandle(

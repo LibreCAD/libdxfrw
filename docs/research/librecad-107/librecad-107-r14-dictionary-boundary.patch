@@ -1,0 +1,33 @@
+--- a/librecad/src/lib/filters/tests/dwg_safety_tests.cpp
++++ b/librecad/src/lib/filters/tests/dwg_safety_tests.cpp
+@@ -5671,10 +5671,27 @@
+     dictionary.m_defaultEntryHandle = 0x1202u;
+ 
+     dwgBufferW body;
+-    putDictionaryObjectPreamble(body, DRW::AC1014,
+-                                DRW_DictionaryWithDefault::kDwgClassNum,
+-                                dictionary.handle);
++    body.putObjType(DRW::AC1014, DRW_DictionaryWithDefault::kDwgClassNum);
++    body.putHandle(makeObjectHandle(dictionary.handle));
++    body.putBitShort(0);  // no EED
++    const auto sizeOffset = body.bitCount();
++    body.putRawLong32(0);
++    body.putBitLong(0);  // no reactors
++    const auto bodyStart = body.bitCount();
++    dwgBufferW fields;
++    fields.putBitLong(0);  // no entries
++    fields.putBitShort(1); // cloning
++    fields.putRawChar8(1); // hard owner
++    const auto handleStart = bodyStart + fields.bitCount();
+     if (!dictionary.encodeDwg(DRW::AC1014, &body, nullptr, nullptr))
++        return {};
++    const std::uint8_t sizeBytes[] = {
++        static_cast<std::uint8_t>(handleStart),
++        static_cast<std::uint8_t>(handleStart >> 8),
++        static_cast<std::uint8_t>(handleStart >> 16),
++        static_cast<std::uint8_t>(handleStart >> 24)
++    };
++    if (!body.patchRawBytesAtBit(sizeOffset, sizeBytes, sizeof(sizeBytes)))
+         return {};
+     return body.data();
+ }

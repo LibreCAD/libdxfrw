@@ -259,16 +259,34 @@ bool DRW_LType::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
 *  Update the size and length of line type according to the path
 *  @author Rallaz
 */
+namespace {
+
+void setSimpleLtypeSegments(std::vector<DRW_LTypeSegment>& target,
+                            const std::vector<double>& lengths) {
+    target.clear();
+    target.reserve(lengths.size());
+    for (double length : lengths) {
+        DRW_LTypeSegment segment;
+        segment.length = length;
+        target.push_back(std::move(segment));
+    }
+}
+
+bool hasLtypeShapeHandles(const std::vector<std::uint32_t>& handles) {
+    for (std::uint32_t handle : handles)
+        if (handle != 0)
+            return true;
+    return false;
+}
+
+} // namespace
+
 bool DRW_LType::update() {
     // `path` is the legacy/simple view while `segments` carries complex dash
     // metadata. Keep a last-synchronized length snapshot so edits through
     // either public view have deterministic authority without erasing edits
     // made through the other one.
     try {
-        const auto sameLengths = [](const std::vector<double>& lhs,
-                                    const std::vector<double>& rhs) {
-            return lhs == rhs;
-        };
         const auto segmentLengths = [](const std::vector<DRW_LTypeSegment>& src) {
             std::vector<double> result;
             result.reserve(src.size());
@@ -290,56 +308,37 @@ bool DRW_LType::update() {
         bool resized = false;
 
         if (hasSynchronizedLengths) {
-            const bool pathChanged = !sameLengths(path, synchronizedLengths);
+            const bool pathChanged = path != synchronizedLengths;
             const std::vector<double> currentSegmentLengths =
                 segmentLengths(segments);
             const bool segmentsChanged =
-                !sameLengths(currentSegmentLengths, synchronizedLengths);
+                currentSegmentLengths != synchronizedLengths;
             if (pathChanged && segmentsChanged) {
-                if (!sameLengths(path, currentSegmentLengths))
+                if (path != currentSegmentLengths)
                     return false;
-                resolvedPath = path;
             } else if (pathChanged) {
-                resolvedPath = path;
                 if (resolvedPath.size() == segments.size()) {
                     for (std::size_t i = 0; i < resolvedPath.size(); ++i)
                         resolvedSegments[i].length = resolvedPath[i];
                 } else {
                     const bool complex = std::any_of(
                         segments.cbegin(), segments.cend(), hasSegmentMetadata);
-                    const bool hasShapeReferences = std::any_of(
-                        shapeHandles.cbegin(), shapeHandles.cend(),
-                        [](std::uint32_t handle) { return handle != 0; });
-                    if (complex || hasShapeReferences)
+                    if (complex || hasLtypeShapeHandles(shapeHandles))
                         return false;
-                    resolvedSegments.clear();
-                    resolvedSegments.reserve(resolvedPath.size());
-                    for (double value : resolvedPath) {
-                        DRW_LTypeSegment segment;
-                        segment.length = value;
-                        resolvedSegments.push_back(std::move(segment));
-                    }
+                    setSimpleLtypeSegments(resolvedSegments, resolvedPath);
                     resized = true;
                 }
             } else if (segmentsChanged) {
                 resolvedPath = currentSegmentLengths;
                 resized = resolvedPath.size() != synchronizedLengths.size();
-                if (resized && std::any_of(
-                        shapeHandles.cbegin(), shapeHandles.cend(),
-                        [](std::uint32_t handle) { return handle != 0; }))
+                if (resized && hasLtypeShapeHandles(shapeHandles))
                     return false;
             }
         } else if (resolvedPath.empty() && !resolvedSegments.empty()) {
             resolvedPath = segmentLengths(resolvedSegments);
         } else if (resolvedSegments.empty() && !resolvedPath.empty()) {
-            resolvedSegments.reserve(resolvedPath.size());
-            for (double value : resolvedPath) {
-                DRW_LTypeSegment segment;
-                segment.length = value;
-                resolvedSegments.push_back(std::move(segment));
-            }
-        } else if (!sameLengths(resolvedPath,
-                                segmentLengths(resolvedSegments))) {
+            setSimpleLtypeSegments(resolvedSegments, resolvedPath);
+        } else if (resolvedPath != segmentLengths(resolvedSegments)) {
             return false;
         }
 
@@ -351,10 +350,7 @@ bool DRW_LType::update() {
             return false;
         if (resolvedShapeHandles.size() != 0
             && resolvedShapeHandles.size() != resolvedPath.size()) {
-            const bool hasShapeReferences = std::any_of(
-                resolvedShapeHandles.cbegin(), resolvedShapeHandles.cend(),
-                [](std::uint32_t handle) { return handle != 0; });
-            if (hasShapeReferences)
+            if (hasLtypeShapeHandles(resolvedShapeHandles))
                 return false;
             if (!resized && hasSynchronizedLengths)
                 return false;
@@ -403,7 +399,7 @@ bool DRW_LType::update() {
         // changes its last bit. A changed pattern or a materially different
         // total still uses the freshly computed value.
         const bool unchangedPath = !hasSynchronizedLengths ||
-            sameLengths(resolvedPath, synchronizedLengths);
+            resolvedPath == synchronizedLengths;
         const bool equivalentTotal = std::isfinite(length) &&
             (total == 0.0 ? length == 0.0 : length > 0.0) &&
             (length == total ||
@@ -1514,6 +1510,23 @@ bool DRW_Textstyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t
 */
 bool DRW_Vport::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     switch (code) {
+    case 42: case 43: case 44: case 71:
+    case 79: case 146: case 332: case 348: case 361: case 345: case 346:
+        return drw_detail::DxfViewProperties{
+            lensHeight, frontClip,
+            backClip, viewMode,
+            ucsOrthoType,
+            ucsElevation,
+            backgroundHandle,
+            visualStyleHandle, m_sunHandle, namedUcsHandle, baseUcsHandle
+        }.read(code, reader);
+    case 63: case 421: case 281: case 282: case 292: case 141: case 142:
+        return drw_detail::DxfViewAppearance{
+            renderMode,
+            useDefaultLighting,
+            defaultLightingType,
+            brightness, contrast, ambientColor, ambientColorRgb, m_ambientColorCmc
+        }.read(code, reader);
     case 10:
         lowerLeft.x = reader->getDouble();
         break;
@@ -1574,23 +1587,11 @@ bool DRW_Vport::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     case 41:
         ratio = reader->getDouble();
         break;
-    case 42:
-        lensHeight = reader->getDouble();
-        break;
-    case 43:
-        frontClip = reader->getDouble();
-        break;
-    case 44:
-        backClip = reader->getDouble();
-        break;
     case 50:
         snapAngle = reader->getDouble();
         break;
     case 51:
         twistAngle = reader->getDouble();
-        break;
-    case 71:
-        viewMode = reader->getInt32();
         break;
     case 72:
         circleZoom = reader->getInt32();
@@ -1619,20 +1620,6 @@ bool DRW_Vport::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     case 61:
         gridMajorLines = reader->getInt32();
         break;
-    case 63:
-        {
-            int value = 0;
-            if (!readDxfIntInRange(reader, 0, std::numeric_limits<int>::max(), value))
-                return false;
-            m_ambientColorCmc = {};
-            ambientColor = static_cast<std::uint32_t>(value);
-        }
-        break;
-    case 421:
-        if (!readDxfIntInRange(reader, 0, 0xFFFFFF, ambientColorRgb))
-            return false;
-        m_ambientColorCmc = {};
-        break;
     case 431:
         if (!replaceDxfRetainedStringField(
                 reader, m_dxfAmbientColorNameBytes, ambientColorName,
@@ -1643,65 +1630,19 @@ bool DRW_Vport::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     case 65:
         ucsPerVP = reader->getBool();
         break;
-    case 79:
-        ucsOrthoType = reader->getInt32();
-        break;
     case 110: case 120: case 130:
     case 111: case 121: case 131:
     case 112: case 122: case 132:
         readCoordTripletCode(code, reader, ucsOrigin, ucsXAxis, ucsYAxis);
-        break;
-    case 141:
-        brightness = reader->getDouble();
-        break;
-    case 142:
-        contrast = reader->getDouble();
-        break;
-    case 146:
-        ucsElevation = reader->getDouble();
         break;
     case 170:
         if (!readDxfIntInRange(reader, 0, 5, shadePlotMode))
             return false;
         hasDxfShadePlotMode = true;
         break;
-    case 281:
-        {
-            int value = 0;
-            if (!readDxfIntInRange(reader, 0, std::numeric_limits<int>::max(), value))
-                return false;
-            renderMode = static_cast<unsigned int>(value);
-        }
-        break;
-    case 282:
-        {
-            const int value = reader->getInt32();
-            if (value < 0 || value > std::numeric_limits<std::uint8_t>::max())
-                return false;
-            defaultLightingType = static_cast<std::uint8_t>(value);
-        }
-        break;
-    case 292:
-        useDefaultLighting = reader->getBool();
-        break;
-    case 332:
-        backgroundHandle = static_cast<std::uint32_t>(reader->getHandleString());
-        break;
     case 333:
         shadePlotHandle = static_cast<std::uint32_t>(reader->getHandleString());
         hasDxfShadePlotHandle = true;
-        break;
-    case 345:
-        namedUcsHandle = static_cast<std::uint32_t>(reader->getHandleString());
-        break;
-    case 346:
-        baseUcsHandle = static_cast<std::uint32_t>(reader->getHandleString());
-        break;
-    case 348:
-        visualStyleHandle = static_cast<std::uint32_t>(reader->getHandleString());
-        break;
-    case 361:
-        m_sunHandle = static_cast<std::uint32_t>(reader->getHandleString());
         break;
     default:
         return DRW_TableEntry::parseCode(code, reader);

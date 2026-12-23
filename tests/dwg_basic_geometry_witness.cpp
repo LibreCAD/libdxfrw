@@ -112,6 +112,85 @@ struct GeometryCapture final : LC3CompatCheck {
     }
 };
 
+// Report the public source identities separately from the geometry values.
+// A space-mode entity may have an implicit owner and no explicit owner handle.
+struct EntityGraphCapture final : LC3CompatCheck {
+    static void hexName(const std::string& name) {
+        if (name.empty()) std::cout << '-';
+        for (unsigned char c : name)
+            std::cout << std::hex << std::setw(2) << std::setfill('0') << int(c);
+        std::cout << std::dec;
+    }
+    static void prefix(const char* type, const DRW_Entity& entity) {
+        std::cout << type << ' ' << entity.handle << ' ' << entity.parentHandle
+                  << ' ' << entity.dwgLayerHandle() << ' '
+                  << unsigned(entity.dwgLayerHandleRole()) << ' ';
+        hexName(entity.layer);
+    }
+    static void row(const char* type, const DRW_Entity& entity,
+                    const DRW_Text* text = nullptr) {
+        prefix(type, entity);
+        if (text != nullptr) {
+            std::cout << ' ' << text->styleH.ref << ' ' << unsigned(text->styleH.rawCode) << ' ';
+            hexName(text->style);
+        }
+        std::cout << '\n';
+    }
+    void addLine(const DRW_Line& p) override { row("LINE", p); }
+    void addPoint(const DRW_Point& p) override { row("POINT", p); }
+    void addCircle(const DRW_Circle& p) override { row("CIRCLE", p); }
+    void addArc(const DRW_Arc& p) override { row("ARC", p); }
+    void addEllipse(const DRW_Ellipse& p) override { row("ELLIPSE", p); }
+    void addRay(const DRW_Ray& p) override { row("RAY", p); }
+    void addXline(const DRW_Xline& p) override { row("XLINE", p); }
+    void addSolid(const DRW_Solid& p) override { row("SOLID", p); }
+    void add3dFace(const DRW_3Dface& p) override { row("3DFACE", p); }
+};
+
+struct TextGraphCapture final : LC3CompatCheck {
+    void addText(const DRW_Text& p) override { EntityGraphCapture::row("TEXT", p, &p); }
+    void addMText(const DRW_MText& p) override { EntityGraphCapture::row("MTEXT", p, &p); }
+};
+
+struct PolylineGraphCapture final : LC3CompatCheck {
+    void addLWPolyline(const DRW_LWPolyline& p) override {
+        EntityGraphCapture::row("LWPOLYLINE", p);
+    }
+};
+
+struct InsertGraphCapture final : LC3CompatCheck {
+    void addTable(const DRW_Table&) override {}
+    void addInsert(const DRW_Insert& p) override {
+        EntityGraphCapture::prefix("INSERT", p);
+        std::cout << ' ' << p.blockRecH.ref << ' ' << unsigned(p.blockRecH.rawCode) << ' ';
+        EntityGraphCapture::hexName(p.name);
+        std::cout << ' ' << p.seqendH.ref << ' ' << unsigned(p.seqendH.rawCode)
+                  << ' ' << p.attribHandles.size();
+        for (const auto& ref : p.attribHandles)
+            std::cout << ' ' << ref.ref << ' ' << unsigned(ref.rawCode);
+        std::cout << '\n';
+        for (const auto& attribute : p.attlist) {
+            if (!attribute) continue;
+            EntityGraphCapture::prefix("ATTRIB", *attribute);
+            std::cout << ' ' << p.handle << ' ' << attribute->styleH.ref
+                      << ' ' << unsigned(attribute->styleH.rawCode) << ' ';
+            EntityGraphCapture::hexName(attribute->style);
+            std::cout << ' ';
+            EntityGraphCapture::hexName(attribute->tag);
+            std::cout << ' ';
+            EntityGraphCapture::hexName(attribute->text);
+            if (attribute->mtext) {
+                std::cout << ' ' << attribute->mtext->styleH.ref << ' '
+                          << unsigned(attribute->mtext->styleH.rawCode) << ' ';
+                EntityGraphCapture::hexName(attribute->mtext->style);
+                std::cout << ' ';
+                EntityGraphCapture::hexName(attribute->mtext->text);
+            }
+            std::cout << '\n';
+        }
+    }
+};
+
 // Project only the geometry into a new drawing; source graph identities are
 // deliberately not carried into this scoped output control.
 template <typename Writer>
@@ -147,6 +226,26 @@ DRW::Version projectionVersion(const std::string& name) {
 }
 
 int main(int argc, char** argv) {
+    if (argc == 3 && std::string(argv[1]) == "--insert-graph") {
+        InsertGraphCapture capture;
+        dwgR reader(argv[2]);
+        return reader.read(&capture, false) ? 0 : 1;
+    }
+    if (argc == 3 && std::string(argv[1]) == "--polyline-graph") {
+        PolylineGraphCapture capture;
+        dwgR reader(argv[2]);
+        return reader.read(&capture, false) ? 0 : 1;
+    }
+    if (argc == 3 && std::string(argv[1]) == "--text-graph") {
+        TextGraphCapture capture;
+        dwgR reader(argv[2]);
+        return reader.read(&capture, false) ? 0 : 1;
+    }
+    if (argc == 3 && std::string(argv[1]) == "--graph") {
+        EntityGraphCapture capture;
+        dwgR reader(argv[2]);
+        return reader.read(&capture, false) ? 0 : 1;
+    }
     const bool readDxf = argc == 4 && std::string(argv[1]) == "--read-dxf";
     const bool projectDxf = argc == 6 && std::string(argv[2]) == "--project";
     const bool projectDwg = argc == 5 && std::string(argv[2]) == "--project-dwg";

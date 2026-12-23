@@ -3,6 +3,7 @@
 """Check planned AC1015 compound ownership before and after an unaudited ODA resave."""
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -68,21 +69,63 @@ def check(reader, path, legacy):
             if (item["entity"] != ("SEQEND" if child == end else child_kind)
                     or item["ownerhandle"][-1] != handle):
                 raise ValueError(f"wrong child at {child:X} in {path}")
+            if kind in ("POLYLINE_2D", "POLYLINE_3D") and child != end:
+                index = children.index(child)
+                expected_point = [index, index * 2, 0 if kind == "POLYLINE_2D" else index + 1]
+                if item["point"] != expected_point:
+                    raise ValueError(f"wrong vertex point at {child:X} in {path}")
             expected.add(child)
     if set(by_handle) != expected or len(entities) != len(expected):
         raise ValueError(f"extra, missing or duplicate entity in {path}")
 
 
+def check_text_fields(reader, path, legacy):
+    """Compare shared TEXT/ATTRIB fields across the native format conversion."""
+    with path.open("rb") as stream:
+        if stream.read(6) != (b"AC1015" if legacy else b"AC1032"):
+            raise ValueError(f"unexpected version in {path}")
+    result = subprocess.run([reader, "-O", "JSON", str(path)], check=True,
+                            capture_output=True, timeout=30)
+    objects = json.loads(result.stdout)["OBJECTS"]
+    styles = {o["handle"][-1]: o["name"] for o in objects if o.get("object") == "STYLE"}
+    by_handle = {o["handle"][-1]: o for o in objects if "entity" in o}
+    if path.stem == "chain-text":
+        expected = {
+            0x451: ("TEXT", "single", "CHAIN_STYLE", [1, 2], 2.5),
+            0x130: ("MTEXT", r"first\Psecond", "CHAIN_STYLE", [4, 5, 0], 3.0),
+        }
+    else:
+        expected = {
+            0xA10: ("ATTRIB", "ONE", "ISO3098", [3, 4], 0.5),
+            0xA02: ("ATTRIB", "TWO", "ISO3098", [4, 5], 0.75),
+            0xC10: ("ATTRIB", "THREE", "ISO3098", [9, 10], 0.6),
+        }
+    for handle, (kind, value, style, point, height) in expected.items():
+        item = by_handle[handle]
+        actual_point = item["ins_pt"]
+        if (item["entity"] != kind or item.get("text_value", item.get("text")) != value
+                or styles[item["style"][-1]] != style or actual_point[:len(point)] != point
+                or not math.isclose(item.get("height", item.get("text_height")), height)):
+            raise ValueError(f"wrong text fields at {handle:X} in {path}")
+        if kind == "ATTRIB":
+            tag, degrees, owner = {0xA10: ("FIRST", 15, 0x451),
+                                   0xA02: ("SECOND", 25, 0x451),
+                                   0xC10: ("SINGLE", 0, 0x777)}[handle]
+            if (item["tag"] != tag or item["ownerhandle"][-1] != owner
+                    or not math.isclose(item.get("rotation", 0), math.radians(degrees), abs_tol=1e-12)):
+                raise ValueError(f"wrong attribute fields at {handle:X} in {path}")
+
+
 def main():
     parser = argparse.ArgumentParser()
-    for name in ("polyline", "insert", "dwgread", "oda"):
+    for name in ("polyline", "insert", "text", "dwgread", "oda"):
         parser.add_argument("--" + name, required=True)
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="legacy-compound-") as root:
         source, target = Path(root) / "in", Path(root) / "out"
         source.mkdir()
         target.mkdir()
-        for writer in (args.polyline, args.insert):
+        for writer in (args.polyline, args.insert, args.text):
             subprocess.run([writer, "--keep"], check=True, timeout=60,
                            env=dict(os.environ, TMPDIR=root, TEMP=root, TMP=root))
         for name in CASES:
@@ -90,10 +133,17 @@ def main():
             path = source / fixture.name
             fixture.rename(path)
             check(args.dwgread, path, True)
+        for name in ("named-style-inserts", "chain-text"):
+            fixture, = Path(root).glob(f"libdxfrw-legacy-*/{name}.dwg")
+            path = source / (name + ".dwg")
+            fixture.rename(path)
+            check_text_fields(args.dwgread, path, True)
         subprocess.run([args.oda, str(source), str(target), "ACAD2018", "DWG", "0", "0", "*.dwg"],
                        check=True, capture_output=True, timeout=120)
         for name in CASES:
             check(args.dwgread, target / (name + ".dwg"), False)
+        for name in ("named-style-inserts", "chain-text"):
+            check_text_fields(args.dwgread, target / (name + ".dwg"), False)
 
 
 if __name__ == "__main__":

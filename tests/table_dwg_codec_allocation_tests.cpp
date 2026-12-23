@@ -11,6 +11,28 @@
 #include <string>
 #include <vector>
 
+// Test the same private parser state used by the DXF transaction controls.
+class DrwEntityEncodeTestAccess {
+public:
+    static void seedTableCursor(DRW_Table& table) {
+        table.m_dxfRowsExpected = 4;
+        table.m_dxfMergeSourceVersion = DRW::AC1024;
+        table.m_dxfMergeCheckedCells = 8u;
+        table.m_dxfMergeCurrentFields = 3u;
+        table.m_dxfMergeSourceKnown = true;
+        table.m_dxfMergeFieldsInvalid = true;
+        table.m_dxfMergeFinalized = true;
+    }
+    static bool tableCursorIsReset(const DRW_Table& table) {
+        return table.m_dxfRowsExpected == -1
+            && table.m_dxfMergeSourceVersion == DRW::UNKNOWNV
+            && table.m_dxfMergeCheckedCells == 0u
+            && table.m_dxfMergeCurrentFields == 0u
+            && !table.m_dxfMergeSourceKnown && !table.m_dxfMergeFieldsInvalid
+            && !table.m_dxfMergeFinalized;
+    }
+};
+
 namespace {
 bool trackAllocations = false;
 long allocationsBeforeFailure = -1;
@@ -238,6 +260,13 @@ void operator delete(void* value, std::size_t) noexcept { std::free(value); }
 void operator delete[](void* value, std::size_t) noexcept { std::free(value); }
 
 int main() {
+    TableProbe table;
+    DrwEntityEncodeTestAccess::seedTableCursor(table);
+    if (table.parseDwg(DRW::AC1024, nullptr)
+        || !DrwEntityEncodeTestAccess::tableCursorIsReset(table)) {
+        std::cerr << "TABLE parser cursor survived DWG reset\n";
+        return 1;
+    }
     const std::size_t before = failedAllocations;
     if (!run() || !rejectedHandleLedgerFailures()
         || failedAllocations == before) {

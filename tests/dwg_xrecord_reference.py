@@ -7,6 +7,26 @@ import math
 import subprocess
 
 
+def handle_summary(executable, path):
+    result = subprocess.run([executable, "--handle-summary", str(path)], check=True,
+                            capture_output=True, timeout=90, text=True)
+    records = set()
+    tagged = trailing = 0
+    for line in result.stdout.splitlines():
+        fields = line.split()
+        if len(fields) != 4 or fields[0] != "H":
+            raise ValueError(f"invalid handle summary {line!r}")
+        handle, tags, tail = map(int, fields[1:])
+        if handle <= 0 or handle in records or tags < 0 or tail < 0:
+            raise ValueError(f"invalid handle summary {line!r}")
+        records.add(handle)
+        tagged += tags
+        trailing += tail
+    if not records:
+        raise ValueError(f"{path}: no XRECORDs")
+    return len(records), tagged, trailing
+
+
 def read_probe(executable, path):
     result = subprocess.run([executable, str(path)], check=True,
                             capture_output=True, timeout=90)
@@ -117,9 +137,24 @@ def check_comparator():
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--probe", required=True)
-    parser.add_argument("--dwgread", required=True)
+    parser.add_argument("--dwgread")
+    parser.add_argument("--handle-summary", action="store_true")
+    parser.add_argument("--expect-summary", nargs=3, type=int,
+                        metavar=("RECORDS", "TAGGED", "TRAILING"))
     parser.add_argument("files", nargs="+")
     args = parser.parse_args()
+    if args.handle_summary:
+        if args.expect_summary and len(args.files) != 1:
+            parser.error("--expect-summary requires exactly one file")
+        for path in args.files:
+            summary = handle_summary(args.probe, path)
+            if args.expect_summary and tuple(args.expect_summary) != summary:
+                raise ValueError(f"{path}: unexpected handle summary {summary}")
+            print(json.dumps(dict(file=path, records=summary[0],
+                                  tagged=summary[1], trailing=summary[2])))
+        return
+    if not args.dwgread or args.expect_summary:
+        parser.error("--dwgread is required for comparison and --expect-summary requires --handle-summary")
     check_comparator()
     for path in args.files:
         result = subprocess.run([args.dwgread, "-O", "minJSON", path],

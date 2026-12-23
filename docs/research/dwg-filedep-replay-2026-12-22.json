@@ -1,0 +1,53 @@
+{
+  "reference_commit": "958072b601fdce976b7714818582c5696c3198d2",
+  "scope": "FileDepList section bytes only, not whole drawing replay",
+  "generated": [
+    {
+      "version": "AC1018",
+      "files": 600,
+      "section_sha256": "4390d9e9bf515f49c2d0ea7e4f56595cac4400ced622e4d5276f63ccf9f94c6e",
+      "edit_verified": true
+    },
+    {
+      "version": "AC1021",
+      "files": 600,
+      "section_sha256": "0cb5e892f73e3a1c607f585274661fb7fab3f595d73009cf2989599e3d8e0614",
+      "edit_verified": true
+    },
+    {
+      "version": "AC1024",
+      "files": 600,
+      "section_sha256": "0cb5e892f73e3a1c607f585274661fb7fab3f595d73009cf2989599e3d8e0614",
+      "edit_verified": true
+    },
+    {
+      "version": "AC1027",
+      "files": 600,
+      "section_sha256": "0cb5e892f73e3a1c607f585274661fb7fab3f595d73009cf2989599e3d8e0614",
+      "edit_verified": true
+    },
+    {
+      "version": "AC1032",
+      "files": 600,
+      "section_sha256": "0cb5e892f73e3a1c607f585274661fb7fab3f595d73009cf2989599e3d8e0614",
+      "edit_verified": true
+    }
+  ],
+  "witness": {
+    "source": "https://github.com/LibreDWG/libredwg/blob/958072b601fdce976b7714818582c5696c3198d2/test/test-data/2007/Leader.dwg",
+    "source_sha256": "8e9750fd2f6af2134d3db0fecc940fb57312ce61d8c0c7299a184f5e2ea7529a",
+    "version": "AC1021",
+    "section_sha256": "87d899e18cb112b5fa5eca337204372d4e69bd597fe9f64cc04d01f96203af7a",
+    "section_bytes": 784,
+    "provenance": "Public fixture; original producer not independently verified"
+  },
+  "stored_page_witness": {
+    "source": "https://github.com/LibreDWG/libredwg/blob/958072b601fdce976b7714818582c5696c3198d2/test/test-data/2004/Leader.dwg",
+    "source_sha256": "ff0a14256eb22c0547495691903976387eaedbdf80c5c4a3ba62ce5ee5a23cc0",
+    "version": "AC1018",
+    "section_sha256": "eed9bca276b9341fed6c4745330d0e25c3f557801e9031b948c031395a64f7c7",
+    "section_bytes": 262,
+    "page_layout": "Stored page uSize includes the 32-byte physical header",
+    "provenance": "Public fixture; original producer not independently verified"
+  }
+}

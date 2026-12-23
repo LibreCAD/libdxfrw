@@ -1316,6 +1316,14 @@ bool runBlockRecordSweep(const std::filesystem::path& directory) {
             }
             block.handle = 0xA300u;
             block.name = blockName;
+            block.color = 42;
+            block.color24 = 0x123456;
+            block.colorName = "BLOCK_COLOR";
+            block.ltypeScale = 1.25;
+            block.visible = false;
+            block.shadow = DRW::ReceiveShadows;
+            block.lWeight = DRW_LW_Conv::width09;
+            block.transparency = static_cast<int>(0x03000040u);
             block.basePoint = DRW_Coord{3.0, 4.0, 5.0};
             block.description = "generated block envelope";
             block.hasDescription = true;
@@ -1463,6 +1471,16 @@ bool runBlockRecordSweep(const std::filesystem::path& directory) {
             || block->handle == 0u || block->handle == DRW::NoHandle
             || block->basePoint.x != 3.0 || block->basePoint.y != 4.0
             || block->basePoint.z != 5.0
+            || block->color != 42
+            || block->color24 != (version > DRW::AC1015 ? 0x123456 : -1)
+            || block->colorName != (version > DRW::AC1015 ? "BLOCK_COLOR" : "")
+            || block->ltypeScale != 1.25 || block->visible
+            || block->shadow != (version > DRW::AC1018
+                ? DRW::ReceiveShadows : DRW::CastAndReceieveShadows)
+            || block->lWeight != (version > DRW::AC1014
+                ? DRW_LW_Conv::width09 : DRW_LW_Conv::widthByLayer)
+            || block->transparency != (version > DRW::AC1015
+                ? static_cast<int>(0x03000040u) : DRW::Opaque)
             || block->description != "generated block envelope"
             || !block->hasDescription)
             return false;

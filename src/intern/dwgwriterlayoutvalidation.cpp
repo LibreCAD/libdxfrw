@@ -61,17 +61,8 @@ std::uint32_t getRL(const std::uint8_t* data) {
         | (static_cast<std::uint32_t>(data[3]) << 24);
 }
 
-void putRL(std::vector<std::uint8_t>& bytes, std::uint32_t value) {
-    bytes.push_back(static_cast<std::uint8_t>(value));
-    bytes.push_back(static_cast<std::uint8_t>(value >> 8));
-    bytes.push_back(static_cast<std::uint8_t>(value >> 16));
-    bytes.push_back(static_cast<std::uint8_t>(value >> 24));
-}
-
-void putRLL(std::vector<std::uint8_t>& bytes, std::uint64_t value) {
-    putRL(bytes, static_cast<std::uint32_t>(value));
-    putRL(bytes, static_cast<std::uint32_t>(value >> 32));
-}
+using drw_detail::putRL;
+using drw_detail::putRLL;
 
 std::vector<std::uint8_t> buildR2007PageMap(
         const std::vector<R2007Page>& pages) {
@@ -1036,7 +1027,8 @@ ValidationResult validateR2007(const R2007Snapshot& snapshot) {
                 || section.maxSize > dwgSafety::MaxBufferSize
                 || section.maxSize > dwgSafety::MaxPageCap
                 || (section.encoding != 1 && section.encoding != 4)
-                || section.encrypted != 0
+                || (section.encrypted != 0
+                    && !(section.name == "AcDb:FileDepList" && section.encrypted == 2))
                 || std::find(sectionNames.cbegin(), sectionNames.cend(),
                              section.name) != sectionNames.cend())
                 return fail(ValidationCategory::Topology);

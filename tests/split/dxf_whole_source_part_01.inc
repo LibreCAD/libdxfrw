@@ -1306,6 +1306,63 @@ static bool generateInputs(const std::filesystem::path& directory) {
     }
     return true;
 }
+static bool visibilityFileCallbacks(const std::filesystem::path& directory,
+                                    const char* version, DRW::Version expectedVersion) {
+    struct Capture final : Consumer {
+        void addLine(const DRW_Line& line) override { lines.push_back(line.visible); }
+        void addProxyEntity(const DRW_ProxyEntity& proxy) override { proxies.push_back(proxy.visible); }
+        std::vector<bool> lines, proxies;
+    };
+    for (bool binary : {false, true}) {
+        const auto path = directory / (binary ? "visibility-bin.dxf" : "visibility.dxf");
+        {
+            std::ofstream out(path, std::ios::binary);
+            std::unique_ptr<dxfWriter> writer;
+            if (binary) {
+                out.write("AutoCAD Binary DXF\r\n\x1a\0", 22);
+                writer = std::make_unique<dxfWriterBinary>(&out);
+            } else {
+                writer = std::make_unique<dxfWriterAscii>(&out);
+            }
+            writer->setVersion(version, true);
+            if (!writer->writeString(0, "SECTION") || !writer->writeString(2, "HEADER")
+                || !writer->writeString(9, "$ACADVER") || !writer->writeString(1, version)
+                || !writer->writeString(0, "ENDSEC"))
+                return false;
+            if (!writer->writeString(0, "SECTION") || !writer->writeString(2, "ENTITIES"))
+                return false;
+            int handle = 40;
+            for (int value : {0, 1, 2, -2}) {
+                if (!writer->writeString(0, "LINE") || !writer->writeString(5, std::to_string(handle++))
+                    || !writer->writeString(100, "AcDbEntity") || !writer->writeInt16(60, value)
+                    || !writer->writeString(100, "AcDbLine")
+                    || !writer->writeDouble(10, 0) || !writer->writeDouble(20, 0)
+                    || !writer->writeDouble(11, 1) || !writer->writeDouble(21, 1)
+                    || !writer->writeString(0, "ACAD_PROXY_ENTITY")
+                    || !writer->writeString(5, std::to_string(handle++))
+                    || !writer->writeString(100, "AcDbEntity") || !writer->writeInt16(60, value)
+                    || !writer->writeString(100, "AcDbProxyEntity") || !writer->writeInt32(90, 501)
+                    || !writer->writeInt32(91, 600) || !writer->writeInt32(92, 1)
+                    || !writer->writeString(310, "AB"))
+                    return false;
+            }
+            if (!writer->writeString(0, "ENDSEC") || !writer->writeString(0, "EOF"))
+                return false;
+        }
+        Capture capture;
+        dx_data data;
+        const std::vector<bool> expected{true, false, false, false};
+        const bool read = capture.import(path.string(), data);
+        if (!read || data.sourceVersion != expectedVersion || capture.lines != expected || capture.proxies != expected) {
+            std::cerr << version << " group 60 visibility mismatch in " << path
+                      << " read=" << read << " version=" << data.sourceVersion
+                      << " lines=" << capture.lines.size() << " proxies=" << capture.proxies.size() << '\n';
+            return false;
+        }
+    }
+    return true;
+}
+
 int main(int argc,char* argv[]) {
     if(argc==3&&std::string(argv[1])=="--write-binary-group90-cli-corpus"){
         return writeBinaryGroup90CliCorpus(argv[2])?0:1;
@@ -1432,6 +1489,11 @@ int main(int argc,char* argv[]) {
     std::filesystem::create_directories(directory);struct Clean {std::filesystem::path p;~Clean(){std::error_code ec;std::filesystem::remove_all(p,ec);}} cleanup{directory};
     const std::string root=directory.string()+"/";
     if(!generateInputs(directory))return 27;
+    for (const auto& version : DRW::dwgVersionStrings) {
+        if (version.second >= DRW::AC1015 && version.second <= DRW::AC1032
+            && !visibilityFileCallbacks(directory, version.first, version.second))
+            return 94;
+    }
     if(!binaryGroup90FileCallbackBoundary(directory))return 54;
     if(!asciiGroup10FileCallbackBoundary(directory))return 55;
     if(!binaryGroup10FileCallbackBoundary(directory))return 56;

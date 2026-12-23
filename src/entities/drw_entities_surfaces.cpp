@@ -1315,6 +1315,7 @@ void DRW_Dimension::resetDwgState() {
     altZero = 0;
     altTolZero = 0;
     textMove = 0;
+    m_dwgDimensionLinksDecoded = false;
     dimStyleH = dwgHandle{};
     blockH = dwgHandle{};
 }

@@ -298,6 +298,32 @@ int main(int argc, char** argv) {
             }
         }
     }
+    // A missing HEADER must not disable text escapes or turn literal
+    // identifier carets into control characters.
+    {
+        const auto source = dir / "headerless-caret.dxf";
+        std::ofstream stream(source, std::ios::binary);
+        stream << "0\nSECTION\n2\nENTITIES\n"
+                  "0\nTEXT\n8\nA^IB\n10\n0\n20\n0\n40\n1\n1\nx^Iy\n"
+                  "0\nTEXT\n8\n0\n10\n0\n20\n0\n40\n1\n1\nc^Md\n"
+                  "0\nTEXT\n8\n0\n10\n0\n20\n0\n40\n1\n1\np^ q\n"
+                  "0\nENDSEC\n0\nEOF\n";
+        stream.close();
+        struct HeaderlessCapture final : LC3CompatCheck {
+            void addText(const DRW_Text& value) override {
+                texts.push_back(value.text);
+                layers.push_back(value.layer);
+            }
+            std::vector<std::string> texts, layers;
+        } capture;
+        dxfRW input(source.string().c_str());
+        if (!input.read(&capture, false)
+            || capture.texts != std::vector<std::string>{"x\ty", "c\rd", "p^q"}
+            || capture.layers != std::vector<std::string>{"A^IB", "0", "0"}) {
+            std::cerr << "headerless DXF caret decoding mismatch\n";
+            return 1;
+        }
+    }
     const std::string semantic = "A\tB\nC\rD^I";
     for (const auto version : {DRW::AC1018, DRW::AC1027}) {
       for (bool binary : {false, true}) for (bool strict : {false, true}) {

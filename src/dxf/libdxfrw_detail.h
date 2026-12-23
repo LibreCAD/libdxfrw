@@ -140,6 +140,8 @@ bool insertDxfXdataAppIdsAtomically(
         const std::vector<std::string>& appIds);
 bool hasRawDxfSelfHandle(const DRW_RawDxfObject& object);
 bool isDxfFixedOutputHandle(std::uint32_t handle);
+void writeDxfEntityDisplayFields(dxfWriter& writer, DRW::Version version,
+                                 const DRW_Entity& entity);
 inline bool validDxfObjectHandle(std::uint32_t source, std::uint32_t emitted) {
     return source == 0u || (emitted != 0u && emitted != DRW::NoHandle
                            && !isDxfFixedOutputHandle(emitted));

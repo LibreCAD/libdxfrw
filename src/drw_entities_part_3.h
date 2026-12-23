@@ -1158,6 +1158,9 @@ public:
         altZero = d.altZero;
         altTolZero = d.altTolZero;
         textMove = d.textMove;
+        m_dwgDimensionLinksDecoded = d.m_dwgDimensionLinksDecoded;
+        dimStyleH = d.dimStyleH;
+        blockH = d.blockH;
         copyExtDataFrom(d);
     }
     DRW_Dimension& operator=(const DRW_Dimension&) = default;
@@ -1182,12 +1185,23 @@ protected:
     virtual bool parseDwg(DRW::Version version, dwgBuffer* buf, std::uint32_t bs=0) override;
     bool encodeDwgDimBase(DRW::Version version, dwgBufferW *buf,
                           dwgBufferW *strBuf = nullptr) const;
+    template <typename WriteFields>
+    bool encodeDwgDimension(DRW::Version version, dwgBufferW* buf, dwgBufferW* strBuf,
+                            dwgBufferW* handleBuf, std::int16_t objectType,
+                            WriteFields&& writeFields);
 
 public:
     DRW_Coord getDefPoint() const {return defPoint;}      /*!< Definition point, code 10, 20 & 30 */
     void setDefPoint(const DRW_Coord p) {defPoint =p;}
     DRW_Coord getTextPoint() const {return textPoint;}    /*!< Middle point of text, code 11, 21 & 31 */
     void setTextPoint(const DRW_Coord p) {textPoint =p;}
+    // Original DWG links remain available independently of resolved names.
+    LIBDXFRW_NODISCARD const dwgHandle& dwgDimensionStyleHandle() const noexcept {
+        return dimStyleH;
+    }
+    LIBDXFRW_NODISCARD const dwgHandle& dwgDimensionBlockHandle() const noexcept {
+        return blockH;
+    }
     std::string getStyle() const {return style;}          /*!< Dimension style, code 3 */
     void setStyle(const std::string s) {style = s;}
     int getAlign() const { return align;}                 /*!< attachment point, code 71 */
@@ -1294,6 +1308,7 @@ private:
     int textMove {0};          /*!< text movement rule, DSTYLE variable 279 */
 
 protected:
+    bool m_dwgDimensionLinksDecoded{false};
     dwgHandle dimStyleH;
     dwgHandle blockH;
 };

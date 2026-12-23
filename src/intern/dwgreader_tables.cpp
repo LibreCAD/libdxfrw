@@ -1026,15 +1026,9 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     publication.m_resolvedType = recordType;
     publication.m_isEntity = false;
     publication.m_recordName = recordName;
-    publication.setCommonLinkEvidence(drwDwgCommonLinkEvidenceForLinks(
-        tableRecord.hasDwgCommonLinkTail(), tableRecord.parentHandle,
-        tableRecord.reactorHandles, tableRecord.reactorCount(),
-        tableRecord.xDictHandle));
-    publication.m_parentHandle = tableRecord.parentHandle;
-    publication.m_reactorHandles = tableRecord.reactorHandles;
-    publication.m_xDictHandle = tableRecord.xDictHandle;
-    publication.m_numReactors = tableRecord.reactorCount();
-    publication.m_xDictFlag = tableRecord.extensionDictionaryFlag();
+    dwgReaderDetail::copyDwgFrameCommonLinks(
+        publication, tableRecord, tableRecord.reactorCount(),
+        tableRecord.extensionDictionaryFlag());
     publication.m_carrier = DRW_DwgFramePublication::Carrier::Typed;
     try {
       stagedTableFramePublications.push_back(std::move(publication));
@@ -1078,10 +1072,41 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
       DRW_DBG("\n");
       using Record = typename decltype(recordType)::element_type;
       auto record = std::make_unique<Record>();
-      if (parseTableRecord(object, descriptor, record))
+      if (parseTableRecord(object, descriptor, record)) {
+        if constexpr (std::is_same_v<Record, DRW_Block_Record>) {
+          for (const auto& span : record->dwgHandleFieldSpans()) {
+            const bool owner = (span.m_name == "block" || span.m_name == "ownedEntity"
+                                || span.m_name == "endBlock")
+                && span.m_rawHandleCode == DRW::DwgSoftPointer;
+            const bool layout = span.m_name == "layout"
+                && span.m_rawHandleCode == DRW::DwgHardOwnership;
+            if (owner || layout)
+              recordIntegrityDiagnostic(
+                  DwgIntegritySeverity::Error, offsetSpace,
+                  DwgIntegrityPhase::SectionParser,
+                  DwgIntegrityCheckKind::BlockRecordBodyHandleRole,
+                  -1, -1, nullptr, 0u, false, object.loc, true, record->handle,
+                  record->handle != DRW::NoHandle,
+                  owner ? DRW::DwgHardOwnership : DRW::DwgHardPointer,
+                  span.m_rawHandleCode, true);
+          }
+        }
+        if constexpr (std::is_same_v<Record, DRW_Dimstyle>) {
+          // DIMTXSTY is a hard pointer into the already-read STYLE table.
+          const dwgHandle& handle = record->dimtxstyH;
+          if (handle.rawCode == DRW::DwgHardPointer && handle.ref != 0u
+              && handle.ref != DRW::NoHandle && handle.ref64 == handle.ref) {
+            const auto style = stylemap.find(handle.ref);
+            if (style != stylemap.end() && style->second != nullptr
+                && !style->second->name.empty()) {
+              record->dimtxsty = style->second->name;
+              record->add("$DIMTXSTY", 340, record->dimtxsty);
+            }
+          }
+        }
         insertTableRecord(map, std::move(record), name, object.handle,
                           descriptor.recordType);
-      else {
+      } else {
         ok = false;
         DRW_DBG(failedLog);
       }
@@ -1120,9 +1145,20 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     }
     DRW_ObjControl control;
     const bool parsed = parseControl(object, descriptor, control);
+    const bool blockTable = descriptor.controlType == kBlockTable.controlType;
+    if (parsed && blockTable)
+      recordBlockControlMemberRoleError(object, control, offsetSpace);
     if (parsed && checkRoles)
       recordSoftOwnedControlMemberRoles(object, descriptor, control);
-    if (!parsed || !claimControlHandles(control)
+    if (parsed && descriptor.controlType == kAppIdTable.controlType
+        && control.historicalAppIdControlRead && control.unclaimedObjectDataBits != 0u) {
+      recordIntegrityDiagnostic(
+          DwgIntegritySeverity::Error, offsetSpace, DwgIntegrityPhase::SectionParser,
+          DwgIntegrityCheckKind::TableControlUnclaimedData, secEnum::OBJECTS,
+          -1, "APPID_CONTROL", 0u, false, object.loc, true, object.handle, true,
+          0u, control.unclaimedObjectDataBits, true);
+    }
+    if (!parsed || !claimControlHandles(control, blockTable)
         || !stageControlReceipt(object, descriptor, control)) {
       DRW_DBG(log.failedControl);
       return false;
@@ -1427,68 +1463,15 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
   if (!ret)
     return abortTablePhase();
 
-  // parse dim styles, start with dimstyle Control
-  mit = ObjectMap.find(hdr.dimstyleCtrl);
-  if (mit == ObjectMap.end()) {
-    DRW_DBG("\nWARNING: Dimension Style control not found\n");
+  if (!readSimpleTable(hdr.dimstyleCtrl, kDimStyleTable, dimstylemap,
+      std::unique_ptr<DRW_Dimstyle>{},
+      {"dimension style", "\n**********Parsing Dimension Style control*******\n", nullptr,
+       "\nWARNING: Dimension Style control not found\n",
+       "\nWARNING: Dimension Style control parse failed\n", "Dimstyle Handle= ",
+       "\nWARNING: Dimension Style not found (handle skipped)\n",
+       "\nWARNING: Dimension Style record parseDwg failed (handle skipped)\n"},
+      false, version == DRW::AC1024))
     ret = false;
-  } else {
-    DRW_DBG("\n**********Parsing Dimension Style control*******\n");
-    oc = mit->second;
-    eraseObject(mit);
-    DRW_ObjControl dimstyControl;
-    ret2 = parseControl(oc, kDimStyleTable, dimstyControl);
-    // The supplemental hard pointers follow the ordinary member slots.
-    if (ret2 && version == DRW::AC1024)
-      recordSoftOwnedControlMemberRoles(oc, kDimStyleTable, dimstyControl);
-    ret2 = ret2 && claimControlHandles(dimstyControl);
-    ret2 = ret2 && stageControlReceipt(oc, kDimStyleTable, dimstyControl);
-    if (!ret2) {
-      dimstyControl.handlesList.clear();
-      DRW_DBG("\nWARNING: Dimension Style control parse failed\n");
-    }
-    if (ret)
-      ret = ret2;
-    for (auto it = dimstyControl.handlesList.begin();
-         it != dimstyControl.handlesList.end(); ++it) {
-      mit = ObjectMap.find(*it);
-      if (mit == ObjectMap.end()) {
-        DRW_DBG("\nWARNING: Dimension Style not found (handle skipped)\n");
-      } else {
-        oc = mit->second;
-        eraseObject(mit);
-        DRW_DBG("Dimstyle Handle= ");
-        DRW_DBGH(oc.handle);
-        DRW_DBG(" ");
-        DRW_DBG(oc.loc);
-        DRW_DBG("\n");
-        auto sty = std::make_unique<DRW_Dimstyle>();
-        ret2 = parseTableRecord(oc, kDimStyleTable, sty);
-        ret = ret && ret2;
-        if (ret2) {
-          // DIMTXSTY is a hard-pointer handle in DWG, not a stored name.
-          // Resolve it only through the STYLE table parsed in this import;
-          // an absent target remains unresolved for strict output checks.
-          const dwgHandle &textHandle = sty->dimtxstyH;
-          if (textHandle.rawCode == DRW::DwgHardPointer
-              && textHandle.ref != 0u && textHandle.ref != DRW::NoHandle
-              && textHandle.ref64 == textHandle.ref) {
-            const auto textStyle = stylemap.find(textHandle.ref);
-            if (textStyle != stylemap.end() && textStyle->second != nullptr
-                && !textStyle->second->name.empty()) {
-              sty->dimtxsty = textStyle->second->name;
-              sty->add("$DIMTXSTY", 340, sty->dimtxsty);
-            }
-          }
-          insertTableRecord(dimstylemap, std::move(sty), "dimension style",
-                            oc.handle, kDimStyleTable.recordType);
-        } else {
-          DRW_DBG("\nWARNING: Dimension Style record parseDwg failed (handle "
-                  "skipped)\n");
-        }
-      }
-    }
-  }
 
   if (!ret)
     return abortTablePhase();
@@ -1503,144 +1486,24 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
   if (!ret)
     return abortTablePhase();
 
-  // parse Block_records , start with Block_record Control
-  mit = ObjectMap.find(hdr.blockCtrl);
-  if (mit == ObjectMap.end()) {
-    DRW_DBG("\nWARNING: Block_record control not found\n");
+  if (!readSimpleTable(hdr.blockCtrl, kBlockTable, blockRecordmap,
+      std::unique_ptr<DRW_Block_Record>{},
+      {"block record", "\n**********Parsing Block_record control*******\n", nullptr,
+       "\nWARNING: Block_record control not found\n", "\nWARNING: Block Record control parse failed\n",
+       "block record Handle= ", "\nWARNING: block record not found (handle skipped)\n",
+       "\nWARNING: Block_record record parseDwg failed (handle skipped)\n"}, false, false))
     ret = false;
-  } else {
-    DRW_DBG("\n**********Parsing Block_record control*******\n");
-    oc = mit->second;
-    eraseObject(mit);
-    DRW_ObjControl blockControl;
-    ret2 = parseControl(oc, kBlockTable, blockControl);
-    if (ret2)
-      recordBlockControlMemberRoleError(oc, blockControl, offsetSpace);
-    ret2 = ret2 && claimControlHandles(blockControl, /*skipAbsent=*/true);
-    ret2 = ret2 && stageControlReceipt(oc, kBlockTable, blockControl);
-    if (!ret2) {
-      blockControl.handlesList.clear();
-      DRW_DBG("\nWARNING: Block Record control parse failed\n");
-    }
-    if (ret)
-      ret = ret2;
-    for (auto it = blockControl.handlesList.begin();
-         it != blockControl.handlesList.end(); ++it) {
-      mit = ObjectMap.find(*it);
-      if (mit == ObjectMap.end()) {
-        DRW_DBG("\nWARNING: block record not found (handle skipped)\n");
-      } else {
-        oc = mit->second;
-        eraseObject(mit);
-        DRW_DBG("block record Handle= ");
-        DRW_DBGH(oc.handle);
-        DRW_DBG(" ");
-        DRW_DBG(oc.loc);
-        DRW_DBG("\n");
-        auto br = std::make_unique<DRW_Block_Record>();
-        ret2 = parseTableRecord(oc, kBlockTable, br);
-        ret = ret && ret2;
-        if (ret2) {
-          {
-            for (const DRW_DwgSubrecordRange& span :
-                 br->dwgHandleFieldSpans()) {
-              if ((span.m_name == "block"
-                   || span.m_name == "ownedEntity"
-                   || span.m_name == "endBlock")
-                      && span.m_rawHandleCode == DRW::DwgSoftPointer) {
-                recordIntegrityDiagnostic(
-                    DwgIntegritySeverity::Error, offsetSpace,
-                    DwgIntegrityPhase::SectionParser,
-                    DwgIntegrityCheckKind::BlockRecordBodyHandleRole,
-                    -1, -1, nullptr, 0u, false, oc.loc, true, br->handle,
-                    br->handle != DRW::NoHandle, DRW::DwgHardOwnership,
-                    span.m_rawHandleCode, true);
-              } else if (span.m_name == "layout"
-                         && span.m_rawHandleCode
-                             == DRW::DwgHardOwnership) {
-                recordIntegrityDiagnostic(
-                    DwgIntegritySeverity::Error, offsetSpace,
-                    DwgIntegrityPhase::SectionParser,
-                    DwgIntegrityCheckKind::BlockRecordBodyHandleRole,
-                    -1, -1, nullptr, 0u, false, oc.loc, true, br->handle,
-                    br->handle != DRW::NoHandle, DRW::DwgHardPointer,
-                    span.m_rawHandleCode, true);
-              }
-            }
-          }
-          insertTableRecord(blockRecordmap, std::move(br), "block record",
-                            oc.handle, kBlockTable.recordType);
-        } else {
-          DRW_DBG("\nWARNING: Block_record record parseDwg failed (handle "
-                  "skipped)\n");
-        }
-      }
-    }
-  }
 
   if (!ret)
     return abortTablePhase();
 
-  // parse appId , start with appId Control
-  mit = ObjectMap.find(hdr.appidCtrl);
-  if (mit == ObjectMap.end()) {
-    DRW_DBG("\nWARNING: AppId control not found\n");
+  if (!readSimpleTable(hdr.appidCtrl, kAppIdTable, appIdmap, std::unique_ptr<DRW_AppId>{},
+      {"AppId", "\n**********Parsing AppId control*******\n", "AppId Control Obj Handle= ",
+       "\nWARNING: AppId control not found\n", "\nWARNING: AppId control parse failed\n",
+       "AppId Handle= ", "\nWARNING: AppId record not found (handle skipped)\n",
+       "\nWARNING: AppId record parseDwg failed (handle skipped)\n"}, false,
+      version == DRW::AC1024))
     ret = false;
-  } else {
-    DRW_DBG("\n**********Parsing AppId control*******\n");
-    oc = mit->second;
-    eraseObject(mit);
-    DRW_DBG("AppId Control Obj Handle= ");
-    DRW_DBGH(oc.handle);
-    DRW_DBG(" ");
-    DRW_DBG(oc.loc);
-    DRW_DBG("\n");
-    DRW_ObjControl appIdControl;
-    ret2 = parseControl(oc, kAppIdTable, appIdControl);
-    if (ret2 && version == DRW::AC1024)
-      recordSoftOwnedControlMemberRoles(oc, kAppIdTable, appIdControl);
-    if (ret2 && appIdControl.historicalAppIdControlRead
-        && appIdControl.unclaimedObjectDataBits != 0u) {
-      recordIntegrityDiagnostic(
-          DwgIntegritySeverity::Error, offsetSpace,
-          DwgIntegrityPhase::SectionParser,
-          DwgIntegrityCheckKind::TableControlUnclaimedData, secEnum::OBJECTS,
-          -1, "APPID_CONTROL", 0u, false, oc.loc, true, oc.handle, true,
-          0u, appIdControl.unclaimedObjectDataBits, true);
-    }
-    ret2 = ret2 && claimControlHandles(appIdControl);
-    ret2 = ret2 && stageControlReceipt(oc, kAppIdTable, appIdControl);
-    if (!ret2) {
-      appIdControl.handlesList.clear();
-      DRW_DBG("\nWARNING: AppId control parse failed\n");
-    }
-    if (ret)
-      ret = ret2;
-    for (auto it = appIdControl.handlesList.begin();
-         it != appIdControl.handlesList.end(); ++it) {
-      mit = ObjectMap.find(*it);
-      if (mit == ObjectMap.end()) {
-        DRW_DBG("\nWARNING: AppId not found (handle skipped)\n");
-      } else {
-        oc = mit->second;
-        eraseObject(mit);
-        DRW_DBG("AppId Handle= ");
-        DRW_DBGH(oc.handle);
-        DRW_DBG(" ");
-        DRW_DBG(oc.loc);
-        DRW_DBG("\n");
-        auto ai = std::make_unique<DRW_AppId>();
-        ret2 = parseTableRecord(oc, kAppIdTable, ai);
-        ret = ret && ret2;
-        if (ret2) {
-          insertTableRecord(appIdmap, std::move(ai), "AppId", oc.handle,
-                            kAppIdTable.recordType);
-        } else {
-          DRW_DBG("\nWARNING: AppId record parseDwg failed (handle skipped)\n");
-        }
-      }
-    }
-  }
 
   if (!ret)
     return abortTablePhase();

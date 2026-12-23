@@ -1041,10 +1041,7 @@ bool DRW_Table::ensureDxfGrid() {
         ? static_cast<std::uint32_t>(m_dxfRowsExpected) : 0u;
     const std::uint32_t columns = columnsKnown
         ? static_cast<std::uint32_t>(m_dxfColumnsExpected) : 0u;
-    if ((rowsKnown && rows > kMaxTableRows)
-        || (columnsKnown && columns > kMaxTableColumns)
-        || (rowsKnown && columnsKnown && columns != 0
-            && rows > kMaxTableCells / columns))
+    if (!drw_detail::tableGridWithinLimits(columns, rows))
         return false;
 
     // Retain dimensions encountered before the corresponding axis count.
@@ -1792,8 +1789,7 @@ bool collectTableMerges(DRW_TableContent& content, bool inferredAnchor,
                         std::size_t anchorCount, std::size_t started) noexcept {
     const auto rows = content.m_rows.size();
     const auto columns = content.m_columns.size();
-    if (rows == 0u || columns == 0u || rows > kMaxTableRows
-        || columns > kMaxTableColumns || rows > kMaxTableCells / columns
+    if (rows == 0u || columns == 0u || !drw_detail::tableGridWithinLimits(columns, rows)
         || (inferredAnchor && started != rows * columns) || anchorCount > kMaxTableItems)
         return false;
     for (const auto& row : content.m_rows) {

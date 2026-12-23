@@ -79,7 +79,7 @@ std::vector<std::uint8_t> build(unsigned count,bool shortCount,Framing framing,i
     b.patchRawLong32AtBit(sizeBit,declared);
     auto data=b.data();if(bad==4)data.pop_back();return data;
 }
-std::vector<std::uint8_t> buildAc1021LayerControl(bool nonzeroTail = false) {
+std::vector<std::uint8_t> buildAc1021LayerControl(bool nonzeroTail = false, bool missingBoundary = false) {
     constexpr std::uint32_t rootHandle = 0x30u;
     constexpr std::uint32_t layerHandle = 0x31u;
     dwgBufferW body;
@@ -99,7 +99,7 @@ std::vector<std::uint8_t> buildAc1021LayerControl(bool nonzeroTail = false) {
     const auto padding = (8u - (body.bitCount() & 7u)) & 7u;
     for (std::uint64_t bit = 0u; bit < padding; ++bit)
         body.putBit(nonzeroTail && bit == 0u ? 1u : 0u);
-    body.patchRawLong32AtBit(boundaryField, objectDataEnd);
+    body.patchRawLong32AtBit(boundaryField, missingBoundary ? 0u : objectDataEnd);
     return body.data();
 }
 bool parseAc1021LayerControl(const std::vector<std::uint8_t>& bytes,
@@ -253,6 +253,17 @@ int main(int argc,char**argv) {
         }
     }
     DRW_ObjControl layerControl;
+    if (!parseAc1021LayerControl(buildAc1021LayerControl(), layerControl))
+        return 1;
+    const auto missingBoundary = buildAc1021LayerControl(false, true);
+    dwgBuffer missingInput(missingBoundary.data(), missingBoundary.size());
+    if (layerControl.parseDwg(DRW::AC1021, &missingInput)
+        || missingInput.isGood() || layerControl.handle != 0u
+        || !layerControl.orderedHandleSlots.empty()
+        || !parseAc1021LayerControl(buildAc1021LayerControl(), layerControl)) {
+        std::cerr << "AC1021 missing boundary refusal/retry failed\n";
+        return 1;
+    }
     const auto nonzeroPadding = buildAc1021LayerControl(true);
     if (!parseAc1021LayerControl(nonzeroPadding, layerControl)) {
         std::cerr << "AC1021 detached control rejected nonzero alignment bits\n";

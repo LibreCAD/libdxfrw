@@ -106,7 +106,8 @@ public:
                                const std::vector<DRW_DwgLegacyPolylineChain>& polylines,
                                const DRW_DwgLegacyEmptyBlock& block,
                                const std::vector<DRW_DwgLegacyInsertChain>& inserts,
-                               const std::vector<DRW_DwgLegacyModelChainEntry>& blockContent);
+                               const std::vector<DRW_DwgLegacyModelChainEntry>& blockContent,
+                               const std::vector<DRW_DwgLegacyModelChainEntry>& paper = {});
     const DRW_DwgLegacyPolylineChain* legacyPolylinePlan(std::uint32_t parent) const noexcept;
     const DRW_DwgLegacyInsertChain* legacyInsertPlan(std::uint32_t parent) const noexcept;
     bool legacyModelChainActive() const noexcept { return m_legacyModelChainActive; }
@@ -204,6 +205,7 @@ public:
     /// Return the existing or newly allocated output handle, or zero for an
     /// invalid table name.
     std::uint32_t addTextstyle(const DRW_Textstyle& ts);
+    bool matchesRegisteredTextStyle(const DRW_Text& text) const;
     // Assigns the writer's output handle back to `ucs` for source-reference
     // remapping before the deferred UCS table is emitted. Returns false for
     // an invalid name.
@@ -330,13 +332,25 @@ protected:
         dwgHandle handle;
         std::uint8_t flags;
     };
+    struct ScopedTextStyleHandle {
+        ScopedTextStyleHandle(DRW_Text* text, std::uint32_t handle) noexcept;
+        ~ScopedTextStyleHandle();
+        DRW_Text* text;
+        dwgHandle original{};
+    };
+    // Resolve before starting the frame so allocation failure leaves it unchanged.
+    bool resolveEntityTextStyle(DRW_Entity& entity, DRW_Text*& text,
+                                std::uint32_t& handle) const;
     struct ScopedEntityDimensionStyle {
         ~ScopedEntityDimensionStyle();
-        DRW_Dimension* dimension{nullptr};
+        dwgHandle* target{nullptr};
         dwgHandle original;
     };
     bool resolveEntityDimensionStyle(DRW_Entity& entity,
                                      ScopedEntityDimensionStyle& restore);
+    bool resolveEntityStyles(DRW_Entity& entity, ScopedEntityDimensionStyle& dimension,
+                             DRW_Text*& text, std::uint32_t& textStyle);
+    void resolveEntityMlineStyle(DRW_Entity& entity);
     bool resolveEntityLayer(DRW_Entity &entity);
     /// Resolve named entity linetypes while keeping built-ins as DWG flags.
     bool resolveEntityLinetype(DRW_Entity &entity);
@@ -372,6 +386,26 @@ protected:
     };
 
     EntityFrameCheckpoint checkpointEntityFrame() const;
+    // Shared by the legacy and three-stream entity encoders. Rollback remains
+    // explicit so callers retain their version-specific failure handling.
+    struct EntityWriteTransaction {
+        explicit EntityWriteTransaction(dwgWriter15& owner);
+        bool prepare(DRW_Entity& entity, bool useEntityHandleAllocator);
+        bool resolveLinetype(DRW_Entity& entity);
+        bool fail();
+        dwgWriter15& writer;
+        EntityFrameCheckpoint checkpoint;
+        CompoundWriteCheckpoint classCheckpoint;
+        bool hasClassCheckpoint{false};
+        bool frameStarted{false};
+    };
+    struct LegacyEntityLinks {
+        std::uint32_t previous{0};
+        std::uint32_t next{0};
+        bool child{false};
+    };
+    // Validate the predeclared block and compound chains before opening a frame.
+    bool prepareLegacyEntityLinks(DRW_Entity& entity, LegacyEntityLinks& links);
     void rollbackObjectMap(std::size_t retained);
     void rollbackEntityFrame(const EntityFrameCheckpoint& checkpoint,
                              bool frameStarted);
@@ -381,6 +415,9 @@ protected:
     bool rollbackEntityFrameBatch(
         const std::vector<EntityFrameCheckpoint>& checkpoints);
     void clearLastEntityWriteCheckpoint() noexcept;
+    bool finishEntityWrite(const DRW_Entity& entity, EntityFrameCheckpoint& checkpoint,
+                           bool blockOwned, bool insertChild,
+                           CompoundWriteCheckpoint& classCheckpoint, bool hasClassCheckpoint);
 
     /// Begin a new object in the object stream (the unsentinel'd byte
     /// region between CLASSES and HANDLES).  Records the offset of
@@ -419,6 +456,9 @@ protected:
                            std::initializer_list<std::uint32_t> childHandles);
     bool emitControlObject(std::uint16_t oType, std::uint32_t handle, std::uint32_t numEntries,
                            const std::vector<std::uint32_t>& childHandles);
+    template <typename Range>
+    bool emitControlObjectRange(std::uint16_t oType, std::uint32_t handle,
+                                std::uint32_t numEntries, const Range& childHandles);
 
     /// Phase 4d helper: emit a full Block_Record at `handle` with the
     /// `block`/`endBlock` handles pointing at DRW_Block entities the
@@ -1041,6 +1081,7 @@ private:
     // use entmode 2/1 (no owner handle) on their entities.  Their owned-handle
     // lists are emitted only after writeEntities() has supplied all members.
     std::vector<DRW_DwgLegacyModelChainEntry> m_legacyModelChain;
+    std::vector<DRW_DwgLegacyModelChainEntry> m_legacyPaperSpaceChain;
     std::vector<DRW_DwgLegacyModelChainEntry> m_legacyBlockContent;
     DRW_DwgLegacyEmptyBlock m_legacyEmptyBlock;
     bool m_legacyEmptyBlockActive {false};

@@ -21,17 +21,27 @@ using drw_detail::maxVerifiedTableCacheSourceBytes;
 
 namespace {
 
-bool requiresAggregateDelivery(std::int16_t type) {
+bool isCompoundChildType(std::int16_t type) {
   switch (type) {
   case dwgType::ATTRIB:
   case dwgType::SEQEND:
-  case dwgType::INSERT:
-  case dwgType::MINSERT:
   case dwgType::VERTEX_2D:
   case dwgType::VERTEX_3D:
   case dwgType::VERTEX_MESH:
   case dwgType::VERTEX_PFACE:
   case dwgType::VERTEX_PFACE_FACE:
+    return true;
+  default:
+    return false;
+  }
+}
+
+bool requiresAggregateDelivery(std::int16_t type) {
+  if (isCompoundChildType(type))
+    return true;
+  switch (type) {
+  case dwgType::INSERT:
+  case dwgType::MINSERT:
   case dwgType::POLYLINE_2D:
   case dwgType::POLYLINE_3D:
   case dwgType::POLYLINE_PFACE:
@@ -45,11 +55,38 @@ bool requiresAggregateDelivery(std::int16_t type) {
 } // namespace
 
 bool dwgReader::publishDeferredTableFramePublications(DRW_Interface &intfa) {
+  // The legacy viewport-entity control is retained as a raw callback, but its
+  // frame is a table control and shares the source ordering of table receipts.
+  const auto publishControlsBefore = [&](std::uint64_t ordinal, bool all) {
+    if (m_dwgFrameCoverageStatus == DRW_DwgFrameCoverageStatus::NotAvailable)
+      return true;
+    for (;;) {
+      auto next = m_deferredRawObjects.end();
+      std::uint64_t nextOrdinal = 0;
+      for (auto it = m_deferredRawObjects.begin(); it != m_deferredRawObjects.end(); ++it) {
+        if (it->m_recordName != DRW_UnsupportedObject::vportEntityHeaderControlRecordName())
+          continue;
+        const auto source = sourceFrameIdForHandle(it->m_handle);
+        if (next == m_deferredRawObjects.end() || source.ordinal < nextOrdinal) {
+          next = it;
+          nextOrdinal = source.ordinal;
+        }
+      }
+      if (next == m_deferredRawObjects.end() || (!all && nextOrdinal >= ordinal))
+        return true;
+      if (!publishDeferredRawObject(intfa, *next))
+        return false;
+      m_deferredRawObjects.erase(next);
+    }
+  };
   for (const DRW_DwgFramePublication &publication :
        m_deferredTableFramePublications) {
-    if (!publishDwgFramePublication(intfa, publication))
+    if (!publishControlsBefore(publication.m_sourceMapOrdinal, false)
+        || !publishDwgFramePublication(intfa, publication))
       return false;
   }
+  if (!publishControlsBefore(0u, true))
+    return false;
   m_deferredTableFramePublications.clear();
   if (m_ac1024LayerControlSource) {
     if (auto *sink = dynamic_cast<DRW_DwgAc1024LayerControlSourceHandler *>(&intfa))
@@ -430,8 +467,14 @@ bool dwgReader::readDwgBlocks(DRW_Interface &intfa, dwgBuffer *dbuf,
       for (const std::uint32_t entityHandle : bkr->entMap) {
         if (entityHandle == DRW::NoHandle || entityHandle == bkr->block ||
             entityHandle == bkr->endBlock ||
-            ObjectMap.find(entityHandle) == ObjectMap.end() ||
             !ownedHandles.insert(entityHandle).second) {
+          validOwnership = false;
+          invalidOwnershipHandle = entityHandle;
+          break;
+        }
+        if (m_quarantinedEntityHandles.find(entityHandle) ==
+                m_quarantinedEntityHandles.end() &&
+            ObjectMap.find(entityHandle) == ObjectMap.end()) {
           validOwnership = false;
           invalidOwnershipHandle = entityHandle;
           break;
@@ -443,6 +486,9 @@ bool dwgReader::readDwgBlocks(DRW_Interface &intfa, dwgBuffer *dbuf,
         // not be allowed into the entity walk, where they would be
         // deferred and later decoded under the wrong ownership.
         for (const std::uint32_t entityHandle : bkr->entMap) {
+          if (m_quarantinedEntityHandles.find(entityHandle) !=
+              m_quarantinedEntityHandles.end())
+            continue;
           const auto entityIt = ObjectMap.find(entityHandle);
           if (entityIt == ObjectMap.end()) {
             validOwnership = false;
@@ -570,6 +616,9 @@ bool dwgReader::readDwgBlocks(DRW_Interface &intfa, dwgBuffer *dbuf,
     bool journalEligible = version >= DRW::AC1018;
     if (journalEligible) {
       for (const std::uint32_t entityHandle : bkr->entMap) {
+        if (m_quarantinedEntityHandles.find(entityHandle) !=
+            m_quarantinedEntityHandles.end())
+          continue;
         const auto entityIt = ObjectMap.find(entityHandle);
         DwgFrameClassification classification;
         if (entityIt == ObjectMap.end() ||
@@ -1293,64 +1342,77 @@ bool dwgReader::walkJournalledBlockRecordEntities(
   try {
     std::unordered_set<std::uint32_t> handles;
     handles.reserve(bkr->entMap.size());
-    for (const std::uint32_t handle : bkr->entMap) {
-      if (handle == DRW::NoHandle || !handles.insert(handle).second) {
-        restoreState();
-        return false;
-      }
-      const auto sourceIt = ObjectMap.find(handle);
-      if (sourceIt == ObjectMap.end()) {
-        if (m_consumedCompoundChildHandles.find(handle) !=
-                m_consumedCompoundChildHandles.end() ||
-            m_consumedSeqEndHandles.find(handle) !=
-                m_consumedSeqEndHandles.end()) {
-          continue;
-        }
-        restoreState();
-        return false;
-      }
-      DwgFrameClassification classification;
-      if (!classifyDwgSourceFrame(dbuf, sourceIt->second, classification) ||
-          classification.route != DwgFrameClassification::Route::Entity) {
-        restoreState();
-        return false;
-      }
-      if (!requiresAggregateDelivery(classification.resolvedType) &&
-          !transaction.reserveAdmission(1u, 3u, classification.bodyByteSize)) {
-        restoreState();
-        return false;
-      }
-
-      DwgFrameMapLease lease;
-      if (!detachDwgSourceFrame(ObjectMap, sourceIt, lease)) {
-        restoreState();
-        return false;
-      }
-      lease.bodyByteSize = classification.bodyByteSize;
-      lease.classification.emplace(std::move(classification));
-      bool frameFailure = false;
-      const bool parsed = readMappedDwgEntity(
-          dbuf, lease, intfa, &frameFailure, offsetSpace, &transaction.output(),
-          DwgMappedEntityCompletion::Journal, &transaction);
-      if (!parsed || frameFailure) {
-        discardUnadopted(lease);
-        if (m_entityParseFailures != std::numeric_limits<std::size_t>::max()) {
-          ++m_entityParseFailures;
-        }
-        // A failed typed body is isolated to its source frame and is already
-        // quarantined by readMappedDwgEntity.  Keep the block transaction
-        // alive for the remaining entities; only a frame/identity failure
-        // can make the scope structurally unsafe to commit.
-        if (frameFailure) {
+    // Parents establish ownership and consume their declared children.
+    // Defer listed children even when the BLOCK_RECORD lists them first.
+    for (const bool childrenOnly : {false, true}) {
+      for (const std::uint32_t handle : bkr->entMap) {
+        if (!childrenOnly &&
+            (handle == DRW::NoHandle || !handles.insert(handle).second)) {
           restoreState();
           return false;
         }
-        continue;
-      }
-      if (lease.isDetached() && !transaction.adopt(lease)) {
-        discardUnadopted(lease);
-        restoreState();
-        return false;
+        if (m_quarantinedEntityHandles.find(handle) !=
+            m_quarantinedEntityHandles.end())
+          continue;
+        const auto sourceIt = ObjectMap.find(handle);
+        if (sourceIt == ObjectMap.end()) {
+          // The first pass validated the source and may have consumed it.
+          if (childrenOnly)
+            continue;
+          if (m_consumedCompoundChildHandles.find(handle) !=
+                  m_consumedCompoundChildHandles.end() ||
+              m_consumedSeqEndHandles.find(handle) !=
+                  m_consumedSeqEndHandles.end()) {
+            continue;
+          }
+          restoreState();
+          return false;
+        }
+        DwgFrameClassification classification;
+        if (!classifyDwgSourceFrame(dbuf, sourceIt->second, classification) ||
+            classification.route != DwgFrameClassification::Route::Entity) {
+          restoreState();
+          return false;
+        }
+        if (isCompoundChildType(classification.resolvedType) != childrenOnly)
+          continue;
+        if (!requiresAggregateDelivery(classification.resolvedType) &&
+            !transaction.reserveAdmission(1u, 3u, classification.bodyByteSize)) {
+          restoreState();
+          return false;
+        }
+
+        DwgFrameMapLease lease;
+        if (!detachDwgSourceFrame(ObjectMap, sourceIt, lease)) {
+          restoreState();
+          return false;
+        }
+        lease.bodyByteSize = classification.bodyByteSize;
+        lease.classification.emplace(std::move(classification));
+        bool frameFailure = false;
+        const bool parsed = readMappedDwgEntity(
+            dbuf, lease, intfa, &frameFailure, offsetSpace, &transaction.output(),
+            DwgMappedEntityCompletion::Journal, &transaction);
+        if (!parsed || frameFailure) {
+          discardUnadopted(lease);
+          if (m_entityParseFailures != std::numeric_limits<std::size_t>::max()) {
+            ++m_entityParseFailures;
+          }
+          // A failed typed body is isolated to its source frame and is already
+          // quarantined by readMappedDwgEntity.  Keep the block transaction
+          // alive for the remaining entities; only a frame/identity failure
+          // can make the scope structurally unsafe to commit.
+          if (frameFailure) {
+            restoreState();
+            return false;
+          }
+          continue;
+        }
+        if (lease.isDetached() && !transaction.adopt(lease)) {
+          discardUnadopted(lease);
+          restoreState();
+          return false;
+        }
       }
     }
     if (hasPendingCompoundStateForBlock(*bkr)) {
@@ -1365,6 +1427,51 @@ bool dwgReader::walkJournalledBlockRecordEntities(
   return true;
 }
 
+namespace {
+
+struct DataStorageCandidate {
+  std::size_t sectionIndex = 0;
+  std::size_t recordIndex = 0;
+  const DRW_DataStorageRecord *record = nullptr;
+};
+
+std::vector<DataStorageCandidate> findDataStorageCandidates(
+    const DRW_Entity &entity, DRW::Version version,
+    const std::vector<DRW_DataStorageSection> &sections) {
+  const bool hasExplicitKey = !entity.dataStorageHandleKey.empty();
+  const bool hasExplicitHandle = entity.dataStorageHandle != DRW::NoHandle;
+
+  std::vector<DataStorageCandidate> candidates;
+
+  for (std::size_t sectionIndex = 0;
+       sectionIndex < sections.size(); ++sectionIndex) {
+    const DRW_DataStorageSection &section = sections[sectionIndex];
+    if (section.m_version != DRW::UNKNOWNV && section.m_version != version)
+      continue;
+
+    const DRW_DataStorageRecord *record = nullptr;
+    if (hasExplicitKey)
+      record = section.findRecordByHandleKey(entity.dataStorageHandleKey);
+    else if (hasExplicitHandle)
+      record = section.findRecordByHandle(entity.dataStorageHandle);
+    else if (entity.handle != DRW::NoHandle)
+      record = section.findRecordByHandle(entity.handle);
+
+    // An explicit key and numeric handle must identify the same record.
+    if (record == nullptr || (hasExplicitKey && hasExplicitHandle &&
+        section.findRecordByHandle(entity.dataStorageHandle) != record))
+      continue;
+
+    candidates.push_back(
+        {sectionIndex,
+         static_cast<std::size_t>(record - section.records.data()), record});
+  }
+
+  return candidates;
+}
+
+} // namespace
+
 void dwgReader::linkDataStorage(DRW_Entity &entity) {
   if (version <= DRW::AC1024 || entity.hasDsData == 0)
     return;
@@ -1375,55 +1482,8 @@ void dwgReader::linkDataStorage(DRW_Entity &entity) {
   if (entity.hasDataStorageRecord)
     return;
 
-  const bool hasExplicitKey = !entity.dataStorageHandleKey.empty();
-  const bool hasExplicitHandle = entity.dataStorageHandle != DRW::NoHandle;
-
-  struct Candidate {
-    std::size_t sectionIndex = 0;
-    std::size_t recordIndex = 0;
-    const DRW_DataStorageRecord *record = nullptr;
-  };
-  std::vector<Candidate> candidates;
-
-  for (std::size_t sectionIndex = 0;
-       sectionIndex < m_dataStorageSections.size(); ++sectionIndex) {
-    const DRW_DataStorageSection &section = m_dataStorageSections[sectionIndex];
-    if (section.m_version != DRW::UNKNOWNV && section.m_version != version)
-      continue;
-
-    const DRW_DataStorageRecord *byKey = nullptr;
-    const DRW_DataStorageRecord *byHandle = nullptr;
-    if (hasExplicitKey)
-      byKey = section.findRecordByHandleKey(entity.dataStorageHandleKey);
-    if (hasExplicitHandle)
-      byHandle = section.findRecordByHandle(entity.dataStorageHandle);
-
-    // An encoded lexical key and an encoded numeric handle are two views
-    // of one identity.  They must agree; never use one to repair the
-    // other or silently fall through to a different section.
-    if (hasExplicitKey && hasExplicitHandle) {
-      if (byKey == nullptr || byHandle == nullptr || byKey != byHandle)
-        continue;
-      candidates.push_back(
-          {sectionIndex,
-           static_cast<std::size_t>(byKey - section.records.data()), byKey});
-      continue;
-    }
-
-    const DRW_DataStorageRecord *record = nullptr;
-    if (hasExplicitKey)
-      record = byKey;
-    else if (hasExplicitHandle)
-      record = byHandle;
-    else if (entity.handle != DRW::NoHandle)
-      record = section.findRecordByHandle(entity.handle);
-    if (record == nullptr)
-      continue;
-
-    candidates.push_back(
-        {sectionIndex,
-         static_cast<std::size_t>(record - section.records.data()), record});
-  }
+  const auto candidates =
+      findDataStorageCandidates(entity, version, m_dataStorageSections);
 
   // There must be one section identity and one preferred record.  This is
   // deliberately checked before mutating the entity or link accounting.
@@ -1432,7 +1492,7 @@ void dwgReader::linkDataStorage(DRW_Entity &entity) {
     return;
   }
 
-  const Candidate &candidate = candidates.front();
+  const DataStorageCandidate &candidate = candidates.front();
   const std::size_t sectionIndex = candidate.sectionIndex;
   const std::size_t recordIndex = candidate.recordIndex;
   const DRW_DataStorageRecord *record = candidate.record;
@@ -1809,7 +1869,11 @@ bool dwgReader::readMappedDwgEntity(dwgBuffer *dbuf, DwgFrameMapLease &lease,
     (void)discardFailed();
     return false;
 
+  case DwgMappedEntityOutcome::StructuralFailure:
   case DwgMappedEntityOutcome::Rejected:
+    if (outcome == DwgMappedEntityOutcome::StructuralFailure &&
+        frameFailure != nullptr)
+      *frameFailure = true;
     if (!lease.isDetached())
       return false;
     if (!discardFailed() && frameFailure != nullptr)
@@ -1896,6 +1960,7 @@ bool dwgReader::preflightMappedPolylineOwnership(
 
   try {
     dwgReaderDetail::PolylineOwnershipPreflightIndex ownership;
+    bool structuralInvalid = false;
 
     for (const DRW_Block_Record *block : records) {
       if (block == nullptr)
@@ -1991,15 +2056,18 @@ bool dwgReader::preflightMappedPolylineOwnership(
             std::adjacent_find(sortedChildren.begin(),
                                sortedChildren.end()) !=
             sortedChildren.end();
-        if (duplicateChild &&
-            !ownership.markInvalid(
-                parentHandle, ownershipRetainedBytes,
-                dwgSafety::MaxPolylineStagingBytes)) {
-          return false;
+        if (duplicateChild) {
+          structuralInvalid = true;
+          if (!ownership.markInvalid(parentHandle, ownershipRetainedBytes,
+                                     dwgSafety::MaxPolylineStagingBytes))
+            return false;
         }
 
         for (const std::uint32_t child : sortedChildren) {
-          if (child == DRW::NoHandle) {
+          // A parent cannot own itself. Do not register that claim, since
+          // another parent may independently name the malformed parent.
+          if (child == DRW::NoHandle || child == parentHandle) {
+            structuralInvalid = true;
             if (!ownership.markInvalid(
                     parentHandle, ownershipRetainedBytes,
                     dwgSafety::MaxPolylineStagingBytes)) {
@@ -2014,7 +2082,8 @@ bool dwgReader::preflightMappedPolylineOwnership(
           }
         }
         const std::uint32_t sequenceEnd = polyline.seqEndH.ref;
-        if (sequenceEnd == DRW::NoHandle) {
+        if (sequenceEnd == DRW::NoHandle || sequenceEnd == parentHandle) {
+          structuralInvalid = true;
           if (!ownership.markInvalid(
                   parentHandle, ownershipRetainedBytes,
                   dwgSafety::MaxPolylineStagingBytes)) {
@@ -2023,6 +2092,7 @@ bool dwgReader::preflightMappedPolylineOwnership(
         } else {
           const bool sequenceEndAlreadyDeclared = std::binary_search(
               sortedChildren.begin(), sortedChildren.end(), sequenceEnd);
+          structuralInvalid = structuralInvalid || sequenceEndAlreadyDeclared;
           if (!ownership.registerClaim(
                   parentHandle, sequenceEnd, ownershipRetainedBytes,
                   dwgSafety::MaxPolylineStagingBytes) ||
@@ -2113,7 +2183,9 @@ bool dwgReader::preflightMappedPolylineOwnership(
     } else {
       m_entityParseFailures += ownership.invalidOwnerCount();
     }
-    return false;
+    // Conflicting parents are contained record failures. Intrinsically
+    // malformed parents still make the ownership pass structurally unsafe.
+    return !structuralInvalid;
   } catch (...) {
     return false;
   }

@@ -1,0 +1,36 @@
+--- a/librecad/src/lib/filters/rs_filterdxfrw.cpp
++++ b/librecad/src/lib/filters/rs_filterdxfrw.cpp
+@@ -19975,6 +19975,15 @@
+     lay.color = LC_ColorNumbers::colorToNumber(pen.getColor(), &exact_rgb);
+     lay.color24 = exact_rgb;
+     lay.lWeight = widthToNumber(pen.getWidth());
++    // New LibreCAD layers use 0.25 mm for layer 0 and 0.00 mm otherwise. R12
++    // and R14 cannot store lineweights. Project that application default
++    // to the codec's implicit value for these legacy exports. Retained
++    // source layers and other explicit widths remain subject to validation.
++    if (m_dxfW && m_dxfExportVersion <= DRW::AC1014
++        && lay.lWeight == (lay.name == "0" ? DRW_LW_Conv::width07
++                                           : DRW_LW_Conv::width00)
++        && !m_graphic->dwgAdvancedMetadata().findLayerTableEntryByName(lay.name))
++      lay.lWeight = DRW_LW_Conv::widthDefault;
+     lay.lineType = lineTypeNameToWrite(pen).toStdString();
+     lay.flags = l->isFrozen() ? 0x01 : 0x00;
+     if (l->isLocked()) {
+@@ -31360,6 +31369,17 @@
+                              lastSegment->getEndpoint().y, 0.0, 0.0));
+   }
+   getEntityAttributes(&pol, p);
++  // R12 writes VERTEX and SEQEND as separate records. Give these
++  // generated children the parent layer and linetype explicitly.
++  if (m_dxfW && m_dxfExportVersion == DRW::AC1009) {
++    for (auto &vertex : pol.vertlist) {
++      vertex->layer = pol.layer;
++      vertex->lineType = pol.lineType;
++    }
++    pol.seqEndEntity = std::make_shared<DRW_SeqEnd>();
++    pol.seqEndEntity->layer = pol.layer;
++    pol.seqEndEntity->lineType = pol.lineType;
++  }
+   if (auto lwMeta = extractLWPolylineMeta(const_cast<RS_Polyline *>(p))) {
+     pol.basePoint.z = lwMeta->elevation;
+     pol.thickness = lwMeta->thickness;

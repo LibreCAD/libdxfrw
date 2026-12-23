@@ -314,7 +314,10 @@ bool DRW_LType::encodeDwgResolved(DRW::Version version, dwgBufferW *buf,
                 ref = segments[index].styleHandle.ref;
             if (ref == 0 && !shapeHandles.empty())
                 ref = shapeHandles[index];
-            hb->putHandle(makeRefW(ref, DRW::DwgHardPointer));
+            dwgHandle style = makeRefW(ref, DRW::DwgHardPointer);
+            if (ref == 0 && typedLegacyNulls)
+                style.code = DRW::DwgHardPointer;
+            hb->putHandle(style);
         }
         if (!buf->isGood() || !sb->isGood() || !hb->isGood())
             return false;
@@ -325,6 +328,29 @@ bool DRW_LType::encodeDwgResolved(DRW::Version version, dwgBufferW *buf,
     }
 }
 
+namespace {
+
+// DWG stores an unsigned shape code while DXF uses a signed short.
+bool validLtypeGeometry(const DRW_LType& type, int maxShapeCode) {
+    return std::isfinite(type.length)
+        && std::all_of(type.path.begin(), type.path.end(),
+                       [](double value) { return std::isfinite(value); })
+        && std::all_of(type.segments.begin(), type.segments.end(),
+                       [maxShapeCode](const DRW_LTypeSegment& segment) {
+                           return std::isfinite(segment.length)
+                               && std::isfinite(segment.xOffset)
+                               && std::isfinite(segment.yOffset)
+                               && std::isfinite(segment.scale)
+                               && std::isfinite(segment.rotation)
+                               && segment.complexShapeCode >= 0
+                               && segment.complexShapeCode <= maxShapeCode
+                               && segment.shapeFlags >= 0
+                               && segment.shapeFlags <= 0x0F;
+                       });
+}
+
+} // namespace
+
 bool DRW_LType::validatePayloadFields() const {
     return size >= 0
         && size <= std::numeric_limits<std::uint8_t>::max()
@@ -334,21 +360,7 @@ bool DRW_LType::validatePayloadFields() const {
         && (shapeHandles.empty()
             || shapeHandles.size() == static_cast<std::size_t>(size))
         && alignment >= 0 && alignment <= std::numeric_limits<std::uint8_t>::max()
-        && std::isfinite(length)
-        && std::all_of(path.cbegin(), path.cend(),
-                       [](double value) { return std::isfinite(value); })
-        && std::all_of(segments.cbegin(), segments.cend(),
-                       [](const DRW_LTypeSegment& segment) {
-                           return std::isfinite(segment.length)
-                               && std::isfinite(segment.xOffset)
-                               && std::isfinite(segment.yOffset)
-                               && std::isfinite(segment.scale)
-                               && std::isfinite(segment.rotation)
-                               && segment.complexShapeCode >= 0
-                               && segment.complexShapeCode <= 0xFFFF
-                               && segment.shapeFlags >= 0
-                               && segment.shapeFlags <= 0x0F;
-                       })
+        && validLtypeGeometry(*this, 0xFFFF)
         && flags >= 0 && (flags & ~0x70) == 0
         && dwgSafety::validReactorCount(numReactors)
         && reactorHandles.size() <= dwgSafety::MaxReactorCount
@@ -363,22 +375,7 @@ bool DRW_LType::validateDxf() const {
         && (segments.empty()
             || segments.size() == static_cast<std::size_t>(size))
         && alignment == 'A'
-        && std::isfinite(length)
-        && std::all_of(path.cbegin(), path.cend(),
-                       [](double value) { return std::isfinite(value); })
-        && std::all_of(segments.cbegin(), segments.cend(),
-                       [](const DRW_LTypeSegment& segment) {
-                           return std::isfinite(segment.length)
-                               && std::isfinite(segment.xOffset)
-                               && std::isfinite(segment.yOffset)
-                               && std::isfinite(segment.scale)
-                               && std::isfinite(segment.rotation)
-                               && segment.complexShapeCode >= 0
-                               && segment.complexShapeCode
-                                      <= std::numeric_limits<std::int16_t>::max()
-                               && segment.shapeFlags >= 0
-                               && segment.shapeFlags <= 0x0F;
-                       })
+        && validLtypeGeometry(*this, std::numeric_limits<std::int16_t>::max())
         && flags >= 0 && (flags & ~0x70) == 0
         && ((flags & 0x20) == 0 || (flags & 0x10) != 0)
         && dwgSafety::validReactorCount(numReactors)
@@ -521,18 +518,16 @@ bool DRW_Layer::encodeDwgForWriter(DRW::Version version, dwgBufferW *buf,
         putCommonObjectHandlePrefix(
             hb, kLayerControl, static_cast<std::int32_t>(reactorHandles.size()),
             xDictFlag, &reactorHandles, xDictHandle, DRW::DwgSoftPointer, false,
-            version == DRW::AC1015 && typedWriterNulls);
+            typedWriterNulls);
         dwgHandle xref = makeRefW(xrefBlockHandle.ref, DRW::DwgHardPointer);
-        if (version == DRW::AC1015 && typedWriterNulls && xref.ref == 0u)
+        if (typedWriterNulls && xref.ref == 0u)
             xref.code = DRW::DwgHardPointer;
-        // Preserve an explicitly typed null; legacy untyped nulls stay
-        // unchanged.
+        // Preserve explicitly typed nulls for callers of encodeDwg too.
         if (version >= DRW::AC1018 && xrefBlockHandle.ref == 0u &&
             xrefBlockHandle.code == DRW::DwgHardPointer)
             xref.code = DRW::DwgHardPointer;
         hb->putHandle(xref);
-        // Synthesized layer 0 needs role-5 nulls for absent hard pointers.
-        // ODA rejects the untyped nulls in AC1015 and AC1027 as malformed.
+        // Writer output needs role-5 nulls for absent hard pointers.
         const bool typedLayerPointers = typedWriterNulls
             && (version == DRW::AC1015 || version == DRW::AC1018
                 || version == DRW::AC1021 || version == DRW::AC1024
@@ -1190,9 +1185,9 @@ bool drw_detail::encodeViewportHeader(const DRW_ViewportEntityHeader& header, DR
             &header.reactorHandles, header.xDictHandle, DRW::DwgSoftPointer, false, pointer.typedNulls);
         tail->putHandle(pointer(header.xrefBlockHandle));
         tail->putHandle(pointer(header.viewportEntityHandle, DRW::DwgSoftOwnership));
-        // The parser maps a self-link to zero. Restore the source convention.
-        const auto previous = header.previousViewportEntityHeaderHandle;
-        tail->putHandle(pointer(previous ? previous : header.handle));
+        // A null previous entry terminates the chain. ODA also accepts a
+        // self-link, which the reader normalizes to the same model value.
+        tail->putHandle(pointer(header.previousViewportEntityHeaderHandle));
         if (!body->isGood() || !streams.strings()->isGood() || !tail->isGood())
             return false;
         streams.commit();

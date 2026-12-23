@@ -26,6 +26,47 @@
 
 namespace drw_detail {
 
+// R2004 and R2007 use the same section map and stream ordering.
+static constexpr std::array<const char*, 17> kPagedDwgSectionMapOrder = {
+    "AcDb:Security",
+    "AcDb:FileDepList",
+    "AcDb:AcDsPrototype_1b",
+    "AcDb:VBAProject",
+    "AcDb:AppInfoHistory",
+    "AcDb:AppInfo",
+    "AcDb:Preview",
+    "AcDb:SummaryInfo",
+    "AcDb:RevHistory",
+    "AcDb:AcDbObjects",
+    "AcDb:ObjFreeSpace",
+    "AcDb:Template",
+    "AcDb:Handles",
+    "AcDb:Classes",
+    "AcDb:AuxHeader",
+    "AcDb:Header",
+    "AcDb:Signature",
+};
+
+static constexpr std::array<const char*, 17> kPagedDwgStreamOrder = {
+    "AcDb:SummaryInfo",
+    "AcDb:Preview",
+    "AcDb:VBAProject",
+    "AcDb:AppInfo",
+    "AcDb:AppInfoHistory",
+    "AcDb:FileDepList",
+    "AcDb:AcDsPrototype_1b",
+    "AcDb:RevHistory",
+    "AcDb:Security",
+    "AcDb:AcDbObjects",
+    "AcDb:ObjFreeSpace",
+    "AcDb:Template",
+    "AcDb:Handles",
+    "AcDb:Classes",
+    "AcDb:AuxHeader",
+    "AcDb:Header",
+    "AcDb:Signature",
+};
+
 static inline bool controlEntryCountUsesBitShort(std::int32_t objectType) noexcept {
     switch (objectType) {
     case DRW::DwgLTypeControlObjectType:
@@ -59,6 +100,45 @@ static inline double headerDoubleVar(const DRW_Header *header,
         return 0.0;
     }
     return it->second->d_val();
+}
+
+// Fixed-width little-endian fields used by the DWG page and section maps.
+template <typename UInt>
+static inline void writeLittleEndian(std::uint8_t* bytes, UInt value) {
+    for (std::size_t i = 0; i < sizeof(UInt); ++i)
+        bytes[i] = static_cast<std::uint8_t>(value >> (8u * i));
+}
+
+template <typename UInt>
+static inline void appendLittleEndian(std::vector<std::uint8_t>& bytes, UInt value) {
+    for (std::size_t i = 0; i < sizeof(UInt); ++i)
+        bytes.push_back(static_cast<std::uint8_t>(value >> (8u * i)));
+}
+
+static inline void putRS(std::vector<std::uint8_t>& bytes, std::uint16_t value) {
+    appendLittleEndian(bytes, value);
+}
+
+static inline void putRL(std::vector<std::uint8_t>& bytes, std::uint32_t value) {
+    appendLittleEndian(bytes, value);
+}
+
+static inline void putRLL(std::vector<std::uint8_t>& bytes, std::uint64_t value) {
+    appendLittleEndian(bytes, value);
+}
+
+static inline void putRLL(std::uint8_t* bytes, std::uint64_t value) {
+    writeLittleEndian(bytes, value);
+}
+
+static inline void patchRL(std::vector<std::uint8_t>& bytes, std::size_t offset,
+                           std::uint32_t value) {
+    writeLittleEndian(bytes.data() + offset, value);
+}
+
+static inline void patchRLL(std::vector<std::uint8_t>& bytes, std::size_t offset,
+                            std::uint64_t value) {
+    writeLittleEndian(bytes.data() + offset, value);
 }
 
 template <typename PutLong>

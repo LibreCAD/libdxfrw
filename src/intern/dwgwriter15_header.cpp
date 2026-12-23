@@ -543,9 +543,10 @@ bool dwgWriter15::writeDwgClasses() {
     return true;
 }
 
-bool dwgWriter15::emitControlObject(
+template <typename Range>
+bool dwgWriter15::emitControlObjectRange(
     std::uint16_t typeCode, std::uint32_t handle, std::uint32_t numEntries,
-    std::initializer_list<std::uint32_t> childHandles)
+    const Range& childHandles)
 {
     if (numEntries > static_cast<std::uint32_t>(
                          std::numeric_limits<std::int32_t>::max()))
@@ -556,74 +557,53 @@ bool dwgWriter15::emitControlObject(
         && ((handle == DRW::DwgViewControlHandle && typeCode == DRW::DwgViewControlObjectType)
             || (handle == DRW::DwgUcsControlHandle && typeCode == DRW::DwgUcsControlObjectType));
     const auto emit = [&]() -> bool {
-    if (typeCode == DRW::DwgLTypeControlObjectType
-        && (numEntries > childHandles.size()
-            || childHandles.size() - numEntries != 2u))
-        return false;
-    dwgBufferW& body = beginObject(handle);
-
-    // Common preamble (mirrors DRW_TableEntry::parseDwg):
-    //   OT  oType  — R2010+ uses 2-bit code + RC/RS; R2000/R2004 uses BS
-    //   RL  objSize — R2000/R2004 only; R2010+ computes it from buf.size()-bs
-    //   H   handle  (the object's own handle)
-    //   BS  extDataSize = 0
-    //   BL  numReactors = 0
-    //   B   xDictFlag = 0  (R2004+)
-    body.putObjType(m_version, typeCode);
-    if (m_version > DRW::AC1014 && m_version < DRW::AC1024) {
-        body.putRawLong32(0);  // objSize placeholder (back-patched by finishObject)
-    }
-    body.putHandle(makeOwnHandle(handle));
-    body.putBitShort(0);  // extDataSize
-    body.putBitLong(0);   // numReactors
-    if (m_version > DRW::AC1015) {
-        body.putBit(0);   // xDictFlag=0 (R2004+)
-    }
-    if (m_version > DRW::AC1024) {
-        body.putBit(0);   // Have binary data (AC1027+)
-    }
-
-    // DRW_ObjControl body (mirrors dwgreader.cpp DRW_ObjControl::parseDwg):
-    //   BS/BL numEntries (the DWG type determines the field width)
-    //   RC  unkData (DIMSTYLE only, R2000+)
-    //   B   stringBit = 0  (R2007+: control objects never have strings)
-    //   H   null handle
-    //   H   XDic handle  (xDictFlag=0 → reader reads one)
-    //   H   child offset handles × numEntries (+2 for BLOCK/LTYPE controls)
-    if (!writeControlEntryCount(body, typeCode, numEntries, m_version))
-        return false;
-    if (typeCode == DRW::DwgDimStyleControlObjectType) {
-        body.putRawChar8(0);
-    }
-    if (m_version > DRW::AC1018) {
-        body.putBit(0);   // stringBit = 0: no strings in control objects (R2007+)
-    }
-    dwgBufferW *hdlBuf = &body;
-    const bool useControlHandleScratch =
-        (m_version > DRW::AC1014 && m_version < DRW::AC1021) ||
-        (m_version == DRW::AC1021 && hasR2007DetachedControlHandles(typeCode)) ||
-        m_version > DRW::AC1021;
-    if (useControlHandleScratch) {
-        m_objectHandles.reset();
-        hdlBuf = &m_objectHandles;
-    }
-    hdlBuf->putHandle(makeSoftPointer(0));
-    hdlBuf->putHandle(makeHardOwner(0));  // XDic null
-    std::size_t childIndex = 0;
-    for (std::uint32_t child : childHandles) {
-        const bool ltypePhantom =
-            typeCode == DRW::DwgLTypeControlObjectType
-            && childIndex >= numEntries;
-        hdlBuf->putHandle(ltypePhantom ? makeHardOwner(child)
-                                       : makeSoftOwner(child));
-        ++childIndex;
-    }
-
-    finishObject();
-    if (objectWriteFailed())
-        return false;
-    m_emittedDwgTableControlHandles.insert(handle);
-    return true;
+        if (typeCode == DRW::DwgLTypeControlObjectType
+            && (numEntries > childHandles.size()
+                || childHandles.size() - numEntries != 2u))
+            return false;
+        // Control objects share the common table preamble and have no strings.
+        dwgBufferW& body = beginObject(handle);
+        body.putObjType(m_version, typeCode);
+        if (m_version > DRW::AC1014 && m_version < DRW::AC1024)
+            body.putRawLong32(0);
+        body.putHandle(makeOwnHandle(handle));
+        body.putBitShort(0);   // extDataSize
+        body.putBitLong(0);    // numReactors
+        if (m_version > DRW::AC1015)
+            body.putBit(0);    // xDictFlag
+        if (m_version > DRW::AC1024)
+            body.putBit(0);    // Have binary data (AC1027+)
+        if (!writeControlEntryCount(body, typeCode, numEntries, m_version))
+            return false;
+        if (typeCode == DRW::DwgDimStyleControlObjectType)
+            body.putRawChar8(0);
+        if (m_version > DRW::AC1018)
+            body.putBit(0);
+        dwgBufferW *hdlBuf = &body;
+        const bool useControlHandleScratch =
+            (m_version > DRW::AC1014 && m_version < DRW::AC1021) ||
+            (m_version == DRW::AC1021 && hasR2007DetachedControlHandles(typeCode)) ||
+            m_version > DRW::AC1021;
+        if (useControlHandleScratch) {
+            m_objectHandles.reset();
+            hdlBuf = &m_objectHandles;
+        }
+        hdlBuf->putHandle(makeSoftPointer(0));
+        hdlBuf->putHandle(makeHardOwner(0));
+        std::size_t childIndex = 0;
+        for (std::uint32_t child : childHandles) {
+            const bool ltypePhantom =
+                typeCode == DRW::DwgLTypeControlObjectType
+                && childIndex >= numEntries;
+            hdlBuf->putHandle(ltypePhantom ? makeHardOwner(child)
+                                           : makeSoftOwner(child));
+            ++childIndex;
+        }
+        finishObject();
+        if (objectWriteFailed())
+            return false;
+        m_emittedDwgTableControlHandles.insert(handle);
+        return true;
     };
     if (!scopedEmptyControl && !selectedAc1024LtypeControl(
             m_version, typeCode, handle, numEntries, childHandles))
@@ -633,68 +613,16 @@ bool dwgWriter15::emitControlObject(
 
 bool dwgWriter15::emitControlObject(
     std::uint16_t typeCode, std::uint32_t handle, std::uint32_t numEntries,
+    std::initializer_list<std::uint32_t> childHandles)
+{
+    return emitControlObjectRange(typeCode, handle, numEntries, childHandles);
+}
+
+bool dwgWriter15::emitControlObject(
+    std::uint16_t typeCode, std::uint32_t handle, std::uint32_t numEntries,
     const std::vector<std::uint32_t>& childHandles)
 {
-    if (numEntries > static_cast<std::uint32_t>(
-                         std::numeric_limits<std::int32_t>::max()))
-        return false;
-
-    const bool scopedEmptyControl = m_version == DRW::AC1027 && numEntries == 0u
-        && childHandles.size() == 0u
-        && ((handle == DRW::DwgViewControlHandle && typeCode == DRW::DwgViewControlObjectType)
-            || (handle == DRW::DwgUcsControlHandle && typeCode == DRW::DwgUcsControlObjectType));
-    const auto emit = [&]() -> bool {
-    if (typeCode == DRW::DwgLTypeControlObjectType
-        && (numEntries > childHandles.size()
-            || childHandles.size() - numEntries != 2u))
-        return false;
-    dwgBufferW& body = beginObject(handle);
-    body.putObjType(m_version, typeCode);
-    if (m_version > DRW::AC1014 && m_version < DRW::AC1024)
-        body.putRawLong32(0);
-    body.putHandle(makeOwnHandle(handle));
-    body.putBitShort(0);   // extDataSize
-    body.putBitLong(0);    // numReactors
-    if (m_version > DRW::AC1015)
-        body.putBit(0);    // xDictFlag
-    if (m_version > DRW::AC1024)
-        body.putBit(0);    // Have binary data (AC1027+)
-    if (!writeControlEntryCount(body, typeCode, numEntries, m_version))
-        return false;
-    if (typeCode == DRW::DwgDimStyleControlObjectType)
-        body.putRawChar8(0);
-    if (m_version > DRW::AC1018)
-        body.putBit(0);
-    dwgBufferW *hdlBuf = &body;
-    const bool useControlHandleScratch =
-        (m_version > DRW::AC1014 && m_version < DRW::AC1021) ||
-        (m_version == DRW::AC1021 && hasR2007DetachedControlHandles(typeCode)) ||
-        m_version > DRW::AC1021;
-    if (useControlHandleScratch) {
-        m_objectHandles.reset();
-        hdlBuf = &m_objectHandles;
-    }
-    hdlBuf->putHandle(makeSoftPointer(0));
-    hdlBuf->putHandle(makeHardOwner(0));
-    std::size_t childIndex = 0;
-    for (std::uint32_t child : childHandles) {
-        const bool ltypePhantom =
-            typeCode == DRW::DwgLTypeControlObjectType
-            && childIndex >= numEntries;
-        hdlBuf->putHandle(ltypePhantom ? makeHardOwner(child)
-                                       : makeSoftOwner(child));
-        ++childIndex;
-    }
-    finishObject();
-    if (objectWriteFailed())
-        return false;
-    m_emittedDwgTableControlHandles.insert(handle);
-    return true;
-    };
-    if (!scopedEmptyControl && !selectedAc1024LtypeControl(
-            m_version, typeCode, handle, numEntries, childHandles))
-        return emit();
-    return emitWithFrameCheckpoint(emit);
+    return emitControlObjectRange(typeCode, handle, numEntries, childHandles);
 }
 
 std::uint32_t dwgWriter15::defineBlock(const std::string& name,

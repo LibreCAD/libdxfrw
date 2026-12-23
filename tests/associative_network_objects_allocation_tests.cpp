@@ -418,10 +418,46 @@ bool run(const std::filesystem::path& directory) {
 }
 } // namespace
 
+namespace {
+struct ResetProbe : DRW_AssociativeObject {
+    using DRW_AssociativeObject::DRW_AssociativeObject;
+    using DRW_AssociativeObject::reset;
+};
+
+bool checkAssociativeReset() {
+    ResetProbe value("ACDBASSOCDEPENDENCY");
+    value.handle = 42u;
+    value.name = "old";
+    value.m_classVersion = 3u;
+    value.m_constraintWorkplane[0].x = 4.0;
+    value.m_constraintActions.push_back(7u);
+    value.m_dependencies.emplace_back();
+    value.m_geomDependencyFieldsParsed = true;
+    value.m_geomPersistentSubentityClassName = "old";
+    value.m_variableName = "old";
+    value.m_valueDependencyValueKind = DRW_AssociativeObject::EvalVariantKind::Real;
+    value.m_prefixStatuses.emplace_back();
+    value.reset();
+    const bool valid = value.m_recordName == "ACDBASSOCDEPENDENCY"
+        && value.tType == DRW::ASSOCIATIVEOBJECT && value.handle == 0u
+        && value.name.empty() && value.m_classVersion == 0u
+        && value.m_constraintWorkplane[0].x == 0.0
+        && value.m_constraintActions.empty() && value.m_dependencies.empty()
+        && !value.m_geomDependencyFieldsParsed
+        && value.m_geomPersistentSubentityClassName.empty()
+        && value.m_variableName.empty()
+        && value.m_valueDependencyValueKind == DRW_AssociativeObject::EvalVariantKind::Missing
+        && value.m_prefixStatuses.empty();
+    if (!valid)
+        std::cerr << "associative reset did not restore defaults or preserve identity\n";
+    return valid;
+}
+} // namespace
+
 int main(int argc, char** argv) {
     if (argc != 2) {
         std::cerr << "usage: associative_network_objects_allocation_tests <scratch-dir>\n";
         return 2;
     }
-    return run(argv[1]) ? 0 : 1;
+    return checkAssociativeReset() && run(argv[1]) ? 0 : 1;
 }

@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstdint>
 #include <iostream>
+#include <fstream>
 #include <limits>
 
 class HeaderProbe final : public DRW_Header {
@@ -282,7 +283,64 @@ static bool visualStyleReferenceControl(DRW::Version version, int mode) {
 }
 
 
-int main() {
+// The independent oracle supplies a bounded HEADER section. Report the
+// decoded values before write() consumes them, then emit a complete section.
+static int convertUnitHeader(int argc, char** argv) {
+    if (argc != 7) return 2;
+    constexpr std::array<const char*, 6> names{{"AC1015", "AC1018", "AC1021",
+        "AC1024", "AC1027", "AC1032"}};
+    constexpr std::array<DRW::Version, 6> versions{{DRW::AC1015, DRW::AC1018,
+        DRW::AC1021, DRW::AC1024, DRW::AC1027, DRW::AC1032}};
+    std::size_t index = 0;
+    while (index < names.size() && std::string(argv[2]) != names[index]) ++index;
+    if (index == names.size()) return 2;
+    const bool binaryInput = std::string(argv[3]) == "binary";
+    const bool binaryOutput = std::string(argv[4]) == "binary";
+    std::ifstream input(argv[5], std::ios::binary);
+    if (!input) return 3;
+    if (binaryInput) input.seekg(22);
+    std::unique_ptr<dxfReader> reader;
+    if (binaryInput) reader.reset(new dxfReaderBinary(&input));
+    else reader.reset(new dxfReaderAscii(&input));
+    HeaderProbe header;
+    int code = 0;
+    while (reader->readRec(&code)) {
+        if (code == 0 && reader->getString() == "ENDSEC") break;
+        if ((code == 9 || code == 70 || code == 1) && !header.parseCode(code, reader)) return 4;
+    }
+    const std::vector<const char*> keys = std::string(argv[1]) == "--convert-more-header"
+        ? std::vector<const char*>{"$PLINEGEN", "$PSLTSCALE", "$USRTIMER", "$SKPOLY",
+                                  "$ANGDIR", "$SPLFRAME", "$PLIMCHECK", "$VISRETAIN", "$DISPSILH"}
+        : std::string(argv[1]) == "--convert-flag-header" ? std::vector<const char*>{"$ORTHOMODE", "$REGENMODE", "$FILLMODE", "$QTEXTMODE",
+                                  "$MIRRTEXT", "$LIMCHECK", "$ATTMODE"}
+        : std::vector<const char*>{"$LUNITS", "$LUPREC", "$AUNITS", "$AUPREC"};
+    for (const char* key : keys) {
+        const auto found = header.vars.find(key);
+        if (found == header.vars.end() || !found->second
+            || found->second->type() != DRW_Variant::INTEGER) return 5;
+        std::cout << key << "=" << found->second->i_val() << "\n";
+    }
+    std::ofstream output(argv[6], std::ios::binary);
+    if (!output) return 6;
+    if (binaryOutput) {
+        output.write("AutoCAD Binary DXF\r\n\x1a", 21);
+        output.put('\0');
+    }
+    std::unique_ptr<dxfWriter> writer;
+    if (binaryOutput) writer.reset(new dxfWriterBinary(&output));
+    else writer.reset(new dxfWriterAscii(&output));
+    writer->writeString(0, "SECTION");
+    header.write(writer, versions[index]);
+    writer->writeString(0, "ENDSEC");
+    writer->writeString(0, "EOF");
+    return writer->hasWriteError() || !output ? 7 : 0;
+}
+
+int main(int argc, char** argv) {
+    if (argc > 1 && (std::string(argv[1]) == "--convert-unit-header"
+                     || std::string(argv[1]) == "--convert-flag-header"
+                     || std::string(argv[1]) == "--convert-more-header"))
+        return convertUnitHeader(argc, argv);
     constexpr std::array<const char*, 6> realKeys{{
         "TDCREATE", "TDUPDATE", "TDINDWG", "TDUSRTIMER", "DIMTFAC", "DIMGAP"}};
     constexpr std::array<double, 6> realValues{{

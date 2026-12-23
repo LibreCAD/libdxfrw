@@ -1019,9 +1019,10 @@ struct DRW_DwgLegacyModelChainEntry {
 };
 
 /** Opt in to bounded AC1015 model-space entity link emission. The plan must
- * name every concrete basic geometry entity and separately planned POLYLINE
+ * name every concrete basic entity and separately planned POLYLINE
  * or attributed INSERT in exact callback order. Basic geometry includes LINE,
- * POINT, CIRCLE, ARC, ELLIPSE, RAY, XLINE, SOLID and 3DFACE. Handles
+ * POINT, CIRCLE, ARC, ELLIPSE, RAY, XLINE, SOLID, 3DFACE, TEXT and MTEXT.
+ * Handles
  * must be unique, at least 0x30, below UINT32_MAX and not previously reserved;
  * the plan reserves them before other generated objects. An empty plan,
  * unplanned compounds or blocks, paper space, raw replay and unplanned entities
@@ -1033,6 +1034,17 @@ class DRW_DwgLegacyModelChainProvider {
 public:
   virtual ~DRW_DwgLegacyModelChainProvider() = default;
   virtual std::vector<DRW_DwgLegacyModelChainEntry> dwgLegacyModelChain() const = 0;
+};
+
+/** Optional AC1015 paper-space chain alongside a model-space plan. Entries
+ * are concrete basic geometry, TEXT or MTEXT in paper-space callback order.
+ * Handles must be unique across the entire plan. Emit paper-space entities
+ * with PaperSpace and no explicit parent. Links are fixed before publication.
+ * Compounds and opaque replay in paper space remain unsupported. */
+class DRW_DwgLegacyPaperSpaceChainProvider {
+public:
+  virtual ~DRW_DwgLegacyPaperSpaceChainProvider() = default;
+  virtual std::vector<DRW_DwgLegacyModelChainEntry> dwgLegacyPaperSpaceChain() const = 0;
 };
 
 /** Explicit identities for one AC1015 POLYLINE child chain. */
@@ -1090,8 +1102,9 @@ public:
 };
 
 /** Separate opt-in for a nonempty definition of the single block declared by
- * DRW_DwgLegacyInsertChainProvider. Entries are concrete LINE, CIRCLE or ARC
- * entities in their exact block-content callback order; all identities are
+ * DRW_DwgLegacyInsertChainProvider. Entries are concrete LINE, POINT, CIRCLE,
+ * ARC, ELLIPSE, RAY, XLINE, SOLID, 3DFACE, TEXT or MTEXT entities in their exact
+ * block-content callback order; all identities are
  * reserved before emission. Emit the complete list in one begin/end scope
  * before model entities. Other content remains outside this profile. */
 class DRW_DwgLegacyBlockContentProvider {

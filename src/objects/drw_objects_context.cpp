@@ -1537,10 +1537,14 @@ bool DRW_DimensionAssociation::parseCode(int code, const std::unique_ptr<dxfRead
             noteBodyField(0x02u);
             m_associativityFlags = reader->getInt32();
             return true;
-        case 70:
+        case 70: {
+            const int value = reader->getInt32();
+            if (value < 0 || value > 1)
+                return false;
             noteBodyField(0x04u);
-            m_isTransSpace = reader->getInt32() != 0;
+            m_isTransSpace = value != 0;
             return true;
+        }
         case 71: {
             const int value = reader->getInt32();
             if (value < 0 || value > std::numeric_limits<std::uint8_t>::max())

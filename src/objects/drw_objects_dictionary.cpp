@@ -2216,40 +2216,33 @@ bool DRW_DataTable::parseCode(int code,
             destination = std::move(value);
             return true;
         };
+        const auto alreadySeen = [this](std::uint32_t field) {
+            if ((dxfSeenFields & field) == 0u)
+                return false;
+            dxfProjectionComplete = false;
+            return true;
+        };
         switch (code) {
         case 70:
-            if ((dxfSeenFields & 0x01u) != 0u) {
-                dxfProjectionComplete = false;
+            if (alreadySeen(0x01u))
                 return true;
-            }
             flags = reader->getInt32();
             dxfSeenFields |= 0x01u;
             return true;
         case 90:
-            if ((dxfSeenFields & 0x02u) != 0u) {
-                dxfProjectionComplete = false;
+        case 91: {
+            const std::uint32_t field = code == 90 ? 0x02u : 0x04u;
+            if (alreadySeen(field))
                 return true;
-            }
-            columnCount = reader->getInt32();
-            dxfSeenFields |= 0x02u;
-            return columnCount >= 0
-                && static_cast<std::size_t>(columnCount)
-                       <= dwgSafety::MaxOwnedObjectCount;
-        case 91:
-            if ((dxfSeenFields & 0x04u) != 0u) {
-                dxfProjectionComplete = false;
-                return true;
-            }
-            rowCount = reader->getInt32();
-            dxfSeenFields |= 0x04u;
-            return rowCount >= 0
-                && static_cast<std::size_t>(rowCount)
-                       <= dwgSafety::MaxOwnedObjectCount;
+            auto& count = code == 90 ? columnCount : rowCount;
+            count = reader->getInt32();
+            dxfSeenFields |= field;
+            return count >= 0
+                && static_cast<std::size_t>(count) <= dwgSafety::MaxOwnedObjectCount;
+        }
         case 1:
-            if ((dxfSeenFields & 0x08u) != 0u) {
-                dxfProjectionComplete = false;
+            if (alreadySeen(0x08u))
                 return true;
-            }
             if (!readString(tableName))
                 return false;
             dxfSeenFields |= 0x08u;

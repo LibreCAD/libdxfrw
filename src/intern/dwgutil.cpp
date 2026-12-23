@@ -295,7 +295,8 @@ std::uint64_t dwgCompressor::litLength18(){
     return cont + ll + 3;
 }
 
-bool dwgCompressor::decompress18(const std::uint8_t *cbuf, std::uint8_t *dbuf, std::uint64_t csize, std::uint64_t dsize){
+bool dwgCompressor::beginDecompression(
+    const std::uint8_t *cbuf, std::uint8_t *dbuf, std::uint64_t csize, std::uint64_t dsize) {
     if (csize > std::numeric_limits<std::uint32_t>::max()
         || dsize > std::numeric_limits<std::uint32_t>::max()) {
         compressedBuffer = nullptr;
@@ -316,6 +317,13 @@ bool dwgCompressor::decompress18(const std::uint8_t *cbuf, std::uint8_t *dbuf, s
     decompPos = 0;
     compressedGood = true;
     decompGood = true;
+
+    return true;
+}
+
+bool dwgCompressor::decompress18(const std::uint8_t *cbuf, std::uint8_t *dbuf, std::uint64_t csize, std::uint64_t dsize){
+    if (!beginDecompression(cbuf, dbuf, csize, dsize))
+        return false;
 
     // A <2-byte compressed page cannot hold the minimum opcode stream and the
     // trailing-byte peek below would read out of bounds (compressedSize is a
@@ -802,26 +810,8 @@ std::uint32_t dwgCompressor::litLength21(std::uint8_t opCode)
 }
 
 bool dwgCompressor::decompress21(const std::uint8_t *cbuf, std::uint8_t *dbuf, std::uint64_t csize, std::uint64_t dsize){
-    if (csize > std::numeric_limits<std::uint32_t>::max()
-        || dsize > std::numeric_limits<std::uint32_t>::max()) {
-        compressedBuffer = nullptr;
-        compressedSize = 0;
-        compressedPos = 0;
-        compressedGood = false;
-        decompBuffer = nullptr;
-        decompSize = 0;
-        decompPos = 0;
-        decompGood = false;
+    if (!beginDecompression(cbuf, dbuf, csize, dsize))
         return false;
-    }
-    compressedBuffer = cbuf;
-    decompBuffer = dbuf;
-    compressedSize = static_cast<std::uint32_t>(csize);
-    decompSize = static_cast<std::uint32_t>(dsize);
-    compressedPos = 0;
-    decompPos = 0;
-    compressedGood = true;
-    decompGood = true;
 
     std::uint32_t length {0};
     std::uint32_t sourceOffset {0};

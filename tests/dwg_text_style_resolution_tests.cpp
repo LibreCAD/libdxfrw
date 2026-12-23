@@ -22,6 +22,22 @@ public:
     static bool rejected(const dwgWriter15& writer, const DRW_Entity& entity) {
         return writer.targetsWrongStyleKind(entity);
     }
+    static bool mlineStyles() {
+        DRW_Header header;
+        dwgWriter15 writer(nullptr, &header);
+        writer.m_writingCtx.mlineStyleMap["CUSTOM"] = 0x123u;
+        DRW_MLine line;
+        line.styleName = "Custom";
+        writer.resolveEntityMlineStyle(line);
+        if (line.styleHandle != 0x123u) return false;
+        line.styleHandle = 0x456u;
+        writer.resolveEntityMlineStyle(line);
+        if (line.styleHandle != 0x456u) return false;
+        line.styleHandle = 0u;
+        line.styleName = "Missing";
+        writer.resolveEntityMlineStyle(line);
+        return line.styleHandle == 0u;
+    }
 };
 
 namespace { bool failLongStyleAllocation=false; bool longStyleAllocationTriggered=false; }
@@ -290,6 +306,10 @@ public:
         text.styleH.ref = 0u; text.style = "named_shape";
         const auto byNameSaved = text.styleH;
         if (out.writeText(&text) || text.handle != originalHandle || !sameHandle(text.styleH, byNameSaved)) return;
+        DRW_MText wrongMText; wrongMText.style = "named_shape";
+        const auto wrongMTextStyle = wrongMText.styleH;
+        if (out.writeMText(&wrongMText) || wrongMText.handle != 0u
+            || !sameHandle(wrongMText.styleH, wrongMTextStyle)) return;
         DRW_Shape wrongShape; wrongShape.m_shapeIndex = 8u;
         for (const auto handle : {DRW::DwgStandardTextStyleHandle, namedText.handle}) {
             wrongShape.m_shapeFileHandle = handle;
@@ -314,6 +334,9 @@ public:
         if (out.writeMText(&mtext) || mtext.handle != 0u) return;
         mtext.styleH.ref = DRW::DwgStandardTextStyleHandle;
         if (!out.writeMText(&mtext)) return;
+        DRW_MText namedMText; namedMText.text = "named-mtext-control";
+        namedMText.height = 2.; namedMText.style = "named_text";
+        if (!out.writeMText(&namedMText) || namedMText.styleH.ref != 0u) return;
         if (revision == DRW::AC1024) {
             DRW_RText rtext; rtext.handle = 0xed00u; rtext.text = "rtext-style-control"; rtext.height = 2.;
             rtext.styleH.ref = styles[0].handle;
@@ -355,6 +378,7 @@ public:
     void addMText(const DRW_MText& value) override {
         if (value.text == "mtext-style-control" && value.styleH.ref == DRW::DwgStandardTextStyleHandle)
             ++validMTexts;
+        if (value.text == "named-mtext-control") namedMTextHandle = value.styleH.ref;
     }
     void addAttDef(const DRW_Attdef& value) override {
         if (value.tag == "STYLE_CONTROL" && value.prompt == "prompt"
@@ -374,7 +398,7 @@ public:
         if (value.m_recordName == "STYLE_CONTROL") { control = value; ++controls; }
     }
     unsigned validTexts{0u}, validMTexts{0u}, validAttdefs{0u}, validNestedAttdefs{0u}, controls{0u};
-    std::uint32_t namedTextHandle{0u}, unknownTextHandle{0u};
+    std::uint32_t namedTextHandle{0u}, namedMTextHandle{0u}, unknownTextHandle{0u};
     DRW_DwgFramePublication control;
     std::map<std::uint32_t, DRW_Textstyle> styles;
     std::vector<DRW_Shape> shapes;
@@ -516,7 +540,8 @@ bool unnamedShapeStyles(const std::filesystem::path& path) {
         ShapeStyleReader actual;
         const bool readOk = reader.read(&actual, false);
         if (!readOk || actual.styles.size() != 3u || actual.shapes.size() != 4u
-            || actual.namedTextHandle != author.namedText.handle || actual.unknownTextHandle != 0xbeeeu
+            || actual.namedTextHandle != author.namedText.handle
+            || actual.namedMTextHandle != author.namedText.handle || actual.unknownTextHandle != 0xbeeeu
             || actual.validTexts != 1u || actual.validMTexts != 1u || actual.validAttdefs != 1u
             || actual.validNestedAttdefs != (version >= DRW::AC1032 ? 1u : 0u) || actual.controls != 1u
             || actual.control.m_carrier != DRW_DwgFramePublication::Carrier::Control
@@ -546,6 +571,9 @@ bool unnamedShapeStyles(const std::filesystem::path& path) {
 int main(){
     auto path=std::filesystem::temp_directory_path()/("dwg-text-style-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())+".dwg");
     struct Cleanup{std::filesystem::path p;~Cleanup(){std::error_code e;std::filesystem::remove(p,e);}} cleanup{path};
+    if (!DwgBlockRecordXrefWireTestAccess::mlineStyles()) {
+        std::cerr << "MLINE style resolution failed\n"; return 1;
+    }
     if (!arcTextLinks()) { std::cerr << "ARCALIGNEDTEXT link boundary failed\n"; return 1; }
     if (!unnamedShapeStyleReferenceGuards() || !unnamedShapeStyles(path)
         || !headerStyleKinds(path)) return 1;

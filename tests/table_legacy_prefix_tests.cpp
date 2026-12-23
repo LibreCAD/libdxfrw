@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "drw_entities.h"
+#include "entities/drw_entities_detail.h"
 #include "intern/dwgbuffer.h"
 #include "intern/dwgbufferw.h"
 #include <cstdint>
@@ -17,6 +18,15 @@ public:
 };
 
 namespace {
+// Pin the independent axis and product boundaries without allocating a
+// 200,000-cell table. The wire cases below also check empty-grid policy.
+using drw_detail::tableGridWithinLimits;
+static_assert(tableGridWithinLimits(0, 10000) && tableGridWithinLimits(1000, 0));
+static_assert(!tableGridWithinLimits(0, 10001) && !tableGridWithinLimits(1001, 0));
+static_assert(tableGridWithinLimits(20, 10000) && tableGridWithinLimits(1000, 200));
+static_assert(!tableGridWithinLimits(21, 10000) && !tableGridWithinLimits(1000, 201));
+static_assert(tableGridWithinLimits(333, 600) && !tableGridWithinLimits(333, 601));
+
 struct AttributeWire {
     std::uint8_t firstRole{4u}, lastRole{4u}, seqRole{3u};
     bool nullEndpoints{false}, nullSeqend{false}, nullFirstOnly{false};

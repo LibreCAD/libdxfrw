@@ -159,7 +159,7 @@ inline std::vector<DrwEntityEncodeTestAccess::Fault> attdefSourceFieldFaults() {
     text.emplace_back("oblique",[](DRW_Text& v){v.oblique=7.0;});
     text.emplace_back("style",[](DRW_Text& v){v.style="changed-style";});
     text.emplace_back("textgen",[](DRW_Text& v){v.textgen=9;});
-    text.emplace_back("alignH",[](DRW_Text& v){v.alignH=DRW_Text::HCenter;});
+    text.emplace_back("alignH",[](DRW_Text& v){v.alignH=v.alignH==DRW_Text::HCenter?DRW_Text::HRight:DRW_Text::HCenter;});
     text.emplace_back("alignV",[](DRW_Text& v){v.alignV=DRW_Text::VTop;});
     text.emplace_back("thickness",[](DRW_Text& v){v.thickness=7.0;});
     text.emplace_back("xAxisAngle",[](DRW_Text& v){v.xAxisAngle=7.0;});

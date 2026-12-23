@@ -56,29 +56,10 @@ static const std::uint8_t kMagicNumEnd18[0x14] = {
 
 // --- little-endian helpers ---------------------------------------------------
 
-static void putRL(std::vector<std::uint8_t>& v, std::uint32_t x) {
-    v.push_back(static_cast<std::uint8_t>(x));
-    v.push_back(static_cast<std::uint8_t>(x >> 8));
-    v.push_back(static_cast<std::uint8_t>(x >> 16));
-    v.push_back(static_cast<std::uint8_t>(x >> 24));
-}
-
-static void putRS(std::vector<std::uint8_t>& v, std::uint16_t x) {
-    v.push_back(static_cast<std::uint8_t>(x));
-    v.push_back(static_cast<std::uint8_t>(x >> 8));
-}
-
-static void putRLL(std::vector<std::uint8_t>& v, std::uint64_t x) {
-    putRL(v, static_cast<std::uint32_t>(x));
-    putRL(v, static_cast<std::uint32_t>(x >> 32));
-}
-
-static void patchRL(std::vector<std::uint8_t>& v, size_t offset, std::uint32_t x) {
-    v[offset+0] = static_cast<std::uint8_t>(x);
-    v[offset+1] = static_cast<std::uint8_t>(x >> 8);
-    v[offset+2] = static_cast<std::uint8_t>(x >> 16);
-    v[offset+3] = static_cast<std::uint8_t>(x >> 24);
-}
+using drw_detail::putRS;
+using drw_detail::putRL;
+using drw_detail::putRLL;
+using drw_detail::patchRL;
 
 // SummaryInfo contains version-bound strings and dates, without object handles.
 // Check the complete known prefix before allowing an opaque same-version replay.
@@ -123,46 +104,6 @@ constexpr std::uint32_t kR2004DefaultDataPageSize = 0x7400;
 constexpr std::uint32_t kR2004AppInfoPageSize = 0x80;
 constexpr std::size_t kR2004FileHeaderSize = 0x100;
 constexpr std::uint64_t kR2004PageAlignment = 0x20;
-
-constexpr std::array<const char*, 17> kR2004SectionMapOrder = {
-    "AcDb:Security",
-    "AcDb:FileDepList",
-    "AcDb:AcDsPrototype_1b",
-    "AcDb:VBAProject",
-    "AcDb:AppInfoHistory",
-    "AcDb:AppInfo",
-    "AcDb:Preview",
-    "AcDb:SummaryInfo",
-    "AcDb:RevHistory",
-    "AcDb:AcDbObjects",
-    "AcDb:ObjFreeSpace",
-    "AcDb:Template",
-    "AcDb:Handles",
-    "AcDb:Classes",
-    "AcDb:AuxHeader",
-    "AcDb:Header",
-    "AcDb:Signature",
-};
-
-constexpr std::array<const char*, 17> kR2004StreamOrder = {
-    "AcDb:SummaryInfo",
-    "AcDb:Preview",
-    "AcDb:VBAProject",
-    "AcDb:AppInfo",
-    "AcDb:AppInfoHistory",
-    "AcDb:FileDepList",
-    "AcDb:AcDsPrototype_1b",
-    "AcDb:RevHistory",
-    "AcDb:Security",
-    "AcDb:AcDbObjects",
-    "AcDb:ObjFreeSpace",
-    "AcDb:Template",
-    "AcDb:Handles",
-    "AcDb:Classes",
-    "AcDb:AuxHeader",
-    "AcDb:Header",
-    "AcDb:Signature",
-};
 
 static std::uint32_t dataPageSizeFor(const std::string& name) {
     // ODA's R2004 section table assigns AppInfo its compact 0x80-byte pages;
@@ -573,23 +514,28 @@ bool dwgWriter18::addRawDwgSection(const DRW_RawDwgSection& section) {
     // mismatched (or unknown) source version would create invalid replay.
     const bool supportedName = section.m_name == "AcDb:AcDsPrototype_1b"
         || section.m_name == "AcDb:VBAProject"
+        || section.m_name == "AcDb:FileDepList"
         || section.m_name == "AcDb:SummaryInfo";
     const bool standardName = drw_detail::sectionOrderRank(
-        section.m_name, kR2004SectionMapOrder) < kR2004SectionMapOrder.size();
+        section.m_name, drw_detail::kPagedDwgSectionMapOrder) < drw_detail::kPagedDwgSectionMapOrder.size();
     const bool opaqueName = !section.m_name.empty() && !standardName;
     const bool prototypeAllowed = section.m_name == "AcDb:AcDsPrototype_1b"
         && m_version >= DRW::AC1027;
     const bool vbaAllowed = section.m_name == "AcDb:VBAProject"
         && m_version >= DRW::AC1018;
+    const bool dependenciesAllowed = section.m_name == "AcDb:FileDepList"
+        && m_version >= DRW::AC1018;
     const bool summaryAllowed = section.m_name == "AcDb:SummaryInfo"
         && m_version >= DRW::AC1018 && validSummaryInfo(section);
     if ((!supportedName && !opaqueName) || section.m_version != m_version
-        || (!opaqueName && !prototypeAllowed && !vbaAllowed && !summaryAllowed)
+        || (!opaqueName && !prototypeAllowed && !vbaAllowed
+            && !dependenciesAllowed && !summaryAllowed)
         || (m_version < DRW::AC1021 && section.m_name.size() > 63))
         return false;
     if ((section.m_encoding != 1 && section.m_encoding != 2
          && section.m_encoding != 4)
-        || section.m_encrypted != 0
+        || (section.m_encrypted != 0
+            && !(dependenciesAllowed && section.m_encrypted == 2))
         || section.m_data.size() > dwgSafety::MaxBufferSize
         || section.m_maxSize > dwgSafety::MaxBufferSize
         || (section.m_maxSize != 0
@@ -818,7 +764,7 @@ bool dwgWriter18::finalize() {
             maxPageSize = dataPageSizeFor(name);
         if (maxPageSize == 0 || maxPageSize > dwgSafety::MaxPageCap
             || !validR2004SectionEncoding(compressionType)
-            || encrypted != 0)
+            || (encrypted != 0 && !(name == "AcDb:FileDepList" && encrypted == 2)))
             return false;
         DataSectionDesc section;
         section.sectionId = sectionId;
@@ -854,7 +800,8 @@ bool dwgWriter18::finalize() {
         if (section.m_data.size() > std::numeric_limits<std::uint32_t>::max()
             || (section.m_encoding != 1 && section.m_encoding != 2
                 && section.m_encoding != 4)
-            || section.m_encrypted != 0)
+            || (section.m_encrypted != 0
+                && !(section.m_name == "AcDb:FileDepList" && section.m_encrypted == 2)))
             return false;
         // R2004 source descriptors use 2 for compressed pages; R2007+ uses
         // 4 for interleaved Reed-Solomon pages. This writer emits stored R2004
@@ -923,13 +870,13 @@ bool dwgWriter18::finalize() {
     std::vector<DataSectionDesc> streamSections = sectionDescs;
     std::sort(sectionDescs.begin(), sectionDescs.end(),
               [](const DataSectionDesc& lhs, const DataSectionDesc& rhs) {
-                  return drw_detail::sectionOrderRank(lhs.name, kR2004SectionMapOrder)
-                      < drw_detail::sectionOrderRank(rhs.name, kR2004SectionMapOrder);
+                  return drw_detail::sectionOrderRank(lhs.name, drw_detail::kPagedDwgSectionMapOrder)
+                      < drw_detail::sectionOrderRank(rhs.name, drw_detail::kPagedDwgSectionMapOrder);
               });
     std::sort(streamSections.begin(), streamSections.end(),
               [](const DataSectionDesc& lhs, const DataSectionDesc& rhs) {
-                  return drw_detail::sectionOrderRank(lhs.name, kR2004StreamOrder)
-                      < drw_detail::sectionOrderRank(rhs.name, kR2004StreamOrder);
+                  return drw_detail::sectionOrderRank(lhs.name, drw_detail::kPagedDwgStreamOrder)
+                      < drw_detail::sectionOrderRank(rhs.name, drw_detail::kPagedDwgStreamOrder);
               });
 
     std::uint32_t previewAddress = 0, summaryAddress = 0;

@@ -1,0 +1,31 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index dfa4a549f..122236a2d 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -3247,7 +3247,6 @@ if (BUILD_TESTS)
+         librecad/src/lib/filters/tests/dxf_object_tests.cpp
+         librecad/src/lib/filters/tests/dxf_roundtrip_tests.cpp
+         librecad/src/lib/filters/tests/dxf_string_codec_tests.cpp
+-        librecad/src/lib/filters/tests/entity_metadata_tests.cpp
+         librecad/src/lib/filters/tests/lc_attribute_export_tests.cpp
+         librecad/src/lib/filters/tests/lc_dxf_r2007_codepage_tests.cpp
+         librecad/src/lib/filters/tests/lc_dxf_pre2007_codepage_tests.cpp
+diff --git a/librecad/src/lib/engine/document/lc_dwgadvancedmetadata.h b/librecad/src/lib/engine/document/lc_dwgadvancedmetadata.h
+index 51fa85a33..1bfcd00dc 100644
+--- a/librecad/src/lib/engine/document/lc_dwgadvancedmetadata.h
++++ b/librecad/src/lib/engine/document/lc_dwgadvancedmetadata.h
+@@ -12400,14 +12400,6 @@ private:
+       return AssociativePrefixKind::AcDbShHistoryNode;
+     case DRW_AssociativePrefixStatus::Kind::AcShActionBody:
+       return AssociativePrefixKind::AcShActionBody;
+-    case DRW_AssociativePrefixStatus::Kind::AcDbAssocValueDependency:
+-      return AssociativePrefixKind::AcDbAssocValueDependency;
+-    case DRW_AssociativePrefixStatus::Kind::AcDbAssocDependencyBody:
+-      return AssociativePrefixKind::AcDbAssocDependencyBody;
+-    case DRW_AssociativePrefixStatus::Kind::AcDbAssoc2dConstraintGroup:
+-      return AssociativePrefixKind::AcDbAssoc2dConstraintGroup;
+-    case DRW_AssociativePrefixStatus::Kind::AcDbAssocVariable:
+-      return AssociativePrefixKind::AcDbAssocVariable;
+     }
+     return AssociativePrefixKind::AcDbAssocAction;
+   }

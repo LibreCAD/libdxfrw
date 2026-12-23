@@ -113,6 +113,30 @@ bool testAc1018AndAc1021TableBasicCells(
                  && cursorBit(textInput) == textFrame.tableDataEndBit,
              "known AC1021 TABLE text cell parses completely after same-object unknown-cell refusal");
 
+    R2007TableFrame oversizedFrame;
+    const bool oversizedBuilt = makeR2007TableFrame(
+        1u, oversizedFrame, TablePlacement{}, 0u, 0u, DRW::AC1021,
+        0u, 0u, 1u, DRW::DwgHardPointer, 0u, 0u, 0u, 5u, false,
+        false, 1, 1, 0u, 0u, DRW::DwgHardPointer, 0u, 0u,
+        DRW::DwgSoftPointer, DRW::DwgHardPointer, DRW::DwgHardPointer, true);
+    t.expect(oversizedBuilt, "AC1021 TABLE oversized cell string vector builds");
+    if (!oversizedBuilt)
+        return false;
+    dwgBuffer oversizedInput(oversizedFrame.bytes.data(), oversizedFrame.bytes.size());
+    const bool oversizedRead = table.parseDwg(DRW::AC1021, &oversizedInput);
+    t.expect(oversizedRead && oversizedInput.isGood() && table.m_hasSemanticContent
+                 && !table.m_semanticContentComplete && table.blockRecH.ref == 0xA600u
+                 && table.m_tableStyleHandle == 0xA700u
+                 && table.m_content.m_rows.size() == 1u
+                 && table.m_content.m_rows.front().m_cells.size() == 1u
+                 && table.m_content.m_rows.front().m_cells.front().m_contents.empty(),
+             "AC1021 TABLE preserves its shell when an optional cell string cannot be read");
+    dwgBuffer afterOversizedInput(textFrame.bytes.data(), textFrame.bytes.size());
+    const bool afterOversizedRead = table.parseDwg(DRW::AC1021, &afterOversizedInput);
+    t.expect(afterOversizedRead && afterOversizedInput.isGood()
+                 && table.m_semanticContentComplete,
+             "AC1021 TABLE accepts a valid same-object retry after an incomplete cell");
+
     R2007TableFrame ac1021BitShortAlignmentFrame;
     const bool ac1021BitShortAlignmentBuilt = makeR2007TableFrame(
         1u, ac1021BitShortAlignmentFrame, TablePlacement{}, 0x00000001u,

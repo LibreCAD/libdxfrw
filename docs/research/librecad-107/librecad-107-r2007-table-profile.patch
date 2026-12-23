@@ -1,0 +1,30 @@
+--- a/librecad/src/lib/filters/tests/dwg_safety_tests.cpp
++++ b/librecad/src/lib/filters/tests/dwg_safety_tests.cpp
+@@ -540,6 +540,11 @@
+         : dwgReader15(std::move(buffer), nullptr) {}
+ 
+     void setVersionForTest(DRW::Version value) { version = value; }
++
++    // The synthetic frame uses the AutoCAD 2007 cell schema.
++    void setR2007TableProfileForTest() {
++        m_dwgTableProducerProfile = dwgAppInfo::R21ProducerProfile::AutoCAD2007;
++    }
+ 
+     void addAppIdForTest(std::uint32_t handle, const std::string& name) {
+         auto appId = std::make_unique<DRW_AppId>();
+@@ -11411,6 +11416,7 @@
+     DwgEntityReaderProbe reader(std::make_unique<dwgBuffer>(
+         const_cast<std::uint8_t*>(frame.data()), frame.size()));
+     reader.setVersionForTest(DRW::AC1021);
++    reader.setR2007TableProfileForTest();
+     reader.setCodePageForTest("UTF-16");
+     reader.addCustomEntityClass(classNumber, "ACAD_TABLE");
+     dwgBuffer buffer(const_cast<std::uint8_t*>(frame.data()), frame.size());
+@@ -11477,6 +11483,7 @@
+     DwgEntityReaderProbe reader(std::make_unique<dwgBuffer>(
+         const_cast<std::uint8_t*>(frame.data()), frame.size()));
+     reader.setVersionForTest(DRW::AC1021);
++    reader.setR2007TableProfileForTest();
+     reader.setCodePageForTest("UTF-16");
+     reader.addCustomEntityClass(classNumber, "ACAD_TABLE");
+     dwgBuffer buffer(const_cast<std::uint8_t*>(frame.data()), frame.size());

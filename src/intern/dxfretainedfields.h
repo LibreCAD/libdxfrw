@@ -16,6 +16,56 @@ class DRW_Variant;
 
 // Shared retained byte accounting for entity and table record fields.
 namespace dxfRetained {
+// Scalar XDATA values share decoding and retained-string accounting. The
+// caller owns the variant allocation and its record-specific capacity policy.
+template <typename Append>
+bool readXdataScalar(int code, const std::unique_ptr<dxfReader>& reader,
+                     std::shared_ptr<DxfReadRetainedLease>& lease, Append append) {
+    if (!reader->chargeTypedVariantNode())
+        return false;
+    if (code >= 1000 && code <= 1005) {
+        DxfReadRetainedLeaseCheckpoint checkpoint(lease);
+        std::string value = reader->takeString();
+        if (!retainDxfReadBytes(lease, reader->retainedByteBudget(), value.size())
+            || !append(code, std::move(value)))
+            return false;
+        checkpoint.commit();
+        return true;
+    }
+    if (code >= 1040 && code <= 1042)
+        return append(code, reader->getDouble());
+    if (code == 1070 || code == 1071)
+        return append(code, reader->getInt32());
+    return false;
+}
+
+// Coordinate components may arrive out of order. A repeated component or a
+// different role starts a new tuple. The caller owns allocation and storage.
+template <typename Cursor, typename Begin>
+bool readXdataCoordinate(int code, const std::unique_ptr<dxfReader>& reader,
+                         Cursor& cursor, std::uint8_t& mask, Begin begin) {
+    const int component = (code - 1010) / 10;
+    const int pointCode = code - component * 10;
+    const auto present = static_cast<std::uint8_t>(1u << component);
+    if (cursor == nullptr || cursor->code() != pointCode || (mask & present) != 0) {
+        if (!begin(pointCode, cursor != nullptr || component != 0))
+            return false;
+        mask = 0;
+    }
+    if (component == 0)
+        cursor->setCoordX(reader->getDouble());
+    else if (component == 1)
+        cursor->setCoordY(reader->getDouble());
+    else
+        cursor->setCoordZ(reader->getDouble());
+    mask |= present;
+    if (mask == 7) {
+        cursor = nullptr;
+        mask = 0;
+    }
+    return true;
+}
+
 bool readApplicationGroup(int code, const std::unique_ptr<dxfReader>& reader,
                           std::shared_ptr<DxfReadRetainedLease>& lease,
                           std::list<std::list<DRW_Variant>>& appData,

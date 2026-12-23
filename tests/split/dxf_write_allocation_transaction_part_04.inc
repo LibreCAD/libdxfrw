@@ -1501,13 +1501,15 @@ bool runRayXlineVersionSweep(const std::filesystem::path& directory) {
         }
         void writeEntities() override {
             wroteRay = output.writeRay(&ray);
-            wroteXline = wroteRay && output.writeXline(&xline);
+            wroteXline = wroteRay && (baseEntry
+                ? output.writeRay(&xline) : output.writeXline(&xline));
         }
         bool finalizeDxfWrite() override { return wroteXline; }
         dxfRW& output;
         dx_data storage;
         DRW_Ray ray;
         DRW_Xline xline;
+        bool baseEntry = false;
         bool wroteRay = false;
         bool wroteXline = false;
     };
@@ -1592,6 +1594,18 @@ bool runRayXlineVersionSweep(const std::filesystem::path& directory) {
                               << " readback=" << readback << '\n';
                     return fail("calibration write/readback failed");
                 }
+                std::error_code ignored;
+                std::filesystem::remove(output, ignored);
+            }
+            {
+                dxfRW codec(output.string().c_str());
+                DirectionExport adapter(codec, makeRay(), makeXline());
+                adapter.baseEntry = true;
+                std::string baseBytes;
+                if (!codec.write(&adapter, version.first, binary)
+                    || !adapter.wroteXline || !readBytes(output, baseBytes)
+                    || baseBytes != expectedBytes || !readbackMatches(output, version.first))
+                    return fail("base RAY entry did not preserve XLINE");
                 std::error_code ignored;
                 std::filesystem::remove(output, ignored);
             }

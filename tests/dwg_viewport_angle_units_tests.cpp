@@ -141,7 +141,7 @@ class DwgBlockRecordXrefWireTestAccess {public:
    DRW::DwgObjectFrameReceipt frame;
    if(!writer.emitViewportEntityHeaderRecord(entry.handle,entry)
       ||!writer.getLastDwgObjectFrame(frame)||frame.occurrences.size()!=6u)return false;
-   const std::array<unsigned,5> refs={entry.parentHandle,0,0,entry.viewportEntityHandle,entry.handle};
+   const std::array<unsigned,5> refs={entry.parentHandle,0,0,entry.viewportEntityHandle,0};
    for(std::size_t i=0;i<refs.size();++i){
     const auto& value=frame.occurrences[i+1].token;
     if(value.code!="43525"[i]-'0'||value.reference!=refs[i])return false;

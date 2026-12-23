@@ -1,0 +1,223 @@
+{
+  "upstream_revision": "947d616173b6f0d674a72ba9c51b9f079083fdfa",
+  "upstream_directory": "librecad/src/lib/filters/tests/testdata/offsetcurve_independent",
+  "reference": "LibreDWG dwgread -O minJSON",
+  "fixtures": [
+    {
+      "file": "oda-dwg-R13-line-control.dwg",
+      "sha256": "9c34cf761bf4207030bddf8af504f9017b06f378f0a0e137e2ab640016b870e6",
+      "version": "AC1012",
+      "upstream_blob": "fe5d48a04fee5f12ea02a055884956324f981737",
+      "records": {
+        "135": [
+          134,
+          false,
+          0,
+          0,
+          0,
+          ""
+        ],
+        "136": [
+          134,
+          true,
+          0,
+          71,
+          0,
+          "31"
+        ]
+      }
+    },
+    {
+      "file": "oda-dwg-R13-native-degree1.dwg",
+      "sha256": "839bd3f321dfc077560fb183b2459d67773cf4e134f492c760baec7450a138c0",
+      "version": "AC1012",
+      "upstream_blob": "2cea98fa6c499c022f3f4417545c22f2e8805ddf",
+      "records": {
+        "136": [
+          135,
+          false,
+          0,
+          0,
+          0,
+          ""
+        ],
+        "137": [
+          135,
+          true,
+          0,
+          71,
+          0,
+          "31"
+        ]
+      }
+    },
+    {
+      "file": "oda-dwg-R13-native-degree3.dwg",
+      "sha256": "e403a6e4a65cedff4a4a8522656543894cfdbeb9b4678ac42b00ee16023b32c8",
+      "version": "AC1012",
+      "upstream_blob": "41b70b1872f22053d36cc0af17d2917507e3a760",
+      "records": {
+        "136": [
+          135,
+          false,
+          0,
+          0,
+          0,
+          ""
+        ],
+        "137": [
+          135,
+          true,
+          0,
+          71,
+          0,
+          "31"
+        ]
+      }
+    },
+    {
+      "file": "oda-dwg-R14-line-control.dwg",
+      "sha256": "1ffa3da4d50d47da2115ccab772d1725d6d3b5e8b0605edce16e9ba8e919f942",
+      "version": "AC1014",
+      "upstream_blob": "627826a8291b734bd25b7e9128e88853a179c959",
+      "records": {
+        "135": [
+          134,
+          false,
+          0,
+          0,
+          0,
+          ""
+        ],
+        "136": [
+          134,
+          true,
+          0,
+          71,
+          0,
+          "31"
+        ]
+      }
+    },
+    {
+      "file": "oda-dwg-R14-native-degree1.dwg",
+      "sha256": "ae2eebffa31e70c46df96a942cc11cd0d533ea14e781c7b2da6c96e5a2b1bf33",
+      "version": "AC1014",
+      "upstream_blob": "5fac30503e1150967d6439c01c56d070ee205d6b",
+      "records": {
+        "136": [
+          135,
+          false,
+          0,
+          0,
+          0,
+          ""
+        ],
+        "137": [
+          135,
+          true,
+          0,
+          71,
+          0,
+          "31"
+        ]
+      }
+    },
+    {
+      "file": "oda-dwg-R14-native-degree3.dwg",
+      "sha256": "5af0621119e3c46b747bb23d902e41eabac2e1f7f99dcecb275c8e3dd20a14a9",
+      "version": "AC1014",
+      "upstream_blob": "6e843a3dff30f8ed70dcf2df5d93044a511b3fea",
+      "records": {
+        "136": [
+          135,
+          false,
+          0,
+          0,
+          0,
+          ""
+        ],
+        "137": [
+          135,
+          true,
+          0,
+          71,
+          0,
+          "31"
+        ]
+      }
+    },
+    {
+      "file": "oda-dwg-R2000-line-control.dwg",
+      "sha256": "b76ed874c2ed2f363a457db26e2f008b75220f0ac28e380dfd91470831065146",
+      "version": "AC1015",
+      "upstream_blob": "13e5153e6c9828a57c75a800248bcad02df62be5",
+      "records": {
+        "135": [
+          134,
+          false,
+          0,
+          0,
+          0,
+          ""
+        ],
+        "136": [
+          134,
+          true,
+          0,
+          71,
+          0,
+          "31"
+        ]
+      }
+    },
+    {
+      "file": "oda-dwg-R2000-native-degree1.dwg",
+      "sha256": "93c5c5ccd2338b9d58b19d36a7727936a36fe5a686480953b72b01449f70a7d5",
+      "version": "AC1015",
+      "upstream_blob": "698b5e57129480f2e0cf4100b785eb783271edfb",
+      "records": {
+        "136": [
+          135,
+          false,
+          0,
+          0,
+          0,
+          ""
+        ],
+        "137": [
+          135,
+          true,
+          0,
+          71,
+          0,
+          "31"
+        ]
+      }
+    },
+    {
+      "file": "oda-dwg-R2000-native-degree3.dwg",
+      "sha256": "1127e6cdffd4779c4379cd75b55f53349223cfeb2bbc4ea44ed3e11ed8c8627c",
+      "version": "AC1015",
+      "upstream_blob": "a95cd5a465345c06c6767c6cf8045ee0e84bfeae",
+      "records": {
+        "136": [
+          135,
+          false,
+          0,
+          0,
+          0,
+          ""
+        ],
+        "137": [
+          135,
+          true,
+          0,
+          71,
+          0,
+          "31"
+        ]
+      }
+    }
+  ]
+}

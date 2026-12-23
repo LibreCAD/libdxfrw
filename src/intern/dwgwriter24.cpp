@@ -438,103 +438,22 @@ bool dwgWriter24::encodeEntity(DRW_Entity* ent, bool useSoftPolylineVertexPointe
     if (ent == nullptr || objectWriteFailed() || blockControlEmitted())
         return false;
 
-    if (targetsWrongStyleKind(*ent))
-        return false;
     ScopedEntityDimensionStyle dimensionStyle;
-    if (!resolveEntityDimensionStyle(*ent, dimensionStyle)) {
-        markObjectWriteFailure();
-        return false;
-    }
-
-    // The case-folding allocation must happen before writer or caller state
-    // changes so an allocation failure permits an unchanged retry.
     DRW_Text* resolvedText = nullptr;
     std::uint32_t resolvedTextStyle = 0u;
-    if (ent != nullptr && ent->eType == DRW::TEXT
-        && dynamic_cast<DRW_RText*>(ent) == nullptr
-        && dynamic_cast<DRW_ArcAlignedText*>(ent) == nullptr
-        && dynamic_cast<DRW_Attrib*>(ent) == nullptr
-        && dynamic_cast<DRW_MText*>(ent) == nullptr) {
-        auto* text = dynamic_cast<DRW_Text*>(ent);
-        if (text != nullptr && text->styleH.ref == 0u && text->styleH.ref64 == 0u
-            && !text->style.empty()) {
-            const auto styleIt = m_writingCtx.styleMap.find(
-                drw_detail::toUpperCase(text->style));
-            if (styleIt != m_writingCtx.styleMap.end()) {
-                if (styleTargetKind(styleIt->second) == StyleTargetKind::Shape)
-                    return false;
-                resolvedText = text;
-                resolvedTextStyle = styleIt->second;
-            }
-        }
-    }
-
-    m_lastEntityWriteCheckpointValid = false;
-    m_lastEntityWriteUsesCompoundCheckpoint = false;
-    m_lastEntityCompoundCheckpoint = {};
-    EntityFrameCheckpoint checkpoint = checkpointEntityFrame();
-    CompoundWriteCheckpoint classCheckpoint;
-    bool hasClassCheckpoint = false;
-    bool frameStarted = false;
-    const auto fail = [this, &checkpoint, &classCheckpoint,
-                       &hasClassCheckpoint, &frameStarted]() {
-        if (hasClassCheckpoint)
-            rollbackCompoundWrite(classCheckpoint);
-        else
-            rollbackEntityFrame(checkpoint, frameStarted);
+    if (!resolveEntityStyles(*ent, dimensionStyle, resolvedText, resolvedTextStyle))
         return false;
-    };
 
-    if (!prepareEntityEed(*ent)) {
-        m_entityEedWriteFailure = !ent->extData.empty();
-        return fail();
-    }
-    if (ent->handle == 0) {
-        ent->handle = m_handles.next();
-    } else {
-        m_handles.reserve(ent->handle);
-    }
-    if (m_dwgClassInstanceHandleOwners.find(ent->handle)
-        != m_dwgClassInstanceHandleOwners.end()) {
-        classCheckpoint = checkpointCompoundWrite();
-        hasClassCheckpoint = true;
-    }
-    if (!resolveEntityLayer(*ent)) {
-        (void)fail();
-        markObjectWriteFailure();
+    EntityWriteTransaction transaction(*this);
+    if (!transaction.prepare(*ent, false))
         return false;
-    }
     ScopedEntityLinetype linetypeScope(*ent);
-    if (!resolveEntityLinetype(*ent)) {
-        (void)fail();
-        markObjectWriteFailure();
+    if (!transaction.resolveLinetype(*ent))
         return false;
-    }
-    if (ent->eType == DRW::MLINE) {
-        auto *mline = dynamic_cast<DRW_MLine *>(ent);
-        if (mline != nullptr && mline->styleHandle == 0 && !mline->styleName.empty()) {
-            if (auto styleIt = m_writingCtx.mlineStyleMap.find(
-                    drw_detail::toUpperCase(mline->styleName));
-                styleIt != m_writingCtx.mlineStyleMap.end())
-                mline->styleHandle = styleIt->second;
-        }
-    }
-    // Resolve a TEXT style name only when the caller did not supply a
-    // handle. The handle is drawing-local, so restore caller state on every
-    // return, including exceptions and failed staged writes.
-    struct ScopedTextStyleHandle {
-        DRW_Text* text{nullptr};
-        dwgHandle original{};
-        ~ScopedTextStyleHandle() { if (text != nullptr) text->styleH = original; }
-    } textStyleScope;
-    if (resolvedText != nullptr) {
-        textStyleScope.text = resolvedText;
-        textStyleScope.original = resolvedText->styleH;
-        resolvedText->styleH.ref = resolvedTextStyle;
-    }
+    ScopedTextStyleHandle textStyleScope(resolvedText, resolvedTextStyle);
     prepareBlockOwnedEntity(*ent);
     if (!canRecordBlockOwnedEntity(*ent))
-        return fail();
+        return transaction.fail();
 
     // The outer R2018 multiline-attribute pointer is drawing-local. Resolve
     // it through the APPID identity collected before the APPID table was
@@ -568,7 +487,7 @@ bool dwgWriter24::encodeEntity(DRW_Entity* ent, bool useSoftPolylineVertexPointe
             // successful but semantically corrupt drawing, so poison the
             // writer and make the outer output transaction abort.
             m_writeError = true;
-            return fail();
+            return transaction.fail();
         }
         restoreOuterAppHandle.attribute = outerAnnotativeAttribute;
         restoreOuterAppHandle.sourceHandle =
@@ -577,7 +496,7 @@ bool dwgWriter24::encodeEntity(DRW_Entity* ent, bool useSoftPolylineVertexPointe
             outputAppHandle;
     }
 
-    frameStarted = true;
+    transaction.frameStarted = true;
     beginObject(ent->handle);
     bool ok = false;
     if (m_version > DRW::AC1018) {
@@ -596,30 +515,14 @@ bool dwgWriter24::encodeEntity(DRW_Entity* ent, bool useSoftPolylineVertexPointe
     if (!ok) {
         if (!ent->extData.empty())
             m_entityEedWriteFailure = true;
-        return fail();
+        return transaction.fail();
     }
     finishObject();
     if (objectWriteFailed())
-        return fail();
-    if (!polylineChild && !insertChild && !recordBlockOwnedEntity(*ent, &checkpoint.blockOwnerHandle))
-        return fail();
-    checkpoint.entityHandle = ent->handle;
-    checkpoint.blockOwnedEntityRecorded = !polylineChild && !insertChild;
-    if (insertChild)
-        checkpoint.compoundChildOwnerHandle = ent->parentHandle;
-    if (!recordBlockInsertReference(*ent))
-        return fail();
-    if (const auto* insert = dynamic_cast<const DRW_Insert*>(ent)) {
-        checkpoint.insertOwnerHandle = insert->blockRecH.ref;
-        checkpoint.blockInsertReferenceRecorded = m_version > DRW::AC1014;
-    }
-
-    m_lastEntityFrameCheckpoint = checkpoint;
-    if (hasClassCheckpoint) {
-        m_lastEntityCompoundCheckpoint = std::move(classCheckpoint);
-        m_lastEntityWriteUsesCompoundCheckpoint = true;
-    }
-    m_lastEntityWriteCheckpointValid = true;
+        return transaction.fail();
+    if (!finishEntityWrite(*ent, transaction.checkpoint, !polylineChild && !insertChild,
+                           insertChild, transaction.classCheckpoint, transaction.hasClassCheckpoint))
+        return transaction.fail();
     return true;
 }
 

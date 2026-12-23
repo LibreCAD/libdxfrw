@@ -552,7 +552,7 @@ bool dxfRW::writeBlocks() {
         const auto& begin = paper ? m_fixedPaperSpaceBlockBegin : m_fixedModelSpaceBlockBegin;
         writer->writeString(0, "BLOCK");
         if (version > DRW::AC1009) {
-            if (begin && !bindSourceBlockBeginHandle(begin.get(), space.begin))
+            if (begin && !bindSourceBlockHandle(begin.get(), space.begin, SourceBlockBoundary::Begin))
                 return false;
             writeIdentity(space.begin, space.owner);
             if (begin && (!writeEntityReferenceGroups(begin.get())
@@ -567,7 +567,7 @@ bool dxfRW::writeBlocks() {
         }
 
         const auto& end = paper ? m_fixedPaperSpaceBlockEnd : m_fixedModelSpaceBlockEnd;
-        if (end && version > DRW::AC1009 && !bindSourceBlockEndHandle(end.get(), space.end))
+        if (end && version > DRW::AC1009 && !bindSourceBlockHandle(end.get(), space.end, SourceBlockBoundary::End))
             return false;
         if (end && !validateSourceBlockEndOwner(end.get(), space.owner))
             return false;

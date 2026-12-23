@@ -325,44 +325,11 @@ bool DRW_3Dface::encodeDwg(DRW::Version version, dwgBufferW *buf,
   }
 }
 
-bool DRW_Solid::encodeDwg(DRW::Version version, dwgBufferW *buf,
-                          std::uint32_t bs, dwgBufferW *strBuf,
-                          dwgBufferW *handleBuf) {
-  if (!drwHasDwgSingleElevation(*this) || buf == nullptr)
-    return false;
-  (void)bs;
-
-  drw_detail::DwgBodyWriter body(buf, strBuf, handleBuf, oType);
-  if (!body.good())
-    return false;
-  buf = body.body();
-  handleBuf = body.handles();
-  try {
-    body.setObjectType(31); // SOLID class id — see dwgreader.cpp:1305
-    if (!encodeDwgCommon(version, buf))
-      return false;
-
-    // Same body layout as TRACE (4 corners + extrusion).  Duplicated
-    // here rather than delegating to DRW_Trace::encodeDwg because that
-    // hardcodes oType=32.
-    buf->putThickness(thickness, /*b_R2000_style=*/true);
-    buf->putBitDouble(basePoint.z);
-    buf->putRawDouble(basePoint.x);
-    buf->putRawDouble(basePoint.y);
-    buf->putRawDouble(secPoint.x);
-    buf->putRawDouble(secPoint.y);
-    buf->putRawDouble(thirdPoint.x);
-    buf->putRawDouble(thirdPoint.y);
-    buf->putRawDouble(fourPoint.x);
-    buf->putRawDouble(fourPoint.y);
-    buf->putExtrusion(extPoint, /*b_R2000_style=*/true);
-
-    if (!encodeDwgEntHandle(version, buf, handleBuf))
-      return false;
-    return body.commit();
-  } catch (const std::bad_alloc &) {
-    return false;
-  }
+bool drwHasEncodableDwgLWPolylineVertexIds(const DRW_LWPolyline& polyline,
+                                          DRW::Version version) noexcept {
+  return version >= DRW::AC1024
+      || std::none_of(polyline.vertlist.begin(), polyline.vertlist.end(),
+                      [](const auto& vertex) { return vertex && vertex->identifier != 0; });
 }
 
 bool DRW_LWPolyline::encodeDwg(DRW::Version version, dwgBufferW *buf,
@@ -370,7 +337,8 @@ bool DRW_LWPolyline::encodeDwg(DRW::Version version, dwgBufferW *buf,
                                dwgBufferW *handleBuf) {
   (void)bs;
   (void)strBuf;
-  if (buf == nullptr || !validatePayloadFields())
+  if (buf == nullptr || !validatePayloadFields()
+      || !drwHasEncodableDwgLWPolylineVertexIds(*this, version))
     return false;
 
   drw_detail::DwgBodyWriter body(buf, strBuf, handleBuf, oType);
@@ -520,76 +488,6 @@ bool drwHasDwgTextAlignmentElevation(const DRW_Text& text) noexcept {
     const double alignment = text.secPoint.z;
     return std::isfinite(elevation) && std::isfinite(alignment)
         && (alignment == 0.0 || alignment == elevation);
-}
-
-bool DRW_Text::encodeDwg(DRW::Version version, dwgBufferW *buf,
-                         std::uint32_t bs, dwgBufferW *strBuf,
-                         dwgBufferW *handleBuf) {
-  (void)bs;
-  if (buf == nullptr || !drwHasDwgTextAlignmentElevation(*this))
-    return false;
-
-  drw_detail::DwgBodyWriter body(buf, strBuf, handleBuf, oType);
-  if (!body.good())
-    return false;
-  buf = body.body();
-  strBuf = body.strings();
-  handleBuf = body.handles();
-  dwgBufferW *const stringStage = strBuf != nullptr ? strBuf : buf;
-  dwgBufferW *const handleStage = handleBuf != nullptr ? handleBuf : buf;
-  try {
-    oType = 1; // TEXT class id — see dwgreader.cpp:1208
-    if (!encodeDwgCommon(version, buf))
-      return false;
-
-    // R2000+ TEXT body — mirror of DRW_Text::parseDwg.  We emit
-    // data_flags=0 so the reader sees every optional field rather than
-    // substituting defaults — keeps the encoder simple, costs ~30 bytes
-    // per TEXT versus the most compressed form.
-    buf->putRawChar8(0);            // data_flags=0
-    buf->putRawDouble(basePoint.z); // elevation RD
-    buf->putRawDouble(basePoint.x); // insertion 2RD
-    buf->putRawDouble(basePoint.y);
-    buf->putDefaultDouble(basePoint.x, secPoint.x); // alignment 2DD
-    buf->putDefaultDouble(basePoint.y, secPoint.y);
-    buf->putExtrusion(extPoint, /*b_R2000_style=*/true);
-    buf->putThickness(thickness, /*b_R2000_style=*/true);
-    buf->putRawDouble(oblique / ARAD); // oblique radians
-    // Angle: struct holds degrees; on-disk format is radians.  Reader
-    // does `angle *= ARAD` (180/π) after read.  Inverse: divide here.
-    buf->putRawDouble(angle / ARAD);
-    buf->putRawDouble(height);                               // text height
-    buf->putRawDouble(widthscale);                           // width factor
-    (strBuf ? strBuf : buf)->putVariableText(version, text); // text string
-    buf->putBitShort(static_cast<std::uint16_t>(textgen));
-    buf->putBitShort(static_cast<std::uint16_t>(alignH));
-    buf->putBitShort(static_cast<std::uint16_t>(alignV));
-
-    if (!encodeDwgEntHandle(version, buf, handleBuf))
-      return false;
-
-    // styleH — hard pointer to STYLE table record.  Default points at
-    // the STANDARD textstyle (handle 0x13) if caller hasn't set one.
-    dwgHandle sH;
-    std::uint32_t sref = (styleH.ref == 0) ? 0x13 : styleH.ref;
-    sH.code = 5; // hard pointer
-    sH.ref = sref;
-    sH.size = 0;
-    if (sref != 0) {
-      std::uint32_t t = sref;
-      while (t != 0) {
-        t >>= 8;
-        ++sH.size;
-      }
-    }
-    (handleBuf ? handleBuf : buf)->putHandle(sH);
-    if (!buf->isGood() || !stringStage->isGood() || !handleStage->isGood())
-      return false;
-
-    return body.commit();
-  } catch (const std::bad_alloc &) {
-    return false;
-  }
 }
 
 bool DRW_Ellipse::encodeDwg(DRW::Version version, dwgBufferW *buf,
@@ -975,6 +873,31 @@ void DRW_Circle::resetDwgState() {
     radious = 0.0;
 }
 
+namespace {
+// ARC and CIRCLE share the ODA 20.4.18/20.4.20 geometry prefix.
+// The caller retains responsibility for common handles and publication.
+struct DwgCircleGeometry {
+    DRW_Coord center;
+    DRW_Coord extrusion;
+    double radius = 0.0;
+    double thickness = 0.0;
+};
+
+bool readDwgCircleGeometry(dwgBuffer& body, std::uint64_t endBit,
+                           DRW::Version version, DwgCircleGeometry& geometry) {
+    return readBoundedBitCoord(body, endBit, geometry.center)
+        && readBoundedBitDouble(body, endBit, geometry.radius)
+        && readBoundedThickness(body, endBit, version > DRW::AC1014,
+                                geometry.thickness)
+        && readBoundedExtrusion(body, endBit, version > DRW::AC1014,
+                                geometry.extrusion)
+        && isFiniteDwgCoord(geometry.center)
+        && std::isfinite(geometry.radius) && geometry.radius > 0.0
+        && std::isfinite(geometry.thickness)
+        && isFiniteDwgCoord(geometry.extrusion);
+}
+} // namespace
+
 bool DRW_Circle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
     drw_detail::DwgBodyReader body(buf, [this] { resetDwgState(); });
     if (!body.good())
@@ -985,25 +908,8 @@ bool DRW_Circle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
         || !bodyProbe.isGood())
         return false;
     const std::uint64_t bodyEndBit = dwgDataEndBit;
-    DRW_Coord parsedCenter;
-    DRW_Coord parsedExtrusion;
-    double parsedRadius = 0.0;
-    double parsedThickness = 0.0;
-    if (!readBoundedBitCoord(bodyProbe, bodyEndBit, parsedCenter)
-        || !readBoundedBitDouble(bodyProbe, bodyEndBit, parsedRadius)
-        || !readBoundedThickness(bodyProbe, bodyEndBit,
-                                  version > DRW::AC1014, parsedThickness)
-        || !readBoundedExtrusion(bodyProbe, bodyEndBit,
-                                 version > DRW::AC1014, parsedExtrusion)
-        || !std::isfinite(parsedCenter.x)
-        || !std::isfinite(parsedCenter.y)
-        || !std::isfinite(parsedCenter.z)
-        || !std::isfinite(parsedRadius)
-        || parsedRadius <= 0.0
-        || !std::isfinite(parsedThickness)
-        || !std::isfinite(parsedExtrusion.x)
-        || !std::isfinite(parsedExtrusion.y)
-        || !std::isfinite(parsedExtrusion.z))
+    DwgCircleGeometry geometry;
+    if (!readDwgCircleGeometry(bodyProbe, bodyEndBit, version, geometry))
         return false;
 
     std::uint64_t handleEndBit = 0;
@@ -1016,10 +922,10 @@ bool DRW_Circle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
         || !handleProbe.isGood())
         return false;
 
-    basePoint = parsedCenter;
-    radious = parsedRadius;
-    thickness = parsedThickness;
-    extPoint = parsedExtrusion;
+    basePoint = geometry.center;
+    radious = geometry.radius;
+    thickness = geometry.thickness;
+    extPoint = geometry.extrusion;
     return body.commit(handleProbe);
 }
 
@@ -1074,29 +980,12 @@ bool DRW_Arc::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
         || !bodyProbe.isGood())
         return false;
     const std::uint64_t bodyEndBit = dwgDataEndBit;
-    DRW_Coord parsedCenter;
-    DRW_Coord parsedExtrusion;
-    double parsedRadius = 0.0;
-    double parsedThickness = 0.0;
+    DwgCircleGeometry geometry;
     double parsedStartAngle = 0.0;
     double parsedEndAngle = 0.0;
-    if (!readBoundedBitCoord(bodyProbe, bodyEndBit, parsedCenter)
-        || !readBoundedBitDouble(bodyProbe, bodyEndBit, parsedRadius)
-        || !readBoundedThickness(bodyProbe, bodyEndBit,
-                                  version > DRW::AC1014, parsedThickness)
-        || !readBoundedExtrusion(bodyProbe, bodyEndBit,
-                                 version > DRW::AC1014, parsedExtrusion)
+    if (!readDwgCircleGeometry(bodyProbe, bodyEndBit, version, geometry)
         || !readBoundedBitDouble(bodyProbe, bodyEndBit, parsedStartAngle)
         || !readBoundedBitDouble(bodyProbe, bodyEndBit, parsedEndAngle)
-        || !std::isfinite(parsedCenter.x)
-        || !std::isfinite(parsedCenter.y)
-        || !std::isfinite(parsedCenter.z)
-        || !std::isfinite(parsedRadius)
-        || parsedRadius <= 0.0
-        || !std::isfinite(parsedThickness)
-        || !std::isfinite(parsedExtrusion.x)
-        || !std::isfinite(parsedExtrusion.y)
-        || !std::isfinite(parsedExtrusion.z)
         || !std::isfinite(parsedStartAngle)
         || !std::isfinite(parsedEndAngle))
         return false;
@@ -1111,10 +1000,10 @@ bool DRW_Arc::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
         || !handleProbe.isGood())
         return false;
 
-    basePoint = parsedCenter;
-    radious = parsedRadius;
-    thickness = parsedThickness;
-    extPoint = parsedExtrusion;
+    basePoint = geometry.center;
+    radious = geometry.radius;
+    thickness = geometry.thickness;
+    extPoint = geometry.extrusion;
     staangle = parsedStartAngle;
     endangle = parsedEndAngle;
     return body.commit(handleProbe);

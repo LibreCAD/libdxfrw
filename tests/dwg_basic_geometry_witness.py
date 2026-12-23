@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import re
 import subprocess
 
 from acadsharp_witness import SHA256
@@ -179,6 +180,225 @@ def compare_polyline(reader, dwgread, path):
     return compare_polylines(reader, dwgread, path, 1)
 
 
+def geometry_graph(reader, dwgread, path, kinds=KINDS, counts=COUNTS, mode="--graph"):
+    """Compare public callback identities with independent physical records."""
+    output = subprocess.run([reader, mode, str(path)], check=True,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            text=True, timeout=90).stdout
+    rows = {}
+    for line in output.splitlines():
+        kind, handle, owner, layer, role, name = line.split()
+        handle = int(handle)
+        if handle in rows:
+            raise AssertionError((path, "duplicate callback", handle))
+        rows[handle] = (kind, int(owner), int(layer), int(role),
+                        bytes.fromhex(name).decode("utf-8") if name != "-" else "")
+    objects = json.loads(subprocess.run(
+        [dwgread, "-O", "JSON", str(path)], check=True, stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE, timeout=90).stdout)["OBJECTS"]
+    verify_entity_graph(rows, objects, path, kinds, counts)
+    # Check that the oracle rejects changes to a callback's link evidence.
+    handle = next(iter(rows))
+    kind, owner, layer, role, name = rows[handle]
+    for changed in ((kind, owner + 1, layer, role, name),
+                    (kind, owner, layer + 1, role, name),
+                    (kind, owner, layer, role ^ 1, name),
+                    (kind, owner, layer, role, name + "_changed")):
+        altered = dict(rows)
+        altered[handle] = changed
+        try:
+            verify_entity_graph(altered, objects, path, kinds, counts)
+        except AssertionError:
+            continue
+        raise AssertionError((path, "graph mutation accepted", changed))
+
+    # Removing a physical block membership must also invalidate the graph.
+    block_index = next(i for i, obj in enumerate(objects)
+                       if obj.get("object") == "BLOCK_HEADER"
+                       and any(ref[-1] == handle for ref in obj.get("entities", [])))
+    altered_objects = list(objects)
+    block = dict(objects[block_index])
+    block["entities"] = [ref for ref in block["entities"] if ref[-1] != handle]
+    altered_objects[block_index] = block
+    try:
+        verify_entity_graph(rows, altered_objects, path, kinds, counts)
+    except AssertionError:
+        pass
+    else:
+        raise AssertionError((path, "missing block membership accepted", handle))
+
+
+def verify_entity_graph(rows, objects, path, kinds=KINDS, expected_counts=COUNTS):
+    by_handle = {o["handle"][-1]: o for o in objects if "handle" in o}
+    if len(by_handle) != sum("handle" in o for o in objects):
+        raise AssertionError((path, "duplicate source handles"))
+    records = {h: o for h, o in by_handle.items() if o.get("entity") in kinds}
+    if rows.keys() != records.keys():
+        raise AssertionError((path, "callback identities", rows.keys(), records.keys()))
+    counts = {kind: 0 for kind in expected_counts}
+    memberships = {}
+    for block in objects:
+        if block.get("object") != "BLOCK_HEADER":
+            continue
+        for ref in block.get("entities", []):
+            handle = ref[-1]
+            if handle in records:
+                memberships.setdefault(handle, []).append(block)
+    for handle, record in records.items():
+        kind, owner, layer, role, name = rows[handle]
+        expected_kind = kinds[record["entity"]]
+        counts[expected_kind] += 1
+        layer_ref = record["layer"]
+        target = by_handle.get(layer_ref[-1], {})
+        blocks = memberships.get(handle, [])
+        mode = record.get("entmode")
+        if len(blocks) != 1 or target.get("object") != "LAYER":
+            raise AssertionError((path, handle, "source graph"))
+        block = blocks[0]
+        if mode == 2:
+            if block.get("name", "").upper() != "*MODEL_SPACE" or "ownerhandle" in record:
+                raise AssertionError((path, handle, "implicit model space"))
+            expected_owner = 0
+        elif mode == 0:
+            expected_owner = record["ownerhandle"][-1]
+            if expected_owner != block["handle"][-1]:
+                raise AssertionError((path, handle, "explicit block owner"))
+        else:
+            raise AssertionError((path, handle, "unreviewed entity mode", mode))
+        if (kind != record["entity"] or owner != expected_owner
+                or layer != layer_ref[-1] or role != layer_ref[0]
+                or name != target.get("name")):
+            raise AssertionError((path, handle, "callback graph", rows[handle],
+                                  expected_owner, layer_ref, target.get("name")))
+    if counts != expected_counts:
+        raise AssertionError((path, "source profile counts", counts))
+
+
+def dxf_block_names(path):
+    names, inserts, attributes, record = {}, {}, {}, []
+
+    def consume():
+        if record and record[0] == (0, "ATTRIB"):
+            tags = dict(record[1:])
+            handle = int(tags[5], 16)
+            embedded = next((i for i, pair in enumerate(record) if pair[0] == 101), None)
+            text_tags = record[embedded + 1:] if embedded is not None else record[1:]
+            attributes[handle] = (tags[2], "".join(v for c, v in text_tags if c in (1, 3)))
+        if record and record[0] in ((0, "BLOCK_RECORD"), (0, "INSERT")):
+            tags = dict(record[1:])
+            handle = int(tags[5], 16)
+            destination = names if record[0][1] == "BLOCK_RECORD" else inserts
+            if handle in destination:
+                raise AssertionError((path, "duplicate DXF record", handle))
+            destination[handle] = tags[2]
+
+    with path.open(encoding="utf-8", errors="strict") as stream:
+        while True:
+            code, value = stream.readline(), stream.readline()
+            if not code and not value:
+                break
+            if not code or not value:
+                raise ValueError("unpaired DXF group")
+            code, value = int(code.strip()), value.rstrip("\r\n")
+            if code == 0:
+                consume()
+                record = []
+            record.append((code, value))
+    consume()
+    return names, inserts, attributes
+
+
+def insert_graph(reader, dwgread, path, dxf):
+    output = subprocess.run([reader, "--insert-graph", str(path)], check=True,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            text=True, timeout=90).stdout
+    objects = json.loads(subprocess.run(
+        [dwgread, "-O", "JSON", str(path)], check=True, stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE, timeout=90).stdout)["OBJECTS"]
+    by_handle = {obj["handle"][-1]: obj for obj in objects if "handle" in obj}
+    block_names, insert_names, dxf_attributes = dxf_block_names(dxf)
+    inserts, attributes, targets = {}, {}, {}
+
+    def name(value):
+        return "" if value == "-" else bytes.fromhex(value).decode("utf-8")
+
+    for line in output.splitlines():
+        kind, handle, owner, layer, role, layer_name, *rest = line.split()
+        handle = int(handle)
+        common = (kind, int(owner), int(layer), int(role), name(layer_name))
+        if kind == "INSERT":
+            target, target_role, target_name, seq, seq_role, count, *refs = rest
+            if handle in inserts or len(refs) != 2 * int(count):
+                raise AssertionError((path, "insert callback structure", handle))
+            inserts[handle] = common
+            targets[handle] = (int(target), int(target_role), name(target_name),
+                               int(seq), int(seq_role),
+                               list(zip(map(int, refs[::2]), map(int, refs[1::2]))))
+        elif kind == "ATTRIB":
+            parent, style, style_role, style_name, tag, value, *embedded = rest
+            if len(embedded) not in (0, 4):
+                raise AssertionError((path, "attribute callback structure", handle))
+            if handle in attributes:
+                raise AssertionError((path, "duplicate attribute", handle))
+            attributes[handle] = (common, int(parent), int(style), int(style_role),
+                                  name(style_name), name(tag), name(value), embedded)
+        else:
+            raise AssertionError((path, "unexpected callback", kind))
+    verify_entity_graph(inserts, objects, path, {"INSERT": "INSERT"}, {"INSERT": 14})
+    expected_attributes, dxf_missing = set(), 0
+    for handle, (target, role, target_name, seq, seq_role, refs) in targets.items():
+        record = by_handle[handle]
+        source_target = record["block_header"]
+        block = by_handle.get(target, {})
+        # LibreDWG truncates anonymous names such as *U25 to *U in this
+        # corpus. The separately saved DXF supplies the INSERT name. Its
+        # anonymous block record can have a different handle after saving.
+        source_name = block.get("name")
+        name_matches = (source_name == target_name or
+                        (source_name == "*U" and re.fullmatch(r"\*U\d+", target_name)))
+        if handle not in insert_names:
+            dxf_missing += 1
+            if source_name != target_name:
+                raise AssertionError((path, handle, "missing DXF insert name"))
+        if (target != source_target[-1] or role != source_target[0]
+                or block.get("object") != "BLOCK_HEADER" or not name_matches
+                or insert_names.get(handle, source_name) != target_name
+                or target_name not in block_names.values()):
+            raise AssertionError((path, handle, "insert block target"))
+        source_refs = record.get("attribs", [])
+        source_seq = record.get("seqend", [0, 0])
+        if (refs != [(ref[-1], ref[0]) for ref in source_refs]
+                or (seq, seq_role) != (source_seq[-1], source_seq[0])):
+            raise AssertionError((path, handle, "insert compound references"))
+        if seq and (by_handle.get(seq, {}).get("entity") != "SEQEND"
+                    or by_handle[seq]["ownerhandle"][-1] != handle):
+            raise AssertionError((path, handle, "sequence owner"))
+        for child, _ in refs:
+            expected_attributes.add(child)
+            source = by_handle[child]
+            common, parent, style, style_role, style_name, tag, value, embedded = attributes[child]
+            layer_ref, style_ref = source["layer"], source["style"]
+            layer, style_record = by_handle[layer_ref[-1]], by_handle[style_ref[-1]]
+            if (source.get("entity") != "ATTRIB" or source["ownerhandle"][-1] != handle
+                    or common != ("ATTRIB", handle, layer_ref[-1], layer_ref[0], layer["name"])
+                    or parent != handle or style != style_ref[-1] or style_role != style_ref[0]
+                    or style_record.get("object") != "STYLE" or style_name != style_record["name"]
+                    or tag != source["tag"] or value != source["text_value"]):
+                raise AssertionError((path, child, "attribute graph or values"))
+            if embedded:
+                nested_style, nested_role, nested_name, nested_text = embedded
+                if (source.get("mtext_type") != 2 or int(nested_style) != style
+                        or int(nested_role) != style_role or name(nested_name) != style_name
+                        or dxf_attributes.get(child) != (tag, name(nested_text))):
+                    raise AssertionError((path, child, "embedded attribute text"))
+            elif source.get("mtext_type") == 2:
+                raise AssertionError((path, child, "missing embedded attribute"))
+    if set(attributes) != expected_attributes or len(attributes) != 4:
+        raise AssertionError((path, "attribute callback inventory"))
+    if dxf_missing != 2:
+        raise AssertionError((path, "DXF insert handle coverage", dxf_missing))
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--reader", required=True)
@@ -194,8 +414,13 @@ def main():
     compare(actual, dxf_geometry(args.dxf), "DXF")
     if args.dwgread:
         compare(actual, libredwg_geometry(args.dwgread, args.dwg), "LibreDWG")
+        geometry_graph(args.reader, args.dwgread, args.dwg)
+        geometry_graph(args.reader, args.dwgread, args.dwg,
+                       {"LWPOLYLINE": "LWPOLYLINE"}, {"LWPOLYLINE": 23},
+                       "--polyline-graph")
+        insert_graph(args.reader, args.dwgread, args.dwg, args.dxf)
     print(f"{args.version}: 172 basic geometry records match"
-          + (" DXF and LibreDWG" if args.dwgread else " DXF"))
+          + (" DXF and LibreDWG, including block and layer links" if args.dwgread else " DXF"))
 
 
 if __name__ == "__main__":

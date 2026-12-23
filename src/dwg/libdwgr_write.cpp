@@ -21,6 +21,8 @@ using drw_detail::DwgFrameExceptionScope;
 // Internal shared preflight, also enforced by the SOLID/TRACE DWG codecs.
 bool drwHasDwgSingleElevation(const DRW_Trace& entity) noexcept;
 bool drwHasDwgTextAlignmentElevation(const DRW_Text& text) noexcept;
+bool drwHasEncodableDwgLWPolylineVertexIds(const DRW_LWPolyline& polyline,
+                                          DRW::Version version) noexcept;
 bool drwHasEncodableDwgViewportAngles(const DRW_Viewport& entity) noexcept;
 bool drwHasEncodableDwgHatchPatternAngles(const DRW_Hatch& entity) noexcept;
 
@@ -37,6 +39,19 @@ thread_local bool g_throwNextLegacyInsertLateForTest = false;
 thread_local bool g_throwNextLegacyBlockEntityForTest = false;
 thread_local bool g_throwNextLegacyBlockEntityLateForTest = false;
 thread_local bool g_throwNextFixedObjectAfterFrameForTest = false;
+
+struct DwgScopedChildPermit {
+    DRW_Entity** slot;
+    DRW_Entity* previous;
+
+    DwgScopedChildPermit(DRW_Entity** slot, DRW_Entity* child)
+        : slot(slot), previous(slot ? *slot : nullptr) {
+        if (slot) *slot = child;
+    }
+    ~DwgScopedChildPermit() { if (slot) *slot = previous; }
+    DwgScopedChildPermit(const DwgScopedChildPermit&) = delete;
+    DwgScopedChildPermit& operator=(const DwgScopedChildPermit&) = delete;
+};
 }
 // Internal test seams: no dwgRW or consumer class layout changes.
 void drwThrowNextLegacyPolylineForTest() { g_throwNextLegacyPolylineForTest = true; }
@@ -48,6 +63,148 @@ void drwThrowNextLegacyInsertLateForTest() { g_throwNextLegacyInsertLateForTest 
 void drwThrowNextLegacyBlockEntityForTest() { g_throwNextLegacyBlockEntityForTest = true; }
 void drwThrowNextLegacyBlockEntityLateForTest() { g_throwNextLegacyBlockEntityLateForTest = true; }
 void drwThrowNextFixedObjectAfterFrameForTest() { g_throwNextFixedObjectAfterFrameForTest = true; }
+
+// Restore compound writer and caller state only while unwinding. The
+// checkpoint and snapshots outlive this guard at each call site.
+struct dwgRW::DwgExceptionRollback {
+    dwgRW& owner;
+    dwgWriter::CompoundWriteCheckpoint& checkpoint;
+    std::vector<DwgEntityWriteState>& mutations;
+    bool enabled;
+    bool clearSuccessfulHandle;
+    bool tracksMutations;
+    std::size_t originalMutationCount;
+    int exceptionDepth;
+
+    DwgExceptionRollback(dwgRW& owner,
+                         dwgWriter::CompoundWriteCheckpoint& checkpoint,
+                         std::vector<DwgEntityWriteState>& mutations,
+                         bool enabled, bool clearSuccessfulHandle = false)
+        : owner(owner), checkpoint(checkpoint), mutations(mutations),
+          enabled(enabled), clearSuccessfulHandle(clearSuccessfulHandle),
+          tracksMutations(enabled && !owner.m_dwgWriteTransactions.empty()
+              && owner.m_dwgWriteTransactions.back()->trackCallerMutations),
+          originalMutationCount(tracksMutations
+              ? owner.m_dwgWriteTransactions.back()->entityMutations.size() : 0u),
+          exceptionDepth(std::uncaught_exceptions()) {}
+
+    DwgExceptionRollback(const DwgExceptionRollback&) = delete;
+    DwgExceptionRollback& operator=(const DwgExceptionRollback&) = delete;
+
+    ~DwgExceptionRollback() noexcept {
+        if (!enabled || std::uncaught_exceptions() <= exceptionDepth)
+            return;
+        try { owner.writer->rollbackCompoundWrite(checkpoint); }
+        catch (...) { owner.writer->markObjectWriteFailure(); }
+        owner.restoreCompoundEntityWriteStatesOnException(mutations);
+        if (tracksMutations && !owner.m_dwgWriteTransactions.empty()) {
+            auto& tracked = owner.m_dwgWriteTransactions.back()->entityMutations;
+            if (tracked.size() >= originalMutationCount)
+                tracked.resize(originalMutationCount);
+        }
+        owner.m_lastWriteTransaction.reset();
+        owner.m_lastDwgObjectFrame = {};
+        owner.m_lastDwgObjectFrameValid = false;
+        owner.m_lastDwgCompoundEntityWriteReceipt = {};
+        if (clearSuccessfulHandle)
+            owner.m_lastSuccessfulEntityHandle = 0;
+        owner.markDwgWriteFailure();
+    }
+};
+
+// Guarded compound writers must finish every potentially throwing operation
+// before moving the rollback checkpoint or publishing their receipts.
+struct dwgRW::DwgGuardedCompoundCommit {
+    enum class Profile { LegacyInsert, LegacyPolyline, ModernPolyline };
+
+    static bool appendFrame(DRW::DwgCompoundEntityWriteReceipt& receipt,
+                            DRW::DwgCompoundEntityFrameRole role,
+                            const DRW::DwgObjectFrameReceipt& frame,
+                            std::uint32_t expectedHandle) {
+        if (!frame.valid || frame.generation == 0 || expectedHandle == 0
+            || frame.objectHandle != expectedHandle)
+            return false;
+        for (const auto& existing : receipt.frames)
+            if (existing.frame.objectHandle == expectedHandle)
+                return false;
+        receipt.frames.push_back({role, frame});
+        return true;
+    }
+
+    static bool fail(dwgRW& owner, dwgWriter::CompoundWriteCheckpoint& checkpoint,
+                     const std::vector<DwgEntityWriteState>& mutations,
+                     dwgWriter15* objectWriter, bool batch, bool hasCheckpoint,
+                     const std::vector<dwgWriter15::EntityFrameCheckpoint>& frames) {
+        if (batch) {
+            if (!frames.empty() && !objectWriter->rollbackEntityFrameBatch(frames))
+                owner.writer->markObjectWriteFailure();
+        } else if (hasCheckpoint) {
+            owner.writer->rollbackCompoundWrite(checkpoint);
+        }
+        owner.restoreEntityWriteStates(mutations);
+        owner.m_lastWriteTransaction.reset();
+        owner.m_lastDwgCompoundEntityWriteReceipt = {};
+        return owner.recordWriteResult(WriteSkipKind::Entity, false);
+    }
+
+    // The remaining profiles use either per-frame rollback or a compound
+    // checkpoint. Preserve the existing publication and allocation order.
+    static bool finishWithOptionalFrameRollback(dwgRW& owner, dwgWriter::CompoundWriteCheckpoint& checkpoint,
+                            const std::vector<DwgEntityWriteState>& mutations,
+                            DRW::DwgObjectFrameReceipt& frame,
+                            DRW::DwgCompoundEntityWriteReceipt& receipt, std::uint32_t handle,
+                            dwgWriter15* objectWriter, bool batch,
+                            std::vector<dwgWriter15::EntityFrameCheckpoint>& frames) {
+        ++owner.m_successfulEntityWrites;
+        owner.m_lastSuccessfulEntityHandle = handle;
+        owner.m_lastDwgObjectFrame = std::move(frame);
+        owner.m_lastDwgObjectFrameValid = true;
+        owner.m_lastDwgCompoundEntityWriteReceipt = std::move(receipt);
+        auto transaction = std::make_unique<DwgWriteTransaction>();
+        if (batch)
+            transaction->entityFrameBatchRollback =
+                [objectWriter, frameCheckpoints = std::move(frames)]() {
+                    return objectWriter->rollbackEntityFrameBatch(frameCheckpoints);
+                };
+        else
+            transaction->checkpoint = std::move(checkpoint);
+        transaction->entityMutations = mutations;
+        owner.rememberCallerMutations(mutations);
+        owner.m_lastWriteTransaction = std::move(transaction);
+        return owner.recordWriteResult(WriteSkipKind::Entity, true);
+    }
+
+    static bool finish(dwgRW& owner, dwgWriter::CompoundWriteCheckpoint& checkpoint,
+                       const std::vector<DwgEntityWriteState>& mutations,
+                       DRW::DwgObjectFrameReceipt& frame,
+                       DRW::DwgCompoundEntityWriteReceipt& receipt,
+                       std::uint32_t handle, Profile profile) {
+        auto transaction = std::make_unique<DwgWriteTransaction>();
+        transaction->entityMutations = mutations;
+        owner.rememberCallerMutations(mutations);
+        bool* failure = profile == Profile::LegacyInsert ? &g_throwNextLegacyInsertLateForTest
+                      : profile == Profile::LegacyPolyline ? &g_throwNextLegacyPolylineLateForTest
+                                                          : &g_throwNextAc1021PolylineLateForTest;
+        if (*failure) {
+            *failure = false;
+            throw std::bad_alloc();
+        }
+        static_assert(std::is_nothrow_move_assignable<dwgWriter::CompoundWriteCheckpoint>::value,
+                      "compound checkpoint commit must not throw");
+        static_assert(std::is_nothrow_move_assignable<DRW::DwgObjectFrameReceipt>::value,
+                      "compound frame receipt commit must not throw");
+        static_assert(std::is_nothrow_move_assignable<DRW::DwgCompoundEntityWriteReceipt>::value,
+                      "compound receipt commit must not throw");
+        transaction->checkpoint = std::move(checkpoint);
+        owner.m_lastDwgObjectFrame = std::move(frame);
+        owner.m_lastDwgObjectFrameValid = true;
+        owner.m_lastDwgCompoundEntityWriteReceipt = std::move(receipt);
+        owner.m_lastWriteTransaction = std::move(transaction);
+        ++owner.m_successfulEntityWrites;
+        owner.m_lastSuccessfulEntityHandle = handle;
+        return owner.recordWriteResult(WriteSkipKind::Entity, true);
+    }
+};
 
 dwgRW::DwgEntityWriteState dwgRW::captureEntityWriteState(
     DRW_Entity *entity) const {
@@ -301,14 +458,18 @@ void dwgRW::forgetCallerMutations(
     }
 }
 
-void dwgRW::resetWriteSkipCounters() {
-    m_writeSkipCounters = {};
-    m_requiredWriteFailure = false;
-    m_successfulEntityWrites = 0;
+void dwgRW::clearLastWriteReceipt() {
     m_lastSuccessfulEntityHandle = 0;
     m_lastDwgObjectFrame = {};
     m_lastDwgObjectFrameValid = false;
     m_lastDwgCompoundEntityWriteReceipt = {};
+}
+
+void dwgRW::resetWriteSkipCounters() {
+    m_writeSkipCounters = {};
+    m_requiredWriteFailure = false;
+    m_successfulEntityWrites = 0;
+    clearLastWriteReceipt();
     m_lastWriteTransaction.reset();
     m_dwgWriteTransactions.clear();
     m_pendingTableGraphValidation.clear();
@@ -459,10 +620,7 @@ bool dwgRW::rollbackLastDwgObjectWrite(bool restoreCallerState) {
         m_pendingTableGraphValidation.resize(transaction.pendingTableGraphCount);
     forgetCallerMutations(transaction.entityMutations);
     m_lastWriteTransaction.reset();
-    m_lastSuccessfulEntityHandle = 0;
-    m_lastDwgObjectFrame = {};
-    m_lastDwgObjectFrameValid = false;
-    m_lastDwgCompoundEntityWriteReceipt = {};
+    clearLastWriteReceipt();
     if (m_successfulEntityWrites != 0)
         --m_successfulEntityWrites;
     return true;
@@ -496,10 +654,7 @@ std::uint64_t dwgRW::beginDwgWriteTransaction(bool suppressFailureCounters,
     // An explicit scope supersedes any implicit last-write scope. The
     // transaction stack owns the rollback boundary while it is active.
     m_lastWriteTransaction.reset();
-    m_lastSuccessfulEntityHandle = 0;
-    m_lastDwgObjectFrame = {};
-    m_lastDwgObjectFrameValid = false;
-    m_lastDwgCompoundEntityWriteReceipt = {};
+    clearLastWriteReceipt();
     return token;
 }
 
@@ -555,10 +710,7 @@ bool dwgRW::rollbackDwgWriteTransaction(std::uint64_t token) {
         m_writeSkipCounters = writeSkipCounters;
     m_requiredWriteFailure = requiredWriteFailure;
     m_successfulEntityWrites = successfulEntityWrites;
-    m_lastSuccessfulEntityHandle = 0;
-    m_lastDwgObjectFrame = {};
-    m_lastDwgObjectFrameValid = false;
-    m_lastDwgCompoundEntityWriteReceipt = {};
+    clearLastWriteReceipt();
     if (trackCallerMutations) {
         restoreTableWriteStates(tableMutations);
         restoreEntityWriteStates(entityMutations);
@@ -628,10 +780,7 @@ bool dwgRW::writeObjectTransaction(
     // A direct OBJECT call starts a new implicit scope. Do not leave an
     // earlier entity checkpoint armed for rollback after this object.
     m_lastWriteTransaction.reset();
-    m_lastSuccessfulEntityHandle = 0;
-    m_lastDwgObjectFrame = {};
-    m_lastDwgObjectFrameValid = false;
-    m_lastDwgCompoundEntityWriteReceipt = {};
+    clearLastWriteReceipt();
     const auto checkpoint = writer->checkpointCompoundWrite();
     const std::vector<DwgTableWriteState> mutations = mutationTarget != nullptr
         ? std::vector<DwgTableWriteState>{captureTableWriteState(mutationTarget)}
@@ -685,10 +834,7 @@ bool dwgRW::writeFixedObjectFrameTransaction(
     // A direct OBJECT call starts a new implicit scope. Do not leave an
     // earlier entity checkpoint armed for rollback after this object.
     m_lastWriteTransaction.reset();
-    m_lastSuccessfulEntityHandle = 0;
-    m_lastDwgObjectFrame = {};
-    m_lastDwgObjectFrameValid = false;
-    m_lastDwgCompoundEntityWriteReceipt = {};
+    clearLastWriteReceipt();
     const DwgTableWriteState mutation = mutationTarget != nullptr
         ? captureTableWriteState(mutationTarget)
         : DwgTableWriteState{};
@@ -724,64 +870,29 @@ bool dwgRW::writeFixedObjectFrameTransaction(
 bool dwgRW::encodeEntityForWrite(DRW_Entity *ent,
                                  DRW_Entity *mutationTarget) {
     DwgFrameExceptionScope frameExceptionScope(writer);
-    m_lastSuccessfulEntityHandle = 0;
-    m_lastDwgObjectFrame = {};
-    m_lastDwgObjectFrameValid = false;
-    m_lastDwgCompoundEntityWriteReceipt = {};
+    clearLastWriteReceipt();
     m_lastWriteTransaction.reset();
     if (writer == nullptr || ent == nullptr)
         return recordWriteResult(WriteSkipKind::Entity, false);
 
-    // The legacy MTEXT column carrier is intentionally not serializable yet.
-    // Latch the whole operation even if a consumer ignores an entity-write
-    // failure; this also covers inherited point/line/text entry points.
-    if (dynamic_cast<const DRW_MTextLegacyColumns*>(ent) != nullptr) {
-        markDwgWriteFailure();
-        return recordWriteResult(WriteSkipKind::Entity, false);
-    }
-
-    // SOLID/TRACE encode only one elevation. A rejected mismatch must not
-    // disappear from the document when a legacy callback ignores false.
-    if ((typeid(*ent) == typeid(DRW_Trace) || typeid(*ent) == typeid(DRW_Solid))
-        && !drwHasDwgSingleElevation(static_cast<const DRW_Trace&>(*ent))) {
-        markDwgWriteFailure();
-        return recordWriteResult(WriteSkipKind::Entity, false);
-    }
-
-    // 3DFACE stores its four edge-visibility flags in a bounded BS field.
-    // Keep this in the DWG route as well as the DXF writer: the encoder's
-    // unsigned narrowing cast must not turn invalid caller values into a
-    // different, apparently valid edge mask.
-    if (typeid(*ent) == typeid(DRW_3Dface)) {
-        const int flags = static_cast<const DRW_3Dface*>(ent)->invisibleflag;
-        if (flags < DRW_3Dface::NoEdge || flags > DRW_3Dface::AllEdges) {
-            markDwgWriteFailure();
-            return recordWriteResult(WriteSkipKind::Entity, false);
-        }
-    }
-
-    // TEXT's active alignment point shares the encoded elevation.  Preserve
-    // custom subclass codecs while latching refusal for the built-in codec,
-    // including calls through the inherited point and line facade entries.
-    if (typeid(*ent) == typeid(DRW_Text)
-        && !drwHasDwgTextAlignmentElevation(static_cast<const DRW_Text&>(*ent))) {
-        markDwgWriteFailure();
-        return recordWriteResult(WriteSkipKind::Entity, false);
-    }
-
-    // The same built-in HATCH codec can be reached through writeHatch or
-    // the inherited writePoint route. Do not let an ignored failed write
-    // silently omit a pattern whose angle cannot be represented.
-    if (typeid(*ent) == typeid(DRW_Hatch)
-        && !drwHasEncodableDwgHatchPatternAngles(static_cast<const DRW_Hatch&>(*ent))) {
-        markDwgWriteFailure();
-        return recordWriteResult(WriteSkipKind::Entity, false);
-    }
-
-    // VIEWPORT has a separate virtual codec, also reachable via writePoint.
-    // Preserve custom derived codecs while latching the built-in refusal.
-    if (version > DRW::AC1014 && typeid(*ent) == typeid(DRW_Viewport)
-        && !drwHasEncodableDwgViewportAngles(static_cast<const DRW_Viewport&>(*ent))) {
+    // These built-in codecs cannot represent the supplied state. Latch the
+    // refusal even when a callback ignores false, including inherited entry
+    // points. Custom subclasses retain their own codec behavior.
+    if (dynamic_cast<const DRW_MTextLegacyColumns*>(ent) != nullptr
+        || ((typeid(*ent) == typeid(DRW_Trace) || typeid(*ent) == typeid(DRW_Solid))
+            && !drwHasDwgSingleElevation(static_cast<const DRW_Trace&>(*ent)))
+        || (typeid(*ent) == typeid(DRW_3Dface)
+            && (static_cast<const DRW_3Dface*>(ent)->invisibleflag < DRW_3Dface::NoEdge
+                || static_cast<const DRW_3Dface*>(ent)->invisibleflag > DRW_3Dface::AllEdges))
+        || (typeid(*ent) == typeid(DRW_Text)
+            && !drwHasDwgTextAlignmentElevation(static_cast<const DRW_Text&>(*ent)))
+        || (typeid(*ent) == typeid(DRW_LWPolyline)
+            && !drwHasEncodableDwgLWPolylineVertexIds(
+                static_cast<const DRW_LWPolyline&>(*ent), version))
+        || (typeid(*ent) == typeid(DRW_Hatch)
+            && !drwHasEncodableDwgHatchPatternAngles(static_cast<const DRW_Hatch&>(*ent)))
+        || (version > DRW::AC1014 && typeid(*ent) == typeid(DRW_Viewport)
+            && !drwHasEncodableDwgViewportAngles(static_cast<const DRW_Viewport&>(*ent)))) {
         markDwgWriteFailure();
         return recordWriteResult(WriteSkipKind::Entity, false);
     }
@@ -795,31 +906,8 @@ bool dwgRW::encodeEntityForWrite(DRW_Entity *ent,
     const bool legacyBlock = native != nullptr && native->legacyBlockContentWriting();
     dwgWriter::CompoundWriteCheckpoint legacyCheckpoint;
     if (legacyBlock) legacyCheckpoint = writer->checkpointCompoundWrite();
-    const bool tracksMutations = legacyBlock && !m_dwgWriteTransactions.empty()
-        && m_dwgWriteTransactions.back()->trackCallerMutations;
-    const std::size_t originalMutationCount = tracksMutations
-        ? m_dwgWriteTransactions.back()->entityMutations.size() : 0u;
-    const auto undoLegacyException = [&]() noexcept {
-        try { writer->rollbackCompoundWrite(legacyCheckpoint); }
-        catch (...) { writer->markObjectWriteFailure(); }
-        restoreCompoundEntityWriteStatesOnException(mutations);
-        if (tracksMutations && !m_dwgWriteTransactions.empty()) {
-            auto& tracked = m_dwgWriteTransactions.back()->entityMutations;
-            if (tracked.size() >= originalMutationCount) tracked.resize(originalMutationCount);
-        }
-        m_lastWriteTransaction.reset();
-        m_lastDwgObjectFrame = {};
-        m_lastDwgObjectFrameValid = false;
-        m_lastDwgCompoundEntityWriteReceipt = {};
-        m_lastSuccessfulEntityHandle = 0;
-        markDwgWriteFailure();
-    };
-    struct LegacyBlockExceptionGuard {
-        const decltype(undoLegacyException)& undo; bool enabled; int depth;
-        ~LegacyBlockExceptionGuard() noexcept {
-            if (enabled && std::uncaught_exceptions() > depth) undo();
-        }
-    } exceptionGuard{undoLegacyException, legacyBlock, std::uncaught_exceptions()};
+    DwgExceptionRollback exceptionGuard(*this, legacyCheckpoint, mutations,
+                                         legacyBlock, true);
     const bool usesWriterEntityRollback =
         writer->supportsLastEntityWriteRollback();
     dwgWriter::CompoundWriteCheckpoint checkpoint;
@@ -883,8 +971,8 @@ bool dwgRW::write(DRW_Interface *interface_, DRW::Version ver, bool bin) {
         return false;
     const auto releaseWriter = [this](bool success) {
         const auto* file = dynamic_cast<const dwgWriter15File*>(writer.get());
-        if (file && !file->legacyModelChainActive()
-            && (!success || file->relinked(m_lastDwgObjectFrame.objectHandle))) {
+        if (!success || (file && !file->legacyModelChainActive()
+            && file->relinked(m_lastDwgObjectFrame.objectHandle))) {
             m_lastDwgObjectFrame = {};
             m_lastDwgObjectFrameValid = false;
             m_lastDwgCompoundEntityWriteReceipt = {};
@@ -999,7 +1087,8 @@ bool dwgRW::write(DRW_Interface *interface_, DRW::Version ver, bool bin) {
     auto* legacyPolylineProvider = dynamic_cast<DRW_DwgLegacyPolylineChainProvider*>(iface);
     auto* legacyInsertProvider = dynamic_cast<DRW_DwgLegacyInsertChainProvider*>(iface);
     auto* legacyBlockProvider = dynamic_cast<DRW_DwgLegacyBlockContentProvider*>(iface);
-    if (!m_requiredWriteFailure && (legacyPolylineProvider || legacyInsertProvider) && !legacyChainProvider)
+    auto* legacyPaperProvider = dynamic_cast<DRW_DwgLegacyPaperSpaceChainProvider*>(iface);
+    if (!m_requiredWriteFailure && (legacyPolylineProvider || legacyInsertProvider || legacyPaperProvider) && !legacyChainProvider)
         markDwgWriteFailure();
     if (!m_requiredWriteFailure && legacyBlockProvider && (!legacyChainProvider || !legacyInsertProvider))
         markDwgWriteFailure();
@@ -1014,9 +1103,12 @@ bool dwgRW::write(DRW_Interface *interface_, DRW::Version ver, bool bin) {
             ? legacyInsertProvider->dwgLegacyInsertChains() : std::vector<DRW_DwgLegacyInsertChain>{};
         const auto blockContent = legacyBlockProvider
             ? legacyBlockProvider->dwgLegacyBlockContent() : std::vector<DRW_DwgLegacyModelChainEntry>{};
+        const auto paper = legacyPaperProvider
+            ? legacyPaperProvider->dwgLegacyPaperSpaceChain() : std::vector<DRW_DwgLegacyModelChainEntry>{};
         if (legacyBlockProvider && blockContent.empty()) markDwgWriteFailure();
+        if (legacyPaperProvider && paper.empty()) markDwgWriteFailure();
         if (native == nullptr || !native->stageLegacyModelChain(
-                legacyChainProvider->dwgLegacyModelChain(), polylines, block, inserts, blockContent))
+                legacyChainProvider->dwgLegacyModelChain(), polylines, block, inserts, blockContent, paper))
             markDwgWriteFailure();
     }
 
@@ -1318,7 +1410,6 @@ bool dwgRW::write(DRW_Interface *interface_, DRW::Version ver, bool bin) {
             "dwg-finalize",
             "DWG file finalization failed");
     ok = finalOk;
-    releaseWriter(ok);
     if (ok && !filestr.fail()) {
         if (!output.commit()) {
             recordOperationDiagnostic(
@@ -1329,7 +1420,9 @@ bool dwgRW::write(DRW_Interface *interface_, DRW::Version ver, bool bin) {
         }
     } else {
         output.abort();
+        ok = false;
     }
+    releaseWriter(ok);
     if (!ok)
     {
         if (!m_lastDiagnostic.failed())
@@ -1366,10 +1459,7 @@ catch (...) {
 // ready (e.g., caller invoked outside `writeEntities`).
 bool dwgRW::writeInsert(DRW_Insert *ent) {
     DwgFrameExceptionScope frameExceptionScope(writer);
-    m_lastSuccessfulEntityHandle = 0;
-    m_lastDwgObjectFrame = {};
-    m_lastDwgObjectFrameValid = false;
-    m_lastDwgCompoundEntityWriteReceipt = {};
+    clearLastWriteReceipt();
     m_lastWriteTransaction.reset();
     if (writer == nullptr || ent == nullptr)
         return recordWriteResult(WriteSkipKind::Entity, false);
@@ -1420,9 +1510,7 @@ bool dwgRW::writeInsert(DRW_Insert *ent) {
                 || (attrib->parentHandle != DRW::NoHandle && attrib->parentHandle != ent->handle)
                 || attrib->space != DRW::ModelSpace || !plainTag(attrib->tag)
                 || !plainAscii(attrib->text)
-                || attrib->style != "STANDARD"
-                || (attrib->styleH.ref != 0u && attrib->styleH.ref != DRW::DwgStandardTextStyleHandle)
-                || (attrib->styleH.ref64 != 0u && attrib->styleH.ref64 != DRW::DwgStandardTextStyleHandle)
+                || !legacyWriter->matchesRegisteredTextStyle(*attrib)
                 || attrib->lockPosition || attrib->attVersion != 0u || attrib->m_attributeType != 1u
                 || attrib->attribFlags != 0u || attrib->m_fieldLength != 0 || attrib->textgen != 0
                 || attrib->alignH != DRW_Text::HLeft || attrib->alignV != DRW_Text::VBaseLine
@@ -1521,42 +1609,10 @@ bool dwgRW::writeInsert(DRW_Insert *ent) {
         checkpoint = writer->checkpointCompoundWrite();
         hasCheckpoint = true;
     }
-    const bool tracksMutations = legacyChain && !m_dwgWriteTransactions.empty()
-        && m_dwgWriteTransactions.back()->trackCallerMutations;
-    const std::size_t originalMutationCount = tracksMutations
-        ? m_dwgWriteTransactions.back()->entityMutations.size() : 0u;
-    const auto undoLegacyException = [&]() noexcept {
-        try { writer->rollbackCompoundWrite(checkpoint); }
-        catch (...) { writer->markObjectWriteFailure(); }
-        restoreCompoundEntityWriteStatesOnException(mutations);
-        if (tracksMutations && !m_dwgWriteTransactions.empty()) {
-            auto& tracked = m_dwgWriteTransactions.back()->entityMutations;
-            if (tracked.size() >= originalMutationCount) tracked.resize(originalMutationCount);
-        }
-        m_lastWriteTransaction.reset();
-        m_lastDwgObjectFrame = {};
-        m_lastDwgObjectFrameValid = false;
-        m_lastDwgCompoundEntityWriteReceipt = {};
-        markDwgWriteFailure();
-    };
-    struct LegacyExceptionGuard {
-        const decltype(undoLegacyException)& undo; bool enabled; int depth;
-        ~LegacyExceptionGuard() noexcept {
-            if (enabled && std::uncaught_exceptions() > depth) undo();
-        }
-    } exceptionGuard{undoLegacyException, legacyChain, std::uncaught_exceptions()};
+    DwgExceptionRollback exceptionGuard(*this, checkpoint, mutations, legacyChain);
     const auto fail = [&]() {
-        if (useEntityFrameBatchRollback) {
-            if (!frameCheckpoints.empty()
-                && !objectWriter->rollbackEntityFrameBatch(frameCheckpoints))
-                writer->markObjectWriteFailure();
-        } else if (hasCheckpoint) {
-            writer->rollbackCompoundWrite(checkpoint);
-        }
-        restoreEntityWriteStates(mutations);
-        m_lastWriteTransaction.reset();
-        m_lastDwgCompoundEntityWriteReceipt = {};
-        return recordWriteResult(WriteSkipKind::Entity, false);
+        return DwgGuardedCompoundCommit::fail(*this, checkpoint, mutations,
+            objectWriter, useEntityFrameBatchRollback, hasCheckpoint, frameCheckpoints);
     };
 
     if (hasEmptyLegacySequence && version >= DRW::AC1018)
@@ -1655,21 +1711,6 @@ bool dwgRW::writeInsert(DRW_Insert *ent) {
     DRW::DwgCompoundEntityWriteReceipt receipt;
     receipt.parentHandle = ent->handle;
     receipt.parentOwnerHandle = ent->parentHandle;
-    const auto appendFrame = [&receipt](
-            DRW::DwgCompoundEntityFrameRole role,
-            const DRW::DwgObjectFrameReceipt& frame,
-            std::uint32_t expectedHandle) {
-        if (!frame.valid || frame.generation == 0 || expectedHandle == 0
-            || frame.objectHandle != expectedHandle)
-            return false;
-        for (const DRW::DwgCompoundEntityFrameReceipt& existing :
-             receipt.frames) {
-            if (existing.frame.objectHandle == expectedHandle)
-                return false;
-        }
-        receipt.frames.push_back({role, frame});
-        return true;
-    };
 
     // BLOCK_RECORD.entMap is an ordered ownership list in R2004+.  Emit the
     // owner before its ATTRIB children so a reader can consume the sequence
@@ -1680,22 +1721,14 @@ bool dwgRW::writeInsert(DRW_Insert *ent) {
     if (useEntityFrameBatchRollback)
         frameCheckpoints.push_back(objectWriter->m_lastEntityFrameCheckpoint);
     if (!writer->getLastDwgObjectFrame(parentFrame)
-        || !appendFrame(DRW::DwgCompoundEntityFrameRole::Parent,
-                        parentFrame, ent->handle))
+        || !DwgGuardedCompoundCommit::appendFrame(
+                receipt, DRW::DwgCompoundEntityFrameRole::Parent, parentFrame, ent->handle))
         return fail();
 
     auto* file = legacyChain ? nullptr : dynamic_cast<dwgWriter15File*>(objectWriter);
     const auto encodeInsertChild = [&](DRW_Entity* child, const auto& encode) {
-        struct ScopedChildPermit {
-            DRW_Entity** slot;
-            DRW_Entity* previous;
-            ~ScopedChildPermit() { if (slot != nullptr) *slot = previous; }
-        } permit{!legacyChain && objectWriter ? &objectWriter->m_insertChildPermit : nullptr,
-                 nullptr};
-        if (permit.slot != nullptr) {
-            permit.previous = *permit.slot;
-            *permit.slot = child;
-        }
+        DwgScopedChildPermit permit(
+            !legacyChain && objectWriter ? &objectWriter->m_insertChildPermit : nullptr, child);
         return encode();
     };
     for (std::size_t i = 0; i < ent->attlist.size(); ++i) {
@@ -1709,8 +1742,9 @@ bool dwgRW::writeInsert(DRW_Insert *ent) {
             frameCheckpoints.push_back(objectWriter->m_lastEntityFrameCheckpoint);
         DRW::DwgObjectFrameReceipt attributeFrame;
         if (!writer->getLastDwgObjectFrame(attributeFrame)
-            || !appendFrame(DRW::DwgCompoundEntityFrameRole::Attribute,
-                            attributeFrame, attrib->handle))
+            || !DwgGuardedCompoundCommit::appendFrame(
+                receipt, DRW::DwgCompoundEntityFrameRole::Attribute, attributeFrame,
+                attrib->handle))
             return fail();
     }
     if (legacyChain && g_throwNextLegacyInsertForTest) {
@@ -1729,52 +1763,17 @@ bool dwgRW::writeInsert(DRW_Insert *ent) {
             frameCheckpoints.push_back(objectWriter->m_lastEntityFrameCheckpoint);
         DRW::DwgObjectFrameReceipt seqEndFrame;
         if (!writer->getLastDwgObjectFrame(seqEndFrame)
-            || !appendFrame(DRW::DwgCompoundEntityFrameRole::SeqEnd,
-                            seqEndFrame, ent->seqendH.ref))
+            || !DwgGuardedCompoundCommit::appendFrame(
+                receipt, DRW::DwgCompoundEntityFrameRole::SeqEnd, seqEndFrame,
+                ent->seqendH.ref))
             return fail();
     }
     receipt.valid = true;
-    if (legacyChain) {
-        auto transaction = std::make_unique<DwgWriteTransaction>();
-        transaction->entityMutations = mutations;
-        rememberCallerMutations(mutations);
-        if (g_throwNextLegacyInsertLateForTest) {
-            g_throwNextLegacyInsertLateForTest = false;
-            throw std::bad_alloc();
-        }
-        static_assert(std::is_nothrow_move_assignable<dwgWriter::CompoundWriteCheckpoint>::value,
-                      "legacy INSERT transaction commit must not throw");
-        static_assert(std::is_nothrow_move_assignable<DRW::DwgObjectFrameReceipt>::value,
-                      "legacy INSERT frame receipt commit must not throw");
-        static_assert(std::is_nothrow_move_assignable<DRW::DwgCompoundEntityWriteReceipt>::value,
-                      "legacy INSERT compound receipt commit must not throw");
-        transaction->checkpoint = std::move(checkpoint);
-        m_lastDwgObjectFrame = std::move(parentFrame);
-        m_lastDwgObjectFrameValid = true;
-        m_lastDwgCompoundEntityWriteReceipt = std::move(receipt);
-        m_lastWriteTransaction = std::move(transaction);
-        ++m_successfulEntityWrites;
-        m_lastSuccessfulEntityHandle = ent->handle;
-        return recordWriteResult(WriteSkipKind::Entity, true);
-    }
-    ++m_successfulEntityWrites;
-    m_lastSuccessfulEntityHandle = ent->handle;
-    m_lastDwgObjectFrame = std::move(parentFrame);
-    m_lastDwgObjectFrameValid = true;
-    m_lastDwgCompoundEntityWriteReceipt = std::move(receipt);
-    auto transaction = std::make_unique<DwgWriteTransaction>();
-    if (useEntityFrameBatchRollback) {
-        transaction->entityFrameBatchRollback =
-            [objectWriter, frameCheckpoints = std::move(frameCheckpoints)]() {
-                return objectWriter->rollbackEntityFrameBatch(frameCheckpoints);
-            };
-    } else {
-        transaction->checkpoint = std::move(checkpoint);
-    }
-    transaction->entityMutations = mutations;
-    rememberCallerMutations(mutations);
-    m_lastWriteTransaction = std::move(transaction);
-    return recordWriteResult(WriteSkipKind::Entity, true);
+    if (legacyChain)
+        return DwgGuardedCompoundCommit::finish(*this, checkpoint, mutations, parentFrame,
+            receipt, ent->handle, DwgGuardedCompoundCommit::Profile::LegacyInsert);
+    return DwgGuardedCompoundCommit::finishWithOptionalFrameRollback(*this, checkpoint, mutations, parentFrame,
+        receipt, ent->handle, objectWriter, useEntityFrameBatchRollback, frameCheckpoints);
 }
 
 bool dwgRW::registerTableEntityClassForWrite(DRW_Table *table) {
@@ -1959,10 +1958,7 @@ bool dwgRW::registerUnderlayEntityClass(DRW_Underlay::Kind kind) {
 
 bool dwgRW::writePolyline(DRW_Polyline *ent) {
     DwgFrameExceptionScope frameExceptionScope(writer);
-    m_lastSuccessfulEntityHandle = 0;
-    m_lastDwgObjectFrame = {};
-    m_lastDwgObjectFrameValid = false;
-    m_lastDwgCompoundEntityWriteReceipt = {};
+    clearLastWriteReceipt();
     m_lastWriteTransaction.reset();
     if (writer == nullptr || ent == nullptr)
         return recordWriteResult(WriteSkipKind::Entity, false);
@@ -2067,50 +2063,13 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
         checkpointSet = true;
     }
     const bool guardedPolyline = legacyChain || guardedChildProfile;
-    const bool tracksMutations = guardedPolyline && !m_dwgWriteTransactions.empty()
-        && m_dwgWriteTransactions.back()->trackCallerMutations;
-    const std::size_t originalMutationCount = tracksMutations
-        ? m_dwgWriteTransactions.back()->entityMutations.size() : 0u;
-    const auto undoPolylineException = [&]() noexcept {
-        try { writer->rollbackCompoundWrite(checkpoint); }
-        catch (...) { writer->markObjectWriteFailure(); }
-        // POLYLINE/VERTEX snapshots contain no image or INSERT state. Move
-        // their saved EED vectors aside so primitive restoration needs no
-        // allocation, then swap the complete original raw references back.
-        restoreCompoundEntityWriteStatesOnException(mutations);
-        if (tracksMutations && !m_dwgWriteTransactions.empty()) {
-            auto& tracked = m_dwgWriteTransactions.back()->entityMutations;
-            if (tracked.size() >= originalMutationCount) tracked.resize(originalMutationCount);
-        }
-        m_lastWriteTransaction.reset();
-        m_lastDwgObjectFrame = {};
-        m_lastDwgObjectFrameValid = false;
-        m_lastDwgCompoundEntityWriteReceipt = {};
-        markDwgWriteFailure();
-    };
-    struct PolylineExceptionGuard {
-        const decltype(undoPolylineException)& undo;
-        bool enabled;
-        int depth;
-        ~PolylineExceptionGuard() noexcept {
-            if (enabled && std::uncaught_exceptions() > depth) undo();
-        }
-    } exceptionGuard{undoPolylineException, guardedPolyline, std::uncaught_exceptions()};
+    DwgExceptionRollback exceptionGuard(*this, checkpoint, mutations, guardedPolyline);
     std::vector<dwgWriter15::EntityFrameCheckpoint> frameCheckpoints;
     if (useEntityFrameBatchRollback)
         frameCheckpoints.reserve(ent->vertlist.size() + 2u);
     const auto fail = [&]() {
-        if (useEntityFrameBatchRollback) {
-            if (!frameCheckpoints.empty()
-                && !objectWriter->rollbackEntityFrameBatch(frameCheckpoints))
-                writer->markObjectWriteFailure();
-        } else {
-            writer->rollbackCompoundWrite(checkpoint);
-        }
-        restoreEntityWriteStates(mutations);
-        m_lastWriteTransaction.reset();
-        m_lastDwgCompoundEntityWriteReceipt = {};
-        return recordWriteResult(WriteSkipKind::Entity, false);
+        return DwgGuardedCompoundCommit::fail(*this, checkpoint, mutations,
+            objectWriter, useEntityFrameBatchRollback, true, frameCheckpoints);
     };
     if (ent->vertlist.size() > dwgSafety::MaxOwnedObjectCount
         || ent->vertlist.size()
@@ -2196,20 +2155,6 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
     DRW::DwgCompoundEntityWriteReceipt receipt;
     receipt.parentHandle = ent->handle;
     receipt.parentOwnerHandle = ent->parentHandle;
-    const auto appendFrame = [&receipt](
-        DRW::DwgCompoundEntityFrameRole role,
-        const DRW::DwgObjectFrameReceipt& frame, std::uint32_t expectedHandle) {
-        if (!frame.valid || frame.generation == 0 || expectedHandle == 0
-            || frame.objectHandle != expectedHandle) {
-            return false;
-        }
-        for (const auto& existing : receipt.frames) {
-            if (existing.frame.objectHandle == expectedHandle)
-                return false;
-        }
-        receipt.frames.push_back({role, frame});
-        return true;
-    };
 
     bool parentEncoded;
     if (!surfaceChildProfile) {
@@ -2226,8 +2171,8 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
         frameCheckpoints.push_back(objectWriter->m_lastEntityFrameCheckpoint);
     DRW::DwgObjectFrameReceipt parentFrame;
     if (!writer->getLastDwgObjectFrame(parentFrame)
-        || !appendFrame(DRW::DwgCompoundEntityFrameRole::Parent, parentFrame,
-                        ent->handle))
+        || !DwgGuardedCompoundCommit::appendFrame(
+                receipt, DRW::DwgCompoundEntityFrameRole::Parent, parentFrame, ent->handle))
         return fail();
     const auto parentOwnsEmittedChildren = [&]() {
         if (!ac1021ModelChildProfile || typeid(*ent) != typeid(DRW_Polyline)
@@ -2261,16 +2206,9 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
         // Bind the permit to this writer and exact child, only for the
         // duration of encoding. The modern writer consumes it before any
         // callbacks so a reentrant write cannot inherit it.
-        struct ScopedChildPermit {
-            DRW_Entity*& slot;
-            DRW_Entity* previous;
-            ~ScopedChildPermit() { slot = previous; }
-        };
         if (!guardedChildProfile)
             return writer->encodeEntity(child);
-        ScopedChildPermit permit{objectWriter->m_ac1021PolylineChildPermit,
-                                 objectWriter->m_ac1021PolylineChildPermit};
-        permit.slot = child;
+        DwgScopedChildPermit permit(&objectWriter->m_ac1021PolylineChildPermit, child);
         return writer->encodeEntity(child);
     };
     auto* file = legacyChain ? nullptr : dynamic_cast<dwgWriter15File*>(objectWriter);
@@ -2289,8 +2227,8 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
             frameCheckpoints.push_back(objectWriter->m_lastEntityFrameCheckpoint);
         DRW::DwgObjectFrameReceipt vertexFrame;
         if (!writer->getLastDwgObjectFrame(vertexFrame)
-            || !appendFrame(DRW::DwgCompoundEntityFrameRole::Vertex,
-                            vertexFrame, v->handle)) {
+            || !DwgGuardedCompoundCommit::appendFrame(
+                receipt, DRW::DwgCompoundEntityFrameRole::Vertex, vertexFrame, v->handle)) {
             return fail();
         }
         if (qualifyGroupVertices && hasEmittedReactor
@@ -2342,8 +2280,8 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
         frameCheckpoints.push_back(objectWriter->m_lastEntityFrameCheckpoint);
     DRW::DwgObjectFrameReceipt seqEndFrame;
     if (!writer->getLastDwgObjectFrame(seqEndFrame)
-        || !appendFrame(DRW::DwgCompoundEntityFrameRole::SeqEnd,
-                        seqEndFrame, seqEnd.handle)
+        || !DwgGuardedCompoundCommit::appendFrame(
+                receipt, DRW::DwgCompoundEntityFrameRole::SeqEnd, seqEndFrame, seqEnd.handle)
         || receipt.frames.size() != ent->vertlist.size() + 2) {
         return fail();
     }
@@ -2355,51 +2293,10 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
             return fail();
         }
     }
-    if (guardedPolyline) {
-        // All potentially throwing work precedes moving the rollback
-        // checkpoint or publishing success/receipt state.
-        auto transaction = std::make_unique<DwgWriteTransaction>();
-        transaction->entityMutations = mutations;
-        rememberCallerMutations(mutations);
-        if (legacyChain && g_throwNextLegacyPolylineLateForTest) {
-            g_throwNextLegacyPolylineLateForTest = false;
-            throw std::bad_alloc();
-        }
-        if (guardedChildProfile && g_throwNextAc1021PolylineLateForTest) {
-            g_throwNextAc1021PolylineLateForTest = false;
-            throw std::bad_alloc();
-        }
-        static_assert(std::is_nothrow_move_assignable<dwgWriter::CompoundWriteCheckpoint>::value,
-                      "polyline transaction commit must not throw");
-        static_assert(std::is_nothrow_move_assignable<DRW::DwgObjectFrameReceipt>::value,
-                      "polyline frame receipt commit must not throw");
-        static_assert(std::is_nothrow_move_assignable<DRW::DwgCompoundEntityWriteReceipt>::value,
-                      "polyline compound receipt commit must not throw");
-        transaction->checkpoint = std::move(checkpoint);
-        m_lastDwgObjectFrame = std::move(parentFrame);
-        m_lastDwgObjectFrameValid = true;
-        m_lastDwgCompoundEntityWriteReceipt = std::move(receipt);
-        m_lastWriteTransaction = std::move(transaction);
-        ++m_successfulEntityWrites;
-        m_lastSuccessfulEntityHandle = ent->handle;
-        return recordWriteResult(WriteSkipKind::Entity, true);
-    }
-    ++m_successfulEntityWrites;
-    m_lastSuccessfulEntityHandle = ent->handle;
-    m_lastDwgObjectFrame = std::move(parentFrame);
-    m_lastDwgObjectFrameValid = true;
-    m_lastDwgCompoundEntityWriteReceipt = std::move(receipt);
-    auto transaction = std::make_unique<DwgWriteTransaction>();
-    if (useEntityFrameBatchRollback) {
-        transaction->entityFrameBatchRollback =
-            [objectWriter, frameCheckpoints = std::move(frameCheckpoints)]() {
-                return objectWriter->rollbackEntityFrameBatch(frameCheckpoints);
-            };
-    } else {
-        transaction->checkpoint = std::move(checkpoint);
-    }
-    transaction->entityMutations = mutations;
-    rememberCallerMutations(mutations);
-    m_lastWriteTransaction = std::move(transaction);
-    return recordWriteResult(WriteSkipKind::Entity, true);
+    if (guardedPolyline)
+        return DwgGuardedCompoundCommit::finish(*this, checkpoint, mutations, parentFrame,
+            receipt, ent->handle, legacyChain ? DwgGuardedCompoundCommit::Profile::LegacyPolyline
+                                            : DwgGuardedCompoundCommit::Profile::ModernPolyline);
+    return DwgGuardedCompoundCommit::finishWithOptionalFrameRollback(*this, checkpoint, mutations, parentFrame,
+        receipt, ent->handle, objectWriter, useEntityFrameBatchRollback, frameCheckpoints);
 }

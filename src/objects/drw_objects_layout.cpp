@@ -88,6 +88,17 @@ namespace {
 // LAYOUT embeds these plot fields. Its subclass collisions are handled
 // before calling this shared reader.
 template<class Plot>
+UTF8STRING* dxfPlotTextField(Plot& plot, int code, std::size_t& index) {
+    switch (code) {
+    case 2: index = 1; return &plot.printerConfig;
+    case 4: index = 2; return &plot.paperSize;
+    case 6: index = 3; return &plot.plotViewName;
+    case 7: index = 4; return &plot.currentStyleSheet;
+    default: return nullptr;
+    }
+}
+
+template<class Plot>
 std::optional<bool> parseDxfPlotScalar(Plot& plot, int code,
                                        const std::unique_ptr<dxfReader>& reader) {
     switch (code) {
@@ -190,31 +201,11 @@ bool DRW_PlotSettings::parseCode(int code, const std::unique_ptr<dxfReader>& rea
                 reader->getUtf8String()))
             return false;
         break;
-    case 2:
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedTextBytes[1], printerConfig,
-                reader->getUtf8String()))
-            return false;
-        break;
-    case 4:
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedTextBytes[2], paperSize,
-                reader->getUtf8String()))
-            return false;
-        break;
-    case 6:
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedTextBytes[3], plotViewName,
-                reader->getUtf8String()))
-            return false;
-        break;
-    case 7:
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedTextBytes[4], currentStyleSheet,
-                reader->getUtf8String()))
-            return false;
-        break;
     default:
+        std::size_t index = 0;
+        if (auto* field = dxfPlotTextField(*this, code, index))
+            return replaceDxfRetainedStringField(
+                reader, m_dxfRetainedTextBytes[index], *field, reader->getUtf8String());
         if (auto result = parseDxfPlotScalar(*this, code, reader))
             return *result;
         return DRW_TableEntry::parseCode(code, reader);
@@ -258,30 +249,6 @@ bool DRW_Layout::parseCode(int code, const std::unique_ptr<dxfReader>& reader) {
         else parentHandle = reader->getHandleString();   //structural owner
         break;
     // ---- AcDbPlotSettings prefix (unambiguous) ----
-    case 2:
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedTextBytes[1], printerConfig,
-                reader->getUtf8String()))
-            return false;
-        break;
-    case 4:
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedTextBytes[2], paperSize,
-                reader->getUtf8String()))
-            return false;
-        break;
-    case 6:
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedTextBytes[3], plotViewName,
-                reader->getUtf8String()))
-            return false;
-        break;
-    case 7:
-        if (!replaceDxfRetainedStringField(
-                reader, m_dxfRetainedTextBytes[4], currentStyleSheet,
-                reader->getUtf8String()))
-            return false;
-        break;
     // ---- AcDbLayout body (unambiguous) ----
     case 71: tabOrder = reader->getInt32(); break;
     case 10: limMinX = reader->getDouble(); break;
@@ -311,6 +278,10 @@ bool DRW_Layout::parseCode(int code, const std::unique_ptr<dxfReader>& reader) {
     case 345: namedUcsHandle.ref = reader->getHandleString(); break;
     case 346: baseUcsHandle.ref = reader->getHandleString(); break;
     default:
+        std::size_t index = 0;
+        if (auto* field = dxfPlotTextField(*this, code, index))
+            return replaceDxfRetainedStringField(
+                reader, m_dxfRetainedTextBytes[index], *field, reader->getUtf8String());
         if (auto result = parseDxfPlotScalar(*this, code, reader))
             return *result;
         return DRW_TableEntry::parseCode(code, reader);

@@ -491,7 +491,6 @@ void dwgReader::readDwgCompoundEntity(
             ret = false;
             break;
           }
-          a->style = findTableName(DRW::STYLE, a->styleH.ref);
           if (!a->m_r2018OuterAnnotativeData.empty())
             a->m_r2018OuterAnnotativeAppIdName =
                 findAppIdName(a->m_r2018OuterAnnotativeAppHandle);
@@ -521,6 +520,8 @@ void dwgReader::readDwgCompoundEntity(
         entryParse(*a, buff, bs, localRet);
         if (localRet) {
           a->style = findTableName(DRW::STYLE, a->styleH.ref);
+          if (a->mtext)
+            a->mtext->style = findTableName(DRW::STYLE, a->mtext->styleH.ref);
           if (!a->m_r2018OuterAnnotativeData.empty())
             a->m_r2018OuterAnnotativeAppIdName =
                 findAppIdName(a->m_r2018OuterAnnotativeAppHandle);
@@ -611,8 +612,9 @@ void dwgReader::readDwgCompoundEntity(
                                                dbuf, intfa, offsetSpace)
                   : stageLegacyInsertAggregate(std::move(e), insertPublication,
                                                dbuf, intfa, offsetSpace);
-          ret = outcome != DwgMappedEntityOutcome::Rejected;
-          if (!ret)
+          ret = outcome != DwgMappedEntityOutcome::Rejected &&
+                outcome != DwgMappedEntityOutcome::StructuralFailure;
+          if (outcome == DwgMappedEntityOutcome::Rejected)
             parsedEntityOwnerMismatch = true;
           if (m_activeMappedEntityOutcome != nullptr)
             *m_activeMappedEntityOutcome = outcome;
@@ -652,16 +654,9 @@ void dwgReader::readDwgCompoundEntity(
         // block-owner check, but still needs the same typed frame capture
         // before the staged aggregate may claim its source frame.
         parseAttribs(&vertex);
-        framePublication.publication.setCommonLinkEvidence(
-            drwDwgCommonLinkEvidenceForLinks(
-                vertex.hasDwgCommonLinkTail(), vertex.parentHandle,
-                vertex.reactorHandles, vertex.dwgReactorCount(),
-                vertex.xDictHandle));
-        framePublication.publication.m_parentHandle = vertex.parentHandle;
-        framePublication.publication.m_reactorHandles = vertex.reactorHandles;
-        framePublication.publication.m_xDictHandle = vertex.xDictHandle;
-        framePublication.publication.m_numReactors = vertex.dwgReactorCount();
-        framePublication.publication.m_xDictFlag = vertex.dwgXDictionaryFlag();
+        dwgReaderDetail::copyDwgFrameCommonLinks(
+            framePublication.publication, vertex, vertex.dwgReactorCount(),
+            vertex.dwgXDictionaryFlag());
         framePublication.typedViewParsed = true;
         DRW_DwgFramePublication vertexPublication;
         if (!framePublication.materialize(vertexPublication)) {
@@ -706,8 +701,9 @@ void dwgReader::readDwgCompoundEntity(
                                                offsetSpace)
                 : stageLegacyPolylineChain(std::move(e), polylinePublication,
                                            dbuf, intfa, offsetSpace);
-        ret = outcome != DwgMappedEntityOutcome::Rejected;
-        if (!ret)
+        ret = outcome != DwgMappedEntityOutcome::Rejected &&
+              outcome != DwgMappedEntityOutcome::StructuralFailure;
+        if (outcome == DwgMappedEntityOutcome::Rejected)
           parsedEntityOwnerMismatch = true;
         if (m_activeMappedEntityOutcome != nullptr)
           *m_activeMappedEntityOutcome = outcome;
@@ -1475,7 +1471,7 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
       case dwgType::GEOPOSITIONMARKER: {
         DRW_GeoPositionMarker e;
         if (entryParse(e, buff, bs, ret)) {
-          publishRawPeer(e, &DRW_Interface::addGeoPositionMarker, nullptr,
+          publishRawPeer(e, &DRW_Interface::addGeoPositionMarker, resolvedClass,
                          e.hasDataStorageBinaryData());
         }
         break;
@@ -1898,6 +1894,10 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
         }
         break;
       }
+    if (m_activeMappedEntityOutcome != nullptr &&
+        *m_activeMappedEntityOutcome == DwgMappedEntityOutcome::StructuralFailure &&
+        frameFailure != nullptr)
+      *frameFailure = true;
     if (!ret && !compoundFrameHandled) {
       // A frame only establishes byte bounds. A known typed record whose
       // body parser fails is malformed for that record and must not escape

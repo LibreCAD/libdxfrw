@@ -21,11 +21,10 @@ namespace {
 bool validAc1018TableCellMergeLayout(
         const std::vector<DRW_TableRow>& rows,
         bool allowExplicitAnchorSpans) noexcept{
-    if (rows.empty() || rows.size() > kMaxTableRows)
+    if (rows.empty())
         return false;
     const std::size_t columns = rows.front().m_cells.size();
-    if (columns == 0u || columns > kMaxTableColumns
-        || rows.size() > kMaxTableCells / columns)
+    if (columns == 0u || !drw_detail::tableGridWithinLimits(columns, rows.size()))
         return false;
     for (const DRW_TableRow& row : rows)
         if (row.m_cells.size() != columns)

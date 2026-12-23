@@ -148,94 +148,56 @@ void writeDxfSplineBody(dxfWriter *writer, DRW_Spline *ent){
 }
 }
 
-bool dxfRW::bindSourceBlockEndHandle(const DRW_Block *footer,
-                                     std::uint32_t emittedHandle) {
-    if (footer == nullptr || footer->handle == 0
-        || footer->handle == DRW::NoHandle)
+bool dxfRW::bindSourceBlockHandle(const DRW_Block *block,
+                                  std::uint32_t emittedHandle,
+                                  SourceBlockBoundary boundary) {
+    if (block == nullptr || block->handle == 0 || block->handle == DRW::NoHandle)
         return true;
 
-    const std::uint32_t sourceHandle = footer->handle;
-    const auto reject = [this, sourceHandle](const char *message) {
-        recordOperationDiagnostic(
-            DRW::OperationPhase::Blocks,
-            DRW::OperationCause::ValidationFailure,
-            "dxf-block-end-source-identity", message, 0, false,
-            sourceHandle, true);
-        m_writeError = true;
-        return false;
+    struct Messages {
+        const char *code, *invalid, *ambiguous, *conflict, *shadowed, *duplicate;
     };
-    if (emittedHandle == 0 || emittedHandle == DRW::NoHandle)
-        return reject("source ENDBLK has no valid emitted handle");
-    if (m_writingContext.ambiguousSourceHandles.count(sourceHandle) != 0
-        || m_writingContext.writtenSourceEntityHandles.count(sourceHandle) != 0
-        || m_writingContext.sourceHandleToWrittenTableMap.count(sourceHandle) != 0
-        || m_writingContext.sourceHandleToWrittenObjectMap.count(sourceHandle) != 0)
-        return reject("source ENDBLK identity is ambiguous or already emitted");
-    if (!bindSourceEntityHandle(sourceHandle, emittedHandle))
-        return reject("source ENDBLK identity conflicts with an existing binding");
-    if (remapObjectHandle(sourceHandle) != emittedHandle)
-        return reject("source ENDBLK identity is shadowed by another handle remap");
-
-    const std::size_t mutationCheckpoint = m_dxfWriteMutations.size();
-    if (m_recordStateScopeDepth != 0) {
-        m_dxfWriteMutations.push_back({
-            DxfWriteMutationKind::WrittenSourceEntityHandleInsert,
-            {}, sourceHandle, 0, false});
-    }
-    try {
-        const auto inserted =
-            m_writingContext.writtenSourceEntityHandles.insert(sourceHandle);
-        if (!inserted.second) {
-            m_dxfWriteMutations.resize(mutationCheckpoint);
-            return reject("source ENDBLK identity was already emitted");
-        }
-    } catch (...) {
-        m_dxfWriteMutations.resize(mutationCheckpoint);
-        throw;
-    }
-    return true;
-}
-
-bool dxfRW::bindSourceBlockBeginHandle(const DRW_Block *block,
-                                       std::uint32_t emittedHandle) {
-    if (block == nullptr || block->handle == 0
-        || block->handle == DRW::NoHandle)
-        return true;
-
+    static constexpr Messages begin {
+        "dxf-block-begin-source-identity", "source BLOCK has no valid emitted handle",
+        "source BLOCK identity is ambiguous or already emitted",
+        "source BLOCK identity conflicts with an existing binding",
+        "source BLOCK identity is shadowed by another handle remap",
+        "source BLOCK identity was already emitted"};
+    static constexpr Messages end {
+        "dxf-block-end-source-identity", "source ENDBLK has no valid emitted handle",
+        "source ENDBLK identity is ambiguous or already emitted",
+        "source ENDBLK identity conflicts with an existing binding",
+        "source ENDBLK identity is shadowed by another handle remap",
+        "source ENDBLK identity was already emitted"};
+    const auto& messages = boundary == SourceBlockBoundary::Begin ? begin : end;
     const std::uint32_t sourceHandle = block->handle;
-    const auto reject = [this, sourceHandle](const char *message) {
-        recordOperationDiagnostic(
-            DRW::OperationPhase::Blocks,
-            DRW::OperationCause::ValidationFailure,
-            "dxf-block-begin-source-identity", message, 0, false,
-            sourceHandle, true);
+    const auto reject = [this, sourceHandle, &messages](const char *message) {
+        recordOperationDiagnostic(DRW::OperationPhase::Blocks,
+            DRW::OperationCause::ValidationFailure, messages.code, message,
+            0, false, sourceHandle, true);
         m_writeError = true;
         return false;
     };
     if (emittedHandle == 0 || emittedHandle == DRW::NoHandle)
-        return reject("source BLOCK has no valid emitted handle");
+        return reject(messages.invalid);
     if (m_writingContext.ambiguousSourceHandles.count(sourceHandle) != 0
         || m_writingContext.writtenSourceEntityHandles.count(sourceHandle) != 0
         || m_writingContext.sourceHandleToWrittenTableMap.count(sourceHandle) != 0
         || m_writingContext.sourceHandleToWrittenObjectMap.count(sourceHandle) != 0)
-        return reject("source BLOCK identity is ambiguous or already emitted");
+        return reject(messages.ambiguous);
     if (!bindSourceEntityHandle(sourceHandle, emittedHandle))
-        return reject("source BLOCK identity conflicts with an existing binding");
+        return reject(messages.conflict);
     if (remapObjectHandle(sourceHandle) != emittedHandle)
-        return reject("source BLOCK identity is shadowed by another handle remap");
+        return reject(messages.shadowed);
 
     const std::size_t mutationCheckpoint = m_dxfWriteMutations.size();
-    if (m_recordStateScopeDepth != 0) {
-        m_dxfWriteMutations.push_back({
-            DxfWriteMutationKind::WrittenSourceEntityHandleInsert,
-            {}, sourceHandle, 0, false});
-    }
+    if (m_recordStateScopeDepth != 0)
+        m_dxfWriteMutations.push_back({DxfWriteMutationKind::WrittenSourceEntityHandleInsert,
+                                     {}, sourceHandle, 0, false});
     try {
-        const auto inserted =
-            m_writingContext.writtenSourceEntityHandles.insert(sourceHandle);
-        if (!inserted.second) {
+        if (!m_writingContext.writtenSourceEntityHandles.insert(sourceHandle).second) {
             m_dxfWriteMutations.resize(mutationCheckpoint);
-            return reject("source BLOCK identity was already emitted");
+            return reject(messages.duplicate);
         }
     } catch (...) {
         m_dxfWriteMutations.resize(mutationCheckpoint);
@@ -295,6 +257,13 @@ std::uint32_t dxfRW::remapObjectHandle(std::uint32_t handle) const noexcept {
     const auto source = m_writingContext.sourceHandleToMintedMap.find(handle);
     return source == m_writingContext.sourceHandleToMintedMap.end()
         ? handle : source->second;
+}
+
+bool dxfRW::remapOptionalReference(std::uint32_t source,
+                                  std::uint32_t& emitted) const {
+    emitted = source == 0u ? 0u
+        : (m_referenceResolver ? resolveReference(source) : remapObjectHandle(source));
+    return source == 0u || (emitted != 0u && emitted != DRW::NoHandle);
 }
 
 std::uint32_t dxfRW::resolveReference(std::uint32_t handle) const {
@@ -594,18 +563,8 @@ bool dxfRW::writeLine(DRW_Line *ent) {
     // selected carrier before emitting the record, including derived lines.
     if (version < DRW::AC1018 && ent->color24 >= 0)
         return rejectDxfWriteWithReason("LINE", "truecolor is not preserved by this DXF writer");
-    // Group 430 is omitted before AC1018. Do not silently lose a retained
-    // LINE color name, including one without an explicit truecolor value.
-    if (version < DRW::AC1018 && !ent->colorName.empty())
-        return rejectDxfWriteWithReason("LINE", "color name is not preserved by this DXF writer");
-    std::uint32_t lineTransparency = 0;
-    if (version < DRW::AC1018
-        && DRW_Transparency::toDxfGroup440(ent->transparency, lineTransparency)
-        && (lineTransparency & DRW_Transparency::kTypeMask) == DRW_Transparency::kDxfAlphaType)
-        return rejectDxfWriteWithReason("LINE", "explicit transparency is not retained for this DXF target");
-    if ((version == DRW::AC1009 || version == DRW::AC1014)
-        && DRW_LW_Conv::lineWidth2dxfInt(ent->lWeight) >= 0)
-        return rejectDxfWriteWithReason("LINE", "lineweight is not preserved by this DXF writer");
+    if (!preflightDxfDisplayFields(*ent, "LINE"))
+        return false;
     EntityRecordScope scope(*this, ent);
     writer->writeString(0, "LINE");
     if (!writeEntity(ent))
@@ -674,50 +633,27 @@ bool dxfRW::writeRay(DRW_Ray *ent) {
             : rejectDxfWriteWithReason("RAY", "runtime type and entity tag disagree");
     if (ent != nullptr && ent->eType != DRW::RAY)
         return rejectDxfWriteWithReason("RAY", "runtime type and entity tag disagree or subtype is not supported");
-    if (!preflightEntity(ent))
-        return false;
-    if (version == DRW::AC1009)
-        return rejectUnsupportedDxfWrite("RAY");
-    DRW_Coord crd;
-    if (!normalizedDxfInfiniteLineDirection(ent->secPoint, crd))
-        return failDxfWrite();
-    EntityRecordScope scope(*this, ent);
-    writer->writeString(0, "RAY");
-    if (!writeEntity(ent))
-        return false;
-    if (version > DRW::AC1009) {
-        writer->writeString(100, "AcDbRay");
-    }
-    writer->writeDouble(10, ent->basePoint.x);
-    writer->writeDouble(20, ent->basePoint.y);
-    if (ent->basePoint.z != 0.0 || ent->secPoint.z != 0.0) {
-        writer->writeDouble(30, ent->basePoint.z);
-        writer->writeDouble(11, crd.x);
-        writer->writeDouble(21, crd.y);
-        writer->writeDouble(31, crd.z);
-    } else {
-        writer->writeDouble(11, crd.x);
-        writer->writeDouble(21, crd.y);
-    }
-    if (!ent->extData.empty() && !writeExtData(ent->extData))
-        return false;
-    return !writer->hasWriteError();
+    return writeDxfInfiniteLine(ent, false);
 }
 
 bool dxfRW::writeXline(DRW_Xline *ent) {
+    return writeDxfInfiniteLine(ent, true);
+}
+
+bool dxfRW::writeDxfInfiniteLine(DRW_Ray *ent, bool xline) {
     if (!preflightEntity(ent))
         return false;
     if (version == DRW::AC1009)
-        return rejectUnsupportedDxfWrite("XLINE");
+        return rejectUnsupportedDxfWrite(xline ? "XLINE" : "RAY");
     DRW_Coord crd;
     if (!normalizedDxfInfiniteLineDirection(ent->secPoint, crd))
         return failDxfWrite();
     EntityRecordScope scope(*this, ent);
-    writer->writeString(0, "XLINE");
+    writer->writeString(0, xline ? "XLINE" : "RAY");
     if (!writeEntity(ent))
         return false;
     if (version > DRW::AC1009) {
-        writer->writeString(100, "AcDbXline");
+        writer->writeString(100, xline ? "AcDbXline" : "AcDbRay");
     }
     writer->writeDouble(10, ent->basePoint.x);
     writer->writeDouble(20, ent->basePoint.y);
@@ -747,16 +683,8 @@ bool dxfRW::writeCircle(DRW_Circle *ent) {
     // This writer omits per-entity linetype scale and visibility in R12.
     if (version == DRW::AC1009 && (ent->ltypeScale != 1.0 || !ent->visible))
         return rejectDxfWriteWithReason("CIRCLE", "linetype scale or visibility is not preserved by this DXF writer");
-    if (version < DRW::AC1018 && !ent->colorName.empty())
-        return rejectDxfWriteWithReason("CIRCLE", "color name is not preserved by this DXF writer");
-    std::uint32_t circleTransparency = 0;
-    if (version < DRW::AC1018
-        && DRW_Transparency::toDxfGroup440(ent->transparency, circleTransparency)
-        && (circleTransparency & DRW_Transparency::kTypeMask) == DRW_Transparency::kDxfAlphaType)
-        return rejectDxfWriteWithReason("CIRCLE", "explicit transparency is not retained for this DXF target");
-    if ((version == DRW::AC1009 || version == DRW::AC1014)
-        && DRW_LW_Conv::lineWidth2dxfInt(ent->lWeight) >= 0)
-        return rejectDxfWriteWithReason("CIRCLE", "lineweight is not preserved by this DXF writer");
+    if (!preflightDxfDisplayFields(*ent, "CIRCLE"))
+        return false;
     EntityRecordScope scope(*this, ent);
     writer->writeString(0, "CIRCLE");
     if (!writeEntity(ent))
@@ -794,16 +722,8 @@ bool dxfRW::writeArc(DRW_Arc *ent) {
     // selected carrier before emitting the record, including derived arcs.
     if (version < DRW::AC1018 && ent->color24 >= 0)
         return rejectDxfWriteWithReason("ARC", "truecolor is not preserved by this DXF writer");
-    if (version < DRW::AC1018 && !ent->colorName.empty())
-        return rejectDxfWriteWithReason("ARC", "color name is not preserved by this DXF writer");
-    std::uint32_t arcTransparency = 0;
-    if (version < DRW::AC1018
-        && DRW_Transparency::toDxfGroup440(ent->transparency, arcTransparency)
-        && (arcTransparency & DRW_Transparency::kTypeMask) == DRW_Transparency::kDxfAlphaType)
-        return rejectDxfWriteWithReason("ARC", "explicit transparency is not retained for this DXF target");
-    if ((version == DRW::AC1009 || version == DRW::AC1014)
-        && DRW_LW_Conv::lineWidth2dxfInt(ent->lWeight) >= 0)
-        return rejectDxfWriteWithReason("ARC", "lineweight is not preserved by this DXF writer");
+    if (!preflightDxfDisplayFields(*ent, "ARC"))
+        return false;
     EntityRecordScope scope(*this, ent);
     writer->writeString(0, "ARC");
     if (!writeEntity(ent))
@@ -1708,6 +1628,22 @@ void writeHatchSeeds(dxfWriter* writer, const DRW_Hatch& hatch) {
 }
 }
 
+bool dxfRW::writeHatchBoundaryHandles(const DRW_HatchLoop& loop, bool emitEmpty) {
+    if (loop.m_boundaryHandles.empty() && !emitEmpty)
+        return true;
+    if (!writer->writeInt32(97, static_cast<int>(loop.m_boundaryHandles.size())))
+        return failDxfWrite();
+    for (const std::uint32_t source : loop.m_boundaryHandles) {
+        // A consumer resolver already returns the final output identity.
+        const std::uint32_t emitted = m_referenceResolver
+            ? resolveReference(source) : remapObjectHandle(source);
+        if (emitted == 0 || emitted == DRW::NoHandle
+            || !writer->writeString(330, toHexStr(emitted)))
+            return failDxfWrite();
+    }
+    return true;
+}
+
 bool dxfRW::writeHatch(DRW_Hatch *ent){
     if (ent != nullptr && typeid(*ent) == typeid(DRW_MPolygon))
         return ent->eType == DRW::MPOLYGON
@@ -1734,20 +1670,6 @@ bool dxfRW::writeHatch(DRW_Hatch *ent){
         }
         if (!preflightEntity(ent))
             return false;
-        const auto writeBoundaryHandles = [this](const DRW_HatchLoop& loop) {
-            if (!writer->writeInt32(97, static_cast<int>(loop.m_boundaryHandles.size())))
-                return failDxfWrite();
-            for (const std::uint32_t source : loop.m_boundaryHandles) {
-                // A consumer resolver returns final output identity. Applying
-                // the source map again can redirect a numeric handle alias.
-                const std::uint32_t emitted = m_referenceResolver
-                    ? resolveReference(source) : remapObjectHandle(source);
-                if (emitted == 0 || emitted == DRW::NoHandle
-                    || !writer->writeString(330, toHexStr(emitted)))
-                    return failDxfWrite();
-            }
-            return true;
-        };
         EntityRecordScope scope(*this, ent);
         writer->writeString(0, "HATCH");
         if (!writeEntity(ent))
@@ -1770,13 +1692,13 @@ bool dxfRW::writeHatch(DRW_Hatch *ent){
             writer->writeInt32(92, loop->type);
             if ((loop->type & 2) == 2) {
                 writeHatchPolylineBoundary(writer.get(), *loop, false);
-                if (!writeBoundaryHandles(*loop))
+                if (!writeHatchBoundaryHandles(*loop, true))
                     return false;
             } else {
                 //boundary path
                 writeHatchBoundaryEdges(writer.get(), *loop,
                     [](DRW_Ellipse& ellipse) { ellipse.correctAxis(); });
-                if (!writeBoundaryHandles(*loop))
+                if (!writeHatchBoundaryHandles(*loop, true))
                     return false;
             }
         }
@@ -1830,21 +1752,6 @@ bool dxfRW::writeMPolygon(DRW_MPolygon *ent){
         if (!preflightEntity(ent))
             return false;
         EntityRecordScope scope(*this, ent);
-        const auto writeBoundaryHandles = [this](const DRW_HatchLoop& loop) {
-            if (loop.m_boundaryHandles.empty())
-                return true;
-            if (!writer->writeInt32(97,
-                                    static_cast<int>(loop.m_boundaryHandles.size())))
-                return failDxfWrite();
-            for (const std::uint32_t source : loop.m_boundaryHandles) {
-                const std::uint32_t emitted = m_referenceResolver
-                    ? resolveReference(source) : remapObjectHandle(source);
-                if (emitted == 0 || emitted == DRW::NoHandle
-                    || !writer->writeString(330, toHexStr(emitted)))
-                    return failDxfWrite();
-            }
-            return true;
-        };
         const bool polylineOnly = m_dxfWriteAttemptActive
             ? m_mPolygonPolylinePathsOnlySelected : m_mPolygonPolylinePathsOnly;
         if (polylineOnly) {
@@ -1890,7 +1797,7 @@ bool dxfRW::writeMPolygon(DRW_MPolygon *ent){
                 writer->writeDouble(10, circle.endX);
                 writer->writeDouble(20, circle.endY);
                 writer->writeDouble(42, circle.bulge);
-                if (!writeBoundaryHandles(*loop))
+                if (!writeHatchBoundaryHandles(*loop, false))
                     return false;
                 continue;
             }
@@ -1913,19 +1820,19 @@ bool dxfRW::writeMPolygon(DRW_MPolygon *ent){
                     if (hasBulge)
                         writer->writeDouble(42, segment.bulge);
                 }
-                if (!writeBoundaryHandles(*loop))
+                if (!writeHatchBoundaryHandles(*loop, false))
                     return false;
                 continue;
             }
             writer->writeInt32(92, loop->type);
             if ((loop->type & 2) == 2) {
                 writeHatchPolylineBoundary(writer.get(), *loop, true);
-                if (!writeBoundaryHandles(*loop))
+                if (!writeHatchBoundaryHandles(*loop, false))
                     return false;
             } else {
                 writeHatchBoundaryEdges(writer.get(), *loop,
                     [](DRW_Ellipse& ellipse) { ellipse.correctAxis(); });
-                if (!writeBoundaryHandles(*loop))
+                if (!writeHatchBoundaryHandles(*loop, false))
                     return false;
             }
         }

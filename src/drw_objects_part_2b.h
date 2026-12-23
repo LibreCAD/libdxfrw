@@ -1218,14 +1218,9 @@ public:
   LIBDXFRW_NODISCARD bool setDwgRawData(std::vector<std::uint8_t> bytes,
                                    std::uint32_t bitSize,
                                    DRW::Version version) {
-    if (version <= DRW::AC1018 || version == DRW::UNKNOWNV ||
-        bytes.size() > (std::numeric_limits<std::uint32_t>::max)() / 8u ||
-        bitSize > bytes.size() * 8u)
+    if (!storeDwgRawData(std::move(bytes), bitSize, version, m_rawData,
+                         m_rawDataBitSize, m_rawDataValid, m_rawDataVersion))
       return false;
-    m_rawData = std::move(bytes);
-    m_rawDataBitSize = bitSize;
-    m_rawDataValid = true;
-    m_rawDataVersion = version;
     m_dwgSemanticFieldsParsed = false;
     return true;
   }

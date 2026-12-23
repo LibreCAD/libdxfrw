@@ -377,6 +377,7 @@ void setAttribNextForTest(DRW_Attrib& attribute, std::uint32_t nextHandle);
 
 class PolylineStageTestReader final : public dwgReader21 {
 public:
+    using dwgReader::walkBlockRecordEntities;
     using Outcome = DwgMappedEntityOutcome;
     using StageFailure = DwgPolylineStageFailurePoint;
     using PendingStateForAccounting = PendingPolylineState;
@@ -774,6 +775,7 @@ private:
 
 class PolylinePublicationSink final : public dx_iface {
 public:
+    void addLine(const DRW_Line& value) override { lines.push_back(value); }
     void addInsert(const DRW_Insert& value) override {
         inserts.push_back(value);
     }
@@ -790,6 +792,7 @@ public:
     }
 
     std::vector<DRW_Insert> inserts;
+    std::vector<DRW_Line> lines;
     std::vector<DRW_Polyline> polylines;
     std::vector<DRW_DwgFramePublication> framePublications;
     std::vector<DRW_DwgFrameCoverageReport> coverageReports;
@@ -1581,12 +1584,12 @@ void testMappedPolylineCrossBlockOwnership(TestContext& t) {
                           secondSequenceEnd);
     const std::vector<const DRW_Block_Record*> sharedRecords{
         &firstBlock, &secondBlock};
-    const bool sharedOwnerRejected = sharedFramesEncoded &&
-        !sharedReader.preflightPolylineOwnership(sharedRecords, sharedSource);
+    const bool sharedOwnerContained = sharedFramesEncoded &&
+        sharedReader.preflightPolylineOwnership(sharedRecords, sharedSource);
     t.expect(sharedFramesEncoded,
              "cross-block POLYLINE, shared VERTEX, and SEQEND source frames encode");
-    t.expect(sharedOwnerRejected,
-             "cross-block shared child is rejected by mapped ownership preflight");
+    t.expect(sharedOwnerContained,
+             "cross-block shared child is contained by mapped ownership preflight");
     bool diagnosticsMatch = sharedReader.entityFailures().size() == 2u;
     for (const auto& diagnostic : sharedReader.entityFailures()) {
         const bool firstMatches =
@@ -1601,7 +1604,7 @@ void testMappedPolylineCrossBlockOwnership(TestContext& t) {
                 dwgReader::DwgEntityFailurePhase::Aggregate &&
             (firstMatches || secondMatches);
     }
-    t.expect(sharedOwnerRejected && sharedReader.ObjectMap.empty() &&
+    t.expect(sharedOwnerContained && sharedReader.ObjectMap.empty() &&
                  sharedReader.entityParseFailures() == 2u &&
                  sharedReader.hasInvalidPolylineOwner(firstParent) &&
                  sharedReader.hasInvalidPolylineOwner(secondParent) &&
@@ -1674,8 +1677,8 @@ void testMappedPolylineCrossBlockOwnership(TestContext& t) {
         appendSequenceEnd(sameBlockReader, sameBlockSource, sameBlock.handle,
                           sameBlockSecondSequenceEnd);
     const std::vector<const DRW_Block_Record*> sameBlockRecords{&sameBlock};
-    const bool sameBlockConflictRejected = sameBlockFramesEncoded &&
-        !sameBlockReader.preflightPolylineOwnership(sameBlockRecords,
+    const bool sameBlockConflictContained = sameBlockFramesEncoded &&
+        sameBlockReader.preflightPolylineOwnership(sameBlockRecords,
                                                     sameBlockSource);
     bool sameBlockDiagnosticsMatch =
         sameBlockReader.entityFailures().size() == 2u;
@@ -1693,9 +1696,9 @@ void testMappedPolylineCrossBlockOwnership(TestContext& t) {
     }
     t.expect(sameBlockFramesEncoded,
              "same-block competing POLYLINE parents and shared-child source frames encode");
-    t.expect(sameBlockConflictRejected,
-             "same-block distinct POLYLINE parents cannot claim the same VERTEX");
-    t.expect(sameBlockConflictRejected && sameBlockReader.ObjectMap.empty() &&
+    t.expect(sameBlockConflictContained,
+             "same-block shared VERTEX is contained by ownership preflight");
+    t.expect(sameBlockConflictContained && sameBlockReader.ObjectMap.empty() &&
                  sameBlockReader.entityParseFailures() == 2u &&
                  sameBlockReader.hasInvalidPolylineOwner(sameBlockFirstParent) &&
                  sameBlockReader.hasInvalidPolylineOwner(sameBlockSecondParent) &&
@@ -1703,7 +1706,7 @@ void testMappedPolylineCrossBlockOwnership(TestContext& t) {
              "same-block child conflict quarantines both parent frames, the shared VERTEX, and both SEQENDs while preserving per-parent diagnostics");
 }
 
-void testAc1015LegacyPolylineVertexCycle(TestContext& t) {
+void testAc1015LegacyPolylineChainValidation(TestContext& t) {
     constexpr DRW::Version version = DRW::AC1015;
     constexpr std::uint32_t parentHandle = 0x2B000u;
     constexpr std::uint32_t firstVertexHandle = 0x2B001u;
@@ -1714,12 +1717,14 @@ void testAc1015LegacyPolylineVertexCycle(TestContext& t) {
     constexpr std::uint32_t vertexType = 0x0Bu;
     constexpr std::uint32_t sequenceEndType = 0x06u;
 
+    enum class Fault { None, Cycle, ForeignVertex, WrongTailType, ForeignSequence };
+
     const auto encodeCase = [version, parentHandle, firstVertexHandle,
                              lastVertexHandle, sequenceEndHandle,
                              polylineType, vertexType, sequenceEndType](
                                PolylineStageTestReader& reader,
                                std::vector<std::uint8_t>& source,
-                               bool cycle) {
+                               Fault fault) {
         DRW_Polyline polyline;
         polyline.handle = parentHandle;
         polyline.flags = 8;
@@ -1759,17 +1764,29 @@ void testAc1015LegacyPolylineVertexCycle(TestContext& t) {
                 handles->swap(exactHandles);
                 return handles->isGood();
             }, version);
-        const auto appendVertex = [&reader, &source, cycle, parentHandle,
+        const auto appendVertex = [&reader, &source, fault, parentHandle,
                                    firstVertexHandle, vertexType, version](
                                      std::uint32_t handle,
                                      std::uint32_t previous,
                                      std::uint32_t next) {
+            if (fault == Fault::WrongTailType && handle != firstVertexHandle) {
+                DRW_Line line;
+                line.handle = handle;
+                line.parentHandle = parentHandle;
+                return reader.addEncodedEntityFrame(source,
+                    static_cast<std::uint32_t>(dwgType::LINE), handle,
+                    [&line, version](dwgBufferW* body, dwgBufferW* handles) {
+                        return DrwEntityEncodeTestAccess::encodeLine(
+                            line, version, body, nullptr, handles);
+                    }, version);
+            }
             DRW_Vertex vertex;
             vertex.handle = handle;
-            vertex.parentHandle = parentHandle;
+            vertex.parentHandle = fault == Fault::ForeignVertex && handle == firstVertexHandle
+                ? 0x2B099u : parentHandle;
             vertex.basePoint.x = handle == firstVertexHandle ? 1.0 : 2.0;
             vertex.setDwgSubtype(DRW_Vertex::DwgSubtype::Vertex3D);
-            if (cycle && handle == firstVertexHandle)
+            if (fault == Fault::Cycle && handle == firstVertexHandle)
                 next = firstVertexHandle;
             return reader.addEncodedEntityFrame(
                 source, vertexType, handle,
@@ -1785,7 +1802,7 @@ void testAc1015LegacyPolylineVertexCycle(TestContext& t) {
 
         DRW_SeqEnd sequenceEnd;
         sequenceEnd.handle = sequenceEndHandle;
-        sequenceEnd.parentHandle = parentHandle;
+        sequenceEnd.parentHandle = fault == Fault::ForeignSequence ? 0x2B099u : parentHandle;
         const bool sequenceEncoded = reader.addEncodedEntityFrame(
             source, sequenceEndType, sequenceEndHandle,
             [&sequenceEnd, version](dwgBufferW* body, dwgBufferW* handles) {
@@ -1799,7 +1816,7 @@ void testAc1015LegacyPolylineVertexCycle(TestContext& t) {
     validReader.setReaderVersionForTest(version);
     std::vector<std::uint8_t> validSource;
     PolylinePublicationSink validSink;
-    const bool validEncoded = encodeCase(validReader, validSource, false);
+    const bool validEncoded = encodeCase(validReader, validSource, Fault::None);
     const bool validWalked = validEncoded
         && validReader.runEntitySweep(validSource, validSink);
     t.expect(validEncoded,
@@ -1830,7 +1847,7 @@ void testAc1015LegacyPolylineVertexCycle(TestContext& t) {
     cycleReader.setReaderVersionForTest(version);
     std::vector<std::uint8_t> cycleSource;
     PolylinePublicationSink cycleSink;
-    const bool cycleEncoded = encodeCase(cycleReader, cycleSource, true);
+    const bool cycleEncoded = encodeCase(cycleReader, cycleSource, Fault::Cycle);
     const bool cycleWalked = cycleEncoded
         && cycleReader.runEntitySweep(cycleSource, cycleSink);
     t.expect(cycleEncoded,
@@ -1857,5 +1874,253 @@ void testAc1015LegacyPolylineVertexCycle(TestContext& t) {
              "AC1015 cyclic POLYLINE rejection leaves no staged compound state");
     t.expect(cycleReader.validateState(),
              "AC1015 cyclic POLYLINE rejection leaves valid quarantine bookkeeping");
+    for (const Fault fault : {Fault::ForeignVertex, Fault::WrongTailType, Fault::ForeignSequence}) {
+        PolylineStageTestReader reader;
+        reader.setReaderVersionForTest(version);
+        std::vector<std::uint8_t> source;
+        PolylinePublicationSink sink;
+        const bool encoded = encodeCase(reader, source, fault);
+        DRW_Block_Record record;
+        record.name = "*Model_Space";
+        DwgBlockOwnershipTestAccess::setLegacyEntityChain(
+            record, parentHandle, sequenceEndHandle);
+        dwgBuffer input(source.data(), source.size());
+        const bool walked = encoded && reader.walkBlockRecordEntities(
+            &record, &input, sink);
+        t.expect(encoded && !walked && sink.polylines.empty(),
+                 "AC1015 foreign VERTEX, non-VERTEX tail or foreign SEQEND rejects the group");
+        if (fault == Fault::WrongTailType)
+            t.expect(!reader.isQuarantinedForTest(lastVertexHandle),
+                     "a LINE referenced as a VERTEX is not quarantined");
+        if (fault == Fault::ForeignVertex)
+            t.expect(!reader.isQuarantinedForTest(firstVertexHandle),
+                     "a foreign VERTEX is not quarantined");
+        if (fault == Fault::ForeignSequence)
+            t.expect(!reader.isQuarantinedForTest(sequenceEndHandle),
+                     "a foreign SEQEND is not quarantined");
+        PolylinePublicationSink sweepSink;
+        const bool swept = encoded && reader.runEntitySweep(source, sweepSink);
+        t.expect(swept && sweepSink.polylines.empty() && reader.stagedStateIsEmpty()
+                     && reader.validateState(),
+                 "AC1015 malformed POLYLINE leaves valid staged state");
+    }
+}
+void testAc1015LegacySharedInsertWalk(TestContext& t) {
+    struct InsertFrame : DRW_Insert { using DRW_Insert::encodeDwg; };
+    struct AttributeFrame : DRW_Attrib { using DRW_Attrib::encodeDwg; };
+    constexpr auto version = DRW::AC1015;
+    constexpr std::uint32_t block = 0x50u, first = 0x10u, second = 0x13u,
+        shared = 0x11u, lineHandle = 0x16u;
+    struct Scenario {
+        unsigned boundaryFault;
+        bool foreignLine;
+        bool foreignSequence;
+    };
+    for (const Scenario scenario : {
+             Scenario{0u, false, false}, Scenario{0u, false, true},
+             Scenario{0u, true, false}, Scenario{0u, true, true},
+             Scenario{1u, false, false}, Scenario{2u, false, false}}) {
+        const auto boundaryFault = scenario.boundaryFault;
+        const bool foreignLine = scenario.foreignLine;
+        const bool foreignSequence = scenario.foreignSequence;
+        PolylineStageTestReader reader;
+        reader.setReaderVersionForTest(version);
+        std::vector<std::uint8_t> source;
+        const auto parent = [&](std::uint32_t handle, std::uint32_t attribute,
+                                std::uint32_t sequence, unsigned fault = 0u) {
+            InsertFrame value;
+            value.handle = handle;
+            value.parentHandle = block;
+            value.blockRecH.ref = 0x60u;
+            dwgHandle ref;
+            ref.ref = attribute;
+            value.attribHandles = {ref, ref};
+            value.seqendH.ref = sequence;
+            return reader.addEncodedEntityFrame(source, 0x07u, handle,
+                [&](dwgBufferW* body, dwgBufferW* handles) {
+                    if (!value.encodeDwg(version, body, 0u, nullptr, handles))
+                        return false;
+                    dwgBufferW exact;
+                    const auto put = [&exact](std::uint8_t code, std::uint32_t target) {
+                        dwgHandle h;
+                        h.code = code;
+                        h.ref = target;
+                        exact.putHandle(h);
+                    };
+                    put(DRW::DwgSoftPointer, block);
+                    put(DRW::DwgHardOwnership, 0u);
+                    put(DRW::DwgNullReference, 0u);
+                    put(DRW::DwgHardPointer, 0x60u);
+                    put(fault == 1u ? DRW::DwgNullReference : DRW::DwgSoftPointer,
+                        fault == 1u ? 0u : attribute);
+                    put(fault == 2u ? DRW::DwgNullReference : DRW::DwgSoftPointer,
+                        fault == 2u ? 0u : attribute);
+                    put(DRW::DwgHardOwnership, sequence);
+                    handles->swap(exact);
+                    return handles->isGood();
+                }, version);
+        };
+        const auto attribute = [&](std::uint32_t handle, std::uint32_t owner) {
+            AttributeFrame value;
+            value.handle = handle;
+            value.parentHandle = owner;
+            value.text = "value";
+            value.tag = "TAG";
+            value.height = 1.0;
+            return reader.addEncodedEntityFrame(source, 0x02u, handle,
+                [&](dwgBufferW* body, dwgBufferW* handles) {
+                    return value.encodeDwg(version, body, 0u, nullptr, handles);
+                }, version);
+        };
+        const auto sequence = [&](std::uint32_t handle, std::uint32_t owner) {
+            DRW_SeqEnd value;
+            value.handle = handle;
+            value.parentHandle = owner;
+            return reader.addEncodedEntityFrame(source, 0x06u, handle,
+                [&](dwgBufferW* body, dwgBufferW* handles) {
+                    return DrwEntityEncodeTestAccess::encodeSequenceEnd(value, version, body, handles);
+                }, version);
+        };
+        DRW_Line line;
+        line.handle = lineHandle;
+        line.parentHandle = block;
+        const bool encoded = parent(first, shared, 0x12u)
+            && attribute(shared, first) && sequence(0x12u, first)
+            && parent(second, foreignLine ? lineHandle : shared, 0x15u, boundaryFault)
+            && sequence(0x15u, foreignSequence ? 0x99u : second)
+            && reader.addEncodedEntityFrame(source, static_cast<std::uint32_t>(dwgType::LINE),
+                lineHandle, [&](dwgBufferW* body, dwgBufferW* handles) {
+                    return DrwEntityEncodeTestAccess::encodeLine(line, version, body, nullptr, handles);
+                }, version);
+        t.expect(encoded, "legacy shared INSERT frames encode");
+        if (!encoded) return;
+        DRW_Block_Record record;
+        record.handle = block;
+        record.name = "LEGACY_SHARED_INSERT";
+        DwgBlockOwnershipTestAccess::setLegacyEntityChain(record, first, lineHandle);
+        PolylinePublicationSink sink;
+        dwgBuffer input(source.data(), source.size());
+        (void)reader.walkBlockRecordEntities(&record, &input, sink, block, block);
+        t.expect(reader.entityParseFailures() > 0u,
+                 "legacy shared INSERT reports the contained rejection");
+        t.expect(sink.inserts.size() == 1u && sink.inserts.front().handle == first
+                     && sink.inserts.front().attlist.size() == 1u,
+                 "legacy shared INSERT keeps the first group");
+        if (boundaryFault != 0u) {
+            t.expect(sink.lines.empty() && !reader.isQuarantinedForTest(lineHandle),
+                     "an incomplete ATTRIB range cannot redirect or quarantine the next LINE");
+        } else if (foreignLine && foreignSequence)
+            t.expect(!reader.isQuarantinedForTest(lineHandle),
+                     "a LINE referenced as an ATTRIB is not quarantined");
+        if (boundaryFault == 0u) {
+            if (foreignSequence)
+                t.expect(sink.lines.empty(), "a foreign INSERT SEQEND cannot redirect the walk");
+            else
+                t.expect(sink.lines.size() == 1u && sink.lines.front().handle == lineHandle,
+                         "legacy shared INSERT continues to the following LINE");
+        }
+        t.expect(reader.stagedStateIsEmpty() && reader.validateState(),
+                 "legacy shared INSERT leaves valid staged state");
+    }
+}
+
+void testAc1015LegacySharedPolylineWalk(TestContext& t) {
+    constexpr auto version = DRW::AC1015;
+    constexpr std::uint32_t block = 0x50u, first = 0x10u, second = 0x14u,
+        shared = 0x12u, lineHandle = 0x17u;
+    for (const bool foreignSequence : {false, true}) {
+        PolylineStageTestReader reader;
+        reader.setReaderVersionForTest(version);
+        std::vector<std::uint8_t> source;
+        const auto parent = [&](std::uint32_t handle, std::uint32_t firstVertex,
+                                std::uint32_t lastVertex, std::uint32_t sequence) {
+            DRW_Polyline value;
+            value.handle = handle;
+            value.parentHandle = block;
+            value.flags = 8;
+            value.setDwgSeqEndHandle(sequence);
+            for (const auto child : {firstVertex, lastVertex}) {
+                DRW_Vertex vertex;
+                vertex.handle = child;
+                vertex.parentHandle = handle;
+                vertex.setDwgSubtype(DRW_Vertex::DwgSubtype::Vertex3D);
+                value.addVertex(vertex);
+            }
+            return reader.addEncodedEntityFrame(source, static_cast<std::uint32_t>(dwgType::POLYLINE_3D),
+                handle, [&](dwgBufferW* body, dwgBufferW* handles) {
+                    if (!DrwEntityEncodeTestAccess::encodePolyline(value, version, body, handles))
+                        return false;
+                    dwgBufferW exact;
+                    const auto put = [&exact](std::uint8_t code, std::uint32_t ref) {
+                        dwgHandle h;
+                        h.code = code;
+                        h.ref = ref;
+                        exact.putHandle(h);
+                    };
+                    put(DRW::DwgSoftPointer, block);
+                    put(DRW::DwgHardOwnership, 0u);
+                    put(DRW::DwgNullReference, 0u);
+                    put(DRW::DwgSoftPointer, firstVertex);
+                    put(DRW::DwgSoftPointer, lastVertex);
+                    put(DRW::DwgHardOwnership, sequence);
+                    handles->swap(exact);
+                    return handles->isGood();
+                }, version);
+        };
+        const auto vertex = [&](std::uint32_t handle, std::uint32_t owner,
+                                std::uint32_t previous, std::uint32_t next) {
+            DRW_Vertex value;
+            value.handle = handle;
+            value.parentHandle = owner;
+            value.setDwgSubtype(DRW_Vertex::DwgSubtype::Vertex3D);
+            return reader.addEncodedEntityFrame(source, 0x0bu, handle,
+                [&](dwgBufferW* body, dwgBufferW* handles) {
+                    return DrwEntityEncodeTestAccess::encodeVertexWithLegacyLinks(
+                        value, version, body, handles, previous, next);
+                }, version);
+        };
+        const auto sequence = [&](std::uint32_t handle, std::uint32_t owner) {
+            DRW_SeqEnd value;
+            value.handle = handle;
+            value.parentHandle = owner;
+            return reader.addEncodedEntityFrame(source, 0x06u, handle,
+                [&](dwgBufferW* body, dwgBufferW* handles) {
+                    return DrwEntityEncodeTestAccess::encodeSequenceEnd(value, version, body, handles);
+                }, version);
+        };
+        DRW_Line line;
+        line.handle = lineHandle;
+        line.parentHandle = block;
+        const bool encoded = parent(first, 0x11u, shared, 0x13u)
+            && vertex(0x11u, first, 0u, shared) && vertex(shared, first, 0x11u, 0u)
+            && sequence(0x13u, first) && parent(second, shared, 0x15u, 0x16u)
+            && vertex(0x15u, second, 0u, 0u)
+            && sequence(0x16u, foreignSequence ? 0x99u : second)
+            && reader.addEncodedEntityFrame(source, static_cast<std::uint32_t>(dwgType::LINE),
+                lineHandle, [&](dwgBufferW* body, dwgBufferW* handles) {
+                    return DrwEntityEncodeTestAccess::encodeLine(line, version, body, nullptr, handles);
+                }, version);
+        t.expect(encoded, "legacy shared POLYLINE frames encode");
+        if (!encoded) return;
+        DRW_Block_Record record;
+        record.handle = block;
+        record.name = "LEGACY_SHARED_POLYLINE";
+        DwgBlockOwnershipTestAccess::setLegacyEntityChain(record, first, lineHandle);
+        PolylinePublicationSink sink;
+        dwgBuffer input(source.data(), source.size());
+        const bool walked = reader.walkBlockRecordEntities(&record, &input, sink, block, block);
+        t.expect(!walked && reader.entityParseFailures() > 0u,
+                 "legacy shared POLYLINE reports the contained rejection");
+        t.expect(sink.polylines.size() == 1u && sink.polylines.front().handle == first
+                     && sink.polylines.front().vertlist.size() == 2u,
+                 "legacy shared POLYLINE keeps the first group");
+        if (foreignSequence)
+            t.expect(sink.lines.empty(), "a foreign SEQEND cannot redirect the legacy walk");
+        else
+            t.expect(sink.lines.size() == 1u && sink.lines.front().handle == lineHandle,
+                     "legacy shared POLYLINE continues to the following LINE");
+        t.expect(reader.stagedStateIsEmpty() && reader.validateState(),
+                 "legacy shared POLYLINE leaves valid staged state");
+    }
 }
 }

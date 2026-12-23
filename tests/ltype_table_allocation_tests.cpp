@@ -9,6 +9,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <limits>
 #include <new>
 #include <string>
 #include <vector>
@@ -587,6 +588,33 @@ bool editedImportedRecordRoundTrip(const std::filesystem::path& directory) {
 }
 } // namespace
 
+bool geometryValidationControls() {
+    struct Probe : DRW_LType {
+        using DRW_LType::validateDxf;
+        using DRW_LType::validatePayloadFields;
+    } type;
+    type.size = 1;
+    type.path = {1.0};
+    type.segments.resize(1);
+    auto& segment = type.segments[0];
+    if (!type.validateDxf() || !type.validatePayloadFields()) return false;
+    segment.complexShapeCode = 32767;
+    if (!type.validateDxf() || !type.validatePayloadFields()) return false;
+    segment.complexShapeCode = 32768;
+    if (type.validateDxf() || !type.validatePayloadFields()) return false;
+    segment.complexShapeCode = 65536;
+    if (type.validateDxf() || type.validatePayloadFields()) return false;
+    segment.complexShapeCode = 0;
+    segment.xOffset = std::numeric_limits<double>::quiet_NaN();
+    if (type.validateDxf() || type.validatePayloadFields()) return false;
+    segment.xOffset = 0.0;
+    segment.shapeFlags = 16;
+    if (type.validateDxf() || type.validatePayloadFields()) return false;
+    segment.shapeFlags = 0;
+    type.path[0] = std::numeric_limits<double>::infinity();
+    return !type.validateDxf() && !type.validatePayloadFields();
+}
+
 int main() {
     const auto directory = std::filesystem::temp_directory_path()
         / ("ltype-table-allocation-"
@@ -603,7 +631,7 @@ int main() {
             std::filesystem::remove_all(path, error);
         }
     } cleanup{directory};
-    return canonicalMetadataMutation(directory) && canonicalDescriptions(directory)
+    return geometryValidationControls() && canonicalMetadataMutation(directory) && canonicalDescriptions(directory)
             && canonicalFlags(directory) && allocationSweep(directory)
             && editedImportedRecordRoundTrip(directory)
         ? 0 : 2;

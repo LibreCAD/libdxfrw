@@ -1503,8 +1503,7 @@ bool readLegacyTableGrid(dwgBuffer& body, dwgBuffer& handles,
         return false;
     const auto columns = static_cast<std::uint32_t>(staged.columnCount);
     const auto rows = static_cast<std::uint32_t>(staged.rowCount);
-    if (columns > kMaxTableColumns || rows > kMaxTableRows
-        || (columns != 0 && rows > kMaxTableCells / columns)
+    if (!drw_detail::tableGridWithinLimits(columns, rows)
         || (version < DRW::AC1015
             && (columns == 0u || rows == 0u
                 || !validLegacyTableValueFlag(staged.valueFlag)))

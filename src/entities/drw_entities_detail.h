@@ -104,6 +104,13 @@ inline constexpr std::uint32_t kMaxTableColumns = 1000;
 
 inline constexpr std::uint32_t kMaxTableCells = 200000;
 
+// A zero axis can mean an incomplete DXF grid or an empty DWG grid.
+// Formats requiring nonempty axes check them separately.
+constexpr bool tableGridWithinLimits(std::size_t columns, std::size_t rows) noexcept {
+    return columns <= kMaxTableColumns && rows <= kMaxTableRows
+        && (columns == 0 || rows <= kMaxTableCells / columns);
+}
+
 inline constexpr std::uint32_t kMaxTableItems = 100000;
 
 inline constexpr std::uint32_t kMaxTableStringBytes = 16 * 1024 * 1024;

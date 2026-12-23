@@ -266,11 +266,19 @@ if(LIBDXFRW_BUILD_TESTS)
     # parser and LibreCAD_3 compile-only gates also work with the CLI disabled,
     # while all tests remain absent from normal library builds.
     # Resolve and validate Python before tests/ captures it in command vectors.
-    find_program(LIBDXFRW_PYTHON_EXECUTABLE NAMES python3)
+    # Windows may expose a python3.exe application alias before the installed
+    # interpreter. Prefer the native python.exe there and retain the version
+    # probe for both names. Explicit cache selections still take precedence.
+    if(WIN32)
+        find_program(LIBDXFRW_PYTHON_EXECUTABLE NAMES python python3)
+        set(_libdxfrw_python_probe_timeout_seconds 15)
+    else()
+        find_program(LIBDXFRW_PYTHON_EXECUTABLE NAMES python3)
+        set(_libdxfrw_python_probe_timeout_seconds 5)
+    endif()
     if(NOT LIBDXFRW_PYTHON_EXECUTABLE)
         message(FATAL_ERROR "LIBDXFRW_BUILD_TESTS requires a Python 3 interpreter")
     endif()
-    set(_libdxfrw_python_probe_timeout_seconds 5)
     execute_process(
         COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -c
             "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)"
@@ -1469,6 +1477,14 @@ libdxfrw_add_test(NAME libdxfrw_dwg_erased_block_record_table_recovery
     COMMAND libdxfrw_dwg_reader_matrix_tests --erased-block-record-table-recovery
     LABELS "fast;dwg;tables;generated;AC1015"
     TIMEOUT 30)
+libdxfrw_add_test(NAME libdxfrw_dwg_erased_insert_target
+    COMMAND libdxfrw_dwg_reader_matrix_tests --erased-insert-target
+    LABELS "fast;dwg;entities;generated;AC1018;AC1021;AC1024;AC1027;AC1032"
+    TIMEOUT 30)
+libdxfrw_add_test(NAME libdxfrw_dwg_staged_frame_custody
+    COMMAND libdxfrw_dwg_reader_matrix_tests --staged-frame-custody
+    LABELS "fast;dwg;entities;generated;ownership;AC1021"
+    TIMEOUT 30)
 
 libdxfrw_add_test(NAME libdxfrw_dwg_orphan_entity_sweep_recovery
     COMMAND libdxfrw_dwg_reader_matrix_tests --orphan-entity-sweep-recovery
@@ -1579,6 +1595,11 @@ libdxfrw_add_test(NAME libdxfrw_dwg_r2004_system_terminators
 libdxfrw_add_test(NAME libdxfrw_dwg_polyline_staging_growth
     COMMAND libdxfrw_dwg_reader_matrix_tests --polyline-staging-growth
     LABELS "fast;security;dwg;AC1015;polyline;vertex-chain;generated;graph;cycle;no-publication;transaction"
+    TIMEOUT 30)
+
+libdxfrw_add_test(NAME libdxfrw_dwg_journalled_compound_isolation
+    COMMAND libdxfrw_dwg_reader_matrix_tests --journalled-compound-isolation
+    LABELS "fast;dwg;AC1018;compound;ownership;transaction;generated"
     TIMEOUT 30)
 
 libdxfrw_add_test(NAME libdxfrw_dwg_insert_staging_index

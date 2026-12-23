@@ -121,6 +121,34 @@ bool dxfMLineXdataEntityTypeMatches(const DRW_Entity* entity,
     }
 }
 
+bool chargeDxfMLineXdataWork(std::size_t& work,std::size_t amount) noexcept {
+    if (work>kMaxAdapterBasicTableItems || amount>kMaxAdapterBasicTableItems-work)
+        return false;
+    work+=amount;
+    return true;
+}
+
+bool sameDxfMLineXdataSpan(const DRW_DxfPhysicalRecordSpan& a,
+                           const DRW_DxfPhysicalRecordSpan& b) noexcept {
+    return std::tie(a.ordinal,a.beginOffset,a.endOffset,a.ignoredComment)
+        ==std::tie(b.ordinal,b.beginOffset,b.endOffset,b.ignoredComment);
+}
+
+bool dxfMLineXdataPhysicalHandle(const DRW_DxfPhysicalEntitySource& record,
+                                 int code,std::uint32_t& handle) {
+    handle=0u;
+    unsigned count=0u;
+    for (const DRW_Variant& field:record.groups) {
+        if (field.code()!=code) continue;
+        std::uint64_t parsed=0u;
+        if (++count!=1u || !dx_standard_output::handleValue(field,parsed)
+            || parsed==0u || parsed>UINT32_MAX)
+            return false;
+        handle=static_cast<std::uint32_t>(parsed);
+    }
+    return count==1u;
+}
+
 } // namespace
 
 bool dx_iface::resolveDxfMLineXdataInsertBlock(
@@ -128,12 +156,6 @@ bool dx_iface::resolveDxfMLineXdataInsertBlock(
         const std::map<std::uint32_t,const dx_ifaceBlock*>& liveBlocks,
         std::size_t& work, std::string_view name,
         std::uint32_t& blockRecordHandle) const {
-    const auto chargeWork=[&](std::size_t amount) {
-        if (work>kMaxAdapterBasicTableItems
-            || amount>kMaxAdapterBasicTableItems-work)
-            return false;
-        work+=amount;return true;
-    };
     blockRecordHandle=0u;
     std::string key;
     if (name.empty()||name.size()>255u
@@ -184,7 +206,7 @@ bool dx_iface::resolveDxfMLineXdataInsertBlock(
         return false;
     std::string rawName;unsigned rawNames=0u;
     for (const DRW_Variant& field:resource->second.raw->groups) {
-        if (!chargeWork(1u)) return false;
+        if (!chargeDxfMLineXdataWork(work,1u)) return false;
         if (field.code()!=2) continue;
         if (field.type()!=DRW_Variant::STRING||!field.content.s
             ||++rawNames!=1u) return false;
@@ -195,7 +217,7 @@ bool dx_iface::resolveDxfMLineXdataInsertBlock(
     const DRW_Block_Record* liveRecord=nullptr;
     std::size_t liveRecordCount=0u;
     for (const DRW_Block_Record& value:data.blockRecords) {
-        if (!chargeWork(1u)) return false;
+        if (!chargeDxfMLineXdataWork(work,1u)) return false;
         if (value.handle!=blockRecordHandle) continue;
         ++liveRecordCount;liveRecord=&value;
     }
@@ -208,7 +230,7 @@ bool dx_iface::resolveDxfMLineXdataInsertBlock(
     std::uint32_t selectedHandle=0u;
     std::size_t blockMatches=0u;
     for (const auto& item:blockSources) {
-        if (!chargeWork(1u)) return false;
+        if (!chargeDxfMLineXdataWork(work,1u)) return false;
         const auto& block=item.second;
         if (!block.recordModel
             ||block.recordModel.get()!=resource->second.model.get()
@@ -249,35 +271,6 @@ bool dx_iface::collectDxfMLineXdataEntities(
         const std::unordered_set<std::uint32_t>& rawTargetHandles,
         std::map<std::uint32_t,DxfMLineXdataEntitySource>& result,
         std::size_t& work, std::size_t& retainedBytes) const {
-    const auto chargeWork=[&](std::size_t amount) {
-        if (work>kMaxAdapterBasicTableItems
-            || amount>kMaxAdapterBasicTableItems-work)
-            return false;
-        work+=amount;return true;
-    };
-    const auto sameSpan=[](const DRW_DxfPhysicalRecordSpan& a,
-                           const DRW_DxfPhysicalRecordSpan& b) {
-        return std::tie(a.ordinal,a.beginOffset,a.endOffset,a.ignoredComment)
-            ==std::tie(b.ordinal,b.beginOffset,b.endOffset,b.ignoredComment);
-    };
-    const auto physicalHandle=[](const DRW_DxfPhysicalEntitySource& record,
-                                 int code,std::uint32_t& handle) {
-        handle=0u;unsigned count=0u;
-        for (const DRW_Variant& field:record.groups) {
-            if (field.code()!=code) continue;
-            std::uint64_t parsed=0u;
-            if (++count!=1u || !dx_standard_output::handleValue(field,parsed)
-                || parsed==0u || parsed>UINT32_MAX)
-                return false;
-            handle=static_cast<std::uint32_t>(parsed);
-        }
-        return count==1u;
-    };
-    const auto resolveInsertBlock=[&](std::string_view name,
-            std::uint32_t& blockRecordHandle) {
-        return resolveDxfMLineXdataInsertBlock(
-            data,liveBlocks,work,name,blockRecordHandle);
-    };
 
     for (std::size_t section=0u;
          section<data.m_tableDxfSource.entitiesDeliveries.size();++section) {
@@ -297,13 +290,13 @@ bool dx_iface::collectDxfMLineXdataEntities(
         const auto& manifest=*delivery.delivery;
         std::map<std::size_t,const DRW_DxfPhysicalEntitySource*> recordsByOrdinal;
         for (const auto& record:physical.records) {
-            if (!chargeWork(1u)
+            if (!chargeDxfMLineXdataWork(work,1u)
                 || !chargeNamedResourceBytes(retainedBytes,2u)
                 || !recordsByOrdinal.emplace(record.marker.ordinal,&record).second)
                 return false;
         }
         for (std::size_t index=0u;index<manifest.events.size();++index) {
-            if (!chargeWork(1u)) return false;
+            if (!chargeDxfMLineXdataWork(work,1u)) return false;
             const auto& event=manifest.events[index];
             if (event.callback!=DRW_DxfEntitiesCallback::addPolyline
                 &&event.callback!=DRW_DxfEntitiesCallback::addMPolygon
@@ -353,7 +346,7 @@ bool dx_iface::collectDxfMLineXdataEntities(
             const DRW_DxfPhysicalEntitySource* record=
                 recordIt==recordsByOrdinal.end()?nullptr:recordIt->second;
             const bool compoundPolyline=entityType==DRW::POLYLINE;
-            if (record==nullptr || !sameSpan(record->marker,dispatch.begin)
+            if (record==nullptr || !sameDxfMLineXdataSpan(record->marker,dispatch.begin)
                 || record->name!=recordName
                 || (!compoundPolyline
                     &&(record->endOrdinal!=dispatch.end.ordinal
@@ -374,10 +367,10 @@ bool dx_iface::collectDxfMLineXdataEntities(
                     return false;
             }
             std::uint32_t sourceHandle=0u,sourceOwner=0u;
-            if (!physicalHandle(*record,5,sourceHandle)
+            if (!dxfMLineXdataPhysicalHandle(*record,5,sourceHandle)
                 ||requiredBlockTargets.count(sourceHandle)==0u)
                 continue;
-            if (!physicalHandle(*record,330,sourceOwner)
+            if (!dxfMLineXdataPhysicalHandle(*record,330,sourceOwner)
                 || sourceHandle!=event.handle || sourceOwner!=event.owner)
                 return false;
             const auto& observed=(*delivery.observed)[index];
@@ -425,8 +418,8 @@ bool dx_iface::collectDxfMLineXdataEntities(
                         physical.records[proof.first+1u+vertex];
                     std::uint32_t childHandle=0u,childOwner=0u;
                     if (!child||childSource.name!="VERTEX"
-                        ||!physicalHandle(childSource,5,childHandle)
-                        ||!physicalHandle(childSource,330,childOwner)
+                        ||!dxfMLineXdataPhysicalHandle(childSource,5,childHandle)
+                        ||!dxfMLineXdataPhysicalHandle(childSource,330,childOwner)
                         ||child->handle!=childHandle
                         ||child->parentHandle!=sourceModel->handle
                         ||childOwner!=sourceModel->handle)
@@ -435,8 +428,8 @@ bool dx_iface::collectDxfMLineXdataEntities(
                 const auto& footer=physical.records[proof.next-1u];
                 std::uint32_t footerHandle=0u,footerOwner=0u;
                 if (!polyline->seqEndEntity
-                    ||!physicalHandle(footer,5,footerHandle)
-                    ||!physicalHandle(footer,330,footerOwner)
+                    ||!dxfMLineXdataPhysicalHandle(footer,5,footerHandle)
+                    ||!dxfMLineXdataPhysicalHandle(footer,330,footerOwner)
                     ||polyline->seqEndEntity->handle!=footerHandle
                     ||polyline->seqEndEntity->parentHandle
                         !=sourceModel->handle
@@ -484,7 +477,7 @@ bool dx_iface::collectDxfMLineXdataEntities(
                 const auto* insert=dynamic_cast<const DRW_Insert*>(sourceModel);
                 std::string_view physicalName;unsigned nameCount=0u;
                 for (const DRW_Variant& field:record->groups) {
-                    if (!chargeWork(1u)) return false;
+                    if (!chargeDxfMLineXdataWork(work,1u)) return false;
                     if (field.code()!=2) continue;
                     if (field.type()!=DRW_Variant::STRING||!field.content.s
                         ||++nameCount!=1u) return false;
@@ -499,7 +492,7 @@ bool dx_iface::collectDxfMLineXdataEntities(
                         live->second.first,entityType)
                     ||dynamic_cast<const DRW_Insert*>(
                         live->second.first)->name!=insert->name
-                    ||!resolveInsertBlock(physicalName,
+                    ||!resolveDxfMLineXdataInsertBlock(data,liveBlocks,work,physicalName,
                                            referencedBlockRecord))
                     continue;
             }
@@ -533,35 +526,6 @@ bool dx_iface::collectDxfMLineXdataBlocks(
         const std::unordered_set<std::uint32_t>& rawTargetHandles,
         std::map<std::uint32_t,DxfMLineXdataEntitySource>& result,
         std::size_t& work, std::size_t& retainedBytes) const {
-    const auto chargeWork=[&](std::size_t amount) {
-        if (work>kMaxAdapterBasicTableItems
-            || amount>kMaxAdapterBasicTableItems-work)
-            return false;
-        work+=amount;return true;
-    };
-    const auto sameSpan=[](const DRW_DxfPhysicalRecordSpan& a,
-                           const DRW_DxfPhysicalRecordSpan& b) {
-        return std::tie(a.ordinal,a.beginOffset,a.endOffset,a.ignoredComment)
-            ==std::tie(b.ordinal,b.beginOffset,b.endOffset,b.ignoredComment);
-    };
-    const auto physicalHandle=[](const DRW_DxfPhysicalEntitySource& record,
-                                 int code,std::uint32_t& handle) {
-        handle=0u;unsigned count=0u;
-        for (const DRW_Variant& field:record.groups) {
-            if (field.code()!=code) continue;
-            std::uint64_t parsed=0u;
-            if (++count!=1u || !dx_standard_output::handleValue(field,parsed)
-                || parsed==0u || parsed>UINT32_MAX)
-                return false;
-            handle=static_cast<std::uint32_t>(parsed);
-        }
-        return count==1u;
-    };
-    const auto resolveInsertBlock=[&](std::string_view name,
-            std::uint32_t& blockRecordHandle) {
-        return resolveDxfMLineXdataInsertBlock(
-            data,liveBlocks,work,name,blockRecordHandle);
-    };
 
     // A code-1005 XDATA reference may target an entity inside a BLOCK.
     // ENTITIES has its own source/delivery facets; BLOCKS uses the
@@ -572,7 +536,7 @@ bool dx_iface::collectDxfMLineXdataBlocks(
     if (blockOriginReport(data).state==BlockOriginState::OriginsBound) {
         const auto& blocks=data.m_tableDxfSource.blockSources;
         for (const auto& item:blocks) {
-            if (!chargeWork(1u)) return false;
+            if (!chargeDxfMLineXdataWork(work,1u)) return false;
             const auto& block=item.second;
             if (!block.children || !block.delivery || !block.membership
                 || !hasMatchedBlockMembership(data,item.first))
@@ -606,7 +570,7 @@ bool dx_iface::collectDxfMLineXdataBlocks(
             for (std::size_t dispatchIndex=0u;
                  dispatchIndex<block.membership->ranges.size();
                  ++dispatchIndex) {
-                if (!chargeWork(1u)) return false;
+                if (!chargeDxfMLineXdataWork(work,1u)) return false;
                 const auto& range=block.membership->ranges[dispatchIndex];
                 if (range.first>=range.next
                     || range.next>physical.records.size()
@@ -643,7 +607,7 @@ bool dx_iface::collectDxfMLineXdataBlocks(
                     dxfMLineXdataEntityRecordName(entityType);
                 if (recordName==nullptr) continue;
                 std::uint32_t candidateHandle=0u;
-                if (!physicalHandle(record,5,candidateHandle)
+                if (!dxfMLineXdataPhysicalHandle(record,5,candidateHandle)
                     ||requiredBlockTargets.count(candidateHandle)==0u)
                     continue;
                 const bool compoundPolyline=entityType==DRW::POLYLINE;
@@ -658,7 +622,7 @@ bool dx_iface::collectDxfMLineXdataBlocks(
                     return false;
                 }
                 const auto& dispatch=manifest.dispatches[dispatchIndex];
-                if (!sameSpan(dispatch.begin,record.marker)
+                if (!sameDxfMLineXdataSpan(dispatch.begin,record.marker)
                     ||record.name!=recordName
                     || (!compoundPolyline
                         &&(record.endOrdinal!=dispatch.end.ordinal
@@ -675,10 +639,10 @@ bool dx_iface::collectDxfMLineXdataBlocks(
                     dispatch.firstEvent+(pairedAttdef?1u:0u)];
                 const auto& member=block.membership->members[range.first];
                 std::uint32_t sourceHandle=0u,sourceOwner=0u;
-                if (!chargeWork(record.groups.size()))
+                if (!chargeDxfMLineXdataWork(work,record.groups.size()))
                     return false;
-                if (!physicalHandle(record,5,sourceHandle)
-                    || !physicalHandle(record,330,sourceOwner)) {
+                if (!dxfMLineXdataPhysicalHandle(record,5,sourceHandle)
+                    || !dxfMLineXdataPhysicalHandle(record,330,sourceOwner)) {
                     if (entityType==DRW::INSERT)
                         continue;
                     return false;
@@ -713,7 +677,7 @@ bool dx_iface::collectDxfMLineXdataBlocks(
                 }
                 const DRW_Entity* model=nullptr;
                 for (const DRW_Entity* entity:liveBlock->ent) {
-                    if (!chargeWork(1u)) return false;
+                    if (!chargeDxfMLineXdataWork(work,1u)) return false;
                     if (entity==nullptr || entity->handle!=sourceHandle)
                         continue;
                     if (model!=nullptr) {model=nullptr;break;}
@@ -775,8 +739,8 @@ bool dx_iface::collectDxfMLineXdataBlocks(
                                 range.first+1u+vertex];
                         std::uint32_t childHandle=0u,childOwner=0u;
                         if (!child||childSource.name!="VERTEX"
-                            ||!physicalHandle(childSource,5,childHandle)
-                            ||!physicalHandle(childSource,330,childOwner)
+                            ||!dxfMLineXdataPhysicalHandle(childSource,5,childHandle)
+                            ||!dxfMLineXdataPhysicalHandle(childSource,330,childOwner)
                             ||child->handle!=childHandle
                             ||child->parentHandle!=sourceHandle
                             ||childOwner!=sourceHandle
@@ -795,8 +759,8 @@ bool dx_iface::collectDxfMLineXdataBlocks(
                         block.membership->members[range.next-1u];
                     std::uint32_t footerHandle=0u,footerOwner=0u;
                     if (!polyline->seqEndEntity
-                        ||!physicalHandle(footer,5,footerHandle)
-                        ||!physicalHandle(footer,330,footerOwner)
+                        ||!dxfMLineXdataPhysicalHandle(footer,5,footerHandle)
+                        ||!dxfMLineXdataPhysicalHandle(footer,330,footerOwner)
                         ||polyline->seqEndEntity->handle!=footerHandle
                         ||polyline->seqEndEntity->parentHandle!=sourceHandle
                         ||footerOwner!=sourceHandle
@@ -835,7 +799,7 @@ bool dx_iface::collectDxfMLineXdataBlocks(
                         ||physicalName!=insert->name
                     ||dynamic_cast<const DRW_Insert*>(
                         live->second.first)->name!=insert->name
-                        ||!resolveInsertBlock(physicalName,
+                        ||!resolveDxfMLineXdataInsertBlock(data,liveBlocks,work,physicalName,
                                                referencedBlockRecord))
                         continue;
                 }
@@ -866,20 +830,14 @@ bool dx_iface::collectDxfMLineXdataEntitySources(
         || data.m_tableDxfSource.entitiesSources.size()
             !=data.m_tableDxfSource.entitiesDeliveries.size()
         || data.mBlock==nullptr) return false;
-    const auto chargeWork=[&](std::size_t amount) {
-        if (work>kMaxAdapterBasicTableItems
-            || amount>kMaxAdapterBasicTableItems-work)
-            return false;
-        work+=amount;return true;
-    };
     try {
         std::unordered_set<std::uint32_t> requiredBlockTargets;
         for (const auto& item:data.m_tableDxfSource.resources) {
-            if (!chargeWork(1u)) return false;
+            if (!chargeDxfMLineXdataWork(work,1u)) return false;
             if (item.second.family!=dx_tableResourceFamily::LineType)
                 continue;
             for (const auto& reference:item.second.references) {
-                if (!chargeWork(1u)) return false;
+                if (!chargeDxfMLineXdataWork(work,1u)) return false;
                 if (reference.code!=1005
                     ||reference.kind!=dx_tableResourceRole::XdataObjectId
                     ||reference.value==0u||reference.value>UINT32_MAX)
@@ -897,7 +855,7 @@ bool dx_iface::collectDxfMLineXdataEntitySources(
         const auto collectLive=[&](const dx_ifaceBlock* block) {
             if (block==nullptr) return true;
             if (block!=data.mBlock) {
-                if (!chargeWork(1u)) return false;
+                if (!chargeDxfMLineXdataWork(work,1u)) return false;
                 if (block->handle!=0u&&block->handle!=DRW::NoHandle) {
                     const auto live=liveBlocks.find(block->handle);
                     if (live==liveBlocks.end()) {
@@ -910,7 +868,7 @@ bool dx_iface::collectDxfMLineXdataEntitySources(
                 }
             }
             for (const DRW_Entity* entity:block->ent) {
-                if (!chargeWork(1u)) return false;
+                if (!chargeDxfMLineXdataWork(work,1u)) return false;
                 if (entity==nullptr || entity->handle==0u
                     || entity->handle==DRW::NoHandle
                     || dxfMLineXdataEntityRecordName(entity->eType)==nullptr)
@@ -934,7 +892,7 @@ bool dx_iface::collectDxfMLineXdataEntitySources(
         const auto collectRaw=[&](const dx_ifaceBlock* block) {
             if (block==nullptr) return true;
             for (const dx_ifaceRawEntityEvent& event:block->rawEntities) {
-                if (!chargeWork(event.record.groups.size()+1u)) return false;
+                if (!chargeDxfMLineXdataWork(work,event.record.groups.size()+1u)) return false;
                 const auto rawType=event.record.name=="ATTDEF"?DRW::ATTDEF
                     :event.record.name=="POLYLINE"?DRW::POLYLINE
                     :event.record.name=="MPOLYGON"?DRW::MPOLYGON

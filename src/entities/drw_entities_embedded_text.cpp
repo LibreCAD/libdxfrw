@@ -39,6 +39,29 @@ bool readBoundedDwgTextBody(
     std::uint64_t stringEndBit, DwgTextBodyData& data);
 }
 namespace {
+// TEXT, ATTRIB and ATTDEF share the same R2000+ text body (ODA 20.4.3–5).
+void writeDwgTextBody(DRW::Version version, dwgBufferW& body,
+                      dwgBufferW& strings, const DRW_Text& text) {
+    body.putRawChar8(0); // Emit all optional fields.
+    body.putRawDouble(text.basePoint.z);
+    body.putRawDouble(text.basePoint.x);
+    body.putRawDouble(text.basePoint.y);
+    body.putDefaultDouble(text.basePoint.x, text.secPoint.x);
+    body.putDefaultDouble(text.basePoint.y, text.secPoint.y);
+    body.putExtrusion(text.extPoint, true);
+    body.putThickness(text.thickness, true);
+    body.putRawDouble(text.oblique / ARAD);
+    body.putRawDouble(text.angle / ARAD);
+    body.putRawDouble(text.height);
+    body.putRawDouble(text.widthscale);
+    strings.putVariableText(version, text.text);
+    body.putBitShort(static_cast<std::uint16_t>(text.textgen));
+    body.putBitShort(static_cast<std::uint16_t>(text.alignH));
+    body.putBitShort(static_cast<std::uint16_t>(text.alignV));
+}
+}
+
+namespace {
 void appendBitBuffer(dwgBufferW *destination, const dwgBufferW& source);
 }
 namespace {
@@ -380,7 +403,7 @@ static bool encodeEmbeddedMTextDwg(DRW::Version version, dwgBufferW *buf,
   buf->putBitDouble(mtext.m_r2018ExtentsWidth);
   (strBuf ? strBuf : buf)->putVariableText(version, mtext.text);
 
-  buf->putBitShort(0); // linespacing style
+  buf->putBitShort(mtext.linespacingStyle); // line spacing style
   buf->putBitDouble(mtext.interlin);
   buf->putBit(0);
   buf->putBitLong(mtext.m_backgroundFlags);
@@ -610,6 +633,114 @@ bool DRW_Attrib::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     return true;
 }
 
+bool DRW_Text::encodeDwg(DRW::Version version, dwgBufferW *buf,
+                         std::uint32_t bs, dwgBufferW *strBuf,
+                         dwgBufferW *handleBuf) {
+  (void)bs;
+  if (buf == nullptr || !drwHasDwgTextAlignmentElevation(*this))
+    return false;
+
+  drw_detail::DwgBodyWriter body(buf, strBuf, handleBuf, oType);
+  if (!body.good())
+    return false;
+  buf = body.body();
+  strBuf = body.strings();
+  handleBuf = body.handles();
+  dwgBufferW *const stringStage = strBuf != nullptr ? strBuf : buf;
+  dwgBufferW *const handleStage = handleBuf != nullptr ? handleBuf : buf;
+  try {
+    oType = 1; // TEXT class id — see dwgreader.cpp:1208
+    if (!encodeDwgCommon(version, buf))
+      return false;
+
+    writeDwgTextBody(version, *buf, *stringStage, *this);
+
+    if (!encodeDwgEntHandle(version, buf, handleBuf))
+      return false;
+
+    // styleH — hard pointer to STYLE table record.  Default points at
+    // the STANDARD textstyle (handle 0x13) if caller hasn't set one.
+    dwgHandle sH;
+    std::uint32_t sref = (styleH.ref == 0) ? 0x13 : styleH.ref;
+    sH.code = 5; // hard pointer
+    sH.ref = sref;
+    sH.size = 0;
+    if (sref != 0) {
+      std::uint32_t t = sref;
+      while (t != 0) {
+        t >>= 8;
+        ++sH.size;
+      }
+    }
+    (handleBuf ? handleBuf : buf)->putHandle(sH);
+    if (!buf->isGood() || !stringStage->isGood() || !handleStage->isGood())
+      return false;
+
+    return body.commit();
+  } catch (const std::bad_alloc &) {
+    return false;
+  }
+}
+
+bool DRW_Text::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs) {
+    dwgBuffer *sourceBuf = buf;
+    const auto fail = drw_detail::beginDwgEntityRead(sourceBuf, [this]() { resetDwgState(); });
+    if (sourceBuf == nullptr)
+        return fail();
+
+    dwgBuffer bodyProbe = sourceBuf->forkIndependent();
+    buf = &bodyProbe;
+    dwgBuffer sBuff = bodyProbe.forkIndependent();
+    dwgBuffer *sBuf = version > DRW::AC1018 ? &sBuff : buf;
+    if (!DRW_Entity::parseDwg(version, buf, sBuf, bs))
+        return fail();
+    DRW_DBG("\nParsing TEXT body\n");
+
+    const std::uint64_t bodyEndBit = dwgDataEndBit;
+    std::uint64_t stringEndBit = bodyEndBit;
+    if (version > DRW::AC1021) {
+        std::uint64_t ignoredBodyEndBit = 0;
+        if (!entityBodyDataEndBit(*sBuf, version, objSize,
+                                  ignoredBodyEndBit, &stringEndBit))
+            return fail();
+    }
+
+    DwgTextBodyData parsed;
+    if (!readBoundedDwgTextBody(version, *buf, *sBuf, bodyEndBit,
+                                currentDwgBit(sBuf), stringEndBit, parsed)
+        || currentDwgBit(buf) > bodyEndBit
+        || currentDwgBit(sBuf) > stringEndBit)
+        return fail();
+
+    std::uint64_t handleEndBit = 0;
+    if (!dwgHandleStreamEndBit(*sourceBuf, version, objSize, bs, handleEndBit))
+        return fail();
+    dwgBuffer handleProbe = buf->forkIndependent();
+    dwgHandle parsedStyleH;
+    if (!DRW_Entity::parseDwgEntHandle(version, &handleProbe, true, handleEndBit)
+        || !readBoundedDwgHandle(handleProbe, handleEndBit, 0, false, parsedStyleH)
+        || !handleProbe.isGood() || !sBuf->isGood())
+        return fail();
+
+    *sourceBuf = handleProbe;
+    basePoint = parsed.basePoint;
+    secPoint = parsed.secPoint;
+    extPoint = parsed.extPoint;
+    thickness = parsed.thickness;
+    oblique = parsed.oblique;
+    angle = parsed.angle;
+    height = parsed.height;
+    widthscale = parsed.widthscale;
+    text = std::move(parsed.text);
+    textgen = parsed.textgen;
+    alignH = parsed.alignH;
+    alignV = parsed.alignV;
+    styleH = parsedStyleH;
+    DRW_DBG("text style Handle: "); DRW_DBGHL(styleH.code, styleH.size, styleH.ref);
+    DRW_DBG("\n");
+    return true;
+}
+
 void DRW_Attrib::resetAttribDwgState() {
     resetDwgState();
     tag.clear();
@@ -794,12 +925,14 @@ bool DRW_Attrib::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
     if (!ret)
         return fail();
 
-    // Native ATTDEF places the inherited TEXT style before embedded MTEXT.
+    // Native ATTDEF and multiline ATTRIB place the inherited TEXT style
+    // before the embedded MTEXT handle stream.
     dwgHandle parsedStyleH;
     auto readStyle = [&] {
         return readBoundedDwgHandle(handleProbe, handleEndBit, 0, false, parsedStyleH);
     };
-    if (nativeDefinition && !readStyle())
+    const bool earlyStyle = nativeDefinition || (hasEmbeddedMText && !definitionPrompt);
+    if (earlyStyle && !readStyle())
         return fail();
 
     if (hasEmbeddedMText) {
@@ -818,7 +951,7 @@ bool DRW_Attrib::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
             return fail();
     }
 
-    if ((!nativeDefinition && !readStyle())
+    if ((!earlyStyle && !readStyle())
         || !handleProbe.isGood() || !sBuf->isGood()
         || currentDwgBit(buf) > bodyEndBit
         || currentDwgBit(sBuf) > stringEndBit)
@@ -901,26 +1034,7 @@ bool DRW_Attrib::encodeDwg(DRW::Version version, dwgBufferW *buf,
     if (!encodeDwgCommon(version, buf))
       return false;
 
-    // TEXT-body section — mirrors DRW_Attrib::parseDwg.
-    // data_flags=0: emit every optional field unconditionally (same
-    // strategy as DRW_Text::encodeDwg — simpler encoder, ~30 bytes larger).
-    buf->putRawChar8(0);            // data_flags=0
-    buf->putRawDouble(basePoint.z); // elevation RD
-    buf->putRawDouble(basePoint.x); // insertion 2RD
-    buf->putRawDouble(basePoint.y);
-    buf->putDefaultDouble(basePoint.x, secPoint.x); // alignment 2DD
-    buf->putDefaultDouble(basePoint.y, secPoint.y);
-    buf->putExtrusion(extPoint, /*b_R2000_style=*/true);
-    buf->putThickness(thickness, /*b_R2000_style=*/true);
-    buf->putRawDouble(oblique / ARAD); // oblique radians RD
-    buf->putRawDouble(angle / ARAD);   // angle in radians RD
-    buf->putRawDouble(height);         // text height RD
-    buf->putRawDouble(widthscale);     // width factor RD
-    stringStage->putVariableText(version, text); // text string TV
-    buf->putBitShort(
-        static_cast<std::uint16_t>(textgen));             // generation flags BS
-    buf->putBitShort(static_cast<std::uint16_t>(alignH)); // horiz align BS
-    buf->putBitShort(static_cast<std::uint16_t>(alignV)); // vert align BS
+    writeDwgTextBody(version, *buf, *stringStage, *this);
 
     if (version >= DRW::AC1024) {
       buf->putRawChar8(hasEmbeddedMText && attVersion == 0 ? 1 : attVersion);
@@ -952,6 +1066,7 @@ bool DRW_Attrib::encodeDwg(DRW::Version version, dwgBufferW *buf,
 
     const bool nativeDefinition = definition && version >= DRW::AC1024
         && stringStage != buf && handleStage != buf && stringStage != handleStage;
+    const bool earlyStyle = nativeDefinition || (hasEmbeddedMText && !definition);
     if (nativeDefinition)
       buf->putRawChar8(0); // ATTDEF version (ODA §20.4.5)
     if (definition)
@@ -960,14 +1075,14 @@ bool DRW_Attrib::encodeDwg(DRW::Version version, dwgBufferW *buf,
       return false;
 
     const auto styleRef = styleH.ref ? styleH.ref : DRW::DwgStandardTextStyleHandle;
-    if (nativeDefinition)
+    if (earlyStyle)
       putHardPointerHandle(handleStage, styleRef);
     appendBitBuffer(handleStage, embeddedHandles);
     if (hasEmbeddedMText && !m_r2018OuterAnnotativeData.empty())
       putHardPointerHandle(handleStage, m_r2018OuterAnnotativeAppHandle == 0
                                    ? DRW::DwgAcadAppIdHandle
                                    : m_r2018OuterAnnotativeAppHandle);
-    if (!nativeDefinition)
+    if (!earlyStyle)
       putHardPointerHandle(handleStage, styleRef);
     if (!buf->isGood() || !stringStage->isGood() || !handleStage->isGood())
       return false;
@@ -1203,6 +1318,10 @@ bool DRW_MText::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
         m_dxfOrientationSnapshotValid = false;
         if (code == 11)
             return DRW_Text::parseCode(code, reader);
+        // Embedded attribute MTEXT exposes only the winning orientation.
+        // Standalone MTEXT retains the original vector for source inspection.
+        if (m_dxfOrientationScope.mode == DxfOrientationScope::Mode::EmbeddedAttributeMText)
+            secPoint = DRW_Coord(0, 0, 0);
         angle = reader->getDouble();
         break;
     case 44:

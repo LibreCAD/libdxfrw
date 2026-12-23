@@ -386,7 +386,185 @@ target_compile_features(libdxfrw_dwg_basic_geometry_writer PRIVATE cxx_std_17)
 target_compile_options(libdxfrw_dwg_basic_geometry_writer PRIVATE ${LIBDXFRW_WARNING_FLAGS})
 target_include_directories(libdxfrw_dwg_basic_geometry_writer PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(libdxfrw_dwg_basic_geometry_writer PRIVATE dxfrw)
+add_executable(libdxfrw_header_dimension_flags_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/header_dimension_flags_witness.cpp)
+target_compile_features(libdxfrw_header_dimension_flags_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_header_dimension_flags_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_header_dimension_flags_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_header_dimension_flags_witness PRIVATE dxfrw)
+
+add_executable(libdxfrw_header_dimension_layout_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/header_dimension_flags_witness.cpp)
+target_compile_features(libdxfrw_header_dimension_layout_witness PRIVATE cxx_std_17)
+target_compile_definitions(libdxfrw_header_dimension_layout_witness PRIVATE LIBDXFRW_HEADER_DIMENSION_LAYOUT)
+target_compile_options(libdxfrw_header_dimension_layout_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_header_dimension_layout_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_header_dimension_layout_witness PRIVATE dxfrw)
+
+add_executable(libdxfrw_dwg_header_modern_dimension_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_header_modern_dimension_witness.cpp)
+target_compile_features(libdxfrw_dwg_header_modern_dimension_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_header_modern_dimension_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_header_modern_dimension_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_header_modern_dimension_witness PRIVATE dxfrw)
+
+add_executable(libdxfrw_header_orthographic_ucs_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/header_orthographic_ucs_witness.cpp)
+target_compile_features(libdxfrw_header_orthographic_ucs_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_header_orthographic_ucs_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_header_orthographic_ucs_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_header_orthographic_ucs_witness PRIVATE dxfrw)
+
+add_executable(libdxfrw_line_profile_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/line_profile_witness.cpp)
+target_compile_features(libdxfrw_line_profile_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_line_profile_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_line_profile_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_line_profile_witness PRIVATE dxfrw)
+
+add_executable(libdxfrw_linear_dimension_profile_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/linear_dimension_profile_witness.cpp)
+target_compile_features(libdxfrw_linear_dimension_profile_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_linear_dimension_profile_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_linear_dimension_profile_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_linear_dimension_profile_witness PRIVATE dxfrw)
+
 find_program(LIBDXFRW_BASIC_GEOMETRY_DWGREAD NAMES dwgread)
+set(mleader_tail_reader_args)
+if(LIBDXFRW_BASIC_GEOMETRY_DWGREAD)
+    list(APPEND mleader_tail_reader_args --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD})
+endif()
+libdxfrw_add_test(NAME libdxfrw_dwg_mleader_tail_layout
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/dwg_dimension_native_oracle.py
+        --generated-only --codec $<TARGET_FILE:libdxfrw_linear_dimension_profile_witness>
+        ${mleader_tail_reader_args}
+    LABELS "dwg;mleader;generated;wire;fast" TIMEOUT 120)
+set(LIBDXFRW_ACADSHARP_DIMENSION_CORPUS "" CACHE PATH
+    "ACadSharp samples directory for pinned dimension read qualification")
+if(LIBDXFRW_ACADSHARP_DIMENSION_CORPUS)
+    if(NOT LIBDXFRW_BASIC_GEOMETRY_DWGREAD)
+        message(FATAL_ERROR "Dimension corpus qualification requires dwgread")
+    endif()
+    libdxfrw_add_test(NAME libdxfrw_dwg_dimension_native_corpus
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_dimension_native_oracle.py
+            --corpus ${LIBDXFRW_ACADSHARP_DIMENSION_CORPUS}
+            --codec $<TARGET_FILE:libdxfrw_linear_dimension_profile_witness>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+        LABELS "dwg;dimension;independent;native-corpus" TIMEOUT 300)
+endif()
+
+add_executable(libdxfrw_dimension_wire_profile_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/dimension_wire_profile_tests.cpp)
+target_compile_features(libdxfrw_dimension_wire_profile_tests PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dimension_wire_profile_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dimension_wire_profile_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dimension_wire_profile_tests PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_dimension_wire_profile
+    COMMAND libdxfrw_dimension_wire_profile_tests
+    LABELS "dwg;dimension;wire;fast" TIMEOUT 30)
+
+add_executable(libdxfrw_leader_profile_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/leader_profile_witness.cpp)
+target_compile_features(libdxfrw_leader_profile_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_leader_profile_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_leader_profile_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_leader_profile_witness PRIVATE dxfrw)
+
+add_executable(libdxfrw_tolerance_profile_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/tolerance_profile_witness.cpp)
+target_compile_features(libdxfrw_tolerance_profile_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_tolerance_profile_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_tolerance_profile_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_tolerance_profile_witness PRIVATE dxfrw)
+
+add_executable(libdxfrw_round_geometry_profile_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/round_geometry_profile_witness.cpp)
+target_compile_features(libdxfrw_round_geometry_profile_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_round_geometry_profile_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_round_geometry_profile_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_round_geometry_profile_witness PRIVATE dxfrw)
+
+add_executable(libdxfrw_insert_profile_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/insert_profile_witness.cpp)
+target_compile_features(libdxfrw_insert_profile_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_insert_profile_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_insert_profile_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_insert_profile_witness PRIVATE dxfrw)
+
+add_executable(libdxfrw_attdef_profile_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/attdef_profile_witness.cpp)
+target_compile_features(libdxfrw_attdef_profile_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_attdef_profile_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_attdef_profile_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_attdef_profile_witness PRIVATE dxfrw)
+
+add_executable(libdxfrw_attributed_insert_profile_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/attributed_insert_profile_witness.cpp)
+target_compile_features(libdxfrw_attributed_insert_profile_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_attributed_insert_profile_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_attributed_insert_profile_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_attributed_insert_profile_witness PRIVATE dxfrw)
+
+add_executable(libdxfrw_spline_profile_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/spline_profile_witness.cpp)
+target_compile_features(libdxfrw_spline_profile_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_spline_profile_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_spline_profile_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_spline_profile_witness PRIVATE dxfrw)
+
+add_executable(libdxfrw_polyline_profile_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/polyline_profile_witness.cpp)
+target_compile_features(libdxfrw_polyline_profile_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_polyline_profile_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_polyline_profile_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_polyline_profile_witness PRIVATE dxfrw)
+
+add_executable(libdxfrw_lwpolyline_profile_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/lwpolyline_profile_witness.cpp)
+target_compile_features(libdxfrw_lwpolyline_profile_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_lwpolyline_profile_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_lwpolyline_profile_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_lwpolyline_profile_witness PRIVATE dxfrw)
+
+if(LIBDXFRW_ACADSHARP_DIMENSION_CORPUS)
+    libdxfrw_add_test(NAME libdxfrw_dwg_lwpolyline_native_corpus
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_lwpolyline_native_oracle.py
+            --corpus ${LIBDXFRW_ACADSHARP_DIMENSION_CORPUS}
+            --codec $<TARGET_FILE:libdxfrw_lwpolyline_profile_witness>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+        LABELS "dwg;lwpolyline;independent;native-corpus" TIMEOUT 300)
+endif()
+
+add_executable(libdxfrw_text_profile_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/text_profile_witness.cpp)
+target_compile_features(libdxfrw_text_profile_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_text_profile_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_text_profile_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_text_profile_witness PRIVATE dxfrw)
+
+add_executable(libdxfrw_mtext_profile_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/mtext_profile_witness.cpp)
+target_compile_features(libdxfrw_mtext_profile_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_mtext_profile_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_mtext_profile_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_mtext_profile_witness PRIVATE dxfrw)
+
+add_executable(libdxfrw_additional_geometry_profile_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/additional_geometry_profile_witness.cpp)
+target_compile_features(libdxfrw_additional_geometry_profile_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_additional_geometry_profile_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_additional_geometry_profile_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_additional_geometry_profile_witness PRIVATE dxfrw)
+
+add_executable(libdxfrw_header_scales_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/header_scales_witness.cpp)
+target_compile_features(libdxfrw_header_scales_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_header_scales_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_header_scales_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_header_scales_witness PRIVATE dxfrw)
 set(_basic_geometry_oracle)
 if(LIBDXFRW_BASIC_GEOMETRY_DWGREAD)
     list(APPEND _basic_geometry_oracle --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD})
@@ -415,6 +593,188 @@ if(LIBDXFRW_ENABLE_ODA_BASIC_GEOMETRY)
             --oda-converter ${LIBDXFRW_BASIC_GEOMETRY_ODA}
         LABELS "dwg;basic-geometry;native;independent-output"
         TIMEOUT 300)
+    foreach(kind linear aligned radial diametric angular angular3p ordinate)
+        libdxfrw_add_test(NAME libdxfrw_dwg_${kind}_dimension_profile_oda
+            COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+                ${CMAKE_CURRENT_SOURCE_DIR}/linear_dimension_profile_oracle.py --kind ${kind}
+                --codec $<TARGET_FILE:libdxfrw_linear_dimension_profile_witness>
+                --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+                --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
+            LABELS "dwg;dimension;independent;native" TIMEOUT 300)
+    endforeach()
+    libdxfrw_add_test(NAME libdxfrw_dwg_leader_profile_oda
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/leader_profile_oracle.py
+            --codec $<TARGET_FILE:libdxfrw_leader_profile_witness>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+            --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
+        LABELS "dwg;leader;independent;native" TIMEOUT 300)
+    libdxfrw_add_test(NAME libdxfrw_dwg_tolerance_profile_oda
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/tolerance_profile_oracle.py
+            --codec $<TARGET_FILE:libdxfrw_tolerance_profile_witness>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+            --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
+        LABELS "dwg;tolerance;independent;native" TIMEOUT 300)
+    libdxfrw_add_test(NAME libdxfrw_dwg_additional_geometry_profile_oda
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/additional_geometry_profile_oracle.py --dwg
+            --codec $<TARGET_FILE:libdxfrw_additional_geometry_profile_witness>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+            --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
+        LABELS "dwg;geometry;independent;native" TIMEOUT 300)
+    libdxfrw_add_test(NAME libdxfrw_dwg_attdef_profile_oda
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/attdef_profile_oracle.py --dwg
+            --codec $<TARGET_FILE:libdxfrw_attdef_profile_witness>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+            --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
+        LABELS "dwg;blocks;independent;native" TIMEOUT 300)
+    libdxfrw_add_test(NAME libdxfrw_dwg_attributed_insert_profile_oda
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/attributed_insert_profile_oracle.py --dwg
+            --codec $<TARGET_FILE:libdxfrw_attributed_insert_profile_witness>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+            --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
+        LABELS "dwg;blocks;independent;native" TIMEOUT 300)
+    libdxfrw_add_test(NAME libdxfrw_dwg_insert_profile_oda
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/insert_profile_oracle.py --dwg
+            --codec $<TARGET_FILE:libdxfrw_insert_profile_witness>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+            --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
+        LABELS "dwg;blocks;independent;native" TIMEOUT 300)
+    libdxfrw_add_test(NAME libdxfrw_dwg_spline_profile_oda
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/spline_profile_oracle.py --dwg
+            --codec $<TARGET_FILE:libdxfrw_spline_profile_witness>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+            --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
+        LABELS "dwg;geometry;independent;native" TIMEOUT 300)
+    libdxfrw_add_test(NAME libdxfrw_dwg_polyline_profile_oda
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/polyline_profile_oracle.py --dwg
+            --codec $<TARGET_FILE:libdxfrw_polyline_profile_witness>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+            --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
+        LABELS "dwg;geometry;independent;native" TIMEOUT 300)
+    libdxfrw_add_test(NAME libdxfrw_dwg_lwpolyline_profile_oda
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/lwpolyline_profile_oracle.py --dwg
+            --codec $<TARGET_FILE:libdxfrw_lwpolyline_profile_witness>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+            --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
+        LABELS "dwg;geometry;independent;native" TIMEOUT 300)
+    libdxfrw_add_test(NAME libdxfrw_dwg_lwpolyline_vertex_ids_oda
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/lwpolyline_profile_oracle.py --dwg-ids
+            --codec $<TARGET_FILE:libdxfrw_lwpolyline_profile_witness>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+            --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
+        LABELS "dwg;geometry;independent;native" TIMEOUT 300)
+    libdxfrw_add_test(NAME libdxfrw_dwg_text_profile_oda
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/text_profile_oracle.py --dwg
+            --codec $<TARGET_FILE:libdxfrw_text_profile_witness>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+            --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
+        LABELS "dwg;text;independent;native" TIMEOUT 300)
+    libdxfrw_add_test(NAME libdxfrw_dwg_mtext_profile_oda
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/mtext_profile_oracle.py --dwg
+            --codec $<TARGET_FILE:libdxfrw_mtext_profile_witness>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+            --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
+        LABELS "dwg;text;independent;native" TIMEOUT 300)
+    libdxfrw_add_test(NAME libdxfrw_dwg_round_geometry_profile_oda
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/round_geometry_profile_oracle.py --dwg
+            --codec $<TARGET_FILE:libdxfrw_round_geometry_profile_witness>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+            --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
+        LABELS "dwg;geometry;independent;native" TIMEOUT 300)
+    libdxfrw_add_test(NAME libdxfrw_dwg_line_profile_oda
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/line_profile_oracle.py --dwg
+            --codec $<TARGET_FILE:libdxfrw_line_profile_witness>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+            --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
+        LABELS "dwg;line;independent;native" TIMEOUT 300)
+endif()
+
+option(LIBDXFRW_ENABLE_DWG_HEADER_UNITS_ORACLE
+    "Check DWG HEADER units with ODA and LibreDWG" OFF)
+if(LIBDXFRW_ENABLE_DWG_HEADER_UNITS_ORACLE)
+    find_program(LIBDXFRW_HEADER_UNITS_ODA NAMES ODAFileConverter)
+    find_program(LIBDXFRW_HEADER_UNITS_DWGREAD NAMES dwgread)
+    if(NOT LIBDXFRW_PYTHON_EXECUTABLE OR NOT LIBDXFRW_HEADER_UNITS_ODA
+       OR NOT LIBDXFRW_HEADER_UNITS_DWGREAD)
+        message(FATAL_ERROR "HEADER units oracle requires Python, ODAFileConverter and dwgread")
+    endif()
+    libdxfrw_add_test(NAME libdxfrw_dwg_header_units_native
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_header_units_native.py
+            --codec $<TARGET_FILE:libdxfrw_dwg_basic_geometry_writer>
+            --dwgread ${LIBDXFRW_HEADER_UNITS_DWGREAD}
+            --oda ${LIBDXFRW_HEADER_UNITS_ODA}
+        LABELS "dwg;header;units;independent;native"
+        TIMEOUT 600)
+    libdxfrw_add_test(NAME libdxfrw_dwg_header_flags_native
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_header_units_native.py
+            --codec $<TARGET_FILE:libdxfrw_dwg_basic_geometry_writer>
+            --dwgread ${LIBDXFRW_HEADER_UNITS_DWGREAD}
+            --oda ${LIBDXFRW_HEADER_UNITS_ODA} --flags
+        LABELS "dwg;header;flags;independent;native" TIMEOUT 600)
+    libdxfrw_add_test(NAME libdxfrw_dwg_header_drafting_native
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_header_units_native.py
+            --codec $<TARGET_FILE:libdxfrw_dwg_basic_geometry_writer>
+            --dwgread ${LIBDXFRW_HEADER_UNITS_DWGREAD}
+            --oda ${LIBDXFRW_HEADER_UNITS_ODA} --more-flags
+        LABELS "dwg;header;flags;independent;native" TIMEOUT 600)
+    libdxfrw_add_test(NAME libdxfrw_dwg_header_dimension_flags_native
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/header_dimension_flags_oracle.py dwg
+            --codec $<TARGET_FILE:libdxfrw_header_dimension_flags_witness>
+            --dwgread ${LIBDXFRW_HEADER_UNITS_DWGREAD}
+            --oda ${LIBDXFRW_HEADER_UNITS_ODA}
+        LABELS "dwg;header;dimension;independent;native" TIMEOUT 600)
+    libdxfrw_add_test(NAME libdxfrw_dwg_header_dimension_layout_native
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/header_dimension_flags_oracle.py dwg --layout
+            --codec $<TARGET_FILE:libdxfrw_header_dimension_layout_witness>
+            --dwgread ${LIBDXFRW_HEADER_UNITS_DWGREAD}
+            --oda ${LIBDXFRW_HEADER_UNITS_ODA}
+        LABELS "dwg;header;dimension;independent;native" TIMEOUT 600)
+    libdxfrw_add_test(NAME libdxfrw_dwg_header_orthographic_ucs_native
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/header_orthographic_ucs_oracle.py --dwg
+            --codec $<TARGET_FILE:libdxfrw_header_orthographic_ucs_witness>
+            --dwgread ${LIBDXFRW_HEADER_UNITS_DWGREAD}
+            --oda ${LIBDXFRW_HEADER_UNITS_ODA}
+        LABELS "dwg;header;ucs;independent;native" TIMEOUT 600)
+    libdxfrw_add_test(NAME libdxfrw_dwg_header_ucs_axes_native
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/header_orthographic_ucs_oracle.py --dwg --axes
+            --codec $<TARGET_FILE:libdxfrw_header_orthographic_ucs_witness>
+            --dwgread ${LIBDXFRW_HEADER_UNITS_DWGREAD}
+            --oda ${LIBDXFRW_HEADER_UNITS_ODA}
+        LABELS "dwg;header;ucs;independent;native" TIMEOUT 600)
+    libdxfrw_add_test(NAME libdxfrw_dwg_header_modern_dimension_native
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_header_modern_dimension_oracle.py
+            --codec $<TARGET_FILE:libdxfrw_dwg_header_modern_dimension_witness>
+            --dwgread ${LIBDXFRW_HEADER_UNITS_DWGREAD}
+            --oda ${LIBDXFRW_HEADER_UNITS_ODA}
+        LABELS "dwg;header;dimension;independent;native" TIMEOUT 600)
+    libdxfrw_add_test(NAME libdxfrw_dwg_header_scales_native
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/header_scales_oracle.py dwg
+            --codec $<TARGET_FILE:libdxfrw_header_scales_witness>
+            --dwgread ${LIBDXFRW_HEADER_UNITS_DWGREAD}
+            --oda ${LIBDXFRW_HEADER_UNITS_ODA}
+        LABELS "dwg;header;scales;independent;native" TIMEOUT 600)
 endif()
 
 option(LIBDXFRW_ENABLE_ODA_UCS_WITNESS
@@ -473,6 +833,71 @@ endif()
 
 set(_polyline_width_oracle)
 if(LIBDXFRW_ENABLE_INDEPENDENT_DXF_ORACLE)
+libdxfrw_add_test(NAME libdxfrw_independent_dxf_text_profile
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/text_profile_oracle.py --dxf
+        --codec $<TARGET_FILE:libdxfrw_text_profile_witness>
+    LABELS "advisory;independent;dxf;text" TIMEOUT 120)
+libdxfrw_add_test(NAME libdxfrw_independent_dxf_mtext_profile
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/mtext_profile_oracle.py --dxf
+        --codec $<TARGET_FILE:libdxfrw_mtext_profile_witness>
+    LABELS "advisory;independent;dxf;text" TIMEOUT 120)
+libdxfrw_add_test(NAME libdxfrw_independent_dxf_attdef_profile
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/attdef_profile_oracle.py --dxf
+        --codec $<TARGET_FILE:libdxfrw_attdef_profile_witness>
+    LABELS "advisory;independent;dxf;blocks" TIMEOUT 120)
+libdxfrw_add_test(NAME libdxfrw_independent_dxf_attributed_insert_profile
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/attributed_insert_profile_oracle.py --dxf
+        --codec $<TARGET_FILE:libdxfrw_attributed_insert_profile_witness>
+    LABELS "advisory;independent;dxf;blocks" TIMEOUT 120)
+libdxfrw_add_test(NAME libdxfrw_independent_dxf_insert_profile
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/insert_profile_oracle.py --dxf
+        --codec $<TARGET_FILE:libdxfrw_insert_profile_witness>
+    LABELS "advisory;independent;dxf;blocks" TIMEOUT 120)
+libdxfrw_add_test(NAME libdxfrw_independent_dxf_spline_profile
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/spline_profile_oracle.py --dxf
+        --codec $<TARGET_FILE:libdxfrw_spline_profile_witness>
+    LABELS "advisory;independent;dxf;geometry" TIMEOUT 120)
+libdxfrw_add_test(NAME libdxfrw_independent_dxf_polyline_profile
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/polyline_profile_oracle.py --dxf
+        --codec $<TARGET_FILE:libdxfrw_polyline_profile_witness>
+    LABELS "advisory;independent;dxf;geometry" TIMEOUT 120)
+libdxfrw_add_test(NAME libdxfrw_independent_dxf_lwpolyline_profile
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/lwpolyline_profile_oracle.py --dxf
+        --codec $<TARGET_FILE:libdxfrw_lwpolyline_profile_witness>
+    LABELS "advisory;independent;dxf;geometry" TIMEOUT 120)
+libdxfrw_add_test(NAME libdxfrw_independent_dxf_leader_profile
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/leader_profile_oracle.py --dxf
+        --codec $<TARGET_FILE:libdxfrw_leader_profile_witness>
+    LABELS "advisory;independent;dxf;leader" TIMEOUT 120)
+libdxfrw_add_test(NAME libdxfrw_independent_dxf_tolerance_profile
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/tolerance_profile_oracle.py --dxf
+        --codec $<TARGET_FILE:libdxfrw_tolerance_profile_witness>
+    LABELS "advisory;independent;dxf;tolerance" TIMEOUT 120)
+libdxfrw_add_test(NAME libdxfrw_independent_dxf_additional_geometry_profile
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/additional_geometry_profile_oracle.py --dxf
+        --codec $<TARGET_FILE:libdxfrw_additional_geometry_profile_witness>
+    LABELS "advisory;independent;dxf;geometry" TIMEOUT 120)
+libdxfrw_add_test(NAME libdxfrw_independent_dxf_round_geometry_profile
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/round_geometry_profile_oracle.py --dxf
+        --codec $<TARGET_FILE:libdxfrw_round_geometry_profile_witness>
+    LABELS "advisory;independent;dxf;geometry" TIMEOUT 120)
+libdxfrw_add_test(NAME libdxfrw_independent_dxf_line_profile
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/line_profile_oracle.py --dxf
+        --codec $<TARGET_FILE:libdxfrw_line_profile_witness>
+    LABELS "advisory;independent;dxf;line" TIMEOUT 120)
     list(APPEND _polyline_width_oracle --oracle-python ${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE})
 endif()
 foreach(version AC1015 AC1018)
@@ -541,6 +966,44 @@ libdxfrw_add_test(NAME libdxfrw_dwg_layer_file_roundtrip
         ${_layer_oracle}
     LABELS "dwg;layer;generated;independent-output"
     TIMEOUT 120)
+
+add_executable(libdxfrw_dwg_style_writer ${CMAKE_CURRENT_SOURCE_DIR}/dwg_style_writer.cpp)
+target_compile_features(libdxfrw_dwg_style_writer PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_style_writer PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_style_writer PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_style_writer PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_dwg_style_file_roundtrip
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/dwg_style_writer.py
+        --probe $<TARGET_FILE:libdxfrw_dwg_style_writer> ${_layer_oracle}
+    LABELS "dwg;dxf;style;generated;independent-output"
+    TIMEOUT 120)
+
+add_executable(libdxfrw_dxf_view_profile ${CMAKE_CURRENT_SOURCE_DIR}/dxf_view_profile.cpp)
+target_compile_features(libdxfrw_dxf_view_profile PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dxf_view_profile PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dxf_view_profile PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dxf_view_profile PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_dxf_view_profile
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/dxf_view_profile.py
+        --probe $<TARGET_FILE:libdxfrw_dxf_view_profile>
+    LABELS "dxf;view;vport;generated;independent-output"
+    TIMEOUT 120)
+option(LIBDXFRW_ENABLE_ODA_STYLE "Check simple STYLE resaves with ODA and LibreDWG" OFF)
+if(LIBDXFRW_ENABLE_ODA_STYLE)
+    find_program(LIBDXFRW_STYLE_ODA NAMES ODAFileConverter)
+    if(NOT LIBDXFRW_STYLE_ODA OR NOT LIBDXFRW_LAYER_DWGREAD)
+        message(FATAL_ERROR "STYLE resave control requires ODAFileConverter and dwgread")
+    endif()
+    libdxfrw_add_test(NAME libdxfrw_dwg_style_native_resave
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_style_writer.py
+            --probe $<TARGET_FILE:libdxfrw_dwg_style_writer>
+            --dwgread ${LIBDXFRW_LAYER_DWGREAD} --oda ${LIBDXFRW_STYLE_ODA}
+        LABELS "dwg;dxf;style;native;independent-output"
+        TIMEOUT 300)
+endif()
 
 add_executable(libdxfrw_dwg_ac1015_object_nulls_tests dwg_ac1015_object_nulls_tests.cpp)
 target_compile_features(libdxfrw_dwg_ac1015_object_nulls_tests PRIVATE cxx_std_17)
@@ -846,6 +1309,58 @@ libdxfrw_add_test(NAME libdxfrw_dwg_ac1021_polyline_group_targets
     TIMEOUT 30)
 
 
+add_executable(libdxfrw_dwg_ac1015_compound_link_slots_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1015_compound_link_slots_tests.cpp)
+target_compile_features(libdxfrw_dwg_ac1015_compound_link_slots_tests PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_ac1015_compound_link_slots_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_ac1015_compound_link_slots_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_ac1015_compound_link_slots_tests PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_dwg_ac1015_compound_link_slots
+    COMMAND libdxfrw_dwg_ac1015_compound_link_slots_tests
+    LABELS "dwg;fast;AC1015;legacy-chain;polyline"
+)
+
+find_program(LIBDXFRW_COMPOUND_LINK_DWGREAD NAMES dwgread)
+if(LIBDXFRW_COMPOUND_LINK_DWGREAD)
+    libdxfrw_add_test(NAME libdxfrw_dwg_ac1015_compound_link_reference
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_ac1015_compound_link_reference.py
+            --probe $<TARGET_FILE:libdxfrw_dwg_ac1015_compound_link_slots_tests>
+            --dwgread ${LIBDXFRW_COMPOUND_LINK_DWGREAD}
+        LABELS "dwg;AC1015;legacy-chain;independent-output"
+        TIMEOUT 60)
+endif()
+
+add_executable(libdxfrw_dwg_facade_attribute_ownership_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_facade_attribute_ownership_tests.cpp)
+target_compile_features(libdxfrw_dwg_facade_attribute_ownership_tests PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_facade_attribute_ownership_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_facade_attribute_ownership_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_facade_attribute_ownership_tests PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_dwg_facade_attribute_ownership
+    COMMAND libdxfrw_dwg_facade_attribute_ownership_tests
+    LABELS "dwg;fast;ownership;attribute"
+    TIMEOUT 30)
+
+
+add_executable(libdxfrw_dwg_facade_rollback_receipt_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_facade_rollback_receipt_tests.cpp)
+target_compile_features(libdxfrw_dwg_facade_rollback_receipt_tests PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_facade_rollback_receipt_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_facade_rollback_receipt_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_facade_rollback_receipt_tests PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_dwg_facade_rollback_receipt
+    COMMAND libdxfrw_dwg_facade_rollback_receipt_tests
+    LABELS "dwg;fast;transaction;receipt"
+    TIMEOUT 30)
+libdxfrw_add_test(NAME libdxfrw_dwg_table_receipt_order
+    COMMAND libdxfrw_dwg_facade_rollback_receipt_tests --table-order
+        ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/dwg/ordinary_enc_AC1015.dwg
+    LABELS "dwg;fast;receipt;table"
+    TIMEOUT 30)
+
+
+
 add_executable(libdxfrw_dwg_legacy_model_chain_optin_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_legacy_model_chain_optin_tests.cpp)
 target_compile_features(libdxfrw_dwg_legacy_model_chain_optin_tests PRIVATE cxx_std_17)
@@ -856,6 +1371,16 @@ libdxfrw_add_test(NAME libdxfrw_dwg_legacy_model_chain_optin
     COMMAND libdxfrw_dwg_legacy_model_chain_optin_tests
     LABELS "dwg;fast;legacy-chain"
     TIMEOUT 30)
+
+if(LIBDXFRW_BASIC_GEOMETRY_DWGREAD)
+    libdxfrw_add_test(NAME libdxfrw_dwg_legacy_text_chain_libredwg
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_legacy_text_chain_libredwg.py
+            --writer $<TARGET_FILE:libdxfrw_dwg_legacy_model_chain_optin_tests>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+        LABELS "dwg;AC1015;legacy-chain;text;independent-output"
+        TIMEOUT 120)
+endif()
 
 
 add_executable(libdxfrw_dwg_legacy_polyline_chain_tests
@@ -888,9 +1413,10 @@ if(LIBDXFRW_ENABLE_ODA_BASIC_GEOMETRY)
             ${CMAKE_CURRENT_SOURCE_DIR}/dwg_legacy_compound_oda.py
             --polyline $<TARGET_FILE:libdxfrw_dwg_legacy_polyline_chain_tests>
             --insert $<TARGET_FILE:libdxfrw_dwg_legacy_insert_chain_tests>
+            --text $<TARGET_FILE:libdxfrw_dwg_legacy_model_chain_optin_tests>
             --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
             --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
-        LABELS "dwg;AC1015;legacy-chain;polyline;insert;native;independent-output"
+        LABELS "dwg;AC1015;legacy-chain;polyline;insert;text;native;independent-output"
         TIMEOUT 300)
 endif()
 
@@ -1346,6 +1872,15 @@ libdxfrw_add_test(NAME libdxfrw_dwg_summary_section
     COMMAND libdxfrw_dwg_summary_section_tests
     LABELS "fast;dwg;summary;transaction" TIMEOUT 30)
 
+add_executable(libdxfrw_dwg_file_dependency_section_tests dwg_file_dependency_section_tests.cpp)
+target_compile_features(libdxfrw_dwg_file_dependency_section_tests PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_file_dependency_section_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_file_dependency_section_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_file_dependency_section_tests PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_dwg_file_dependency_section
+    COMMAND libdxfrw_dwg_file_dependency_section_tests
+    LABELS "fast;dwg;section;transaction" TIMEOUT 60)
+
 set(LIBDXFRW_SUMMARY_WITNESS_DIR "" CACHE PATH "Optional pinned SummaryInfo DWG witnesses")
 set(LIBDXFRW_SUMMARY_ODA "" CACHE FILEPATH "Optional ODA converter for SummaryInfo qualification")
 find_package(Python3 COMPONENTS Interpreter QUIET)
@@ -1701,6 +2236,16 @@ target_compile_options(libdxfrw_ac1021_group_polyline_dxf_readback_tests
 target_include_directories(libdxfrw_ac1021_group_polyline_dxf_readback_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/dwg2dxf ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(libdxfrw_ac1021_group_polyline_dxf_readback_tests PRIVATE dxfrw)
+
+add_executable(libdxfrw_xdata_scalar_profile_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/dxf_xdata_scalar_profile_tests.cpp)
+target_compile_features(libdxfrw_xdata_scalar_profile_tests PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_xdata_scalar_profile_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_xdata_scalar_profile_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_xdata_scalar_profile_tests PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_xdata_scalar_profile
+    COMMAND libdxfrw_xdata_scalar_profile_tests
+    LABELS "fast;dxf;xdata;regression")
 
 add_executable(libdxfrw_xdata_int16_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dxf_xdata_int16_tests.cpp
@@ -3147,6 +3692,108 @@ if(Python3_Interpreter_FOUND AND LIBDXFRW_DWGREAD_EXECUTABLE)
         TIMEOUT 120)
 endif()
 
+add_executable(libdxfrw_dwg_vx_reference_probe
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_vx_reference_probe.cpp)
+target_compile_features(libdxfrw_dwg_vx_reference_probe PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_vx_reference_probe PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_vx_reference_probe PRIVATE
+    ${CMAKE_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(libdxfrw_dwg_vx_reference_probe PRIVATE dxfrw)
+if(Python3_Interpreter_FOUND)
+    libdxfrw_add_test(NAME libdxfrw_dwg_vx_reference_comparator
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_vx_reference.py --self-test
+        LABELS "dwg;vx;reference")
+    libdxfrw_add_test(NAME libdxfrw_dwg_vx_oda_witness
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_vx_reference.py
+            --manifest ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/vx-oda/manifest.json
+            --probe $<TARGET_FILE:libdxfrw_dwg_vx_reference_probe>
+        LABELS "dwg;vx;reference;fixtures" TIMEOUT 120)
+    set(LIBDXFRW_VX_REFERENCE_DWG "" CACHE FILEPATH
+        "Optional external DWG with fixed type-71 records")
+    set(LIBDXFRW_VX_ODA "" CACHE FILEPATH
+        "Optional ODA File Converter for the fixed type-71 resave control")
+    if(LIBDXFRW_DWGREAD_EXECUTABLE)
+        libdxfrw_add_test(NAME libdxfrw_dwg_vx_oda_libredwg_reference
+            COMMAND ${Python3_EXECUTABLE} -B
+                ${CMAKE_CURRENT_SOURCE_DIR}/dwg_vx_reference.py
+                --manifest ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/vx-oda/manifest.json
+                --probe $<TARGET_FILE:libdxfrw_dwg_vx_reference_probe>
+                --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE}
+            LABELS "dwg;vx;reference;independent-output" TIMEOUT 180)
+        libdxfrw_add_test(NAME libdxfrw_dwg_vx_generated_reference
+            COMMAND ${Python3_EXECUTABLE} -B
+                ${CMAKE_CURRENT_SOURCE_DIR}/dwg_vx_reference.py --generated
+                --probe $<TARGET_FILE:libdxfrw_dwg_vx_reference_probe>
+                --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE}
+            LABELS "dwg;vx;generated;independent-output" TIMEOUT 120)
+        if(LIBDXFRW_VX_ODA)
+            libdxfrw_add_test(NAME libdxfrw_dwg_vx_generated_oda
+                COMMAND ${Python3_EXECUTABLE} -B
+                    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_vx_reference.py --generated
+                    --probe $<TARGET_FILE:libdxfrw_dwg_vx_reference_probe>
+                    --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE}
+                    --oda-converter ${LIBDXFRW_VX_ODA}
+                LABELS "dwg;vx;native;independent-output" TIMEOUT 300)
+        endif()
+    endif()
+    if(LIBDXFRW_DWGREAD_EXECUTABLE AND LIBDXFRW_VX_REFERENCE_DWG)
+        libdxfrw_add_test(NAME libdxfrw_dwg_vx_libredwg_reference
+            COMMAND ${Python3_EXECUTABLE} -B
+                ${CMAKE_CURRENT_SOURCE_DIR}/dwg_vx_reference.py
+                --probe $<TARGET_FILE:libdxfrw_dwg_vx_reference_probe>
+                --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE} ${LIBDXFRW_VX_REFERENCE_DWG}
+            LABELS "dwg;vx;external" TIMEOUT 120)
+    endif()
+endif()
+
+add_executable(libdxfrw_dwg_spatial_index_oracle_dump
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_spatial_index_oracle_dump.cpp)
+target_compile_features(libdxfrw_dwg_spatial_index_oracle_dump PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_spatial_index_oracle_dump PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_spatial_index_oracle_dump PRIVATE
+    ${CMAKE_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(libdxfrw_dwg_spatial_index_oracle_dump PRIVATE dxfrw)
+add_executable(libdxfrw_dwg_spatial_index_frame_probe
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_spatial_index_frame_probe.cpp)
+target_compile_features(libdxfrw_dwg_spatial_index_frame_probe PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_spatial_index_frame_probe PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_spatial_index_frame_probe PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_spatial_index_frame_probe PRIVATE dxfrw)
+set(LIBDXFRW_SPATIAL_INDEX_AC1032_FRAME "" CACHE FILEPATH
+    "Optional independently extracted pinned AC1032 spatial-index frame")
+set(LIBDXFRW_SPATIAL_INDEX_WITNESS "" CACHE FILEPATH
+    "Optional pinned public AC1014 spatial index witness")
+set(LIBDXFRW_SPATIAL_INDEX_DWGREAD "" CACHE FILEPATH
+    "Optional LibreDWG executable for spatial index leaf identity checks")
+if(Python3_Interpreter_FOUND)
+    libdxfrw_add_test(NAME libdxfrw_dwg_spatial_index_reference_controls
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_spatial_index_reference.py --self-test
+        LABELS "dwg;spatial-index;fast" TIMEOUT 30)
+    if(LIBDXFRW_SPATIAL_INDEX_AC1032_FRAME)
+        libdxfrw_add_test(NAME libdxfrw_dwg_spatial_index_ac1032_frame
+            COMMAND ${Python3_EXECUTABLE} -B
+                ${CMAKE_CURRENT_SOURCE_DIR}/dwg_spatial_index_ac1032_frame.py
+                --frame ${LIBDXFRW_SPATIAL_INDEX_AC1032_FRAME}
+                --probe $<TARGET_FILE:libdxfrw_dwg_spatial_index_frame_probe>
+            LABELS "dwg;spatial-index;external" TIMEOUT 120)
+    endif()
+    if(LIBDXFRW_SPATIAL_INDEX_WITNESS)
+        set(_spatial_dwgread_args)
+        if(LIBDXFRW_SPATIAL_INDEX_DWGREAD)
+            list(APPEND _spatial_dwgread_args --dwgread ${LIBDXFRW_SPATIAL_INDEX_DWGREAD})
+        endif()
+        libdxfrw_add_test(NAME libdxfrw_dwg_spatial_index_public_witness
+            COMMAND ${Python3_EXECUTABLE} -B
+                ${CMAKE_CURRENT_SOURCE_DIR}/dwg_spatial_index_reference.py
+                --source ${LIBDXFRW_SPATIAL_INDEX_WITNESS}
+                --probe $<TARGET_FILE:libdxfrw_dwg_spatial_index_oracle_dump> ${_spatial_dwgread_args}
+            LABELS "dwg;spatial-index;external" TIMEOUT 120)
+    endif()
+endif()
+
 add_executable(libdxfrw_dwg_xrecord_oracle_dump
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_xrecord_oracle_dump.cpp)
 target_compile_features(libdxfrw_dwg_xrecord_oracle_dump PRIVATE cxx_std_17)
@@ -3154,6 +3801,21 @@ target_compile_options(libdxfrw_dwg_xrecord_oracle_dump PRIVATE ${LIBDXFRW_WARNI
 target_include_directories(libdxfrw_dwg_xrecord_oracle_dump PRIVATE
     ${CMAKE_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(libdxfrw_dwg_xrecord_oracle_dump PRIVATE dxfrw)
+if(Python3_Interpreter_FOUND)
+    libdxfrw_add_test(NAME libdxfrw_dwg_xrecord_native_graph_controls
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_SOURCE_DIR}/tools/research/dwg_xrecord_native_graph.py --self-test
+        LABELS "dwg;xrecord;fast"
+        TIMEOUT 30)
+    libdxfrw_add_test(NAME libdxfrw_dwg_xrecord_handle_summary
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_xrecord_reference.py
+            --probe $<TARGET_FILE:libdxfrw_dwg_xrecord_oracle_dump>
+            --handle-summary --expect-summary 38 5 0
+            ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/dwg/generated-dictionary-zero-ac1015.dwg
+        LABELS "dwg;xrecord;fast"
+        TIMEOUT 30)
+endif()
 if(Python3_Interpreter_FOUND AND LIBDXFRW_DWGREAD_EXECUTABLE)
     libdxfrw_add_test(NAME libdxfrw_dwg_xrecord_libredwg_reference
         COMMAND ${Python3_EXECUTABLE} -B
@@ -3767,6 +4429,16 @@ libdxfrw_add_test(NAME libdxfrw_staged_underlay_links
     LABELS "fast;dxf;underlay;transaction;generated"
     TIMEOUT 60)
 
+add_executable(libdxfrw_dwg_raster_image_wire_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_raster_image_wire_tests.cpp)
+target_compile_features(libdxfrw_dwg_raster_image_wire_tests PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_raster_image_wire_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_raster_image_wire_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_raster_image_wire_tests PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_dwg_raster_image_wire
+    COMMAND libdxfrw_dwg_raster_image_wire_tests
+    LABELS "dwg;image;wipeout;wire;regression")
+
 add_executable(libdxfrw_wipeout_dwg_proxy_replay_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/wipeout_dwg_proxy_replay_tests.cpp
     ${_libdxfrw_test_adapter_source}
@@ -3834,6 +4506,10 @@ libdxfrw_add_test(NAME libdxfrw_dimassoc_dxf_allocation_rollback_retry
     COMMAND libdxfrw_dimassoc_physical_transport_tests --allocation-rollback-retry
     LABELS "fast;dxf;dimassoc;allocation;transaction;generated"
     TIMEOUT 120)
+
+libdxfrw_add_test(NAME libdxfrw_dimassoc_numeric_bounds
+    COMMAND libdxfrw_dimassoc_physical_transport_tests --numeric-bounds
+    LABELS "fast;dxf;dimassoc;numeric;generated")
 
 libdxfrw_add_test(NAME dwg2dxf_sunstudy_dxf_graph
     COMMAND ${CMAKE_COMMAND} "-DADAPTER_TEST=$<TARGET_FILE:libdxfrw_dwg2dxf_adapter_tests>" "-DPYTHON=${LIBDXFRW_PYTHON_EXECUTABLE}" "-DAUTHOR=${CMAKE_SOURCE_DIR}/tools/audit_sunstudy_dxf_graph.py" "-DOUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}" -P ${CMAKE_CURRENT_SOURCE_DIR}/run_sunstudy_dxf_graph_test.cmake
@@ -4985,6 +5661,68 @@ libdxfrw_add_test(NAME libdxfrw_field_retained_owner_budget
     TIMEOUT 30)
 
 if(LIBDXFRW_ENABLE_INDEPENDENT_DXF_ORACLE)
+add_executable(libdxfrw_dxf_basic_geometry_projection
+    ${CMAKE_CURRENT_SOURCE_DIR}/dxf_basic_geometry_projection.cpp)
+target_compile_features(libdxfrw_dxf_basic_geometry_projection PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dxf_basic_geometry_projection PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dxf_basic_geometry_projection PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dxf_basic_geometry_projection PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_independent_basic_geometry
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B ${CMAKE_CURRENT_SOURCE_DIR}/dxf_basic_geometry_oracle.py $<TARGET_FILE:libdxfrw_dxf_basic_geometry_projection> $<TARGET_FILE:libdxfrw_dwg_basic_geometry_witness>
+    LABELS "advisory;independent;dxf;geometry;ownership" TIMEOUT 90)
+
+if(LIBDXFRW_ENABLE_ODA_BASIC_GEOMETRY)
+libdxfrw_add_test(NAME libdxfrw_independent_dxf_to_dwg_geometry
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B ${CMAKE_CURRENT_SOURCE_DIR}/dxf_basic_geometry_oracle.py
+        $<TARGET_FILE:libdxfrw_dxf_basic_geometry_projection> --dwg
+        ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD} ${LIBDXFRW_BASIC_GEOMETRY_ODA}
+        $<TARGET_FILE:libdxfrw_dwg_basic_geometry_witness>
+    LABELS "advisory;independent;dxf;dwg;geometry;ownership;native" TIMEOUT 300)
+endif()
+
+libdxfrw_add_test(NAME libdxfrw_independent_header_units
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B ${CMAKE_CURRENT_SOURCE_DIR}/dxf_header_units_oracle.py $<TARGET_FILE:libdxfrw_dwg_modern_header_defaults_tests>
+    LABELS "advisory;independent;dxf;header;units"
+    TIMEOUT 90)
+
+libdxfrw_add_test(NAME libdxfrw_independent_header_flags
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B ${CMAKE_CURRENT_SOURCE_DIR}/dxf_header_units_oracle.py $<TARGET_FILE:libdxfrw_dwg_modern_header_defaults_tests> --flags
+    LABELS "advisory;independent;dxf;header;flags" TIMEOUT 90)
+
+libdxfrw_add_test(NAME libdxfrw_independent_header_drafting
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B ${CMAKE_CURRENT_SOURCE_DIR}/dxf_header_units_oracle.py $<TARGET_FILE:libdxfrw_dwg_modern_header_defaults_tests> --more-flags
+    LABELS "advisory;independent;dxf;header;flags" TIMEOUT 90)
+libdxfrw_add_test(NAME libdxfrw_independent_header_dimension_flags
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/header_dimension_flags_oracle.py dxf
+        --codec $<TARGET_FILE:libdxfrw_header_dimension_flags_witness>
+    LABELS "advisory;independent;dxf;header;dimension" TIMEOUT 120)
+libdxfrw_add_test(NAME libdxfrw_independent_header_orthographic_ucs
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/header_orthographic_ucs_oracle.py --dxf
+        --codec $<TARGET_FILE:libdxfrw_header_orthographic_ucs_witness>
+    LABELS "advisory;independent;dxf;header;ucs" TIMEOUT 120)
+libdxfrw_add_test(NAME libdxfrw_independent_header_ucs_axes
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/header_orthographic_ucs_oracle.py --dxf --axes
+        --codec $<TARGET_FILE:libdxfrw_header_orthographic_ucs_witness>
+    LABELS "advisory;independent;dxf;header;ucs" TIMEOUT 120)
+libdxfrw_add_test(NAME libdxfrw_independent_header_modern_dimension
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/dwg_header_modern_dimension_oracle.py --dxf
+        --codec $<TARGET_FILE:libdxfrw_dwg_header_modern_dimension_witness>
+    LABELS "advisory;independent;dxf;header;dimension" TIMEOUT 120)
+libdxfrw_add_test(NAME libdxfrw_independent_header_dimension_layout
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/header_dimension_flags_oracle.py dxf --layout
+        --codec $<TARGET_FILE:libdxfrw_header_dimension_layout_witness>
+    LABELS "advisory;independent;dxf;header;dimension" TIMEOUT 120)
+libdxfrw_add_test(NAME libdxfrw_independent_header_scales
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/header_scales_oracle.py dxf
+        --codec $<TARGET_FILE:libdxfrw_header_scales_witness>
+    LABELS "advisory;independent;dxf;header;scales" TIMEOUT 120)
+
 libdxfrw_add_test(NAME libdxfrw_independent_default_material
     COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B ${CMAKE_CURRENT_SOURCE_DIR}/dxf_default_material_oracle.py $<TARGET_FILE:dwg2dxf>
     LABELS "advisory;independent;dxf;material;generated"
@@ -8998,6 +9736,14 @@ target_link_libraries(libdxfrw_dwg_mtext_r2018_extents_tests PRIVATE dxfrw)
 libdxfrw_add_test(NAME libdxfrw_dwg_mtext_r2018_extents
     COMMAND libdxfrw_dwg_mtext_r2018_extents_tests
     LABELS "fast;dwg;mtext;AC1032;generated;alignment" TIMEOUT 30)
+if(LIBDXFRW_ENABLE_ODA_BASIC_GEOMETRY)
+    libdxfrw_add_test(NAME libdxfrw_dwg_mtext_r2018_attribute_style_native
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_mtext_r2018_style_native.py
+            --fixture-writer $<TARGET_FILE:libdxfrw_dwg_mtext_r2018_extents_tests>
+            --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
+        LABELS "dwg;mtext;AC1032;native;generated" TIMEOUT 450)
+endif()
 
 add_executable(libdxfrw_dxf_idbuffer_reference_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dxf_idbuffer_reference_tests.cpp)
@@ -9009,6 +9755,31 @@ libdxfrw_add_test(NAME libdxfrw_dxf_idbuffer_reference_order
     COMMAND libdxfrw_dxf_idbuffer_reference_tests
     LABELS "dxf;fast;generated;idbuffer"
 )
+
+add_executable(libdxfrw_dwg_table_entity_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_table_entity_witness.cpp)
+target_compile_features(libdxfrw_dwg_table_entity_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_table_entity_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_table_entity_witness PRIVATE
+    ${CMAKE_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(libdxfrw_dwg_table_entity_witness PRIVATE dxfrw)
+set(LIBDXFRW_LIBREDWG_TABLE_ENTITY_DIR "" CACHE PATH
+    "Optional directory containing the pinned AC1021 table entity witnesses")
+if(Python3_Interpreter_FOUND)
+    libdxfrw_add_test(NAME libdxfrw_dwg_table_entity_comparator
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_table_entity_reference.py --self-test
+        LABELS "dwg;table;fast" TIMEOUT 30)
+    if(LIBDXFRW_DWGREAD_EXECUTABLE AND LIBDXFRW_LIBREDWG_TABLE_ENTITY_DIR)
+        libdxfrw_add_test(NAME libdxfrw_dwg_table_entity_libredwg_reference
+            COMMAND ${Python3_EXECUTABLE} -B
+                ${CMAKE_CURRENT_SOURCE_DIR}/dwg_table_entity_reference.py
+                --probe $<TARGET_FILE:libdxfrw_dwg_table_entity_witness>
+                --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE}
+                --dir ${LIBDXFRW_LIBREDWG_TABLE_ENTITY_DIR}
+            LABELS "dwg;table;source;external" TIMEOUT 180)
+    endif()
+endif()
 
 add_executable(libdxfrw_dwg_plotsettings_oracle_dump
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_plotsettings_oracle_dump.cpp)

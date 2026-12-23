@@ -329,34 +329,7 @@ void DRW_Table::resetDwgState() {
     m_headerSuppressed = false;
     m_tableStyleHandle = 0;
     m_content = DRW_TableContent{};
-    m_dxfSubclass = DxfSubclass::Entity;
-    m_dxfRowsExpected = -1;
-    m_dxfColumnsExpected = -1;
-    m_dxfRowHeightsRead = 0;
-    m_dxfColumnWidthsRead = 0;
-    m_dxfNextCell = 0;
-    m_dxfCurrentCell = -1;
-    m_dxfInCellValue = false;
-    m_dxfStructuredCellValue = false;
-    m_dxfValueFields = 0u;
-    m_dxfDataVersionRead = false;
-    m_dxfTablePropertiesStarted = false;
-    m_dxfCurrentCellAlignmentRead = false;
-    m_dxfCurrentCellTextStyleRead = false;
-    m_dxfCurrentCellTextHeightRead = false;
-    m_dxfCurrentCellOverridesRead = 0u;
-    m_dxfTableAlignmentOverridesRead = 0u;
-    m_dxfTableRowTextStylesRead = 0u;
-    m_dxfTableRowTextHeightsRead = 0u;
-    m_dxfTableBorderLineweightReads.fill(0u);
-    m_dxfTableBorderVisibilityReads.fill(0u);
-    m_dxfTableRowTextColorsRead = 0u;
-    m_dxfTableRowFillNoneRead = 0u;
-    m_dxfTableRowFillColorsRead = 0u;
-    m_dxfUnsupportedData = false;
-    m_dxfAttributesExpected = -1;
-    m_dxfAttributesRead = 0;
-    m_dxfAttributesContentIndex = -1;
+    resetDxfParserState();
 }
 
 bool DRW_Table::encodeDwg(DRW::Version version, dwgBufferW *buf,
@@ -551,12 +524,9 @@ bool DRW_Table::encodeDwgWithExtension(DRW::Version version, dwgBufferW *buf,
         || seqendH.code != 0u || seqendH.size != 0u
         || seqendH.rawCode != 0u || seqendH.ref != DRW::NoHandle
         || seqendH.ref64 != DRW::NoHandle || seqEndEntity != nullptr
-        || colcount <= 0
-        || static_cast<std::uint32_t>(colcount) > kMaxTableColumns
-        || rowcount <= 0
-        || static_cast<std::uint32_t>(rowcount) > kMaxTableRows
-        || static_cast<std::uint32_t>(rowcount)
-            > kMaxTableCells / static_cast<std::uint32_t>(colcount)
+        || colcount <= 0 || rowcount <= 0
+        || !drw_detail::tableGridWithinLimits(static_cast<std::size_t>(colcount),
+                                              static_cast<std::size_t>(rowcount))
         || colspace != 0.0 || rowspace != 0.0 || !extData.empty()
         || !pendingAppIdResolutions.empty()
         || !pendingLayerRefResolutions.empty()
@@ -585,11 +555,7 @@ bool DRW_Table::encodeDwgWithExtension(DRW::Version version, dwgBufferW *buf,
         || std::any_of(m_tableRowTextStyleNames.cbegin(),
                        m_tableRowTextStyleNames.cend(),
                        [](const UTF8STRING& name) { return !name.empty(); })
-        || m_content.m_columns.empty()
-        || m_content.m_columns.size() > kMaxTableColumns
         || static_cast<std::size_t>(colcount) != m_content.m_columns.size()
-        || m_content.m_rows.empty()
-        || m_content.m_rows.size() > kMaxTableRows
         || static_cast<std::size_t>(rowcount) != m_content.m_rows.size()
         || !validAc1018TableCellMergeLayout(m_content.m_rows, true)
         || !validAc1018TableVirtualEdgeLayout(m_content.m_rows)
@@ -1454,11 +1420,34 @@ bool DRW_Table::parseDwgWithR21Profile(DRW::Version version, dwgBuffer *buf,
     bool cellsParseComplete = true;
     for (std::uint32_t row = 0; row < rows && cellsParseComplete; ++row) {
         for (std::uint32_t column = 0; column < columns; ++column) {
-            if (!parseR2007TableCell(
-                    version, autoCad2007Profile, buf, cellStrBuf, &hBuff,
-                    m_content.m_rows[row].m_cells[column],
-                    m_semanticContentComplete, &m_content.m_subrecordRanges,
-                    tableBounds)) {
+            // Cell semantics are optional. Isolate invalid cursors while
+            // retaining any bounded prefix and previously decoded cells.
+            dwgBuffer cellBody = buf->forkIndependent();
+            dwgBuffer cellStrings = sBuf->forkIndependent();
+            dwgBuffer cellHandles = hBuff.forkIndependent();
+            DRW_TableCell parsedCell;
+            bool cellComplete = m_semanticContentComplete;
+            const std::size_t rangeCount = m_content.m_subrecordRanges.size();
+            const bool cellParsed = parseR2007TableCell(
+                    version, autoCad2007Profile, &cellBody,
+                    cellStrBuf ? &cellStrings : nullptr, &cellHandles,
+                    parsedCell, cellComplete, &m_content.m_subrecordRanges,
+                    tableBounds);
+            if (!cellParsed && (!cellBody.isGood() || !cellStrings.isGood()
+                                || !cellHandles.isGood())) {
+                m_content.m_subrecordRanges.resize(rangeCount);
+                cellsParseComplete = false;
+                m_semanticContentComplete = false;
+                break;
+            }
+            // A bounded prefix can still carry useful type and range evidence.
+            *buf = cellBody;
+            if (cellStrBuf)
+                *cellStrBuf = cellStrings;
+            hBuff = cellHandles;
+            m_content.m_rows[row].m_cells[column] = std::move(parsedCell);
+            m_semanticContentComplete = cellComplete;
+            if (!cellParsed) {
                 cellsParseComplete = false;
                 m_semanticContentComplete = false;
                 break;

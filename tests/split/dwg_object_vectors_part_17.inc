@@ -66,6 +66,40 @@ void testSectionLinks(TestContext& t) {
              "SECTION_SETTINGS native no-string boundary and retry");
 }
 
+void testOpaqueDwgRawStorage(TestContext& t) {
+    const auto check = [&](auto& object) {
+        const std::vector<std::uint8_t> initial{0xA5u, 0x58u};
+        if (object.hasDwgRawData()
+            || !object.setDwgRawData(initial, 13u, DRW::AC1027))
+            return false;
+        for (const auto version : {DRW::UNKNOWNV, DRW::AC1015, DRW::AC1018}) {
+            if (object.setDwgRawData({0xFFu}, 8u, version)
+                || object.dwgRawData() != initial
+                || object.dwgRawDataBitSize() != 13u
+                || object.dwgRawDataVersion() != DRW::AC1027
+                || !object.hasDwgRawData())
+                return false;
+        }
+        if (object.setDwgRawData({0xFFu}, 9u, DRW::AC1032)
+            || object.dwgRawData() != initial
+            || object.dwgRawDataBitSize() != 13u
+            || object.dwgRawDataVersion() != DRW::AC1027)
+            return false;
+        return object.setDwgRawData({}, 0u, DRW::AC1021)
+            && object.hasDwgRawData() && object.dwgRawData().empty()
+            && object.dwgRawDataBitSize() == 0u
+            && object.dwgRawDataVersion() == DRW::AC1021;
+    };
+    DRW_VxControl control;
+    DRW_VxTableRecord record;
+    DRW_Material material;
+    DRW_RenderSettings render;
+    DRW_Section section;
+    t.expect(check(control) && check(record) && check(material)
+                 && check(render) && check(section),
+             "opaque DWG bodies validate and preserve prior state");
+}
+
 void testDeviceAndVxLinks(TestContext& t) {
     DRW_Header header;
     for (const bool missing : {false, true}) {
@@ -1840,6 +1874,73 @@ int dwgObjectVectorCliCases02(int argc, char** argv) {
     return dwgObjectVectorCliCases02Part2(argc, argv);
 }
 
+void testTextOptionalFields(TestContext& t) {
+    // ODA 20.4.3. Write the optional fields directly, independently of the
+    // TEXT encoder, to exercise every DataFlags combination.
+    for (const auto version : {DRW::AC1015, DRW::AC1018}) {
+        DRW_TextCodec codec;
+        codec.setVersion(version, false);
+        for (unsigned flags = 0; flags < 256u; ++flags) {
+            TextCodecProbe source;
+            source.handle = 0xAC10u;
+            dwgBufferW body(&codec), strings(&codec), handles(&codec);
+            if (!source.encodeCommonPrefix(version, &body, &strings)) {
+                t.expect(false, "TEXT optional-field prefix encodes");
+                return;
+            }
+            dwgBuffer prefix(body.data().data(), body.size(), &codec);
+            (void)prefix.getObjType(version);
+            const auto sizeBit = prefix.getPosition() * 8u + prefix.getBitPos();
+            body.putRawChar8(static_cast<std::uint8_t>(flags));
+            if (!(flags & 1u)) body.putRawDouble(5.0);
+            body.putRawDouble(3.0); body.putRawDouble(4.0);
+            if (!(flags & 2u)) {
+                body.putDefaultDouble(3.0, 6.0);
+                body.putDefaultDouble(4.0, 7.0);
+            }
+            body.putExtrusion({0.0, 0.0, 1.0}, true);
+            body.putThickness(0.0, true);
+            if (!(flags & 4u)) body.putRawDouble(0.25);
+            if (!(flags & 8u)) body.putRawDouble(0.5);
+            body.putRawDouble(2.0);
+            if (!(flags & 16u)) body.putRawDouble(1.5);
+            body.putVariableText(version, "optional text");
+            if (!(flags & 32u)) body.putBitShort(2u);
+            if (!(flags & 64u)) body.putBitShort(DRW_Text::HCenter);
+            if (!(flags & 128u)) body.putBitShort(DRW_Text::VMiddle);
+            const auto bodyEnd = body.bitCount();
+            if (!source.encodeCommonHandles(version, &body, &handles)) {
+                t.expect(false, "TEXT optional-field handles encode");
+                return;
+            }
+            dwgHandle style;
+            style.code = DRW::DwgHardPointer; style.size = 2; style.ref = 0x1234u;
+            handles.putHandle(style);
+            body.patchRawLong32AtBit(sizeBit, static_cast<std::uint32_t>(bodyEnd));
+            appendBits(body, handles);
+            body.alignToByte();
+            dwgBuffer input(body.data().data(), body.size(), &codec);
+            TextCodecProbe parsed;
+            const bool ok = parsed.parseDwg(version, &input);
+            t.expect(ok && input.isGood() && parsed.handle == source.handle
+                         && parsed.basePoint.x == 3.0 && parsed.basePoint.y == 4.0
+                         && parsed.basePoint.z == ((flags & 1u) ? 0.0 : 5.0)
+                         && parsed.secPoint.x == ((flags & 2u) ? 3.0 : 6.0)
+                         && parsed.secPoint.y == ((flags & 2u) ? 4.0 : 7.0)
+                         && parsed.secPoint.z == parsed.basePoint.z
+                         && parsed.oblique == ((flags & 4u) ? 0.0 : 0.25 * ARAD)
+                         && parsed.angle == ((flags & 8u) ? 0.0 : 0.5 * ARAD)
+                         && parsed.height == 2.0
+                         && parsed.widthscale == ((flags & 16u) ? 1.0 : 1.5)
+                         && parsed.text == "optional text" && parsed.styleH.ref == 0x1234u
+                         && parsed.textgen == ((flags & 32u) ? 0 : 2)
+                         && parsed.alignH == ((flags & 64u) ? DRW_Text::HLeft : DRW_Text::HCenter)
+                         && parsed.alignV == ((flags & 128u) ? DRW_Text::VBaseLine : DRW_Text::VMiddle),
+                     "TEXT optional fields and defaults follow DataFlags");
+        }
+    }
+}
+
 void testTextAlignmentBounds(TestContext& t) {
     for (const DRW::Version version : {DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
         DRW_TextCodec codec;
@@ -1916,6 +2017,7 @@ int main(int argc, char** argv) {
     testScaleDwgPositiveUnitDomain(context);
     testSunStudyRoles(context);
     testSectionLinks(context);
+    testOpaqueDwgRawStorage(context);
     testDeviceAndVxLinks(context);
     testPathAndIndexLinks(context);
     testGroupVectors(context);
@@ -2004,6 +2106,7 @@ int main(int argc, char** argv) {
     testDimstyleDimtfillCmcRetention(context);
     testR2018AttributeOuterAnnotativeVectors(context);
     testR2018OuterAnnotativeStateCopyReset(context);
+    testTextOptionalFields(context);
     testTextAlignmentBounds(context);
     if (context.failures != 0) {
         std::cerr << context.failures << " DWG object vector assertion(s) failed\n";

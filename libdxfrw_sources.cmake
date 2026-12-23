@@ -177,6 +177,7 @@ set(LIBDXFRW_PRIVATE_HEADERS
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwg_ac1024_ltype_member_wire.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwg_xrecord_verified_source.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgappinfo.h"
+    "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgeedstaging.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgreader.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgreader_detail.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/intern/dwgreader_ownership_detail.h"

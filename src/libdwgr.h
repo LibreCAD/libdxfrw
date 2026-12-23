@@ -1070,6 +1070,7 @@ private:
     void captureReaderDiagnostics(bool readSucceeded);
     void resetReadDiagnostics();
     void resetWriteSkipCounters();
+    void clearLastWriteReceipt();
     void beginOperationDiagnostic(DRW::OperationKind kind);
     void recordOperationDiagnostic(DRW::OperationPhase phase,
                                    DRW::OperationCause cause,
@@ -1098,7 +1099,9 @@ private:
         DRW_Entity *ent, DRW_Entity *mutationTarget = nullptr);
     LIBDXFRW_NODISCARD bool registerTableEntityClassForWrite(DRW_Table *table);
     struct DwgEntityWriteState;
+    struct DwgExceptionRollback;
     struct DwgTableWriteState;
+    struct DwgGuardedCompoundCommit;
     LIBDXFRW_NODISCARD DwgEntityWriteState captureEntityWriteState(
         DRW_Entity *entity) const;
     LIBDXFRW_NODISCARD DwgTableWriteState captureTableWriteState(

@@ -254,14 +254,15 @@ void testLWPolylineDwgEncodeAllocationRollback(TestContext &t) {
     auto second = polyline.addVertex();
     second->x = 10.0;
     second->y = 0.0;
-    second->identifier = 11;
+    // Vertex IDs are representable in DWG starting with AC1024.
+    second->identifier = version >= DRW::AC1024 ? 11 : 0;
     second->bulge = -0.25;
     second->stawidth = 0.5;
     second->endwidth = 0.75;
     auto third = polyline.addVertex();
     third->x = 10.0;
     third->y = 8.0;
-    third->identifier = 12;
+    third->identifier = version >= DRW::AC1024 ? 12 : 0;
     third->stawidth = 0.75;
     third->endwidth = 1.0;
     checkEntityDwgEncodeAllocationRollback(

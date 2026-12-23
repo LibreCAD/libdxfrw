@@ -47,7 +47,7 @@ def check_generated_graph(objects, path):
         target = types.get(handle(ltype))
         if (owner[0] != 4 or handle(owner) != handle(layer_control["handle"])
                 or ltype[0] != 5 or target is None
-                or target["name"] != "CONTINUOUS"
+                or target["name"] != ("WitnessDash" if layer["name"] == "WitnessExplicit" else "CONTINUOUS")
                 or handle(target["ownerhandle"]) != handle(type_control["handle"])
                 or handle(ltype) not in type_entries):
             raise ValueError(f"{path}: layer graph is not closed")

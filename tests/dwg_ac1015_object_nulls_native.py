@@ -227,6 +227,44 @@ def check_light_dxf(path, empty):
         raise ValueError(f"incorrect ODA light references in {path}")
 
 
+def check_record(objects, root, path, mode, original, sizes, writer):
+    parent, = [o for o in objects if o.get("object") == "DICTIONARY" and o["handle"][-1] == 256]
+    record, = [o for o in objects if o.get("object") == "XRECORD" and o["handle"][-1] == 257]
+    line, = [o for o in objects if o.get("entity") == "LINE"]
+    tagged = mode in ("tagged", "both")
+    trailing = mode in ("tail", "both")
+    payload = [[1, "Payload"], [310, "010203"]]
+    if tagged:
+        payload.append([330, 768])
+    if (root["items"]["EXTRA"][-1] != 256 or parent["ownerhandle"][-1] != 12
+            or parent["items"]["RECORD"] != [2, 2, 257, 257]
+            or record["ownerhandle"][-1] != 256 or record["cloning"] != 0
+            or record["xdata"] != payload or line["handle"][-1] != 768 or line["end"] != [1, 2, 3]):
+        raise ValueError(f"incorrect XRECORD data or reference in {path}")
+    if original and (parent["items"]["EMPTY"] != [2, 0, 0, 0]
+                     or parent.get("is_xdic_missing") != record.get("is_xdic_missing")):
+        raise ValueError(f"incorrect dictionary slots in {path}")
+
+    # LibreDWG exposes tagged data but omits the untagged handle from JSON.
+    # Compare with the no-reference twin for this version and XDic slot.
+    # RS 330 + RLL adds ten data bytes. H(4, 0x300) adds three handle bytes.
+    if mode == "none":
+        sizes.update({key: record[key] for key in ("size", "bitsize", "xdata_size")})
+    data_bytes = 10 if tagged else 0
+    tail_bytes = record["size"] - sizes["size"] - data_bytes
+    expected_tail = 3 if trailing else 0
+    dropped = not original and trailing and tail_bytes == 0
+    if (record["bitsize"] - sizes["bitsize"] != 8 * data_bytes
+            or record["xdata_size"] - sizes["xdata_size"] != data_bytes
+            or (tail_bytes != expected_tail and not dropped)):
+        raise ValueError(f"incorrect XRECORD data/handle stream lengths in {path}")
+    expected = mode
+    if dropped:
+        expected = "tagged" if tagged else "none"
+    subprocess.run([writer, str(path), "--read-record", expected], check=True, timeout=30)
+    return dropped
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--writer", required=True)
@@ -249,13 +287,18 @@ def main():
         cases = {}
         for version in ("AC1015", "AC1018", "AC1021", "AC1024", "AC1027", "AC1032"):
             for slot in (("present",) if version == "AC1015" else ("present", "missing")):
-                kinds = ("entry", "lights", "index", "record", "settings")
+                kinds = ("entry", "lights", "index", "settings")
                 if version in ("AC1015", "AC1018"):
                     kinds += ("material",)
                 for kind in kinds:
                     name = f"{kind}-{version}-{slot}.dwg"
-                    cases[name] = (kind, version, slot)
+                    cases[name] = (kind, version, slot, None)
                     subprocess.run([args.writer, str(source / name), "--write-" + kind, version, slot],
+                                   check=True, timeout=30)
+                for mode in ("none", "tagged", "tail", "both"):
+                    name = f"record-{version}-{slot}-{mode}.dwg"
+                    cases[name] = ("record", version, slot, mode)
+                    subprocess.run([args.writer, str(source / name), "--write-record", version, slot, mode],
                                    check=True, timeout=30)
         subprocess.run([args.oda_converter, str(source), str(target), "ACAD2018",
                         "DWG", "0", "0", "*.dwg"], check=True, capture_output=True, timeout=120)
@@ -270,7 +313,8 @@ def main():
             if check(target / name, args.dwgread, b"AC1032") != handle:
                 raise ValueError(f"ODA changed the layer handle in {name}")
         for folder in (source, target):
-            for name, (kind, version, slot) in cases.items():
+            record_sizes = {}
+            for name, (kind, version, slot, mode) in cases.items():
                 path = folder / name
                 magic = version.encode("ascii") if folder == source else b"AC1032"
                 objects = read_objects(path, args.dwgread, magic)
@@ -360,21 +404,9 @@ def main():
                     parent, = [o for o in objects if o.get("object") == "DICTIONARY" and o["handle"][-1] == 256]
                     check_settings(objects, root, parent, magic, folder == source, slot)
                 elif kind == "record":
-                    parent, = [o for o in objects if o.get("object") == "DICTIONARY" and o["handle"][-1] == 256]
-                    record, = [o for o in objects if o.get("object") == "XRECORD" and o["handle"][-1] == 257]
-                    line, = [o for o in objects if o.get("entity") == "LINE"]
-                    if (root["items"]["EXTRA"][-1] != 256 or parent["ownerhandle"][-1] != 12
-                            or parent["items"]["RECORD"] != [2, 2, 257, 257]
-                            or record["ownerhandle"][-1] != 256
-                            or record["xdata"] != [[1, "Payload"], [310, "010203"], [330, 768]]
-                            or line["handle"][-1] != 768 or line["end"] != [1, 2, 3]):
-                        raise ValueError(f"incorrect XRECORD data or reference in {name}")
-                    if folder == source and (parent["items"]["EMPTY"] != [2, 0, 0, 0]
-                                             or parent.get("is_xdic_missing") != record.get("is_xdic_missing")):
-                        raise ValueError(f"incorrect dictionary slots in {name}")
-                    # ODA preserves group 330 but drops the untagged trailing handle.
-                    state = "source" if folder == source else "resaved"
-                    subprocess.run([args.writer, str(path), "--read-record", state], check=True, timeout=30)
+                    sizes = record_sizes.setdefault((version, slot), {})
+                    if check_record(objects, root, path, mode, folder == source, sizes, args.writer):
+                        print(f"ODA resave dropped the untagged XRECORD reference in {name}")
                 elif kind == "lights":
                     record, = [o for o in objects if o.get("object") == "LIGHTLIST"]
                     if (record["handle"][-1] != 784 or root["items"]["Lights"][-1] != 784

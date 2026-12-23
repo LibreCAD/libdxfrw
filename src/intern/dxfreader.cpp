@@ -129,8 +129,12 @@ std::string dxfReader::decodeSemanticText(std::string_view text, int sourceCode,
     // Generic semantic strings may use ASCII-DXF caret escapes. MTEXT asks
     // to retain its own caret formatting syntax. Apply generic decoding inside
     // the converter so DBCS trail bytes remain part of their original scalar.
+    // In a headerless file, group 1 text still uses DXF control escapes.
+    // Other groups may be identifiers with literal carets and retain their
+    // historical interpretation until the source version is known.
+    const bool decodeCaret = decoder.hasSourceVersion() || sourceCode == 1;
     auto result = decoder.toUtf8(text, semantic && !isBinary()
-                                 && decodeAsciiControlEscapes);
+                                 && decodeAsciiControlEscapes && decodeCaret);
     if (semantic) {
         auto observation = decoder.lastDecodeObservation();
         observation.sourceProfile = decoder.dxfSourceProfile(text);
@@ -321,6 +325,11 @@ bool dxfReader::readRec(int *codeData) {
 
     if (codeData == nullptr || filestr == nullptr)
         return false;
+
+    // HEADER and $ACADVER are optional. Enable DXF decoding without
+    // declaring a source version before the first record is read.
+    if (!decoder.isDxfFormat())
+        decoder.setVersion(DRW::UNKNOWNV, true);
 
     auto invalidateRecord = [this]() {
         m_hasCurrentRecord=false;

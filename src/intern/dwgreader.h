@@ -58,6 +58,24 @@ public:
 
 namespace dwgReaderDetail {
 
+// Copy the same bounded common-link evidence into every typed frame receipt.
+// Entity and table headers expose their reactor count and dictionary flag
+// through different accessors.
+template <typename Record>
+inline void copyDwgFrameCommonLinks(DRW_DwgFramePublication &publication,
+                                    const Record &record, std::int32_t count,
+                                    std::uint8_t dictionaryFlag) {
+  publication.setCommonLinkEvidence(drwDwgCommonLinkEvidenceForLinks(
+      record.hasDwgCommonLinkTail(), record.parentHandle, record.reactorHandles,
+      count, record.xDictHandle));
+  publication.m_parentHandle = record.parentHandle;
+  publication.m_reactorHandles = record.reactorHandles;
+  publication.m_xDictHandle = record.xDictHandle;
+  publication.m_numReactors = count;
+  publication.m_xDictFlag = dictionaryFlag;
+}
+
+
 /// Class/version pairs whose CELLSTYLEMAP body is retained raw-only when its
 /// typed decoder refuses it. These are narrowly observed compatibility
 /// profiles; the caller must still validate the common object shell before
@@ -598,6 +616,7 @@ protected:
     StagedCompound,
     CommittedCompound,
     DeferredObject,
+    StructuralFailure,
     Rejected
   };
 
@@ -833,6 +852,9 @@ protected:
   [[nodiscard]] DRW_DwgClassCoverageEntry
   makeDwgClassCoverageEntry(const DRW_Class &value,
                             std::int32_t sectionDescriptorId) const;
+  void reportDwgClassesCrcMismatch(const dwgSectionInfo &section,
+                                   std::uint16_t expected, std::uint16_t observed,
+                                   bool physical, std::uint64_t offset = 0) noexcept;
   [[nodiscard]] bool stageDwgClassRecords(
       dwgBuffer &data, dwgBuffer &strings, std::uint64_t dataEndBit,
       std::uint64_t stringEndBit, std::uint32_t maxClassNum,
@@ -840,6 +862,13 @@ protected:
   [[nodiscard]] static bool
   dwgClassBitPosition(const dwgBuffer &buffer,
                       std::uint64_t &position) noexcept;
+  [[nodiscard]] bool prepareDwgClassStringStream(
+      dwgBuffer &strings, const std::uint8_t *data, std::uint64_t sectionEndBit,
+      std::uint64_t footerEndBit, std::int32_t sectionId,
+      std::uint64_t &stringDataEndBit);
+  [[nodiscard]] bool finishPagedDwgClasses(
+      dwgBuffer &data, const dwgBuffer *strings, const dwgSectionInfo &section,
+      std::uint64_t crcPosition, std::vector<DwgStagedClass> &stagedClasses);
   [[nodiscard]] static bool
   setDwgClassBitRange(DRW_DwgClassBitRange &range, std::uint64_t start,
                       std::uint64_t end, DRW_DwgFrameOffsetSpace offsetSpace,
@@ -1041,6 +1070,8 @@ protected:
                      DwgIntegrityAddressSpace::DecodedBuffer);
   [[nodiscard]] bool
   publishDeferredTableFramePublications(DRW_Interface &intfa);
+  [[nodiscard]] bool
+  publishDeferredRawObject(DRW_Interface &intfa, const DRW_UnsupportedObject &raw);
   [[nodiscard]] bool
   publishDeferredRawObjects(DRW_Interface &intfa,
                             std::vector<DRW_UnsupportedObject> &objects);
@@ -1331,6 +1362,17 @@ protected:
   [[nodiscard]] bool discardDwgSourceFrame(DwgObjectMap &map,
                                            DwgObjectMap::iterator it);
   [[nodiscard]] bool quarantineMappedDwgSourceFrame(std::uint32_t handle);
+  void quarantineOwnedLegacyCompoundChildren(
+      dwgBuffer &source, std::uint32_t owner,
+      const std::vector<std::uint32_t> &handles, bool insertAttributes);
+  void resumeLegacyCompoundAfterOwnedSequence(
+      dwgBuffer &source, std::uint32_t owner, std::uint32_t sequence,
+      bool haveNextLinks);
+  [[nodiscard]] bool readLegacyCompoundSequence(
+      dwgBuffer &source, std::uint32_t sequence, std::uint32_t owner,
+      DwgIntegrityAddressSpace offsetSpace, DwgSourceFrameLease &borrowed,
+      DRW_DwgFramePublication &publication);
+
   [[nodiscard]] bool
   stageCurrentEntityFrame(DwgStagedFrame &frame,
                           const DRW_DwgFramePublication &publication);
@@ -1351,6 +1393,9 @@ protected:
                      DRW_Interface &intfa,
                      std::shared_ptr<LegacyTableDelivery> table = nullptr,
                      bool deferCommit = false);
+  [[nodiscard]] bool validateMappedCompoundChildOwner(
+      dwgBuffer *dbuf, const objHandle &object, std::int16_t type,
+      std::uint32_t owner);
   [[nodiscard]] bool stageDeclaredCompoundChild(
       dwgBuffer *dbuf, std::uint32_t handle, DRW_Interface &intfa,
       DwgIntegrityAddressSpace offsetSpace);
@@ -1928,14 +1973,8 @@ private:
           e.handle == m_activeEntityFrameCapture->publication.m_handle) {
         DRW_DwgFramePublication &publication =
             m_activeEntityFrameCapture->publication;
-        publication.setCommonLinkEvidence(drwDwgCommonLinkEvidenceForLinks(
-            e.hasDwgCommonLinkTail(), e.parentHandle, e.reactorHandles,
-            e.dwgReactorCount(), e.xDictHandle));
-        publication.m_parentHandle = e.parentHandle;
-        publication.m_reactorHandles = e.reactorHandles;
-        publication.m_xDictHandle = e.xDictHandle;
-        publication.m_numReactors = e.dwgReactorCount();
-        publication.m_xDictFlag = e.dwgXDictionaryFlag();
+        dwgReaderDetail::copyDwgFrameCommonLinks(
+            publication, e, e.dwgReactorCount(), e.dwgXDictionaryFlag());
         m_activeEntityFrameCapture->typedViewParsed = true;
       }
       nextEntLink = e.nextEntLink;

@@ -231,16 +231,7 @@ static bool parseMLeaderAnnotContext(DRW::Version version, dwgBuffer *buf,
     std::int32_t nRoots = 0;
     if (!readBoundedBitLong(*buf, bodyEndBit, nRoots))
         return false;
-    if (nRoots == 0) {
-        if (!proxyEntityHasBits(*buf, bodyEndBit, 7))
-            return false;
-        bool rootCountBits[7] = {};
-        for (bool& rootCountBit : rootCountBits) {
-            if (!readBoundedBit(*buf, bodyEndBit, rootCountBit))
-                return false;
-        }
-        nRoots = rootCountBits[5] ? 2 : 1;
-    }
+    // §20.4.86 specifies a BL count. Zero has no following root records.
     if (!isValidCount(nRoots, kMaxMLeaderItems)) return false;
     std::uint64_t minimumRootBits = 0;
     if (!dwgSafety::multiply(static_cast<std::uint64_t>(nRoots), 10,
@@ -996,8 +987,8 @@ bool DRW_MLeader::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t b
         || !readBoundedBit(*buf, bodyEndBit, isAnnotative))
         return fail();
 
-    // R2007 arrays (pre-R2010 only): per spec §20.4.48.  Bounds-check the
-    // counts; a misaligned bit stream would produce huge nonsense values.
+    // Arrow heads precede block labels only through R2007. Block labels and
+    // the text-direction/justification fields occur in later versions too.
     if (version < DRW::AC1024) {
         std::uint32_t nArrows = 0;
         if (!readTableBodyCount(version, buf, objSize, kMaxMLeaderItems, 1,
@@ -1011,6 +1002,8 @@ bool DRW_MLeader::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t b
                 return fail();
             arrowHeads.push_back(e);
         }
+    }
+    {
         std::uint32_t nLabels = 0;
         if (!readTableBodyCount(version, buf, objSize, kMaxMLeaderItems, 4,
                                 nLabels))
@@ -1032,7 +1025,9 @@ bool DRW_MLeader::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t b
             || !readBoundedBitShort(*buf, bodyEndBit, justification)
             || !readBoundedBitDouble(*buf, bodyEndBit, scaleFactor))
             return fail();
-    } else {  // R2010+
+    }
+    if (version >= DRW::AC1024) {
+        // Entity-level attachment values follow the common tail (§20.4.48).
         if (!readBoundedBitShort(*buf, bodyEndBit, attachmentDirection)
             || !readBoundedBitShort(*buf, bodyEndBit, styleTopAttach)
             || !readBoundedBitShort(*buf, bodyEndBit, styleBottomAttach))
@@ -1100,14 +1095,11 @@ bool DRW_MLeader::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t b
     if (!safeHandle(styleTextStyleHandle,  "text_style"))   return fail();
     if (!safeHandle(styleBlockHandle,      "block_style"))  return fail();
 
-    // 4. R14-R2007 per-arrowhead + per-blocklabel handles (counts came
-    //    from the body-side arrays read earlier).
-    if (version < DRW::AC1024) {
-        for (auto& a  : arrowHeads)
-            if (!safeHandle(a.handle,        "arrowheads.handle"))      return fail();
-        for (auto& bl : blockLabels)
-            if (!safeHandle(bl.attDefHandle, "blocklabels.attdef"))     return fail();
-    }
+    // 4. Legacy arrow-head and all-version block-label handles follow.
+    for (auto& a : arrowHeads)
+        if (!safeHandle(a.handle, "arrowheads.handle")) return fail();
+    for (auto& bl : blockLabels)
+        if (!safeHandle(bl.attDefHandle, "blocklabels.attdef")) return fail();
 
     const int rb = buf->numRemainingBytes();
     DRW_DBG("\nMLEADER tail rb="); DRW_DBG(rb); DRW_DBG("\n");
@@ -1185,6 +1177,12 @@ bool DRW_MLeader::encodeDwgBody(DRW::Version version, dwgBufferW *buf,
             context.blockColorName, context.blockColorBookName))
         return false;
     if (context.hasTextContents && context.hasContentsBlock)
+        return false;
+    // Arrow-head arrays are absent from the R2010+ layout supported here.
+    if (!arrowHeads.empty())
+        return false;
+    if (version > DRW::AC1021 && !blockLabels.empty()
+        && (strBuf == nullptr || strBuf == buf))
         return false;
     const bool contextBlockHasColor = context.blockColorRgb != -1
         || !context.blockColorName.empty()
@@ -1309,6 +1307,16 @@ bool DRW_MLeader::encodeDwgBody(DRW::Version version, dwgBufferW *buf,
     buf->putBitDouble(styleBlockRotation);
     buf->putBitShort(styleAttachmentType);
     buf->putBit(isAnnotative ? 1 : 0);
+    buf->putBitLong(static_cast<std::int32_t>(blockLabels.size()));
+    for (const BlockLabelEntry& label : blockLabels) {
+        (strBuf ? strBuf : buf)->putVariableText(version, label.labelText);
+        buf->putBitShort(label.uiIndex);
+        buf->putBitDouble(label.width);
+    }
+    buf->putBit(isTextDirectionNegative ? 1 : 0);
+    buf->putBitShort(ipeAlign);
+    buf->putBitShort(justification);
+    buf->putBitDouble(scaleFactor);
     buf->putBitShort(attachmentDirection);
     buf->putBitShort(styleTopAttach);
     buf->putBitShort(styleBottomAttach);
@@ -1338,6 +1346,8 @@ bool DRW_MLeader::encodeDwgBody(DRW::Version version, dwgBufferW *buf,
     putHardPointerHandle(hb, arrowHeadHandle.ref);
     putHardPointerHandle(hb, styleTextStyleHandle.ref);
     putHardPointerHandle(hb, styleBlockHandle.ref);
+    for (const BlockLabelEntry& label : blockLabels)
+        putDwgReference(hb, DRW::DwgSoftPointer, label.attDefHandle.ref);
 
     return true;
 }

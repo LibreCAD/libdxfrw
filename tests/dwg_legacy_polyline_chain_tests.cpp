@@ -334,6 +334,34 @@ struct Adapter : LC3CompatCheck, DRW_DwgLegacyModelChainProvider,
     bool rejectedAlias=false,exceptionObserved=false; std::size_t aliasSlot=0;
     std::uint32_t seqendAfter=0; Receipt receipt;
 };
+
+struct PolylineReadback final : LC3CompatCheck {
+    explicit PolylineReadback(bool is3D) : threeDimensional(is3D) {}
+    void addPolyline(const DRW_Polyline& poly) override {
+        if (poly.handle != kPoly) return;
+        ++matches;
+        valid = poly.vertlist.size() == kVertices.size() && poly.dwgSeqEndHandle() == kSeqend
+            && ((poly.flags & 8) != 0) == threeDimensional;
+        for (std::size_t i = 0; valid && i < kVertices.size(); ++i) {
+            const auto& vertex = poly.vertlist[i];
+            valid = vertex && vertex->handle == kVertices[i] && vertex->parentHandle == kPoly
+                && vertex->dwgSubtype() == (threeDimensional ? DRW_Vertex::DwgSubtype::Vertex3D
+                                                             : DRW_Vertex::DwgSubtype::Vertex2D)
+                && vertex->basePoint.x == double(i) && vertex->basePoint.y == double(i * 2u)
+                && vertex->basePoint.z == (threeDimensional ? double(i + 1u) : 0.);
+        }
+    }
+    bool threeDimensional;
+    unsigned matches = 0;
+    bool valid = false;
+};
+
+bool checkReadback(const std::string& path, bool is3D) {
+    PolylineReadback capture(is3D);
+    dwgR reader(path.c_str());
+    return reader.read(&capture, false) && reader.getVersion() == DRW::AC1015
+        && capture.matches == 1u && capture.valid;
+}
 }
 int main(int argc,char**argv) {
     const bool keep=argc==2 && std::string(argv[1])=="--keep";
@@ -347,9 +375,9 @@ int main(int argc,char**argv) {
         adapter.mode=mode;
         return output.write(&adapter,DRW::AC1015,true) && adapter.receiptValid();
     };
-    if(!success(Mode::Normal)) {std::cerr<<"normal polyline/receipt failed\n";return 1;}
+    if(!success(Mode::Normal) || !checkReadback(path, false)) {std::cerr<<"normal polyline/receipt/readback failed\n";return 1;}
     if(keep)std::filesystem::copy_file(path,dir/"polyline2d.dwg");
-    if(!success(Mode::ThreeD)) {std::cerr<<"3d polyline failed\n";return 1;}
+    if(!success(Mode::ThreeD) || !checkReadback(path, true)) {std::cerr<<"3d polyline/readback failed\n";return 1;}
     if(keep)std::filesystem::copy_file(path,dir/"polyline3d.dwg");
     if(!success(Mode::TwoVertex)) {std::cerr<<"two vertex 2d polyline failed\n";return 1;}
     if(keep)std::filesystem::copy_file(path,dir/"polyline2d-two.dwg");

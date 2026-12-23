@@ -526,12 +526,14 @@ bool dwgWriter15::stageLegacyModelChain(
     const std::vector<DRW_DwgLegacyPolylineChain>& polylines,
     const DRW_DwgLegacyEmptyBlock& block,
     const std::vector<DRW_DwgLegacyInsertChain>& inserts,
-    const std::vector<DRW_DwgLegacyModelChainEntry>& blockContent) {
+    const std::vector<DRW_DwgLegacyModelChainEntry>& blockContent,
+    const std::vector<DRW_DwgLegacyModelChainEntry>& paper) {
     if (m_version != DRW::AC1015 || m_legacyModelChainActive
         || m_dwgTableRecordsComplete || !m_buf.data().empty() || plan.empty()
         || plan.size() > dwgSafety::MaxOwnedObjectCount
         || polylines.size() > plan.size() || inserts.size() > plan.size()
         || blockContent.size() > dwgSafety::MaxOwnedObjectCount
+        || paper.size() > dwgSafety::MaxOwnedObjectCount
         || (!blockContent.empty() && inserts.empty()))
         return false;
     const bool hasBlock = !inserts.empty();
@@ -545,6 +547,8 @@ bool dwgWriter15::stageLegacyModelChain(
         return false;
     // Bound the complete graph before allocating indexes or copying chains.
     std::size_t identityCount = plan.size();
+    if (paper.size() > dwgSafety::MaxDwgReadObjectCount - identityCount) return false;
+    identityCount += paper.size();
     if (blockContent.size() > dwgSafety::MaxDwgReadObjectCount - identityCount) return false;
     identityCount += blockContent.size();
     if (hasBlock) {
@@ -580,13 +584,19 @@ bool dwgWriter15::stageLegacyModelChain(
             if (entry.type == DRW::POLYLINE) polylineParents.insert(entry.handle);
             if (entry.type == DRW::INSERT) insertParents.insert(entry.handle);
         }
+        for (const auto& entry : paper) {
+            if (entry.handle < 0x30u
+                || entry.handle == std::numeric_limits<std::uint32_t>::max()
+                || m_handles.isUnavailable(entry.handle)
+                || !seen.insert(entry.handle).second || !isLegacyBasicEntityType(entry.type))
+                return false;
+        }
         for (const auto& entry : blockContent) {
             if (entry.handle < 0x30u
                 || entry.handle == std::numeric_limits<std::uint32_t>::max()
                 || m_handles.isUnavailable(entry.handle)
                 || !seen.insert(entry.handle).second
-                || (entry.type != DRW::LINE && entry.type != DRW::CIRCLE
-                    && entry.type != DRW::ARC))
+                || !isLegacyBasicEntityType(entry.type))
                 return false;
         }
         if (polylineParents.size() != polylines.size()
@@ -637,6 +647,7 @@ bool dwgWriter15::stageLegacyModelChain(
         try {
             for (const auto handle : seen) m_handles.reserveForWrite(handle);
             m_legacyModelChain = plan;
+            m_legacyPaperSpaceChain = paper;
             m_legacyBlockContent = blockContent;
             m_legacyEmptyBlock = block;
             m_legacyEmptyBlockActive = hasBlock;
@@ -816,13 +827,15 @@ bool dwgWriter15::emitDeferredBlockControl() {
     if (m_legacyModelChainActive
         && (m_legacyModelChainConflict
             || m_modelSpaceEntityHandles.size() != m_legacyModelChain.size()
-            || !m_paperSpaceEntityHandles.empty()
+            || m_paperSpaceEntityHandles.size() != m_legacyPaperSpaceChain.size()
             || m_userBlocks.size() != (m_legacyEmptyBlockActive ? 1u : 0u)
             || (m_legacyEmptyBlockActive
                 && (m_userBlocks.front().blockRecordHandle != m_legacyEmptyBlock.blockRecordHandle
                     || m_userBlocks.front().entityHandles.size() != m_legacyBlockContent.size()))))
         return false;
     if (m_legacyModelChainActive) {
+        for (std::size_t i = 0; i < m_legacyPaperSpaceChain.size(); ++i)
+            if (m_paperSpaceEntityHandles[i] != m_legacyPaperSpaceChain[i].handle) return false;
         if (m_legacyEmptyBlockActive) {
             const auto& block = m_userBlocks.front();
             if (block.name != m_legacyEmptyBlock.name
@@ -939,15 +952,23 @@ bool dwgWriter15::emitDeferredBlockControl() {
             return nullptr;
         std::sort(entityHandleScratch.begin(), entityHandleScratch.end());
         if (m_version == DRW::AC1015 && !entityHandleScratch.empty()) {
-            // Children removed from BLOCK_RECORD still occupy handles. Check
-            // the slot after the final compound, preserving the legacy
-            // refusal when it aliases an unrelated object.
-            const auto last = linkedFileWriter
-                ? linkedFileWriter->compoundTail(entityHandleScratch.back())
+            // Children are removed from BLOCK_RECORD but still occupy
+            // handles. Inspect the final root and its compound tail.
+            const auto root = linkedFileWriter
+                ? linkedFileWriter->lastRoot(entityHandleScratch)
                 : entityHandleScratch.back();
-            if (last >= std::numeric_limits<std::uint32_t>::max() - 1u
-                || hasEmittedDwgObjectHandle(last + 1u)) return nullptr;
-            advanceSeed |= last + 1u == seed;
+            if (!root) return nullptr;
+            const auto last = linkedFileWriter
+                ? linkedFileWriter->compoundTail(root) : root;
+            if (last >= std::numeric_limits<std::uint32_t>::max() - 1u)
+                return nullptr;
+            const bool occupied = hasEmittedDwgObjectHandle(last + 1u);
+            // A staged compound has explicit links on its parent and
+            // SEQEND. Its following handle need not be reserved for an
+            // implicit successor. Unstaged frames still require that slot.
+            if (occupied && (!linkedFileWriter
+                || !linkedFileWriter->hasExplicitLinkSlots(root))) return nullptr;
+            advanceSeed |= !occupied && last + 1u == seed;
             auto* file = dynamic_cast<dwgWriter15File*>(this);
             if (file && !file->orderMembers(entityHandleScratch)) return nullptr;
         }
@@ -1917,7 +1938,8 @@ bool dwgWriter15::emitTableRecord(std::uint32_t handle, const T& source,
                             object.hasDataStorageBinaryData(), &object.extData,
                             &appIdRefs, &layerRefs, fileCodePageId()))
         return false;
-    if constexpr (std::is_same_v<T, DRW_UCS> || std::is_same_v<T, DRW_View>
+    if constexpr (std::is_same_v<T, DRW_Dimstyle> || std::is_same_v<T, DRW_UCS>
+                  || std::is_same_v<T, DRW_View>
                   || std::is_same_v<T, DRW_Vport> || std::is_same_v<T, DRW_Textstyle>
                   || std::is_same_v<T, DRW_AppId>) {
         if (!object.encodeDwgForWriter(m_version, &body, sb, hb, true))
@@ -1933,9 +1955,22 @@ bool dwgWriter15::emitLtypeRecord(std::uint32_t handle, const DRW_LType& lt) {
         && ((handle == reservedHandle::LTYPE_BYBLOCK && !m_haveLtypeByBlock)
             || (handle == reservedHandle::LTYPE_BYLAYER && !m_haveLtypeByLayer)
             || (handle == reservedHandle::LTYPE_CONTINUOUS && !m_haveLtypeContinuous));
-    if (!syntheticLegacy)
+    const std::string name = toUpperCase(lt.name);
+    const bool custom = name != "BYBLOCK" && name != "BYLAYER"
+        && name != "CONTINUOUS";
+    if (!syntheticLegacy && !custom)
         return emitTableRecord(handle, lt, DRW::DwgLTypeObjectType);
     DRW_LType object = lt;
+    if (custom) {
+        // An absent extension dictionary has no handle slot in R2004+.
+        // ODA expects typed null hard pointers for the remaining LTYPE slots.
+        if (m_version >= DRW::AC1018 && object.xDictHandle == 0
+            && object.extensionDictionaryFlag() == 0)
+            object.setDwgCommonObjectState(object.reactorCount(), 1,
+                                          object.hasDataStorageBinaryData());
+        if (object.xrefBlockHandle.ref == 0)
+            object.xrefBlockHandle.code = DRW::DwgHardPointer;
+    }
     if (!prepareDwgCommonObjectState(object, m_version))
         return false;
     std::vector<DRW_Entity::PendingHandleRef> appIdRefs;
@@ -1981,11 +2016,9 @@ bool dwgWriter15::emitLayerRecord(std::uint32_t handle, const DRW_Layer& lay) {
                             &layerCopy.extData, &appIdRefs, &layerRefs,
                             fileCodePageId()))
         return false;
-    // ODA §20.4.54 requires role-bearing XDic, xref and plot-style
-    // handles for caller-supplied R2000 layers as well as synthesized layer 0.
-    const bool typedWriterNulls = m_version == DRW::AC1015
-        || (handle == DRW::DwgLayer0Handle && !m_haveLayer0);
-    if (!layerCopy.encodeDwgForWriter(m_version, &body, sb, hb, typedWriterNulls))
+    // ODA §20.4.54 requires role-bearing null handles for layer fields,
+    // including caller-supplied layers in the paged formats.
+    if (!layerCopy.encodeDwgForWriter(m_version, &body, sb, hb, true))
         return false;
 
     if (!finishTableRecord(handle)) return false;

@@ -94,6 +94,38 @@ std::uint8_t expectedMLeaderColorNameFlags(const std::string& name,
         (!name.empty() ? 1u : 0u) | (!bookName.empty() ? 2u : 0u));
 }
 
+struct MLeaderTailFields {
+    bool negative = false;
+    std::uint16_t ipe = 0, justification = 0;
+    double scaleFactor = 0.0;
+    std::uint16_t direction = 0, top = 0, bottom = 0;
+    bool extended = false;
+};
+
+bool readMLeaderTailFields(DRW::Version version, dwgBuffer& wire,
+                           dwgBuffer& strings, const MLeaderCodecProbe& expected,
+                           MLeaderTailFields& tail) {
+    const std::int32_t count = wire.getBitLong();
+    if (count < 0 || static_cast<std::size_t>(count) != expected.blockLabels.size())
+        return false;
+    for (const auto& label : expected.blockLabels) {
+        const std::string text = strings.getVariableText(version, false);
+        const std::uint16_t index = wire.getBitShort();
+        const double width = wire.getBitDouble();
+        if (text != label.labelText || index != label.uiIndex || width != label.width)
+            return false;
+    }
+    tail.negative = wire.getBit() != 0u;
+    tail.ipe = wire.getBitShort();
+    tail.justification = wire.getBitShort();
+    tail.scaleFactor = wire.getBitDouble();
+    tail.direction = wire.getBitShort();
+    tail.top = wire.getBitShort();
+    tail.bottom = wire.getBitShort();
+    tail.extended = version >= DRW::AC1027 && wire.getBit() != 0u;
+    return wire.isGood() && strings.isGood();
+}
+
 bool inspectMLeaderRootWire(DRW::Version version,
                             const MLeaderRootFrame& frame,
                             const MLeaderCodecProbe& expectedEntity,
@@ -300,11 +332,9 @@ bool inspectMLeaderRootWire(DRW::Version version,
     const double entityBlockRotation = wire.getBitDouble();
     const std::uint16_t entityAttachmentType = wire.getBitShort();
     const bool entityAnnotative = wire.getBit() != 0u;
-    const std::uint16_t entityAttachmentDirection = wire.getBitShort();
-    const std::uint16_t entityTopAttach = wire.getBitShort();
-    const std::uint16_t entityBottomAttach = wire.getBitShort();
-    const bool extendedToText = version >= DRW::AC1027
-        ? wire.getBit() != 0u : false;
+    MLeaderTailFields tail;
+    if (!readMLeaderTailFields(version, wire, wireStrings, expectedEntity, tail))
+        return false;
 
     const bool contextColorFieldsMatch = hasTextContents
         ? contextTextCmcRead && contextBgCmcRead
@@ -468,10 +498,14 @@ bool inspectMLeaderRootWire(DRW::Version version,
         && entityBlockRotation == expectedEntity.styleBlockRotation
         && entityAttachmentType == expectedEntity.styleAttachmentType
         && entityAnnotative == expectedEntity.isAnnotative
-        && entityAttachmentDirection == expectedEntity.attachmentDirection
-        && entityTopAttach == expectedEntity.styleTopAttach
-        && entityBottomAttach == expectedEntity.styleBottomAttach
-        && extendedToText == expectedEntity.leaderExtendedToText
+        && tail.negative == expectedEntity.isTextDirectionNegative
+        && tail.ipe == expectedEntity.ipeAlign
+        && tail.justification == expectedEntity.justification
+        && tail.scaleFactor == expectedEntity.scaleFactor
+        && tail.direction == expectedEntity.attachmentDirection
+        && tail.top == expectedEntity.styleTopAttach
+        && tail.bottom == expectedEntity.styleBottomAttach
+        && tail.extended == expectedEntity.leaderExtendedToText
         && hasLastPoint == expected.isContentValid
         && hasDogleg == expected.unknown291
         && connectionPoint.x == expected.connectionPoint.x
@@ -1767,8 +1801,8 @@ bool roundTripR2018Attribute(T& source, std::uint8_t expectedType,
         t.expect(false, label + " missing style or application handle");
         return false;
     }
-    const auto& style = occurrences[occurrences.size() - (definition && hasPayload ? 3u : 2u)];
-    const auto& app = occurrences[occurrences.size() - (definition || !hasPayload ? 2u : 3u)];
+    const auto& style = occurrences[occurrences.size() - (hasPayload ? 3u : 2u)];
+    const auto& app = occurrences[occurrences.size() - 2u];
     t.expect(style.code == DRW::DwgHardPointer && style.reference == 0x13u
                  && (!hasPayload || (app.code == DRW::DwgHardPointer
                      && app.reference == source.m_r2018OuterAnnotativeAppHandle)),

@@ -1551,7 +1551,7 @@ bool dxfRW::writeBlockEndWithHandle(const DRW_Block *footer,
         }
     }
     if (version > DRW::AC1009
-        && !bindSourceBlockEndHandle(footer, emittedHandle))
+        && !bindSourceBlockHandle(footer, emittedHandle, SourceBlockBoundary::End))
         return false;
     if (!validateSourceBlockEndOwner(footer, currHandle))
         return false;
@@ -1632,7 +1632,7 @@ bool dxfRW::writeBlock(DRW_Block *bk){
     RecordStateScope state(*this, bk);
     DxfWriterRecordScope record(*writer);
     if (version > DRW::AC1009
-        && !bindSourceBlockBeginHandle(bk, blockHandle)) {
+        && !bindSourceBlockHandle(bk, blockHandle, SourceBlockBoundary::Begin)) {
         return false;
     }
     writingBlock = true;
@@ -1663,20 +1663,7 @@ bool dxfRW::writeBlock(DRW_Block *bk){
         writer->writeUtf8String(6, bk->lineType);
     else
         writer->writeUtf8Caps(6, bk->lineType);
-    writer->writeInt16(62, bk->color);
-    if (version > DRW::AC1015 && bk->color24 >= 0) {
-        writer->writeInt32(420, bk->color24);
-    }
-    if (version > DRW::AC1015 && !bk->colorName.empty())
-        writer->writeUtf8String(430, bk->colorName);
-    if (version > DRW::AC1009 && bk->ltypeScale != 1.0)
-        writer->writeDouble(48, bk->ltypeScale);
-    if (version > DRW::AC1009 && !bk->visible)
-        writer->writeInt16(60, 1);
-    if (version > DRW::AC1018
-        && bk->shadow != DRW::CastAndReceieveShadows) {
-        writer->writeInt16(284, static_cast<int>(bk->shadow));
-    }
+    drw_detail::writeDxfEntityDisplayFields(*writer, version, *bk);
     if (version > DRW::AC1018 && bk->material != DRW::MaterialByLayer)
         writer->writeUtf8String(347, toHexStr(emittedMaterial));
     if (version > DRW::AC1018 && bk->fullVisualStyleHandle != 0)

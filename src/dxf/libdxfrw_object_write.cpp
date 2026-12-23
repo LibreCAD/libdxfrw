@@ -852,11 +852,6 @@ bool dxfRW::writeMLineStyle(DRW_MLineStyle *ent) {
             }))
         return failDxfWrite();
 
-    const std::uint32_t handle = remapObjectHandle(ent->handle);
-    if (handle == 0 || isDxfFixedOutputHandle(handle)
-        || !reserveHandle(handle))
-        return failDxfWrite();
-
     std::vector<std::string_view> lineTypeNames;
     try {
         lineTypeNames.reserve(ent->elements.size());
@@ -938,36 +933,23 @@ bool dxfRW::writeMLineStyle(DRW_MLineStyle *ent) {
         return failDxfWrite();
     }
 
-    RecordStateScope state(*this, ent);
-    DxfWriterRecordScope record(*writer);
-    if (!writer->writeString(0, "MLINESTYLE")
-        || !writer->writeString(5, toHexStr(handle)))
-        return false;
-    if (!writeTableEntryAppData(*ent))
-        return false;
-    writeObjectOwner(static_cast<std::uint32_t>(ent->parentHandle));
-    writer->writeString(100, "AcDbMlineStyle");
-    writer->writeUtf8String(2, ent->name);
-    writer->writeInt16(70, ent->flags);
-    writer->writeUtf8String(3, ent->description);
-    writer->writeInt16(62, ent->fillColor);
-    writer->writeDouble(51, ent->startAngle);
-    writer->writeDouble(52, ent->endAngle);
-    writer->writeInt16(71, static_cast<int>(ent->elements.size()));
-    for (std::size_t i = 0; i < ent->elements.size(); ++i) {
-        const DRW_MLineElement &el = ent->elements[i];
-        writer->writeDouble(49, el.offset);
-        writer->writeInt16(62, el.color);
-        writer->writeUtf8String(6, lineTypeNames[i]);
-    }
-    if (!ent->extData.empty() && !writeExtData(ent->extData))
-        return false;
-    if (!preflightDxfWrite() || writer->hasWriteError()
-        || !bindDxfWriteSourceObjectHandle(ent->handle, handle)
-        || !record.commit())
-        return failDxfWrite();
-    state.commit();
-    return true;
+    return RecordStateScope::writeObject(*this, *ent, "MLINESTYLE",
+        RecordStateScope::ObjectOrder::AppDataFirst, [&]() {
+        writer->writeString(100, "AcDbMlineStyle");
+        writer->writeUtf8String(2, ent->name);
+        writer->writeInt16(70, ent->flags);
+        writer->writeUtf8String(3, ent->description);
+        writer->writeInt16(62, ent->fillColor);
+        writer->writeDouble(51, ent->startAngle);
+        writer->writeDouble(52, ent->endAngle);
+        writer->writeInt16(71, static_cast<int>(ent->elements.size()));
+        for (std::size_t i = 0; i < ent->elements.size(); ++i) {
+            const DRW_MLineElement& element = ent->elements[i];
+            writer->writeDouble(49, element.offset);
+            writer->writeInt16(62, element.color);
+            writer->writeUtf8String(6, lineTypeNames[i]);
+        }
+    });
 }
 
 bool dxfRW::writeWipeoutVariables(DRW_WipeoutVariables *ent) {

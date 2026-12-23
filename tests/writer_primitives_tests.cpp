@@ -57,6 +57,45 @@ public:
     using DRW_Dictionary::parseDwg;
 };
 
+void testRawLongBitPatching(TestContext& t) {
+    for (std::size_t offset = 0; offset < 16; ++offset) {
+        dwgBufferW writer;
+        for (std::size_t bit = 0; bit < offset; ++bit)
+            writer.putBit(1);
+        writer.putRawLong32(0u);
+        writer.putRawChar8(0xA5u);
+        const auto originalBits = writer.bitCount();
+        writer.patchRawLong32AtBit(offset, 0x89ABCDEFu);
+        dwgBuffer reader(writer.data().data(), writer.data().size());
+        bool prefix = true;
+        for (std::size_t bit = 0; bit < offset; ++bit)
+            prefix = prefix && reader.getBit();
+        const auto value = reader.getRawLong32();
+        const auto suffix = reader.getRawChar8();
+        t.expect(prefix && value == 0x89ABCDEFu && suffix == 0xA5u
+                     && reader.isGood() && writer.bitCount() == originalBits,
+                 "raw long bit patch preserves surrounding fields");
+        writer.patchRawLong32AtBit(offset, 0u);
+        dwgBuffer cleared(writer.data().data(), writer.data().size());
+        for (std::size_t bit = 0; bit < offset; ++bit)
+            (void)cleared.getBit();
+        const auto clearedValue = cleared.getRawLong32();
+        const auto clearedSuffix = cleared.getRawChar8();
+        t.expect(clearedValue == 0u && clearedSuffix == 0xA5u && cleared.isGood(),
+                 "raw long bit patch clears previous bits");
+        const auto before = writer.data();
+        writer.patchRawLong32AtBit(writer.bitCount(), 0x12345678u);
+        writer.patchRawLong32AtBit((std::numeric_limits<std::size_t>::max)(), 1u);
+        t.expect(writer.data() == before, "out-of-range bit patch leaves bytes unchanged");
+        dwgBufferW partial;
+        for (std::size_t bit = 0; bit < offset + 31u; ++bit)
+            partial.putBit(1);
+        const auto partialBefore = partial.data();
+        partial.patchRawLong32AtBit(offset, 0u);
+        t.expect(partial.data() == partialBefore, "partial field is not patched");
+    }
+}
+
 void testModularVectors(TestContext& t) {
     const std::vector<std::uint64_t> unsignedValues {0, 1, 127, 128,
                                                        16383, 16384,
@@ -1360,6 +1399,7 @@ void testOutputTransactionPreservesFileMode(TestContext& t) {
 
 int main() {
     TestContext context;
+    testRawLongBitPatching(context);
     testModularVectors(context);
     testBitAndRawVectors(context);
     testWideBufferBitCountArithmetic(context);

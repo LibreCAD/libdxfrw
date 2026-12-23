@@ -1,0 +1,333 @@
+{
+  "scope": "Bounded XRECORD source and same-version native resave observations. Counts do not establish graph identity or trailing-handle interoperability.",
+  "oracle": "LibreDWG 0.15 typed XRECORD data, owner and cloning comparison; trailing handle counts are from libdxfrw only.",
+  "native": "ODA File Converter 27.1.0.0, ACAD2010 DWG, recursive conversion. Resave hashes identify the observed outputs and may vary on rerun.",
+  "source_provenance": "Local AC1024 samples, producer provenance unverified. Source hashes also appear in pr106-xrecord-libredwg-witness.json.",
+  "reproduction": "Convert the nine pinned inputs to ACAD2010 DWG with ODA File Converter. Run tests/dwg_xrecord_reference.py --probe <probe> --handle-summary <files> and separately --probe <probe> --dwgread <dwgread> <files>. Run tools/research/dwg_xrecord_native_graph.py <source> <resave> to compare named paths using LibreDWG.",
+  "files": [
+    {
+      "file": "architectural_example-imperial.dwg",
+      "input": {
+        "sha256": "52d14a7bdb946099d3cf16fd276d19bd8924348fd02b2ddd0003cd4f6b34cce7",
+        "records": 145,
+        "tagged": 38,
+        "trailing": 0,
+        "oracle_matched": 145,
+        "opaque": 0,
+        "oracle_values": 2044
+      },
+      "output": {
+        "sha256": "19cc068548bda70bfbf826aff1ce61b91ab15889fe19adb109eb9d922c27cd5a",
+        "records": 169,
+        "tagged": 38,
+        "trailing": 0,
+        "oracle_matched": 169,
+        "opaque": 0,
+        "oracle_values": 5320
+      },
+      "named_graph": {
+        "source_paths": 145,
+        "resave_paths": 169,
+        "same_paths": 141,
+        "source_only": 4,
+        "resave_only": 28,
+        "changed": {},
+        "source_edges": {
+          "owned": 282
+        },
+        "resave_edges": {
+          "owned": 320
+        }
+      }
+    },
+    {
+      "file": "civil_example-imperial.dwg",
+      "input": {
+        "sha256": "45b419d0c7382eb271079b80c3237a52183f4fa09e7b495c3d7a65c6baa927dc",
+        "records": 14,
+        "tagged": 4,
+        "trailing": 0,
+        "oracle_matched": 14,
+        "opaque": 0,
+        "oracle_values": 1125
+      },
+      "output": {
+        "sha256": "016bc9e1fb79e564aaaf1366357601f84e017bf10998962162135303f98fe912",
+        "records": 35,
+        "tagged": 2,
+        "trailing": 0,
+        "oracle_matched": 35,
+        "opaque": 0,
+        "oracle_values": 4395
+      },
+      "named_graph": {
+        "source_paths": 11,
+        "resave_paths": 35,
+        "same_paths": 7,
+        "source_only": 4,
+        "resave_only": 28,
+        "changed": {},
+        "source_edges": {
+          "owned": 93
+        },
+        "resave_edges": {
+          "owned": 131
+        }
+      }
+    },
+    {
+      "file": "mechanical_example-imperial.dwg",
+      "input": {
+        "sha256": "854c8ebed8726add72ba4a9a2a19ba0d010372f5cadefb40e648cdf881cad858",
+        "records": 8,
+        "tagged": 2,
+        "trailing": 0,
+        "oracle_matched": 8,
+        "opaque": 0,
+        "oracle_values": 1122
+      },
+      "output": {
+        "sha256": "ff55f750c7e6d87319dfc2bdf6c1389ca15f56fb1cb48265e3c7222bfea00c62",
+        "records": 32,
+        "tagged": 2,
+        "trailing": 0,
+        "oracle_matched": 32,
+        "opaque": 0,
+        "oracle_values": 4398
+      },
+      "named_graph": {
+        "source_paths": 8,
+        "resave_paths": 32,
+        "same_paths": 4,
+        "source_only": 4,
+        "resave_only": 28,
+        "changed": {},
+        "source_edges": {
+          "owned": 80
+        },
+        "resave_edges": {
+          "owned": 119
+        }
+      }
+    },
+    {
+      "file": "title_block-arch.dwg",
+      "input": {
+        "sha256": "59876d9e1fa9f4d64304d6e7e35cbfafa127e0b5363b3afbe6ed48ef3d2e867d",
+        "records": 4,
+        "tagged": 0,
+        "trailing": 0,
+        "oracle_matched": 4,
+        "opaque": 0,
+        "oracle_values": 686
+      },
+      "output": {
+        "sha256": "1360b0a0b9c98b6085048f773c78c17653a91f195af7143e80d60b77d053d818",
+        "records": 32,
+        "tagged": 0,
+        "trailing": 0,
+        "oracle_matched": 32,
+        "opaque": 0,
+        "oracle_values": 3970
+      },
+      "named_graph": {
+        "source_paths": 4,
+        "resave_paths": 32,
+        "same_paths": 4,
+        "source_only": 0,
+        "resave_only": 28,
+        "changed": {},
+        "source_edges": {
+          "owned": 95
+        },
+        "resave_edges": {
+          "owned": 136
+        }
+      }
+    },
+    {
+      "file": "title_block-iso.dwg",
+      "input": {
+        "sha256": "b874d82c5ee04f8a4fa6e907408c4ed770ee8208740fe4e1eb0f96fb2f793bc2",
+        "records": 4,
+        "tagged": 0,
+        "trailing": 0,
+        "oracle_matched": 4,
+        "opaque": 0,
+        "oracle_values": 686
+      },
+      "output": {
+        "sha256": "a2ad2ae8a97578ca7e3ea6e5486c9ee7250a5b1484adf655ac8e974db417b717",
+        "records": 32,
+        "tagged": 0,
+        "trailing": 0,
+        "oracle_matched": 32,
+        "opaque": 0,
+        "oracle_values": 3970
+      },
+      "named_graph": {
+        "source_paths": 4,
+        "resave_paths": 32,
+        "same_paths": 4,
+        "source_only": 0,
+        "resave_only": 28,
+        "changed": {},
+        "source_edges": {
+          "owned": 95
+        },
+        "resave_edges": {
+          "owned": 136
+        }
+      }
+    },
+    {
+      "file": "visualization_-_aerial.dwg",
+      "input": {
+        "sha256": "edf22e187337e37d2083b26d6d00ce30ed78d2fd31d6bf0e9869902325ad3ab1",
+        "records": 131,
+        "tagged": 8,
+        "trailing": 0,
+        "oracle_matched": 131,
+        "opaque": 0,
+        "oracle_values": 6822
+      },
+      "output": {
+        "sha256": "01e186befe04f7a2f1486a88abdf884d0f4ff6abc97c356cb67c65624cf02f43",
+        "records": 59,
+        "tagged": 6,
+        "trailing": 0,
+        "oracle_matched": 59,
+        "opaque": 0,
+        "oracle_values": 7841
+      },
+      "named_graph": {
+        "source_paths": 66,
+        "resave_paths": 59,
+        "same_paths": 30,
+        "source_only": 36,
+        "resave_only": 29,
+        "changed": {},
+        "source_edges": {
+          "owned": 180,
+          "missing": 1
+        },
+        "resave_edges": {
+          "owned": 180,
+          "duplicate_names": 6
+        }
+      }
+    },
+    {
+      "file": "visualization_-_condominium_with_skylight.dwg",
+      "input": {
+        "sha256": "1a94d2412b7aac3c1c3ab6fdb2b62c4e8b031e5868ad45d2169f571bfc7cf8d4",
+        "records": 110,
+        "tagged": 20,
+        "trailing": 0,
+        "oracle_matched": 110,
+        "opaque": 0,
+        "oracle_values": 6337
+      },
+      "output": {
+        "sha256": "67d671095eb406801af83ad8df0f64215471e83b606e67f421049b953442708c",
+        "records": 90,
+        "tagged": 20,
+        "trailing": 0,
+        "oracle_matched": 90,
+        "opaque": 0,
+        "oracle_values": 9525
+      },
+      "named_graph": {
+        "source_paths": 110,
+        "resave_paths": 90,
+        "same_paths": 62,
+        "source_only": 48,
+        "resave_only": 28,
+        "changed": {},
+        "source_edges": {
+          "owned": 273,
+          "missing": 1
+        },
+        "resave_edges": {
+          "owned": 260,
+          "duplicate_names": 8
+        }
+      }
+    },
+    {
+      "file": "visualization_-_conference_room.dwg",
+      "input": {
+        "sha256": "0579e4b5746593ff41d9326e488b1faddc0f7cc10e7db5317fc1d5b86f0132c4",
+        "records": 111,
+        "tagged": 8,
+        "trailing": 0,
+        "oracle_matched": 111,
+        "opaque": 0,
+        "oracle_values": 6082
+      },
+      "output": {
+        "sha256": "c4cc94e5d0ac80c51a559e09ed22d5f3769cc1eb2e215fdf4c0497cfdd7d4ebd",
+        "records": 77,
+        "tagged": 8,
+        "trailing": 0,
+        "oracle_matched": 77,
+        "opaque": 0,
+        "oracle_values": 9242
+      },
+      "named_graph": {
+        "source_paths": 111,
+        "resave_paths": 77,
+        "same_paths": 49,
+        "source_only": 62,
+        "resave_only": 28,
+        "changed": {},
+        "source_edges": {
+          "owned": 226,
+          "missing": 1
+        },
+        "resave_edges": {
+          "owned": 200,
+          "duplicate_names": 11
+        }
+      }
+    },
+    {
+      "file": "visualization_-_sun_and_sky_demo.dwg",
+      "input": {
+        "sha256": "fad5a9f95ac72c1ef572b2b69f831ee08492135acd5da5ff76af01b2ec506881",
+        "records": 69,
+        "tagged": 6,
+        "trailing": 0,
+        "oracle_matched": 69,
+        "opaque": 0,
+        "oracle_values": 4447
+      },
+      "output": {
+        "sha256": "6027e1a6413bcf2b2249b23eb8c6fb53ad1088334f69b919a672dd76aa581a4f",
+        "records": 61,
+        "tagged": 6,
+        "trailing": 0,
+        "oracle_matched": 61,
+        "opaque": 0,
+        "oracle_values": 7659
+      },
+      "named_graph": {
+        "source_paths": 69,
+        "resave_paths": 61,
+        "same_paths": 33,
+        "source_only": 36,
+        "resave_only": 28,
+        "changed": {},
+        "source_edges": {
+          "owned": 190,
+          "missing": 1
+        },
+        "resave_edges": {
+          "owned": 190,
+          "duplicate_names": 6
+        }
+      }
+    }
+  ],
+  "graph_scope": "Named dictionary edges from the root and extension dictionaries owned by same-handle, same-type anchors. Anchor equality is heuristic. Ordered xdata and cloning are compared exactly on common paths. Missing paths do not establish global record loss. Duplicate dictionary names are counted and excluded from path traversal."
+}

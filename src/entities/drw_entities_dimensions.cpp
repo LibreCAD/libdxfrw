@@ -54,9 +54,6 @@ bool readDimension(dwgBuffer* source, DRW::Version version, std::uint32_t bs,
 }
 }
 
-static void putDimHandles(dwgBufferW *buf, const dwgHandle& dimStyleH, const dwgHandle& blockH,
-                          dwgBufferW *hBuf = nullptr);
-
 bool DRW_Dimension::parseDwgDimensionHandles(DRW::Version version,
                                              dwgBuffer *buf,
                                              std::uint64_t handleEndBit) {
@@ -72,6 +69,7 @@ bool DRW_Dimension::parseDwgDimensionHandles(DRW::Version version,
         return false;
     dimStyleH = parsedDimStyle;
     blockH = parsedBlock;
+    m_dwgDimensionLinksDecoded = true;
     *buf = probe;
     return true;
 }
@@ -503,84 +501,63 @@ bool DRW_Dimension::encodeDwgDimBase(DRW::Version version, dwgBufferW *buf,
 static void putDimHandles(dwgBufferW *buf, const dwgHandle& dimStyleH, const dwgHandle& blockH,
                           dwgBufferW *hBuf){
     dwgBufferW *hb = hBuf ? hBuf : buf;
-    dwgHandle dsH;
-    dsH.code = 5;
-    dsH.ref  = (dimStyleH.ref == 0) ? 0x15 : dimStyleH.ref;
-    dsH.size = 0;
-    if (dsH.ref != 0) { std::uint32_t t = dsH.ref; while (t != 0) { t >>= 8; ++dsH.size; } }
-    hb->putHandle(dsH);
-
-    dwgHandle bhH;
-    bhH.code = (blockH.ref == 0) ? 0 : 5;
-    bhH.ref  = blockH.ref;
-    bhH.size = 0;
-    if (bhH.ref != 0) { std::uint32_t t = bhH.ref; while (t != 0) { t >>= 8; ++bhH.size; } }
-    hb->putHandle(bhH);
+    putHardPointerHandle(hb, dimStyleH.ref == 0u ? DRW::DwgStandardDimstyleHandle : dimStyleH.ref);
+    putHardPointerHandle(hb, blockH.ref);
 }
 
-bool DRW_DimAligned::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs, dwgBufferW *strBuf, dwgBufferW *handleBuf) {
-    (void)bs;
+// All dimension types share the common record and reference tail. The
+// subtype supplies only the fields between those two wire sections.
+template <typename WriteFields>
+bool DRW_Dimension::encodeDwgDimension(
+        DRW::Version version, dwgBufferW* buf, dwgBufferW* strBuf,
+        dwgBufferW* handleBuf, std::int16_t objectType, WriteFields&& writeFields) {
     return encodeEntityDwgTransaction(
         oType, buf, strBuf, handleBuf,
-        [this, version](dwgBufferW *body, dwgBufferW *strings,
-                        dwgBufferW *handles) {
-            oType = 22;
+        [this, version, objectType, &writeFields](dwgBufferW* body,
+                dwgBufferW* strings, dwgBufferW* handles) {
+            oType = objectType;
             if (!encodeDwgCommon(version, body)
                 || !encodeDwgDimBase(version, body, strings))
                 return false;
-            body->put3BitDouble(getPt3());      // def1
-            body->put3BitDouble(getPt4());      // def2
-            body->put3BitDouble(getDefPoint()); // defPoint
-            body->putBitDouble(getOb52() / ARAD); // oblique: degrees → radians
+            writeFields(body);
             if (!encodeDwgEntHandle(version, body, handles))
                 return false;
             putDimHandles(body, dimStyleH, blockH, handles);
             return body->isGood() && (strings == nullptr || strings->isGood())
                 && (handles == nullptr || handles->isGood());
+        });
+}
+
+bool DRW_DimAligned::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs, dwgBufferW *strBuf, dwgBufferW *handleBuf) {
+    (void)bs;
+    return encodeDwgDimension(version, buf, strBuf, handleBuf, 22,
+        [this](dwgBufferW* body) {
+            body->put3BitDouble(getPt3());      // def1
+            body->put3BitDouble(getPt4());      // def2
+            body->put3BitDouble(getDefPoint()); // defPoint
+            body->putBitDouble(getOb52() / ARAD); // oblique: degrees → radians
         });
 }
 
 bool DRW_DimLinear::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs, dwgBufferW *strBuf, dwgBufferW *handleBuf) {
     (void)bs;
-    return encodeEntityDwgTransaction(
-        oType, buf, strBuf, handleBuf,
-        [this, version](dwgBufferW *body, dwgBufferW *strings,
-                        dwgBufferW *handles) {
-            oType = 21;
-            if (!encodeDwgCommon(version, body)
-                || !encodeDwgDimBase(version, body, strings))
-                return false;
+    return encodeDwgDimension(version, buf, strBuf, handleBuf, 21,
+        [this](dwgBufferW* body) {
             body->put3BitDouble(getPt3());      // def1
             body->put3BitDouble(getPt4());      // def2
             body->put3BitDouble(getDefPoint()); // defPoint
             body->putBitDouble(getOb52() / ARAD); // oblique: degrees → radians
             body->putBitDouble(getAn50() / ARAD); // rotation: degrees → radians
-            if (!encodeDwgEntHandle(version, body, handles))
-                return false;
-            putDimHandles(body, dimStyleH, blockH, handles);
-            return body->isGood() && (strings == nullptr || strings->isGood())
-                && (handles == nullptr || handles->isGood());
         });
 }
 
 bool DRW_DimRadial::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs, dwgBufferW *strBuf, dwgBufferW *handleBuf) {
     (void)bs;
-    return encodeEntityDwgTransaction(
-        oType, buf, strBuf, handleBuf,
-        [this, version](dwgBufferW *body, dwgBufferW *strings,
-                        dwgBufferW *handles) {
-            oType = 25;
-            if (!encodeDwgCommon(version, body)
-                || !encodeDwgDimBase(version, body, strings))
-                return false;
+    return encodeDwgDimension(version, buf, strBuf, handleBuf, 25,
+        [this](dwgBufferW* body) {
             body->put3BitDouble(getDefPoint()); // center point (code 10)
             body->put3BitDouble(getPt5());      // diameter point (code 15)
             body->putBitDouble(getRa40());      // leader length (code 40)
-            if (!encodeDwgEntHandle(version, body, handles))
-                return false;
-            putDimHandles(body, dimStyleH, blockH, handles);
-            return body->isGood() && (strings == nullptr || strings->isGood())
-                && (handles == nullptr || handles->isGood());
         });
 }
 
@@ -588,58 +565,30 @@ bool DRW_DimLargeRadial::encodeDwg(DRW::Version version, dwgBufferW *buf,
                                    std::uint32_t bs, dwgBufferW *strBuf,
                                    dwgBufferW *handleBuf) {
     (void)bs;
-    return encodeEntityDwgTransaction(
-        oType, buf, strBuf, handleBuf,
-        [this, version](dwgBufferW *body, dwgBufferW *strings,
-                        dwgBufferW *handles) {
-            oType = kDwgClassNum;
-            if (!encodeDwgCommon(version, body)
-                || !encodeDwgDimBase(version, body, strings))
-                return false;
+    return encodeDwgDimension(version, buf, strBuf, handleBuf, kDwgClassNum,
+        [this](dwgBufferW* body) {
             body->put3BitDouble(getCenterPoint());    // definition point (10)
             body->put3BitDouble(jogPoint);            // jog vertex (15)
             body->putBitDouble(jogAngle);             // transverse angle (40)
             body->put3BitDouble(getChordPoint());     // chord point (13)
             body->put3BitDouble(overrideCenterPoint); // overridden center (14)
-            if (!encodeDwgEntHandle(version, body, handles))
-                return false;
-            putDimHandles(body, dimStyleH, blockH, handles);
-            return body->isGood() && (strings == nullptr || strings->isGood())
-                && (handles == nullptr || handles->isGood());
         });
 }
 
 bool DRW_DimDiametric::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs, dwgBufferW *strBuf, dwgBufferW *handleBuf) {
     (void)bs;
-    return encodeEntityDwgTransaction(
-        oType, buf, strBuf, handleBuf,
-        [this, version](dwgBufferW *body, dwgBufferW *strings,
-                        dwgBufferW *handles) {
-            oType = 26;
-            if (!encodeDwgCommon(version, body)
-                || !encodeDwgDimBase(version, body, strings))
-                return false;
+    return encodeDwgDimension(version, buf, strBuf, handleBuf, 26,
+        [this](dwgBufferW* body) {
             body->put3BitDouble(getPt5());      // first diameter point (15)
             body->put3BitDouble(getDefPoint()); // opposite point (10)
             body->putBitDouble(getRa40());     // leader length (40)
-            if (!encodeDwgEntHandle(version, body, handles))
-                return false;
-            putDimHandles(body, dimStyleH, blockH, handles);
-            return body->isGood() && (strings == nullptr || strings->isGood())
-                && (handles == nullptr || handles->isGood());
         });
 }
 
 bool DRW_DimAngular::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs, dwgBufferW *strBuf, dwgBufferW *handleBuf) {
     (void)bs;
-    return encodeEntityDwgTransaction(
-        oType, buf, strBuf, handleBuf,
-        [this, version](dwgBufferW *body, dwgBufferW *strings,
-                        dwgBufferW *handles) {
-            oType = 24;
-            if (!encodeDwgCommon(version, body)
-                || !encodeDwgDimBase(version, body, strings))
-                return false;
+    return encodeDwgDimension(version, buf, strBuf, handleBuf, 24,
+        [this](dwgBufferW* body) {
             // arcPoint is 2RD (not 3BD) in parseDwg — only x and y
             const DRW_Coord dxfArcPoint = getDxfArcPoint();
             body->putRawDouble(dxfArcPoint.x);
@@ -648,33 +597,17 @@ bool DRW_DimAngular::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint3
             body->put3BitDouble(getPt4());      // def2 (line 1 end)
             body->put3BitDouble(getPt5());      // circlePoint (center)
             body->put3BitDouble(getDefPoint()); // defPoint
-            if (!encodeDwgEntHandle(version, body, handles))
-                return false;
-            putDimHandles(body, dimStyleH, blockH, handles);
-            return body->isGood() && (strings == nullptr || strings->isGood())
-                && (handles == nullptr || handles->isGood());
         });
 }
 
 bool DRW_DimAngular3p::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs, dwgBufferW *strBuf, dwgBufferW *handleBuf) {
     (void)bs;
-    return encodeEntityDwgTransaction(
-        oType, buf, strBuf, handleBuf,
-        [this, version](dwgBufferW *body, dwgBufferW *strings,
-                        dwgBufferW *handles) {
-            oType = 23;
-            if (!encodeDwgCommon(version, body)
-                || !encodeDwgDimBase(version, body, strings))
-                return false;
+    return encodeDwgDimension(version, buf, strBuf, handleBuf, 23,
+        [this](dwgBufferW* body) {
             body->put3BitDouble(getDefPoint()); // defPoint (code 10)
             body->put3BitDouble(getPt3());      // def1 (code 13)
             body->put3BitDouble(getPt4());      // def2 (code 14)
             body->put3BitDouble(getPt5());      // center / vertex (code 15)
-            if (!encodeDwgEntHandle(version, body, handles))
-                return false;
-            putDimHandles(body, dimStyleH, blockH, handles);
-            return body->isGood() && (strings == nullptr || strings->isGood())
-                && (handles == nullptr || handles->isGood());
         });
 }
 
@@ -815,14 +748,8 @@ bool DRW_DimArc::parseDwg(DRW::Version version, dwgBuffer *source, std::uint32_t
 bool DRW_DimArc::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs,
                              dwgBufferW *strBuf, dwgBufferW *handleBuf) {
     (void)bs;
-    return encodeEntityDwgTransaction(
-        oType, buf, strBuf, handleBuf,
-        [this, version](dwgBufferW *body, dwgBufferW *strings,
-                        dwgBufferW *handles) {
-            oType = DRW_DimArc::kDwgClassNum;
-            if (!encodeDwgCommon(version, body)
-                || !encodeDwgDimBase(version, body, strings))
-                return false;
+    return encodeDwgDimension(version, buf, strBuf, handleBuf, DRW_DimArc::kDwgClassNum,
+        [this](dwgBufferW* body) {
             body->put3BitDouble(getDefPoint()); // arc dim-line point (10)
             body->put3BitDouble(getPt3());      // extension line 1 (13)
             body->put3BitDouble(getPt4());      // extension line 2 (14)
@@ -836,35 +763,19 @@ bool DRW_DimArc::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t 
             const DRW_Coord lp2 = hasLeader ? leaderPt2 : getPt4();
             body->put3BitDouble(lp1);
             body->put3BitDouble(lp2);
-            if (!encodeDwgEntHandle(version, body, handles))
-                return false;
-            putDimHandles(body, dimStyleH, blockH, handles);
-            return body->isGood() && (strings == nullptr || strings->isGood())
-                && (handles == nullptr || handles->isGood());
         });
 }
 
 bool DRW_DimOrdinate::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs, dwgBufferW *strBuf, dwgBufferW *handleBuf) {
     (void)bs;
-    return encodeEntityDwgTransaction(
-        oType, buf, strBuf, handleBuf,
-        [this, version](dwgBufferW *body, dwgBufferW *strings,
-                        dwgBufferW *handles) {
-            oType = 20;
-            if (!encodeDwgCommon(version, body)
-                || !encodeDwgDimBase(version, body, strings))
-                return false;
+    return encodeDwgDimension(version, buf, strBuf, handleBuf, 20,
+        [this](dwgBufferW* body) {
             body->put3BitDouble(getDefPoint()); // origin/definition point (10)
             body->put3BitDouble(getPt3());      // feature location point (13)
             body->put3BitDouble(getPt4());      // leader end point (14)
             // type2 carries the x-vs-y ordinate flag (bit 6 / 0x40).
             const std::uint8_t type2byte = (type & 0x40) ? 1 : 0;
             body->putRawChar8(type2byte);
-            if (!encodeDwgEntHandle(version, body, handles))
-                return false;
-            putDimHandles(body, dimStyleH, blockH, handles);
-            return body->isGood() && (strings == nullptr || strings->isGood())
-                && (handles == nullptr || handles->isGood());
         });
 }
 

@@ -266,7 +266,9 @@ void verifyPolylineVertexOrderingAndClaims(TestContext& t,
 
 void testBoundedPolylineStagingGrowth(TestContext& t) {
     testMappedPolylineCrossBlockOwnership(t);
-    testAc1015LegacyPolylineVertexCycle(t);
+    testAc1015LegacyPolylineChainValidation(t);
+    testAc1015LegacySharedPolylineWalk(t);
+    testAc1015LegacySharedInsertWalk(t);
     testPolylineOwnershipPreflightIndex(t);
     testPolylineStagingAllocationRequestEstimates(t);
     constexpr std::size_t childLimit = 512u;
@@ -2081,4 +2083,386 @@ public:
     std::size_t lines{0};
     DRW_Coord end;
 };
+}
+
+namespace {
+template <typename Entity>
+class JournalEntityWriter : public Entity {
+public:
+    using Entity::encodeDwg;
+};
+
+class JournalBlockWriter : public JournalEntityWriter<DRW_Block> {
+public:
+    void setLayer(std::uint32_t handle) { layerH.ref = handle; }
+};
+
+class JournalInsertWriter : public JournalEntityWriter<DRW_Insert> {
+public:
+    void setType() { oType = static_cast<std::int16_t>(dwgType::INSERT); }
+};
+
+using JournalFrame = std::pair<std::uint32_t, std::vector<std::uint8_t>>;
+
+template <typename Writer>
+std::vector<std::uint8_t> journalFrame(Writer& writer) {
+    dwgBufferW body;
+    if (!writer.encodeDwg(DRW::AC1018, &body, 0u, nullptr, nullptr)
+        || !body.isGood() || body.data().empty())
+        return {};
+    const std::uint8_t code = (body.data().front() >> 6u) & 3u;
+    body.patchRawLong32AtBit(code == 1u ? 10u : code == 0u ? 18u : 2u,
+                             body.bitCount());
+    body.alignToByte();
+    dwgBufferW frame;
+    frame.putModularShort(static_cast<std::int32_t>(body.size()));
+    frame.putBytes(body.data().data(), body.size());
+    frame.putRawShort16(frame.crc16(0xC0C1u, 0u, frame.size()));
+    return frame.isGood() ? frame.data() : std::vector<std::uint8_t>{};
+}
+
+class JournalIsolationSink final : public dx_iface {
+public:
+    void addBlock(const DRW_Block&) override { callbacks.emplace_back("block"); }
+    void endBlock() override { callbacks.emplace_back("endBlock"); }
+    void addLine(const DRW_Line& value) override {
+        callbacks.emplace_back("line");
+        lines.push_back(value.handle);
+    }
+    void addPolyline(const DRW_Polyline& value) override {
+        callbacks.emplace_back("polyline");
+        parents.push_back(value.handle);
+        childCounts.push_back(value.vertlist.size());
+    }
+    void addInsert(const DRW_Insert& value) override {
+        callbacks.emplace_back("insert");
+        parents.push_back(value.handle);
+        childCounts.push_back(value.attlist.size());
+        for (const auto& attribute : value.attlist)
+            insertAttributes.push_back(attribute ? attribute->handle : DRW::NoHandle);
+    }
+    void addDwgBlockReachability(const DRW_DwgBlockReachability&) override {
+        ++reachabilities;
+    }
+    std::vector<std::string> callbacks;
+    std::vector<std::uint32_t> parents;
+    std::vector<std::uint32_t> lines;
+    std::vector<std::size_t> childCounts;
+    std::vector<std::uint32_t> insertAttributes;
+    std::size_t reachabilities{0};
+};
+
+class JournalIsolationReader final : public dwgReader18 {
+public:
+    JournalIsolationReader()
+        : dwgReader18(std::make_unique<dwgBuffer>(nullptr, 0u), nullptr) {
+        version = DRW::AC1018;
+        decoder.setVersion(version, false);
+        setCodePage("ANSI_1252");
+    }
+
+    bool blocksResult{false};
+
+    bool run(std::vector<std::uint8_t>& bytes, std::vector<std::uint8_t>& map,
+             std::uint32_t recordHandle, std::uint32_t blockHandle,
+             std::uint32_t endHandle, const UTF8STRING& name,
+             const std::vector<std::uint32_t>& order, bool malformed,
+             JournalIsolationSink& sink, JournalIsolationSink& sweep,
+             bool structural = false, bool expectContainedSweepFailure = false,
+             std::size_t expectedFailures = 1u) {
+        dwgBuffer mapBuffer(map.data(), map.size());
+        if (!dwgReader::readDwgHandles(&mapBuffer, 0u, map.size(), bytes.size(),
+                DwgIntegrityAddressSpace::DecodedBuffer, 77))
+            return false;
+        const auto found = ObjectMap.find(recordHandle);
+        if (found == ObjectMap.end())
+            return false;
+        const auto& source = found->second;
+        DRW_DwgFramePublication publication;
+        publication.m_handle = recordHandle;
+        publication.m_sourceOffset = source.loc;
+        publication.m_sourceMapOrdinal = source.sourceOrdinal;
+        publication.m_sourceOffsetSpace = source.sourceOffsetSpace;
+        publication.m_hasSourceLocation = true;
+        publication.m_version = version;
+        publication.m_encodedType = DRW::DwgBlockRecordObjectType;
+        publication.m_resolvedType = DRW::DwgBlockRecordObjectType;
+        publication.setCommonLinkEvidence(DRW_DwgCommonLinkEvidence::ValidatedAbsent);
+        if (!publishDwgFramePublication(sink, std::move(publication)))
+            return false;
+        ObjectMap.erase(recordHandle);
+        auto record = std::make_unique<DRW_Block_Record>();
+        record->handle = recordHandle;
+        record->name = name;
+        DwgBlockOwnershipTestAccess::setDelimiters(*record, blockHandle, endHandle);
+        DwgBlockOwnershipTestAccess::setEntityHandles(*record, order);
+        if (!blockRecordmap.emplace(recordHandle, record.get()).second)
+            return false;
+        record.release();
+        dwgBuffer input(bytes.data(), bytes.size(), &decoder);
+        const bool blocks = dwgReader::readDwgBlocks(sink, &input);
+        blocksResult = blocks;
+        dwgBuffer remaining(bytes.data(), bytes.size(), &decoder);
+        const bool entities = dwgReader::readDwgEntities(sweep, &remaining);
+        return (structural ? !blocks : blocks)
+            && (expectContainedSweepFailure ? !entities : entities)
+            && ObjectMap.empty()
+            && (expectContainedSweepFailure ? m_entityParseFailures == expectedFailures
+                : (malformed ? m_entityParseFailures != 0u : m_entityParseFailures == 0u))
+            && m_pendingInsertStates.empty()
+            && m_orphanAttribStates.empty() && m_pendingPolylineStates.empty()
+            && m_orphanPolylineVertexStates.empty() && m_stagedSeqEnds.empty();
+    }
+
+    bool publishedExactly(const std::vector<std::uint32_t>& rejected,
+                          const std::vector<std::uint32_t>& accepted) const {
+        for (const std::uint32_t handle : rejected) {
+            const auto found = std::find_if(m_dwgSourceFrameLedger.cbegin(),
+                m_dwgSourceFrameLedger.cend(), [handle](const auto& entry) {
+                    return entry.m_handle == handle;
+                });
+            if (found == m_dwgSourceFrameLedger.cend()
+                || found->m_publicationCount != 0u
+                || (found->m_disposition != DRW_DwgFrameDisposition::Failed
+                    && found->m_disposition != DRW_DwgFrameDisposition::Quarantined))
+                return false;
+        }
+        for (const std::uint32_t handle : accepted) {
+            const auto found = std::find_if(m_dwgSourceFrameLedger.cbegin(),
+                m_dwgSourceFrameLedger.cend(), [handle](const auto& entry) {
+                    return entry.m_handle == handle;
+                });
+            if (found == m_dwgSourceFrameLedger.cend()
+                || found->m_publicationCount != 1u
+                || found->m_disposition != DRW_DwgFrameDisposition::Published)
+                return false;
+        }
+        return true;
+    }
+
+    bool quarantinedWithoutPublication(std::uint32_t handle) const {
+        const auto found = std::find_if(m_dwgSourceFrameLedger.cbegin(),
+            m_dwgSourceFrameLedger.cend(), [handle](const auto& entry) {
+                return entry.m_handle == handle;
+            });
+        return found != m_dwgSourceFrameLedger.cend()
+            && found->m_disposition == DRW_DwgFrameDisposition::Quarantined
+            && found->m_reason == DRW_DwgFrameCoverageReason::Quarantined
+            && found->m_publicationCount == 0u;
+    }
+};
+
+std::vector<std::uint8_t> journalHandleMap(
+    const std::vector<JournalFrame>& frames, std::vector<std::uint8_t>& bytes) {
+    dwgBufferW entries;
+    std::uint32_t previousHandle = 0u;
+    std::uint32_t previousOffset = 0u;
+    for (const auto& frame : frames) {
+        if (frame.second.empty() || frame.first <= previousHandle)
+            return {};
+        const auto offset = static_cast<std::uint32_t>(bytes.size());
+        if (!entries.putUModularChar(frame.first - previousHandle)
+            || !entries.putModularChar(static_cast<std::int64_t>(offset) - previousOffset))
+            return {};
+        previousHandle = frame.first;
+        previousOffset = offset;
+        bytes.insert(bytes.end(), frame.second.cbegin(), frame.second.cend());
+    }
+    std::vector<std::uint8_t> map;
+    appendBigEndianShort(map, static_cast<std::uint16_t>(entries.size() + 2u));
+    map.insert(map.end(), entries.data().cbegin(), entries.data().cend());
+    appendBigEndianShort(map, polylineHandleMapTestCrc(map, 0u, map.size()));
+    const std::size_t terminator = map.size();
+    appendBigEndianShort(map, 2u);
+    appendBigEndianShort(map, polylineHandleMapTestCrc(map, terminator, map.size()));
+    return map;
+}
+
+void testJournalledCompoundIsolation(TestContext& t) {
+    constexpr std::uint32_t record = 0x910u, block = 0x911u, parentA = 0x912u,
+        firstA = 0x913u, lastA = 0x914u, endA = 0x915u, parentB = 0x916u,
+        childB = 0x917u, endB = 0x918u, line = 0x919u, endBlock = 0x91au;
+    for (const bool insert : {false, true}) {
+        for (const bool model : {false, true}) {
+            for (unsigned foreign = 0u; foreign < 6u; ++foreign) {
+                for (unsigned arrangement = 0u; arrangement < 6u; ++arrangement) {
+                    const std::uint32_t owner = model ? DRW::NoHandle : record;
+                    JournalBlockWriter begin, finish;
+                    begin.handle = block;
+                    begin.parentHandle = owner;
+                    begin.name = model ? "*Model_Space" : "JOURNALLED_NAMED";
+                    begin.color = DRW::ColorByLayer;
+                    begin.setLayer(0x12u);
+                    finish.handle = endBlock;
+                    finish.parentHandle = owner;
+                    finish.color = DRW::ColorByLayer;
+                    finish.setLayer(0x12u);
+                    finish.name = "";
+                    finish.setIsEnd(true);
+                    JournalEntityWriter<DRW_Line> lineWriter;
+                    lineWriter.handle = line;
+                    lineWriter.parentHandle = owner;
+                    lineWriter.basePoint = DRW_Coord(1, 2, 0);
+                    lineWriter.secPoint = DRW_Coord(3, 4, 0);
+                    std::vector<JournalFrame> frames{
+                        {record, {0u}}, {block, journalFrame(begin)}};
+                    if (insert) {
+                        const auto parent = [owner](std::uint32_t handle,
+                            const std::vector<std::uint32_t>& children, std::uint32_t end) {
+                            JournalInsertWriter value;
+                            value.handle = handle;
+                            value.parentHandle = owner;
+                            value.setType();
+                            for (const auto child : children) {
+                                dwgHandle ref;
+                                ref.ref = child;
+                                value.attribHandles.push_back(ref);
+                            }
+                            value.seqendH.ref = end;
+                            return journalFrame(value);
+                        };
+                        const auto child = [](std::uint32_t handle, std::uint32_t ownerHandle) {
+                            JournalEntityWriter<DRW_Attrib> value;
+                            value.handle = handle;
+                            value.parentHandle = ownerHandle;
+                            value.text = "value";
+                            value.tag = "TAG";
+                            value.height = 1.0;
+                            return journalFrame(value);
+                        };
+                        frames.push_back({parentA, parent(parentA, {firstA, lastA}, endA)});
+                        frames.push_back({firstA, child(firstA, (foreign == 0u || foreign == 5u) ? parentB : parentA)});
+                        frames.push_back({lastA, child(lastA, foreign == 1u ? parentB : parentA)});
+                        frames.push_back({endA, {}});
+                        frames.push_back({parentB, parent(parentB, {childB}, endB)});
+                        frames.push_back({childB, child(childB, parentB)});
+                    } else {
+                        const auto parent = [owner](std::uint32_t handle,
+                            const std::vector<std::uint32_t>& children, std::uint32_t end) {
+                            JournalEntityWriter<DRW_Polyline> value;
+                            value.handle = handle;
+                            value.parentHandle = owner;
+                            for (const auto child : children) {
+                                DRW_Vertex vertex;
+                                vertex.handle = child;
+                                vertex.setDwgSubtype(DRW_Vertex::DwgSubtype::Vertex2D);
+                                value.addVertex(vertex);
+                            }
+                            value.setDwgSeqEndHandle(end);
+                            return journalFrame(value);
+                        };
+                        const auto child = [](std::uint32_t handle, std::uint32_t ownerHandle) {
+                            JournalEntityWriter<DRW_Vertex> value;
+                            value.handle = handle;
+                            value.parentHandle = ownerHandle;
+                            value.basePoint = DRW_Coord(1, 2, 0);
+                            value.setDwgSubtype(DRW_Vertex::DwgSubtype::Vertex2D);
+                            return journalFrame(value);
+                        };
+                        frames.push_back({parentA, parent(parentA, {firstA, lastA}, endA)});
+                        frames.push_back({firstA, child(firstA, (foreign == 0u || foreign == 5u) ? parentB : parentA)});
+                        frames.push_back({lastA, child(lastA, foreign == 1u ? parentB : parentA)});
+                        frames.push_back({endA, {}});
+                        frames.push_back({parentB, parent(parentB, {childB}, endB)});
+                        frames.push_back({childB, child(childB, parentB)});
+                    }
+                    const auto seq = [](std::uint32_t handle, std::uint32_t ownerHandle) {
+                        JournalEntityWriter<DRW_SeqEnd> value;
+                        value.handle = handle;
+                        value.parentHandle = ownerHandle;
+                        return journalFrame(value);
+                    };
+                    frames[5].second = seq(endA, foreign == 2u ? parentB : parentA);
+                    frames.push_back({endB, seq(endB, parentB)});
+                    frames.push_back({line, journalFrame(lineWriter)});
+                    frames.push_back({endBlock, journalFrame(finish)});
+                    if (foreign >= 4u)
+                        frames.erase(frames.begin() + 4); // Declared last child has no frame.
+                    std::vector<std::uint8_t> bytes;
+                    auto map = journalHandleMap(frames, bytes);
+                    // Exercise the bundled parent-first, child-first,
+                    // owner-first and foreign-child-before-owner walks.
+                    const std::uint32_t foreignHandle = foreign == 0u ? firstA
+                        : foreign == 1u ? lastA : endA;
+                    std::vector<std::uint32_t> order;
+                    switch (arrangement) {
+                    case 0u: order = {parentA, parentB, line}; break;
+                    case 1u: order = {parentB, parentA, line}; break;
+                    case 2u:
+                        order = {firstA, lastA, endA, parentA,
+                                 childB, endB, parentB, line};
+                        break;
+                    case 3u:
+                        order = {parentB, childB, endB, parentA,
+                                 firstA, lastA, endA, line};
+                        break;
+                    case 4u:
+                        order = {foreignHandle, parentB, childB, endB, parentA};
+                        for (const auto child : {firstA, lastA, endA})
+                            if (child != foreignHandle) order.push_back(child);
+                        order.push_back(line);
+                        break;
+                    default:
+                        order = {firstA, parentA, childB, parentB, lastA,
+                                 endA, endB, line};
+                        break;
+                    }
+                    if (foreign >= 4u) {
+                        order.erase(std::remove(order.begin(), order.end(), lastA), order.end());
+                        for (const auto child : {firstA, endA, childB, endB})
+                            if (std::find(order.begin(), order.end(), child) == order.end())
+                                order.push_back(child);
+                        if (std::find(order.begin(), order.end(), line) == order.end())
+                            order.push_back(line);
+                    }
+                    const bool aFirst = arrangement == 0u || arrangement == 2u ||
+                                        arrangement == 5u;
+                    JournalIsolationReader reader;
+                    JournalIsolationSink sink, sweep;
+                    const bool read = !map.empty() && reader.run(bytes, map, record,
+                        block, endBlock, begin.name, order, foreign != 3u, sink, sweep,
+                        foreign >= 4u);
+                    const std::string kind = insert ? "INSERT" : "POLYLINE";
+                    const std::string label = kind + (model ? " model" : " named")
+                        + " foreign " + std::to_string(foreign)
+                        + " order " + std::to_string(arrangement);
+                    t.expect(read, label + " completes with no staged or residual frames");
+                    const std::vector<std::string> expected = model
+                        ? std::vector<std::string>{"block", "endBlock", insert ? "insert" : "polyline", "line"}
+                        : std::vector<std::string>{"block", insert ? "insert" : "polyline", "line", "endBlock"};
+                    if (foreign >= 4u) {
+                        t.expect(!reader.blocksResult && sink.callbacks.empty()
+                            && sweep.callbacks.empty(),
+                            label + " rolls back the block for a missing declared child");
+                    } else if (foreign == 3u) {
+                        const std::vector<std::uint32_t> parents = aFirst
+                            ? std::vector<std::uint32_t>{parentA, parentB}
+                            : std::vector<std::uint32_t>{parentB, parentA};
+                        const std::vector<std::string> callbacks = model
+                            ? std::vector<std::string>{"block", "endBlock", insert ? "insert" : "polyline", insert ? "insert" : "polyline", "line"}
+                            : std::vector<std::string>{"block", insert ? "insert" : "polyline", insert ? "insert" : "polyline", "line", "endBlock"};
+                        t.expect(sink.callbacks == callbacks && sink.parents == parents
+                            && sink.childCounts == (aFirst
+                                ? std::vector<std::size_t>{2u, 1u} : std::vector<std::size_t>{1u, 2u}) && sink.lines == std::vector<std::uint32_t>{line}
+                            && sink.reachabilities == 1u && sweep.callbacks.empty(),
+                            label + " publishes both valid groups and the line");
+                        t.expect(reader.publishedExactly({},
+                            {parentA, firstA, lastA, endA, parentB, childB, endB, line}),
+                            label + " publishes every valid frame once");
+                    } else {
+                        t.expect(sink.callbacks == expected && sink.parents == std::vector<std::uint32_t>{parentB}
+                            && sink.childCounts == std::vector<std::size_t>{1u}
+                            && sink.lines == std::vector<std::uint32_t>{line}
+                            && sink.reachabilities == 0u && sweep.callbacks.empty(),
+                            label + " publishes only the independent group and line in scope");
+                        t.expect(reader.publishedExactly({parentA, firstA, lastA, endA},
+                            {parentB, childB, endB, line}),
+                            label + " quarantines A and publishes B and line once");
+                    }
+                }
+            }
+        }
+    }
+}
+
 }

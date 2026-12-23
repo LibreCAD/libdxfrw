@@ -1,0 +1,165 @@
+{
+  "scope": "Fixed DWG type 71, AC1014 and AC1015 callback identity and fields only",
+  "reference": "LibreDWG 0.15 minJSON",
+  "source_commit": "c2d9f1694eb6bc0cfd2b1234b959dc85edaf0483",
+  "samples": [
+    {
+      "source": "https://github.com/LibreDWG/libredwg/blob/c2d9f1694eb6bc0cfd2b1234b959dc85edaf0483/test/test-data/example_2000.dwg",
+      "sha256": "34574244d7556d1ef7b437443d9b3d1ad8662e1c669c42d80cff6a8a19799be9",
+      "records": [
+        {
+          "handle": 722,
+          "owner": 721,
+          "on": true,
+          "xref": 0,
+          "viewport": 0,
+          "previous": 0,
+          "name_utf8_hex": ""
+        },
+        {
+          "handle": 723,
+          "owner": 721,
+          "on": true,
+          "xref": 0,
+          "viewport": 136,
+          "previous": 0,
+          "name_utf8_hex": "31"
+        }
+      ],
+      "native_resave": {
+        "sha256": "518baff7d0562ddc4724d5e16d04a4633e0086c965a3646b5a00b8afa9323c56",
+        "records": 2,
+        "differences": [
+          "resave changed fixed type-71 records: 722: enabled True -> False"
+        ]
+      }
+    },
+    {
+      "source": "https://github.com/LibreDWG/libredwg/blob/c2d9f1694eb6bc0cfd2b1234b959dc85edaf0483/test/test-data/2000/PolyLine2D.dwg",
+      "sha256": "205fdde72c1d18259b072531a4f5aed45a664b9efb9b4638ad6162cd1825d15f",
+      "records": [
+        {
+          "handle": 874,
+          "owner": 873,
+          "on": false,
+          "xref": 0,
+          "viewport": 0,
+          "previous": 0,
+          "name_utf8_hex": ""
+        },
+        {
+          "handle": 875,
+          "owner": 873,
+          "on": true,
+          "xref": 0,
+          "viewport": 527,
+          "previous": 0,
+          "name_utf8_hex": "31"
+        }
+      ],
+      "native_resave": {
+        "sha256": "ee87db3bcc2de4ea9078a13526c4980f13c8195a13c3ef44fcce94be2feaf890",
+        "records": 2,
+        "differences": []
+      }
+    },
+    {
+      "source": "https://github.com/DomCR/ACadSharp/blob/ba961f0b85957d6519b3d192a8b7dbf1655b2c74/samples/sample_AC1014.dwg",
+      "source_revision": "ba961f0b85957d6519b3d192a8b7dbf1655b2c74",
+      "sha256": "d1ec4519be14ac49ecab5ec024ad951271e00261a1851f623a784a97ba6ede73",
+      "records": [
+        {
+          "handle": 3654,
+          "owner": 3653,
+          "on": true,
+          "xref": 0,
+          "viewport": 0,
+          "previous": 0,
+          "name_utf8_hex": ""
+        },
+        {
+          "handle": 3655,
+          "owner": 3653,
+          "on": true,
+          "xref": 0,
+          "viewport": 615,
+          "previous": 3656,
+          "name_utf8_hex": "31"
+        },
+        {
+          "handle": 3656,
+          "owner": 3653,
+          "on": true,
+          "xref": 0,
+          "viewport": 619,
+          "previous": 0,
+          "name_utf8_hex": ""
+        }
+      ],
+      "native_resave": {
+        "sha256": "ae9cb744cdde80a195118e31567beab91dc04c0e56106f6f13a16b67a4baf528",
+        "records": 3,
+        "differences": [
+          "resave changed fixed type-71 records: 3654: enabled True -> False"
+        ]
+      }
+    },
+    {
+      "source": "https://github.com/DomCR/ACadSharp/blob/ba961f0b85957d6519b3d192a8b7dbf1655b2c74/samples/sample_AC1015.dwg",
+      "source_revision": "ba961f0b85957d6519b3d192a8b7dbf1655b2c74",
+      "sha256": "8ffbdc713f5838cbbb1596a8422e2b607e5c9e79921e852cbb5abee4af76ea4e",
+      "records": [
+        {
+          "handle": 3654,
+          "owner": 3653,
+          "on": true,
+          "xref": 0,
+          "viewport": 0,
+          "previous": 0,
+          "name_utf8_hex": ""
+        },
+        {
+          "handle": 3655,
+          "owner": 3653,
+          "on": true,
+          "xref": 0,
+          "viewport": 615,
+          "previous": 3656,
+          "name_utf8_hex": "31"
+        },
+        {
+          "handle": 3656,
+          "owner": 3653,
+          "on": true,
+          "xref": 0,
+          "viewport": 619,
+          "previous": 0,
+          "name_utf8_hex": ""
+        }
+      ],
+      "native_resave": {
+        "sha256": "f4d90c74fd760b7ee19c6589c6b36fb8db53d35a0bac867b0e6cea25ae981a28",
+        "records": 3,
+        "differences": [
+          "resave changed fixed type-71 records: 3654: enabled True -> False"
+        ]
+      }
+    }
+  ],
+  "limitations": [
+    "Source producer provenance is unverified.",
+    "No custom AcDbVxTableRecord, output, resave or graph closure qualification."
+  ],
+  "native_resave_tool": "ODA File Converter 27.1.0.0, ACAD2000 DWG",
+  "generated_control": {
+    "profile": "AC1015 fixed type 71, control handle 11, three entries 4096 through 4098",
+    "checks": "LibreDWG 0.15 and public callbacks agree on owners, flags, names, previous links and null viewport references. ODA ACAD2000 resave preserves these fields and control membership.",
+    "previous_links": [
+      0,
+      4098,
+      0
+    ],
+    "wire_rule": "Null previous links are emitted as null. The reader also normalizes self-links to null.",
+    "limits": "Generated fixed records only. No custom class or general viewport graph qualification."
+  }
+}

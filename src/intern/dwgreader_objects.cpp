@@ -802,57 +802,64 @@ void dwgReader::deliverVerifiedTableCacheSources(DRW_Interface& target) noexcept
   m_verifiedTableCacheSourceBytes = 0u;
 }
 
+bool dwgReader::publishDeferredRawObject(
+    DRW_Interface &intfa, const DRW_UnsupportedObject &raw) {
+  const bool hasFrameCoverage =
+      m_dwgFrameCoverageStatus != DRW_DwgFrameCoverageStatus::NotAvailable;
+  DwgSourceFrameId source;
+  if (hasFrameCoverage) {
+    source = sourceFrameIdForHandle(raw.m_handle);
+    if (m_dwgSourceFrameIndexes.find(raw.m_handle) ==
+        m_dwgSourceFrameIndexes.end()) {
+      return reportDwgFrameTransitionFailure(source);
+    }
+  }
+  try {
+    intfa.addUnsupportedObject(raw);
+  } catch (...) {
+    if (hasFrameCoverage) {
+      (void)markDwgFrameOutcome(
+          source, DRW_DwgFrameDisposition::Failed,
+          DRW_DwgFrameCoverageReason::CallbackException);
+    }
+    return false;
+  }
+  if (hasFrameCoverage) {
+    DRW_DwgFramePublication publication;
+    publication.m_version = raw.m_version;
+    publication.m_handle = raw.m_handle;
+    publication.m_sourceOffset = source.offset;
+    publication.m_sourceMapOrdinal = source.ordinal;
+    publication.m_sourceOffsetSpace = source.offsetSpace;
+    publication.m_hasSourceLocation = true;
+    publication.m_encodedType = raw.m_objectType;
+    publication.m_resolvedType = raw.m_objectType;
+    publication.m_isEntity = raw.m_isEntity;
+    publication.m_isCustomClass = raw.m_isCustomClass;
+    publication.m_recordName = raw.m_recordName;
+    publication.m_className = raw.m_className;
+    publication.setCommonLinkEvidence(raw.m_commonLinkEvidence);
+    publication.m_parentHandle = raw.m_parentHandle;
+    publication.m_reactorHandles = raw.m_reactorHandles;
+    publication.m_xDictHandle = raw.m_xDictHandle;
+    publication.m_numReactors = raw.m_numReactors;
+    publication.m_xDictFlag = raw.m_xDictFlag;
+    publication.m_carrier =
+        raw.m_recordName
+                == DRW_UnsupportedObject::vportEntityHeaderControlRecordName()
+            ? DRW_DwgFramePublication::Carrier::Control
+            : DRW_DwgFramePublication::Carrier::Raw;
+    if (!publishDwgFramePublication(intfa, std::move(publication)))
+      return false;
+  }
+  return true;
+}
+
 bool dwgReader::publishDeferredRawObjects(
     DRW_Interface &intfa, std::vector<DRW_UnsupportedObject> &objects) {
   for (const DRW_UnsupportedObject &raw : objects) {
-    const bool hasFrameCoverage =
-        m_dwgFrameCoverageStatus != DRW_DwgFrameCoverageStatus::NotAvailable;
-    DwgSourceFrameId source;
-    if (hasFrameCoverage) {
-      source = sourceFrameIdForHandle(raw.m_handle);
-      if (m_dwgSourceFrameIndexes.find(raw.m_handle) ==
-          m_dwgSourceFrameIndexes.end()) {
-        return reportDwgFrameTransitionFailure(source);
-      }
-    }
-    try {
-      intfa.addUnsupportedObject(raw);
-    } catch (...) {
-      if (hasFrameCoverage) {
-        (void)markDwgFrameOutcome(
-            source, DRW_DwgFrameDisposition::Failed,
-            DRW_DwgFrameCoverageReason::CallbackException);
-      }
+    if (!publishDeferredRawObject(intfa, raw))
       return false;
-    }
-    if (hasFrameCoverage) {
-      DRW_DwgFramePublication publication;
-      publication.m_version = raw.m_version;
-      publication.m_handle = raw.m_handle;
-      publication.m_sourceOffset = source.offset;
-      publication.m_sourceMapOrdinal = source.ordinal;
-      publication.m_sourceOffsetSpace = source.offsetSpace;
-      publication.m_hasSourceLocation = true;
-      publication.m_encodedType = raw.m_objectType;
-      publication.m_resolvedType = raw.m_objectType;
-      publication.m_isEntity = raw.m_isEntity;
-      publication.m_isCustomClass = raw.m_isCustomClass;
-      publication.m_recordName = raw.m_recordName;
-      publication.m_className = raw.m_className;
-      publication.setCommonLinkEvidence(raw.m_commonLinkEvidence);
-      publication.m_parentHandle = raw.m_parentHandle;
-      publication.m_reactorHandles = raw.m_reactorHandles;
-      publication.m_xDictHandle = raw.m_xDictHandle;
-      publication.m_numReactors = raw.m_numReactors;
-      publication.m_xDictFlag = raw.m_xDictFlag;
-      publication.m_carrier =
-          raw.m_recordName
-                  == DRW_UnsupportedObject::vportEntityHeaderControlRecordName()
-              ? DRW_DwgFramePublication::Carrier::Control
-              : DRW_DwgFramePublication::Carrier::Raw;
-      if (!publishDwgFramePublication(intfa, std::move(publication)))
-        return false;
-    }
   }
   objects.clear();
   return true;
@@ -998,6 +1005,11 @@ bool DRW_ObjControl::parseDwg(DRW::Version version, dwgBuffer *buf,
   DRW_DBG("\n***************************** parsing object control entry "
           "*********************************************\n");
   if (!ret)
+    return fail();
+  // R2007 controls declare the data/handle split in the object header.
+  // Zero cannot identify either stream, including for an otherwise readable
+  // inline payload. Historical full-frame profiles still have a nonzero size.
+  if (version == DRW::AC1021 && objSize == 0u)
     return fail();
   dwgBuffer hBuff = *buf;
   dwgBuffer *hBuf = buf;
