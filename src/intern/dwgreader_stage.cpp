@@ -18,6 +18,23 @@
 using drw_detail::isExpectedAttribute;
 using drw_detail::makeTypedEntityFramePublication;
 
+namespace {
+template <typename Lease, typename Outcome, typename Operation>
+Outcome stageWithDwgFrameLease(Lease *&active, Lease &lease, Outcome rejected,
+                               Operation &&operation) {
+  Lease *const previous = active;
+  active = &lease;
+  Outcome outcome = rejected;
+  try {
+    outcome = operation();
+  } catch (...) {
+    outcome = rejected;
+  }
+  active = previous;
+  return outcome;
+}
+} // namespace
+
 bool dwgReader::readPreview(std::vector<DRW_DwgPreviewChunk>* output) try {
   // ODA 5.4.1 §14.2: the file preview is distinct from BLOCK_HEADER previews.
   // Directory offsets are absolute physical file positions.
@@ -1051,6 +1068,35 @@ void dwgReader::quarantineOwnedLegacyCompoundChildren(
   }
 }
 
+void dwgReader::resumeLegacyCompoundAfterOwnedSequence(
+    dwgBuffer &source, std::uint32_t owner, std::uint32_t sequence,
+    bool haveNextLinks) {
+  // An implicit legacy chain can resume after a rejected compound only when
+  // the actual SEQEND frame proves ownership of that boundary.
+  if (!haveNextLinks || sequence <= owner ||
+      sequence == std::numeric_limits<std::uint32_t>::max())
+    return;
+  const auto found = ObjectMap.find(sequence);
+  if (found == ObjectMap.end())
+    return;
+  DwgSourceFrameLease borrowed;
+  DwgObjectFrame frame;
+  if (!borrowDwgSourceFrame(ObjectMap, found, borrowed) ||
+      !frame.readAt(source, version, borrowed.object.loc))
+    return;
+  auto &body = frame.body();
+  dwgBuffer input(body.data(), body.size(), &decoder);
+  DRW_SeqEnd end;
+  if (input.getObjType(version) != dwgType::SEQEND || !input.isGood())
+    return;
+  input.resetPosition();
+  if (end.parseDwg(version, &input, frame.bodyBitSize()) && input.isGood() &&
+      end.handle == sequence && end.parentHandle == owner) {
+    nextEntLink = sequence + 1u;
+    nextEntLinkImplicit = true;
+  }
+}
+
 dwgReader::DwgMappedEntityOutcome dwgReader::stageLegacyInsertAggregate(
     DRW_Insert &&insert, const DRW_DwgFramePublication &publication,
     dwgBuffer *dbuf, DRW_Interface &intfa,
@@ -1097,30 +1143,8 @@ dwgReader::DwgMappedEntityOutcome dwgReader::stageLegacyInsertAggregate(
   const bool haveNextLinks = insert.haveNextLinks != 0;
   const auto reject = [this, insertHandle, sequenceHandle, haveNextLinks, dbuf,
                        &quarantineDiscovered]() {
-    // An implicit legacy chain resumes after its owned SEQEND even if an
-    // attribute failed. A foreign or malformed frame cannot set the boundary.
-    const auto sequenceIt = ObjectMap.find(sequenceHandle);
-    if (haveNextLinks && sequenceHandle > insertHandle &&
-        sequenceHandle != std::numeric_limits<std::uint32_t>::max() &&
-        sequenceIt != ObjectMap.end()) {
-      DwgSourceFrameLease borrowed;
-      DwgObjectFrame frame;
-      if (borrowDwgSourceFrame(ObjectMap, sequenceIt, borrowed) &&
-          frame.readAt(*dbuf, version, borrowed.object.loc)) {
-        auto &body = frame.body();
-        dwgBuffer input(body.data(), body.size(), &decoder);
-        DRW_SeqEnd sequence;
-        if (input.getObjType(version) == dwgType::SEQEND && input.isGood()) {
-          input.resetPosition();
-          if (sequence.parseDwg(version, &input, frame.bodyBitSize()) &&
-              input.isGood() && sequence.handle == sequenceHandle &&
-              sequence.parentHandle == insertHandle) {
-            nextEntLink = sequenceHandle + 1u;
-            nextEntLinkImplicit = true;
-          }
-        }
-      }
-    }
+    resumeLegacyCompoundAfterOwnedSequence(*dbuf, insertHandle, sequenceHandle,
+                                           haveNextLinks);
     terminalizeInsertGroup(insertHandle, DwgInsertTerminalReason::MalformedGroup);
     terminalizeOrphanAttribOwner(insertHandle);
     quarantineDiscovered();
@@ -1262,19 +1286,6 @@ dwgReader::DwgMappedEntityOutcome dwgReader::stageLegacyInsertAggregate(
     if (parentOutcome != DwgMappedEntityOutcome::StagedCompound)
       return reject();
 
-    const auto stageWithLease = [this](DwgFrameMapLease &lease,
-                                       const auto &operation) {
-      DwgFrameMapLease *const previousLease = m_activeEntityFrameLease;
-      m_activeEntityFrameLease = &lease;
-      DwgMappedEntityOutcome outcome = DwgMappedEntityOutcome::Rejected;
-      try {
-        outcome = operation();
-      } catch (...) {
-        outcome = DwgMappedEntityOutcome::Rejected;
-      }
-      m_activeEntityFrameLease = previousLease;
-      return outcome;
-    };
     const auto restoreUnstagedLease = [this](DwgFrameMapLease &lease) {
       if (lease.isDetached())
         (void)restoreDwgSourceFrame(lease);
@@ -1290,10 +1301,12 @@ dwgReader::DwgMappedEntityOutcome dwgReader::stageLegacyInsertAggregate(
       if (!detachDwgSourceFrame(ObjectMap, sourceIt, lease))
         return reject();
       const DwgMappedEntityOutcome outcome =
-          stageWithLease(lease, [this, &attribute, &intfa]() {
-            return stagePendingAttribute(std::move(attribute.entity),
-                                         attribute.publication, intfa);
-          });
+          stageWithDwgFrameLease(
+              m_activeEntityFrameLease, lease, DwgMappedEntityOutcome::Rejected,
+              [this, &attribute, &intfa]() {
+                return stagePendingAttribute(std::move(attribute.entity),
+                                             attribute.publication, intfa);
+              });
       if (outcome == DwgMappedEntityOutcome::Rejected) {
         restoreUnstagedLease(lease);
         return reject();
@@ -1319,13 +1332,13 @@ dwgReader::DwgMappedEntityOutcome dwgReader::stageLegacyInsertAggregate(
     if (!detachDwgSourceFrame(ObjectMap, stagedSequenceIt, sequenceLease))
       return reject();
     const DwgMappedEntityOutcome outcome =
-        stageWithLease(sequenceLease,
-                       [this, sequenceHandle, insertHandle,
-                        &sequencePublication, &intfa]() {
-                         return stagePendingSeqEnd(
-                             sequenceHandle, insertHandle,
-                             sequencePublication, intfa);
-                       });
+        stageWithDwgFrameLease(
+            m_activeEntityFrameLease, sequenceLease,
+            DwgMappedEntityOutcome::Rejected,
+            [this, sequenceHandle, insertHandle, &sequencePublication, &intfa]() {
+              return stagePendingSeqEnd(sequenceHandle, insertHandle,
+                                        sequencePublication, intfa);
+            });
     if (outcome != DwgMappedEntityOutcome::CommittedCompound) {
       restoreUnstagedLease(sequenceLease);
       return reject();
@@ -1936,31 +1949,8 @@ dwgReader::stageLegacyPolylineChain(DRW_Polyline &&polyline,
   const auto reject = [this, parentHandle, sequenceHandle, haveNextLinks, dbuf,
                        &restoreLinks, &quarantineDiscovered]() {
     restoreLinks();
-    // An implicit R2000 chain continues after its owned SEQEND even when
-    // the group is rejected. Trust the boundary only after checking the
-    // actual frame and owner, so a foreign handle cannot redirect the walk.
-    const auto sequenceIt = ObjectMap.find(sequenceHandle);
-    if (haveNextLinks && sequenceHandle > parentHandle &&
-        sequenceHandle != std::numeric_limits<std::uint32_t>::max() &&
-        sequenceIt != ObjectMap.end()) {
-      DwgSourceFrameLease borrowed;
-      DwgObjectFrame frame;
-      if (borrowDwgSourceFrame(ObjectMap, sequenceIt, borrowed) &&
-          frame.readAt(*dbuf, version, borrowed.object.loc)) {
-        auto &body = frame.body();
-        dwgBuffer input(body.data(), body.size(), &decoder);
-        DRW_SeqEnd sequence;
-        if (input.getObjType(version) == dwgType::SEQEND && input.isGood()) {
-          input.resetPosition();
-          if (sequence.parseDwg(version, &input, frame.bodyBitSize()) &&
-              input.isGood() && sequence.handle == sequenceHandle &&
-              sequence.parentHandle == parentHandle) {
-            nextEntLink = sequenceHandle + 1u;
-            nextEntLinkImplicit = true;
-          }
-        }
-      }
-    }
+    resumeLegacyCompoundAfterOwnedSequence(*dbuf, parentHandle, sequenceHandle,
+                                           haveNextLinks);
     terminalizePendingPolylineState(parentHandle,
                                     DwgInsertTerminalReason::MalformedGroup);
     quarantineDiscovered();
@@ -2087,19 +2077,6 @@ dwgReader::stageLegacyPolylineChain(DRW_Polyline &&polyline,
       return reject();
     }
 
-    const auto stageWithLease = [this](DwgFrameMapLease &lease,
-                                       const auto &operation) {
-      DwgFrameMapLease *const previousLease = m_activeEntityFrameLease;
-      m_activeEntityFrameLease = &lease;
-      DwgMappedEntityOutcome outcome = DwgMappedEntityOutcome::Rejected;
-      try {
-        outcome = operation();
-      } catch (...) {
-        outcome = DwgMappedEntityOutcome::Rejected;
-      }
-      m_activeEntityFrameLease = previousLease;
-      return outcome;
-    };
     const auto restoreUnstagedLease = [this](DwgFrameMapLease &lease) {
       if (lease.isDetached())
         (void)restoreDwgSourceFrame(lease);
@@ -2115,10 +2092,12 @@ dwgReader::stageLegacyPolylineChain(DRW_Polyline &&polyline,
       if (!detachDwgSourceFrame(ObjectMap, sourceIt, lease))
         return reject();
       const DwgMappedEntityOutcome outcome =
-          stageWithLease(lease, [this, &vertex, &intfa]() {
-            return stagePendingPolylineVertex(std::move(vertex.entity),
-                                              vertex.publication, intfa);
-          });
+          stageWithDwgFrameLease(
+              m_activeEntityFrameLease, lease, DwgMappedEntityOutcome::Rejected,
+              [this, &vertex, &intfa]() {
+                return stagePendingPolylineVertex(std::move(vertex.entity),
+                                                  vertex.publication, intfa);
+              });
       if (outcome == DwgMappedEntityOutcome::Rejected) {
         restoreUnstagedLease(lease);
         return reject();
@@ -2136,11 +2115,13 @@ dwgReader::stageLegacyPolylineChain(DRW_Polyline &&polyline,
       return reject();
     }
     const DwgMappedEntityOutcome outcome =
-        stageWithLease(sequenceLease, [this, sequenceHandle, parentHandle,
-                                       &sequencePublication, &intfa]() {
-          return stagePendingSeqEnd(sequenceHandle, parentHandle,
-                                    sequencePublication, intfa);
-        });
+        stageWithDwgFrameLease(
+            m_activeEntityFrameLease, sequenceLease,
+            DwgMappedEntityOutcome::Rejected,
+            [this, sequenceHandle, parentHandle, &sequencePublication, &intfa]() {
+              return stagePendingSeqEnd(sequenceHandle, parentHandle,
+                                        sequencePublication, intfa);
+            });
     if (outcome != DwgMappedEntityOutcome::CommittedCompound) {
       restoreUnstagedLease(sequenceLease);
       return reject();

@@ -1345,6 +1345,9 @@ protected:
   void quarantineOwnedLegacyCompoundChildren(
       dwgBuffer &source, std::uint32_t owner,
       const std::vector<std::uint32_t> &handles, bool insertAttributes);
+  void resumeLegacyCompoundAfterOwnedSequence(
+      dwgBuffer &source, std::uint32_t owner, std::uint32_t sequence,
+      bool haveNextLinks);
 
   [[nodiscard]] bool
   stageCurrentEntityFrame(DwgStagedFrame &frame,
