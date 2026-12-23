@@ -19,19 +19,28 @@ def attributes(i):
             for j in range((2, 1, 0)[i])]
 
 
+def definitions():
+    return [(("ID" if i == 0 else "NOTE"), ("DEFAULT" if i == 0 else "memo"),
+             ("Identifier" if i == 0 else "Note"), (i+2, i+3, 0),
+             0.5+0.25*i, 15+5*i, "STANDARD", (0, 4)[i]) for i in range(2)]
+
+
 def require(actual, expected, context):
     if not equal(actual, expected):
         raise AssertionError((context, actual, expected))
 
 
-def callbacks(codec, mode, path):
+def callbacks(codec, mode, path, with_definitions=False):
     lines = run(codec, mode, str(path)).splitlines()
     require(lines[0].split(), ["L", *map(str, LINE)], (path, "line"))
     require(lines[1], "B 1 1", (path, "block"))
-    inserts, attrs = [], []
+    inserts, attrs, defs = [], [], []
     for line in lines[2:]:
         tag, *v = line.split()
-        if tag == "I" and len(v) == 21:
+        if tag == "D" and len(v) == 10:
+            defs.append((v[0], v[1], v[2], tuple(map(float, v[3:6])),
+                         float(v[6]), float(v[7]), v[8].upper(), int(v[9])))
+        elif tag == "I" and len(v) == 21:
             name, v = v[0], v[1:]
             g = (name, tuple(map(float, v[:3])), tuple(map(float, v[3:6])), float(v[6]),
                  (int(v[7]), int(v[8]), float(v[9]), float(v[10])), tuple(map(float, v[11:14])))
@@ -42,15 +51,20 @@ def callbacks(codec, mode, path):
             attrs[-1].append((v[0], v[1], tuple(map(float, v[2:5])), float(v[5]), float(v[6]), v[7]))
         else:
             raise AssertionError((path, line))
+    require(defs, definitions() if with_definitions else [], (path, "definition callbacks"))
     require(inserts, [(profile(i), common(i)) for i in range(3)], (path, "insert callbacks"))
     require(attrs, [attributes(i) for i in range(3)], (path, "attribute callbacks"))
 
 
-def dxf_source(path, version, mode):
+def dxf_source(path, version, mode, with_definitions=False):
     import ezdxf
     doc = ezdxf.new(version)
     block = doc.blocks.new(NAME)
     block.add_line(LINE[:3], LINE[3:])
+    if with_definitions:
+        for tag, value, prompt, point, height, angle, style, flags in definitions():
+            block.add_attdef(tag, point, value, dxfattribs=dict(
+                prompt=prompt, height=height, rotation=angle, style=style, flags=flags))
     for i in range(3):
         name, point, scale, angle, grid, normal = profile(i)
         color, weight, ltscale, visible, ltype, layer = common(i)
@@ -63,18 +77,25 @@ def dxf_source(path, version, mode):
     doc.saveas(path, fmt="bin" if mode == "binary" else "asc")
 
 
-def dxf_inspect(path, version):
+def dxf_inspect(path, version, with_definitions=False):
     import ezdxf
     doc = ezdxf.readfile(path)
     require(doc.dxfversion, version, (path, "version"))
     block = doc.blocks[NAME]
-    line, = list(block)
+    line, *defs = list(block)
+    require(len(defs), 2 if with_definitions else 0, (path, "definition count"))
     require((line.dxftype(), line.dxf.owner, (*line.dxf.start, *line.dxf.end)),
             ("LINE", block.block_record_handle, LINE), (path, "block line"))
+    for d, expected in zip(defs, definitions()):
+        a = d.dxf
+        require((d.dxftype(), a.owner), ("ATTDEF", block.block_record_handle), (path, "definition owner"))
+        require((a.tag, a.text, a.prompt, tuple(a.insert), a.height, a.rotation, a.style.upper(), a.flags),
+                expected, (path, "definition"))
     space = doc.modelspace()
     inserts = list(space)
     require(len(inserts), 3, (path, "insert count"))
-    handles = {line.dxf.handle}
+    handles = {line.dxf.handle, *(d.dxf.handle for d in defs)}
+    require(len(handles), 1 + len(defs), (path, "unique block handles"))
     def claim(entity, owner, kind):
         d = entity.dxf
         if entity.dxftype() != kind or not d.handle or d.handle in handles or d.owner != owner:
@@ -97,7 +118,7 @@ def dxf_inspect(path, version):
             claim(ins.seqend, space.block_record_handle, "SEQEND")
 
 
-def dwg_inspect(reader, path, version):
+def dwg_inspect(reader, path, version, with_definitions=False):
     require(path.read_bytes()[:6], version.encode(), (path, "version"))
     records = json.loads(run(reader, "-O", "JSON", str(path)))["OBJECTS"]
     by_handle = {ref(r["handle"]): r for r in records if r.get("handle")}
@@ -135,10 +156,19 @@ def dwg_inspect(reader, path, version):
                 require(actual, (prev, nxt), (path, field, h))
         else:
             require([ref(h) for h in owner[field]], handles, (path, field, "membership"))
-    chain(block, "entity" if version == "AC1015" else "entities", [ref(line["handle"])])
+    defs = [r for r in entities if r["entity"] == "ATTDEF"]
+    require(len(defs), 2 if with_definitions else 0, (path, "definition count"))
+    chain(block, "entity" if version == "AC1015" else "entities",
+          [ref(r["handle"]) for r in [line, *defs]])
     chain(model, "entity" if version == "AC1015" else "entities", [ref(r["handle"]) for r in inserts])
     styles = {ref(r["handle"]): r["name"] for r in records if r.get("object") == "STYLE"}
     layers = {ref(r["handle"]): r["name"] for r in records if r.get("object") == "LAYER"}
+    for d, expected in zip(defs, definitions()):
+        obj = claim(ref(d["handle"]), "ATTDEF", ref(block["handle"]))
+        actual = (obj["tag"], obj["default_value"], obj["prompt"], (*obj["ins_pt"], 0),
+                  obj["height"], math.degrees(obj["rotation"]), styles[ref(obj["style"])].upper(),
+                  obj["flags"])
+        require(actual, expected, (path, "definition"))
     for i, r in enumerate(inserts):
         h = ref(r["handle"])
         claim(h, "INSERT")
@@ -172,7 +202,7 @@ def dwg_inspect(reader, path, version):
     require(len(claimed), len(entities), (path, "all entities owned"))
 
 
-def main():
+def main(with_definitions=False):
     p = argparse.ArgumentParser()
     group = p.add_mutually_exclusive_group(required=True)
     group.add_argument("--dxf", action="store_true")
@@ -186,11 +216,15 @@ def main():
             for version, _ in VERSIONS:
                 for mode in ("ascii", "binary"):
                     path = root / f"{version}-{mode}.dxf"
-                    dxf_source(path, version, mode); dxf_inspect(path, version); callbacks(a.codec, "--read-dxf", path)
+                    dxf_source(path, version, mode, with_definitions)
+                    dxf_inspect(path, version, with_definitions)
+                    callbacks(a.codec, "--read-dxf", path, with_definitions)
                     for outmode in ("ascii", "binary"):
                         out = root / f"out-{outmode}.dxf"
                         run(a.codec, "--project-dxf", version, str(path), str(out), outmode)
-                        dxf_inspect(out, version); callbacks(a.codec, "--read-dxf", out); count += 1
+                        dxf_inspect(out, version, with_definitions)
+                        callbacks(a.codec, "--read-dxf", out, with_definitions)
+                        count += 1
             # Prove that the independent checker detects a changed child value.
             import ezdxf
             doc = ezdxf.readfile(path)
@@ -198,27 +232,41 @@ def main():
             bad = root / "corrupt.dxf"
             doc.saveas(bad)
             try:
-                dxf_inspect(bad, version)
+                dxf_inspect(bad, version, with_definitions)
             except AssertionError:
                 pass
             else:
                 raise AssertionError("attribute corruption escaped the DXF oracle")
-            print(f"{count} independent attributed INSERT DXF conversions passed")
+            if with_definitions:
+                doc = ezdxf.readfile(path)
+                doc.blocks[NAME].query("ATTDEF")[0].dxf.prompt = "CORRUPT"
+                doc.saveas(bad)
+                try:
+                    dxf_inspect(bad, version, with_definitions)
+                except AssertionError:
+                    pass
+                else:
+                    raise AssertionError("definition corruption escaped the DXF oracle")
+            profile_name = "ATTDEF/INSERT" if with_definitions else "attributed INSERT"
+            print(f"{count} independent {profile_name} DXF conversions passed")
         else:
             if not (a.dwgread and a.oda): p.error("--dwg requires --dwgread and --oda")
             generated = root / "generated"; generated.mkdir()
             run(a.codec, "--write-dwg", str(generated))
             for version, year in VERSIONS:
                 source = generated / (version + ".dwg")
-                dwg_inspect(a.dwgread, source, version); callbacks(a.codec, "--read-dwg", source)
+                dwg_inspect(a.dwgread, source, version, with_definitions)
+                callbacks(a.codec, "--read-dwg", source, with_definitions)
                 incoming, outgoing = root / (version+"-in"), root / (version+"-out")
                 incoming.mkdir(); outgoing.mkdir(); (incoming / source.name).write_bytes(source.read_bytes())
                 run(a.oda, str(incoming), str(outgoing), f"ACAD{year}", "DWG", "0", "1", "*.dwg")
                 out = outgoing / source.name
                 if not out.is_file() or out.with_suffix(".dwg.err").exists():
                     raise AssertionError(("ODA refused", version))
-                dwg_inspect(a.dwgread, out, version); callbacks(a.codec, "--read-dwg", out)
-            print("6 generated attributed INSERT DWGs and 6 ODA resaves passed")
+                dwg_inspect(a.dwgread, out, version, with_definitions)
+                callbacks(a.codec, "--read-dwg", out, with_definitions)
+            profile_name = "ATTDEF/INSERT" if with_definitions else "attributed INSERT"
+            print(f"6 generated {profile_name} DWGs and 6 ODA resaves passed")
 
 if __name__ == "__main__":
     main()

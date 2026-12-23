@@ -13,7 +13,8 @@ reader, then repeats those checks after same-version ODA resaves. It checks
 block membership, child ownership, references, sequence boundaries and
 AC1015 chain neighbors.
 
-The ODA resaves derive from generated files. Multiline definitions, custom
+The ATTDEF harness shares the attributed INSERT witness and oracle, with
+definitions enabled for this profile. The ODA resaves derive from generated files. Multiline definitions, custom
 styles, annotative data, arbitrary block graphs and independent producer
 fixtures remain outside this profile.
 

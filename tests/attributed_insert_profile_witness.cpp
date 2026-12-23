@@ -10,6 +10,11 @@
 namespace {
 using namespace geometry_profile;
 constexpr const char *blockName = "PROFILE_BLOCK";
+#ifdef LIBDXFRW_ATTDEF_PROFILE
+constexpr bool withDefinitions = true;
+#else
+constexpr bool withDefinitions = false;
+#endif
 
 DRW_Insert makeInsert(unsigned i) {
     DRW_Insert e;
@@ -35,6 +40,19 @@ DRW_Insert makeInsert(unsigned i) {
     }
     return e;
 }
+DRW_Attdef makeDefinition(unsigned i) {
+    DRW_Attdef d;
+    d.tag = i == 0 ? "ID" : "NOTE";
+    d.text = i == 0 ? "DEFAULT" : "memo";
+    d.prompt = i == 0 ? "Identifier" : "Note";
+    d.basePoint = {double(i + 2), double(i + 3), 0};
+    d.secPoint = d.basePoint;
+    d.height = 0.5 + 0.25 * i;
+    d.angle = 15 + 5 * i;
+    d.style = "STANDARD";
+    d.attribFlags = i == 0 ? 0 : 4;
+    return d;
+}
 DRW_Line makeLine() {
     DRW_Line line;
     line.basePoint = {1, 2, 3};
@@ -57,6 +75,12 @@ template <class Writer> struct Source : LC3CompatCheck {
             accepted = writer.writeBlock(&block) && accepted;
             auto line = makeLine();
             accepted = writer.writeLine(&line) && accepted;
+            if (withDefinitions) {
+                for (unsigned i = 0; i < 2; ++i) {
+                    auto definition = makeDefinition(i);
+                    accepted = writer.writeAttdef(&definition) && accepted;
+                }
+            }
             accepted = writer.writeBlockEnd() && accepted;
         } else {
             auto h = writer.defineBlock(blockName, DRW_Coord{});
@@ -67,6 +91,12 @@ template <class Writer> struct Source : LC3CompatCheck {
             }
             auto line = makeLine();
             accepted = writer.writeLine(&line) && accepted;
+            if (withDefinitions) {
+                for (unsigned i = 0; i < 2; ++i) {
+                    auto definition = makeDefinition(i);
+                    accepted = writer.writeAttdef(&definition) && accepted;
+                }
+            }
             accepted = writer.endBlockContent() && accepted;
         }
     }
@@ -84,6 +114,7 @@ struct Capture final : LC3CompatCheck, DRW_DxfSparseMaterialRawPolicy, Report {
     DRW_Block block;
     DRW_Line line;
     std::vector<DRW_Insert> entries;
+    std::vector<DRW_Attdef> definitions;
     void addBlock(const DRW_Block &b) override {
         inBlock = b.name == blockName;
         if (inBlock) {
@@ -102,11 +133,21 @@ struct Capture final : LC3CompatCheck, DRW_DxfSparseMaterialRawPolicy, Report {
             std::cout << '\n';
         }
     }
+    void addAttDef(const DRW_Attdef &d) override {
+        if (inBlock)
+            definitions.push_back(d);
+    }
     void addInsert(const DRW_Insert &e) override {
         entries.push_back(e);
     }
     void report() const {
         std::cout << "B " << blocks << ' ' << lines << '\n';
+        for (const auto &d : definitions) {
+            std::cout << "D " << d.tag << ' ' << d.text << ' ' << d.prompt;
+            coord(d.basePoint);
+            std::cout << ' ' << d.height << ' ' << d.angle << ' ' << d.style << ' '
+                      << unsigned(d.attribFlags) << '\n';
+        }
         for (const auto &e : entries) {
             std::cout << "I " << e.name;
             coord(e.basePoint);
@@ -128,7 +169,9 @@ struct Project final : Source<dxfRW> {
     std::vector<DRW_Insert> &entries;
     DRW_Block block;
     DRW_Line line;
-    Project(dxfRW &w, Capture &c) : Source(w), entries(c.entries), block(c.block), line(c.line) {}
+    std::vector<DRW_Attdef> &definitions;
+    Project(dxfRW &w, Capture &c)
+        : Source(w), entries(c.entries), block(c.block), line(c.line), definitions(c.definitions) {}
     void writeBlocks() override {
         block.handle = DRW::NoHandle;
         block.parentHandle = DRW::NoHandle;
@@ -136,6 +179,11 @@ struct Project final : Source<dxfRW> {
         line.parentHandle = DRW::NoHandle;
         accepted = writer.writeBlock(&block) && accepted;
         accepted = writer.writeLine(&line) && accepted;
+        for (auto &definition : definitions) {
+            definition.handle = DRW::NoHandle;
+            definition.parentHandle = DRW::NoHandle;
+            accepted = writer.writeAttdef(&definition) && accepted;
+        }
         accepted = writer.writeBlockEnd() && accepted;
     }
     void writeEntities() override {
@@ -180,7 +228,8 @@ int main(int argc, char **argv) {
             ok = r.read(&c, false);
         }
         c.report();
-        return ok && c.entries.size() == 3 && c.blocks == 1 && c.lines == 1 ? 0 : 1;
+        return ok && c.entries.size() == 3 && c.blocks == 1 && c.lines == 1
+            && c.definitions.size() == (withDefinitions ? 2u : 0u) ? 0 : 1;
     }
     if (argc == 6 && std::string(argv[1]) == "--project-dxf") {
         auto v = versionFor(argv[2]);
@@ -188,7 +237,7 @@ int main(int argc, char **argv) {
             return 2;
         Capture c;
         dxfRW r(argv[3]), w(argv[4]);
-        if (!r.read(&c, false) || c.entries.size() != 3 || c.blocks != 1 || c.lines != 1)
+        if (!r.read(&c, false) || c.entries.size() != 3 || c.blocks != 1 || c.lines != 1 || c.definitions.size() != (withDefinitions ? 2u : 0u))
             return 1;
         Project p(w, c);
         return w.write(&p, v, std::string(argv[5]) == "binary") && p.accepted ? 0 : 1;

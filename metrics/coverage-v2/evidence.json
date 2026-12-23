@@ -10982,7 +10982,9 @@
           "tests/split/dwg_local_roundtrip_part_22.inc",
           "tests/attdef_profile_witness.cpp",
           "tests/attdef_profile_oracle.py",
-          "docs/qualification/attdef-profile.md"
+          "docs/qualification/attdef-profile.md",
+          "tests/attributed_insert_profile_witness.cpp",
+          "tests/attributed_insert_profile_oracle.py"
         ],
         "owner": "src/entities/drw_entities_embedded_text.cpp",
         "reason": "Single-line named-block definitions with STANDARD style, prompts, defaults, flags and placement checked with owned INSERT attributes. DWG includes generated files and same-version ODA resaves. Multiline, annotative and arbitrary graphs remain open.",
@@ -11043,7 +11045,9 @@
           "tests/split/dwg_local_roundtrip_part_22.inc",
           "tests/attdef_profile_witness.cpp",
           "tests/attdef_profile_oracle.py",
-          "docs/qualification/attdef-profile.md"
+          "docs/qualification/attdef-profile.md",
+          "tests/attributed_insert_profile_witness.cpp",
+          "tests/attributed_insert_profile_oracle.py"
         ],
         "owner": "src/entities/drw_entities_embedded_text.cpp",
         "reason": "Single-line named-block definitions with STANDARD style, prompts, defaults, flags and placement checked with owned INSERT attributes. DWG includes generated files and same-version ODA resaves. Multiline, annotative and arbitrary graphs remain open.",
@@ -11107,7 +11111,9 @@
           "tests/split/dxf_fixture_part_06.inc",
           "tests/attdef_profile_witness.cpp",
           "tests/attdef_profile_oracle.py",
-          "docs/qualification/attdef-profile.md"
+          "docs/qualification/attdef-profile.md",
+          "tests/attributed_insert_profile_witness.cpp",
+          "tests/attributed_insert_profile_oracle.py"
         ],
         "owner": "src/entities/drw_entities_embedded_text.cpp",
         "reason": "Single-line named-block definitions with STANDARD style, prompts, defaults, flags and placement checked with owned INSERT attributes. DWG includes generated files and same-version ODA resaves. Multiline, annotative and arbitrary graphs remain open.",
@@ -11165,7 +11171,9 @@
           "tests/split/dxf_fixture_part_06.inc",
           "tests/attdef_profile_witness.cpp",
           "tests/attdef_profile_oracle.py",
-          "docs/qualification/attdef-profile.md"
+          "docs/qualification/attdef-profile.md",
+          "tests/attributed_insert_profile_witness.cpp",
+          "tests/attributed_insert_profile_oracle.py"
         ],
         "owner": "src/dxf/libdxfrw_text.cpp",
         "reason": "Single-line named-block definitions with STANDARD style, prompts, defaults, flags and placement checked with owned INSERT attributes. DWG includes generated files and same-version ODA resaves. Multiline, annotative and arbitrary graphs remain open.",
@@ -11236,7 +11244,9 @@
           "tests/split/dwg_local_roundtrip_part_22.inc",
           "tests/attdef_profile_witness.cpp",
           "tests/attdef_profile_oracle.py",
-          "docs/qualification/attdef-profile.md"
+          "docs/qualification/attdef-profile.md",
+          "tests/attributed_insert_profile_witness.cpp",
+          "tests/attributed_insert_profile_oracle.py"
         ],
         "owner": "src/entities/drw_entities_embedded_text.cpp",
         "reason": "Single-line named-block definitions with STANDARD style, prompts, defaults, flags and placement checked with owned INSERT attributes. DWG includes generated files and same-version ODA resaves. Multiline, annotative and arbitrary graphs remain open.",
@@ -11297,7 +11307,9 @@
           "tests/split/dwg_local_roundtrip_part_22.inc",
           "tests/attdef_profile_witness.cpp",
           "tests/attdef_profile_oracle.py",
-          "docs/qualification/attdef-profile.md"
+          "docs/qualification/attdef-profile.md",
+          "tests/attributed_insert_profile_witness.cpp",
+          "tests/attributed_insert_profile_oracle.py"
         ],
         "owner": "src/entities/drw_entities_embedded_text.cpp",
         "reason": "Single-line named-block definitions with STANDARD style, prompts, defaults, flags and placement checked with owned INSERT attributes. DWG includes generated files and same-version ODA resaves. Multiline, annotative and arbitrary graphs remain open.",
