@@ -1252,6 +1252,74 @@ bool DRW_GeoData::parseDwg(DRW::Version version, dwgBuffer* buf, std::uint32_t b
     }
 }
 
+namespace {
+// ODA §20.4.103 uses the same finite geometry values for reading and writing.
+bool isFiniteTableGeometryContent(const DRW_TableGeometryContent& content) {
+    const auto finitePoint = [](const DRW_Coord& point) {
+        return std::isfinite(point.x) && std::isfinite(point.y)
+            && std::isfinite(point.z);
+    };
+    return finitePoint(content.m_topLeft) && finitePoint(content.m_center)
+        && std::isfinite(content.m_contentWidth)
+        && std::isfinite(content.m_contentHeight)
+        && std::isfinite(content.m_width) && std::isfinite(content.m_height);
+}
+
+// The caller publishes the cell and its handle only after the complete object
+// has been checked. Keep the aggregate content limit across all cells.
+bool readTableGeometryCellBody(dwgBuffer* bodyBuf, DRW::Version version,
+                               std::uint32_t bodyEnd, DRW_TableGeometryCell& cell,
+                               std::uint64_t& totalContentCount) {
+    if (!readBitLongWithinBody(bodyBuf, version, bodyEnd, cell.m_flags)
+        || !readBitDoubleWithinBody(bodyBuf, version, bodyEnd,
+                                    cell.m_widthWithGap)
+        || !readBitDoubleWithinBody(bodyBuf, version, bodyEnd,
+                                    cell.m_heightWithGap)
+        || !std::isfinite(cell.m_widthWithGap)
+        || !std::isfinite(cell.m_heightWithGap))
+        return false;
+
+    std::int32_t contentCount = 0;
+    if (!readBitLongWithinBody(bodyBuf, version, bodyEnd, contentCount)
+        // Seven compressed doubles are each at least
+        // two bits; full values are still checked by the readers below.
+        || !countFitsObjectBody(bodyBuf, version, bodyEnd, contentCount, 14)
+        || !bodyBuf->isGood()
+        || contentCount < 0 || contentCount > DRW_TableGeometry::kMaxContentGeometry
+        || static_cast<std::uint64_t>(contentCount)
+            > static_cast<std::uint64_t>(DRW_TableGeometry::kMaxContentGeometry) - totalContentCount)
+        return false;
+    totalContentCount += static_cast<std::uint64_t>(contentCount);
+    if (!DRW::reserve(cell.m_contents, contentCount))
+        return false;
+    for (std::int32_t j = 0; j < contentCount; ++j) {
+        DRW_TableGeometryContent content;
+        if (!read3BitDoubleWithinBody(bodyBuf, version, bodyEnd,
+                                      content.m_topLeft)
+            || !read3BitDoubleWithinBody(bodyBuf, version, bodyEnd,
+                                          content.m_center)
+            || !readBitDoubleWithinBody(bodyBuf, version, bodyEnd,
+                                        content.m_contentWidth)
+            || !readBitDoubleWithinBody(bodyBuf, version, bodyEnd,
+                                        content.m_contentHeight)
+            || !readBitDoubleWithinBody(bodyBuf, version, bodyEnd,
+                                        content.m_width)
+            || !readBitDoubleWithinBody(bodyBuf, version, bodyEnd,
+                                        content.m_height)
+            || !readBitLongWithinBody(bodyBuf, version, bodyEnd,
+                                      content.m_unknown)
+            || !bodyBuf->isGood() || !isFiniteTableGeometryContent(content))
+            return false;
+        content.m_dwgUnknownValue = static_cast<double>(content.m_unknown);
+        content.m_hasDwgUnknownValue = true;
+        cell.m_contents.push_back(content);
+    }
+    if (!bodyBuf->isGood())
+        return false;
+    return true;
+}
+} // namespace
+
 bool DRW_TableGeometry::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
     const auto fail = drw_detail::makeDwgObjectParseFailure(
         buf, [this]() { reset(); });
@@ -1264,18 +1332,6 @@ bool DRW_TableGeometry::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint
     if (!DRW_TableEntry::parseDwg(version, buf, sBuf, bs))
         return fail();
     DRW_DBG("\n***************************** parsing TABLEGEOMETRY *********************\n");
-
-    const auto finite = [](const DRW_Coord& point) {
-        return std::isfinite(point.x) && std::isfinite(point.y)
-            && std::isfinite(point.z);
-    };
-    const auto finiteGeometry = [&finite](const DRW_TableGeometryContent& content) {
-        return finite(content.m_topLeft) && finite(content.m_center)
-            && std::isfinite(content.m_contentWidth)
-            && std::isfinite(content.m_contentHeight)
-            && std::isfinite(content.m_width)
-            && std::isfinite(content.m_height);
-    };
 
     dwgBuffer bodyBuff = *buf;
     dwgBuffer *bodyBuf = version > DRW::AC1018 ? &bodyBuff : buf;
@@ -1310,51 +1366,8 @@ bool DRW_TableGeometry::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint
     std::uint64_t totalContentCount = 0;
     for (std::int32_t i = 0; i < cellCount; ++i) {
         DRW_TableGeometryCell cell;
-        if (!readBitLongWithinBody(bodyBuf, version, bodyEnd, cell.m_flags)
-            || !readBitDoubleWithinBody(bodyBuf, version, bodyEnd,
-                                        cell.m_widthWithGap)
-            || !readBitDoubleWithinBody(bodyBuf, version, bodyEnd,
-                                        cell.m_heightWithGap)
-            || !std::isfinite(cell.m_widthWithGap)
-            || !std::isfinite(cell.m_heightWithGap))
-            return fail();
-
-        std::int32_t contentCount = 0;
-        if (!readBitLongWithinBody(bodyBuf, version, bodyEnd, contentCount)
-            // Seven compressed doubles are each at least
-            // two bits; full values are still checked by the readers below.
-            || !countFitsObjectBody(bodyBuf, version, bodyEnd, contentCount, 14)
-            || !bodyBuf->isGood()
-            || contentCount < 0 || contentCount > kMaxContentGeometry
-            || static_cast<std::uint64_t>(contentCount)
-                > static_cast<std::uint64_t>(kMaxContentGeometry) - totalContentCount)
-            return fail();
-        totalContentCount += static_cast<std::uint64_t>(contentCount);
-        if (!DRW::reserve(cell.m_contents, contentCount))
-            return fail();
-        for (std::int32_t j = 0; j < contentCount; ++j) {
-            DRW_TableGeometryContent content;
-            if (!read3BitDoubleWithinBody(bodyBuf, version, bodyEnd,
-                                          content.m_topLeft)
-                || !read3BitDoubleWithinBody(bodyBuf, version, bodyEnd,
-                                              content.m_center)
-                || !readBitDoubleWithinBody(bodyBuf, version, bodyEnd,
-                                            content.m_contentWidth)
-                || !readBitDoubleWithinBody(bodyBuf, version, bodyEnd,
-                                            content.m_contentHeight)
-                || !readBitDoubleWithinBody(bodyBuf, version, bodyEnd,
-                                            content.m_width)
-                || !readBitDoubleWithinBody(bodyBuf, version, bodyEnd,
-                                            content.m_height)
-                || !readBitLongWithinBody(bodyBuf, version, bodyEnd,
-                                          content.m_unknown)
-                || !bodyBuf->isGood() || !finiteGeometry(content))
-                return fail();
-            content.m_dwgUnknownValue = static_cast<double>(content.m_unknown);
-            content.m_hasDwgUnknownValue = true;
-            cell.m_contents.push_back(content);
-        }
-        if (!bodyBuf->isGood())
+        if (!readTableGeometryCellBody(bodyBuf, version, bodyEnd, cell,
+                                       totalContentCount))
             return fail();
         cells.push_back(std::move(cell));
     }
@@ -1428,9 +1441,6 @@ bool DRW_TableGeometry::encodeDwg(
         || (extensionDictionaryFlag() == 1 && xDictHandle != 0u))
         return false;
 
-    const auto finitePoint = [](const DRW_Coord& p) {
-        return std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z);
-    };
     std::size_t contents = 0u;
     for (const DRW_TableGeometryCell& cell : m_cells) {
         if (!std::isfinite(cell.m_widthWithGap)
@@ -1439,9 +1449,7 @@ bool DRW_TableGeometry::encodeDwg(
             return false;
         contents += cell.m_contents.size();
         for (const DRW_TableGeometryContent& c : cell.m_contents) {
-            if (!finitePoint(c.m_topLeft) || !finitePoint(c.m_center)
-                || !std::isfinite(c.m_contentWidth) || !std::isfinite(c.m_contentHeight)
-                || !std::isfinite(c.m_width) || !std::isfinite(c.m_height))
+            if (!isFiniteTableGeometryContent(c))
                 return false;
             if (c.m_hasDwgUnknownValue) {
                 const double value = c.m_dwgUnknownValue;
