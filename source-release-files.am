@@ -42,6 +42,7 @@ EXTRA_DIST = \
     docs/qualification/header-scales.md \
     docs/qualification/header-units.md \
     docs/qualification/line-profile.md \
+    docs/qualification/lwpolyline-profile.md \
     docs/qualification/round-geometry-profile.md \
     docs/research/dwg-vx-fixed-libredwg-witness-2026-12-21.json \
     docs/research/dwg-xrecord-ac1024-native-resave-2026-12-22.json \
@@ -1138,6 +1139,8 @@ EXTRA_DIST = \
     tests/line_profile_witness.cpp \
     tests/ltype_string_area_test_helpers.h \
     tests/ltype_table_allocation_tests.cpp \
+    tests/lwpolyline_profile_oracle.py \
+    tests/lwpolyline_profile_witness.cpp \
     tests/material_dwg_test_helpers.h \
     tests/material_normal_role_tests.cpp \
     tests/material_objects_allocation_tests.cpp \
