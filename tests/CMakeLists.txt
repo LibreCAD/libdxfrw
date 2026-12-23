@@ -4117,6 +4117,16 @@ libdxfrw_add_test(NAME libdxfrw_staged_underlay_links
     LABELS "fast;dxf;underlay;transaction;generated"
     TIMEOUT 60)
 
+add_executable(libdxfrw_dwg_raster_image_wire_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_raster_image_wire_tests.cpp)
+target_compile_features(libdxfrw_dwg_raster_image_wire_tests PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_raster_image_wire_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_raster_image_wire_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_raster_image_wire_tests PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_dwg_raster_image_wire
+    COMMAND libdxfrw_dwg_raster_image_wire_tests
+    LABELS "dwg;image;wipeout;wire;regression")
+
 add_executable(libdxfrw_wipeout_dwg_proxy_replay_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/wipeout_dwg_proxy_replay_tests.cpp
     ${_libdxfrw_test_adapter_source}

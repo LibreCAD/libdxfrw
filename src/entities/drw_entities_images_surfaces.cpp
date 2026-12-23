@@ -514,6 +514,58 @@ bool DRW_Image::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs)
     return true;
 }
 
+namespace {
+// ODA §20.4.80. IMAGE and WIPEOUT share the raster fields and handle
+// roles. Their type, class version and boundary admission remain distinct.
+void writeRasterImageFields(dwgBufferW& body, const DRW_Image& image,
+                            DRW::Version version, std::int32_t classVersion,
+                            int boundaryType) {
+    body.putBitLong(classVersion);
+    body.putBitDouble(image.basePoint.x);
+    body.putBitDouble(image.basePoint.y);
+    body.putBitDouble(image.basePoint.z);
+    body.putBitDouble(image.secPoint.x);
+    body.putBitDouble(image.secPoint.y);
+    body.putBitDouble(image.secPoint.z);
+    body.putBitDouble(image.vVector.x);
+    body.putBitDouble(image.vVector.y);
+    body.putBitDouble(image.vVector.z);
+    body.putRawDouble(image.sizeu);
+    body.putRawDouble(image.sizev);
+    body.putBitShort(static_cast<std::uint16_t>(image.m_displayProps));
+    body.putBit(static_cast<std::uint8_t>(image.clip & 1));
+    body.putRawChar8(static_cast<std::uint8_t>(image.brightness));
+    body.putRawChar8(static_cast<std::uint8_t>(image.contrast));
+    body.putRawChar8(static_cast<std::uint8_t>(image.fade));
+    if (version > DRW::AC1021)
+        body.putBit(image.clipMode ? 1 : 0);
+    body.putBitShort(static_cast<std::uint16_t>(boundaryType));
+    if (boundaryType == 1) {
+        body.put2RawDouble(image.clipPath[0]);
+        body.put2RawDouble(image.clipPath[1]);
+    } else if (boundaryType == 2) {
+        body.putBitLong(static_cast<std::int32_t>(image.clipPath.size()));
+        for (const DRW_Coord& point : image.clipPath)
+            body.put2RawDouble(point);
+    }
+}
+
+bool writeRasterImageReferences(dwgBufferW& target, const DRW_Image& image) {
+    const auto makeHandle = [](std::uint8_t code, std::uint32_t ref) {
+        dwgHandle handle;
+        handle.code = ref == 0 ? 0 : code;
+        handle.ref = ref;
+        handle.size = 0;
+        for (std::uint32_t value = ref; value != 0; value >>= 8)
+            ++handle.size;
+        return handle;
+    };
+    target.putHandle(makeHandle(5, image.ref));
+    target.putHandle(makeHandle(3, image.m_imageDefReactorHandle));
+    return target.isGood();
+}
+}
+
 bool DRW_Image::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t bs,
                           dwgBufferW *strBuf, dwgBufferW *handleBuf) {
     (void)bs; (void)strBuf;
@@ -543,50 +595,12 @@ bool DRW_Image::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t b
             if (!encodeDwgCommon(version, body))
                 return false;
 
-            body->putBitLong(m_classVersion);
-            body->putBitDouble(basePoint.x); body->putBitDouble(basePoint.y); body->putBitDouble(basePoint.z);
-            body->putBitDouble(secPoint.x);  body->putBitDouble(secPoint.y);  body->putBitDouble(secPoint.z); // uvec
-            body->putBitDouble(vVector.x);   body->putBitDouble(vVector.y);   body->putBitDouble(vVector.z);
-            body->putRawDouble(sizeu);
-            body->putRawDouble(sizev);
-            body->putBitShort(static_cast<std::uint16_t>(m_displayProps));
-            body->putBit(static_cast<std::uint8_t>(clip & 1));
-            body->putRawChar8(static_cast<std::uint8_t>(brightness));
-            body->putRawChar8(static_cast<std::uint8_t>(contrast));
-            body->putRawChar8(static_cast<std::uint8_t>(fade));
-            if (version > DRW::AC1021)
-                body->putBit(clipMode ? 1 : 0);
-            if (boundaryType == 0) {
-                body->putBitShort(0);
-            } else if (boundaryType == 1) {
-                body->putBitShort(1);
-                body->put2RawDouble(clipPath[0]);
-                body->put2RawDouble(clipPath[1]);
-            } else {
-                body->putBitShort(2);
-                body->putBitLong(static_cast<std::int32_t>(clipPath.size()));
-                for (const DRW_Coord& point : clipPath)
-                    body->put2RawDouble(point);
-            }
+            writeRasterImageFields(*body, *this, version, m_classVersion, boundaryType);
 
             if (!encodeDwgEntHandle(version, body, handles))
                 return false;
 
-            // Emit trailing IMAGEDEF pointer then reactor owner.
-            dwgBufferW *handleTarget = handles ? handles : body;
-            const auto makeHandle = [](std::uint8_t code, std::uint32_t ref) {
-                dwgHandle handle;
-                handle.code = ref == 0 ? 0 : code;
-                handle.ref = ref;
-                handle.size = 0;
-                for (std::uint32_t value = ref; value != 0; value >>= 8)
-                    ++handle.size;
-                return handle;
-            };
-            handleTarget->putHandle(makeHandle(5, ref));
-            handleTarget->putHandle(
-                makeHandle(3, m_imageDefReactorHandle));
-            return handleTarget->isGood();
+            return writeRasterImageReferences(handles ? *handles : *body, *this);
         });
 }
 
@@ -645,47 +659,12 @@ bool DRW_Wipeout::encodeDwg(DRW::Version version, dwgBufferW *buf, std::uint32_t
             if (!encodeDwgCommon(version, body))
                 return false;
 
-            body->putBitLong(0);
-            body->putBitDouble(basePoint.x); body->putBitDouble(basePoint.y); body->putBitDouble(basePoint.z);
-            body->putBitDouble(secPoint.x);  body->putBitDouble(secPoint.y);  body->putBitDouble(secPoint.z);
-            body->putBitDouble(vVector.x);   body->putBitDouble(vVector.y);   body->putBitDouble(vVector.z);
-            body->putRawDouble(sizeu);
-            body->putRawDouble(sizev);
-            body->putBitShort(static_cast<std::uint16_t>(m_displayProps));
-            body->putBit(static_cast<std::uint8_t>(clip & 1));
-            body->putRawChar8(static_cast<std::uint8_t>(brightness));
-            body->putRawChar8(static_cast<std::uint8_t>(contrast));
-            body->putRawChar8(static_cast<std::uint8_t>(fade));
-            if (version > DRW::AC1021)
-                body->putBit(clipMode ? 1 : 0);
-            if (m_clipBoundaryType == 1) {
-                body->putBitShort(1);
-                body->put2RawDouble(clipPath[0]);
-                body->put2RawDouble(clipPath[1]);
-            } else {
-                body->putBitShort(2);
-                body->putBitLong(static_cast<std::int32_t>(clipPath.size()));
-                for (const DRW_Coord& point : clipPath)
-                    body->put2RawDouble(point);
-            }
+            writeRasterImageFields(*body, *this, version, 0, m_clipBoundaryType);
 
             if (!encodeDwgEntHandle(version, body, handles))
                 return false;
 
-            dwgBufferW *handleTarget = handles ? handles : body;
-            const auto makeHandle = [](std::uint8_t code, std::uint32_t ref) {
-                dwgHandle handle;
-                handle.code = ref == 0 ? 0 : code;
-                handle.ref = ref;
-                handle.size = 0;
-                for (std::uint32_t value = ref; value != 0; value >>= 8)
-                    ++handle.size;
-                return handle;
-            };
-            handleTarget->putHandle(makeHandle(5, ref));
-            handleTarget->putHandle(
-                makeHandle(3, m_imageDefReactorHandle));
-            return handleTarget->isGood();
+            return writeRasterImageReferences(handles ? *handles : *body, *this);
         });
 }
 

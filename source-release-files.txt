@@ -880,6 +880,7 @@ tests/dwg_polyline_owner_facade_tests.cpp
 tests/dwg_preview_tests.cpp
 tests/dwg_preview_witness.py
 tests/dwg_r24_table_style_count_security_tests.cpp
+tests/dwg_raster_image_wire_tests.cpp
 tests/dwg_reader_matrix_tests.cpp
 tests/dwg_scale_oracle_dump.cpp
 tests/dwg_scale_reference.py
