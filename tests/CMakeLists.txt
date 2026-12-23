@@ -1935,6 +1935,16 @@ target_include_directories(libdxfrw_ac1021_group_polyline_dxf_readback_tests PRI
     ${CMAKE_SOURCE_DIR}/dwg2dxf ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(libdxfrw_ac1021_group_polyline_dxf_readback_tests PRIVATE dxfrw)
 
+add_executable(libdxfrw_xdata_scalar_profile_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/dxf_xdata_scalar_profile_tests.cpp)
+target_compile_features(libdxfrw_xdata_scalar_profile_tests PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_xdata_scalar_profile_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_xdata_scalar_profile_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_xdata_scalar_profile_tests PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_xdata_scalar_profile
+    COMMAND libdxfrw_xdata_scalar_profile_tests
+    LABELS "fast;dxf;xdata;regression")
+
 add_executable(libdxfrw_xdata_int16_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dxf_xdata_int16_tests.cpp
     ${_libdxfrw_test_adapter_source})

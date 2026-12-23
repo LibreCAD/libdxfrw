@@ -439,21 +439,19 @@ bool DRW_Entity::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     case 1003:
     case 1004:
     case 1005:
-        if (extData.size() >= DRW_TableEntry::kMaxExtendedDataItems)
+    case 1040:
+    case 1041:
+    case 1042:
+    case 1070:
+    case 1071:
+        if (extData.size() >= DRW_TableEntry::kMaxExtendedDataItems
+            || !dxfRetained::readXdataScalar(code, reader, m_dxfRetainedStringLease,
+                [this](int valueCode, auto&& value) {
+                    extData.push_back(std::make_shared<DRW_Variant>(
+                        valueCode, std::forward<decltype(value)>(value)));
+                    return true;
+                }))
             return false;
-        if (!reader->chargeTypedVariantNode())
-            return false;
-        {
-            DxfReadRetainedLeaseCheckpoint retainedCheckpoint(
-                m_dxfRetainedStringLease);
-            std::string value = reader->takeString();
-            if (!retainDxfReadBytes(m_dxfRetainedStringLease,
-                                    reader->retainedByteBudget(), value.size()))
-                return false;
-            extData.push_back(std::make_shared<DRW_Variant>(code,
-                                                            std::move(value)));
-            retainedCheckpoint.commit();
-        }
         break;
     case 1010:
     case 1011:
@@ -479,25 +477,6 @@ bool DRW_Entity::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
                     return true;
                 }))
             return false;
-        break;
-    case 1040:
-    case 1041:
-    case 1042:
-        if (extData.size() >= DRW_TableEntry::kMaxExtendedDataItems)
-            return false;
-        if (!reader->chargeTypedVariantNode())
-            return false;
-        extData.push_back(std::make_shared<DRW_Variant>(code,
-                                                         reader->getDouble()));
-        break;
-    case 1070:
-    case 1071:
-        if (extData.size() >= DRW_TableEntry::kMaxExtendedDataItems)
-            return false;
-        if (!reader->chargeTypedVariantNode())
-            return false;
-        extData.push_back(std::make_shared<DRW_Variant>(code,
-                                                         reader->getInt32()));
         break;
     default:
         break;

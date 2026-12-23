@@ -156,20 +156,17 @@ bool DRW_TableEntry::parseCode(int code, const std::unique_ptr<dxfReader>& reade
     case 1003:
     case 1004:
     case 1005:
-        if (!reader->chargeTypedVariantNode())
+    case 1040:
+    case 1041:
+    case 1042:
+    case 1070:
+    case 1071:
+        if (!dxfRetained::readXdataScalar(code, reader, m_dxfRetainedStringLease,
+                [this](int valueCode, auto&& value) {
+                    return appendExtData(std::make_unique<DRW_Variant>(
+                        valueCode, std::forward<decltype(value)>(value)));
+                }))
             return false;
-        {
-            DxfReadRetainedLeaseCheckpoint retainedCheckpoint(
-                m_dxfRetainedStringLease);
-            std::string value = reader->takeString();
-            if (!retainDxfReadBytes(m_dxfRetainedStringLease,
-                                    reader->retainedByteBudget(), value.size()))
-                return false;
-            if (!appendExtData(std::make_unique<DRW_Variant>(
-                    code, std::move(value))))
-                return false;
-            retainedCheckpoint.commit();
-        }
         break;
     case 1010:
     case 1011:
@@ -197,21 +194,6 @@ bool DRW_TableEntry::parseCode(int code, const std::unique_ptr<dxfReader>& reade
                     }
                     return true;
                 }))
-            return false;
-        break;
-    case 1040:
-    case 1041:
-    case 1042:
-        if (!reader->chargeTypedVariantNode())
-            return false;
-        if (!appendExtData(std::make_unique<DRW_Variant>(code, reader->getDouble())))
-            return false;
-        break;
-    case 1070:
-    case 1071:
-        if (!reader->chargeTypedVariantNode())
-            return false;
-        if (!appendExtData(std::make_unique<DRW_Variant>(code, reader->getInt32())))
             return false;
         break;
     default:

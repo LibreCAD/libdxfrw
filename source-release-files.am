@@ -1003,6 +1003,7 @@ EXTRA_DIST = \
     tests/dxf_wipeout_version_allocation_tests.cpp \
     tests/dxf_write_allocation_transaction_tests.cpp \
     tests/dxf_xdata_int16_tests.cpp \
+    tests/dxf_xdata_scalar_profile_tests.cpp \
     tests/dynamic_block_objects_allocation_tests.cpp \
     tests/effective_ownership_controls.h \
     tests/entities_compound_controls.h \
