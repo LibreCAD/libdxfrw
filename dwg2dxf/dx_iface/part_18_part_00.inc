@@ -12,6 +12,31 @@
 
 #line 104
 namespace {
+// Variables and networks share the AcDbAssocAction prefix. A root network
+// uses the named-object dictionary handle when its source owner is absent.
+void appendAssociativeDwgActionFields(const DRW_AssociativeObject& source,
+                                     std::vector<DRW_Variant>& groups,
+                                     bool network) {
+    groups.emplace_back(5, proxyHandleString(source.handle));
+    if (!source.reactorHandles.empty()) {
+        groups.emplace_back(102, std::string("{ACAD_REACTORS"));
+        for (const std::uint32_t reactor : source.reactorHandles)
+            groups.emplace_back(330, proxyHandleString(reactor));
+        groups.emplace_back(102, std::string("}"));
+    }
+    groups.emplace_back(330, network && source.parentHandle == 0u
+        ? std::string("C")
+        : proxyHandleString(static_cast<std::uint32_t>(source.parentHandle)));
+    groups.emplace_back(100, std::string("AcDbAssocAction"));
+    groups.emplace_back(90, static_cast<std::int32_t>(source.m_classVersion));
+    groups.emplace_back(90, source.m_geometryStatus);
+    groups.emplace_back(330, proxyHandleString(source.m_owningNetworkHandle));
+    groups.emplace_back(360, std::string("0"));
+    groups.emplace_back(90, source.m_actionIndex);
+    groups.emplace_back(90, source.m_maxDependencyIndex);
+    groups.emplace_back(90, static_cast<std::int32_t>(0));
+}
+
 bool appendAssociativeDwgOutputExtData(const DRW_AssociativeObject& source,
                                        std::vector<DRW_Variant>& groups) {
     for (const DRW_Variant* value : source.extData) {
@@ -520,26 +545,7 @@ bool dx_iface::inspectDwgAssociativeVariables(
         const auto rawVariableFields = [](
                 const DRW_AssociativeObject& source,
                 std::vector<DRW_Variant>& groups) {
-            groups.emplace_back(5, proxyHandleString(source.handle));
-            if (!source.reactorHandles.empty()) {
-                groups.emplace_back(102, std::string("{ACAD_REACTORS"));
-                for (const std::uint32_t reactor : source.reactorHandles)
-                    groups.emplace_back(330, proxyHandleString(reactor));
-                groups.emplace_back(102, std::string("}"));
-            }
-            groups.emplace_back(330,
-                proxyHandleString(static_cast<std::uint32_t>(
-                    source.parentHandle)));
-            groups.emplace_back(100, std::string("AcDbAssocAction"));
-            groups.emplace_back(90, static_cast<std::int32_t>(
-                source.m_classVersion));
-            groups.emplace_back(90, source.m_geometryStatus);
-            groups.emplace_back(330,
-                proxyHandleString(source.m_owningNetworkHandle));
-            groups.emplace_back(360, std::string("0"));
-            groups.emplace_back(90, source.m_actionIndex);
-            groups.emplace_back(90, source.m_maxDependencyIndex);
-            groups.emplace_back(90, static_cast<std::int32_t>(0));
+            appendAssociativeDwgActionFields(source, groups, false);
             groups.emplace_back(100, std::string("AcDbAssocVariable"));
             groups.emplace_back(90,
                 static_cast<std::int32_t>(source.m_variableClassVersion));
@@ -560,27 +566,7 @@ bool dx_iface::inspectDwgAssociativeVariables(
         const auto rawNetworkFields = [](
                 const DRW_AssociativeObject& source,
                 std::vector<DRW_Variant>& groups) {
-            groups.emplace_back(5, proxyHandleString(source.handle));
-            if (!source.reactorHandles.empty()) {
-                groups.emplace_back(102, std::string("{ACAD_REACTORS"));
-                for (const std::uint32_t reactor : source.reactorHandles)
-                    groups.emplace_back(330, proxyHandleString(reactor));
-                groups.emplace_back(102, std::string("}"));
-            }
-            groups.emplace_back(330,
-                source.parentHandle == 0u ? std::string("C")
-                : proxyHandleString(static_cast<std::uint32_t>(
-                    source.parentHandle)));
-            groups.emplace_back(100, std::string("AcDbAssocAction"));
-            groups.emplace_back(90, static_cast<std::int32_t>(
-                source.m_classVersion));
-            groups.emplace_back(90, source.m_geometryStatus);
-            groups.emplace_back(330,
-                proxyHandleString(source.m_owningNetworkHandle));
-            groups.emplace_back(360, std::string("0"));
-            groups.emplace_back(90, source.m_actionIndex);
-            groups.emplace_back(90, source.m_maxDependencyIndex);
-            groups.emplace_back(90, static_cast<std::int32_t>(0));
+            appendAssociativeDwgActionFields(source, groups, true);
             groups.emplace_back(100, std::string("AcDbAssocNetwork"));
             groups.emplace_back(90, source.m_networkVersion);
             groups.emplace_back(90, source.m_networkActionIndex);
