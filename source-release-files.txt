@@ -33,6 +33,7 @@ docs/SOURCE_RELEASE.md
 docs/STATUS.md
 docs/UPGRADE_SUPPORT.md
 docs/qualification/additional-geometry-profile.md
+docs/qualification/attdef-profile.md
 docs/qualification/attributed-insert-profile.md
 docs/qualification/basic-dxf-geometry.md
 docs/qualification/header-dimension-flags.md
@@ -661,6 +662,8 @@ tests/associative_network_objects_allocation_tests.cpp
 tests/attdef_embedded_dual280_controls.h
 tests/attdef_equal_alignment_controls.h
 tests/attdef_origin_controls.h
+tests/attdef_profile_oracle.py
+tests/attdef_profile_witness.cpp
 tests/attdef_role_controls.h
 tests/attdef_source_field_faults.h
 tests/attdef_source_profile_controls.h

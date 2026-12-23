@@ -10965,24 +10965,11 @@
   "core:ENTITY:ATTDEF": {
     "operations": {
       "dwg_decode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
-          "AC1032"
-        ],
-        "witnesses": [
-          "tests/split/dwg_object_vectors_part_16.inc",
-          "tests/split/dwg_local_roundtrip_part_19.inc",
-          "tests/split/dwg_local_roundtrip_part_20.inc",
-          "tests/split/dwg_local_roundtrip_part_22.inc"
-        ],
-        "owner": "src/entities/drw_entities_embedded_text.cpp",
-        "reason": "Prompt and lock, detached version zero, outer STYLE, embedded MTEXT and APPID. Nonzero definition versions refuse. Earlier library frames remain readable. Block membership and general annotation graphs remain open."
-      },
-      "dwg_encode": {
-        "state": "partial",
-        "depth": 0,
-        "versions": [
+          "AC1015",
+          "AC1018",
           "AC1021",
           "AC1024",
           "AC1027",
@@ -10992,58 +10979,251 @@
           "tests/split/dwg_object_vectors_part_16.inc",
           "tests/split/dwg_local_roundtrip_part_19.inc",
           "tests/split/dwg_local_roundtrip_part_20.inc",
-          "tests/split/dwg_local_roundtrip_part_22.inc"
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/attdef_profile_witness.cpp",
+          "tests/attdef_profile_oracle.py",
+          "docs/qualification/attdef-profile.md"
         ],
         "owner": "src/entities/drw_entities_embedded_text.cpp",
-        "reason": "Prompt and lock, detached version zero, outer STYLE, embedded MTEXT and APPID. Nonzero definition versions refuse. Earlier library frames remain readable. Only the lock and definition version boundary is asserted before R2018. Block membership and general annotation graphs remain open."
+        "reason": "Single-line named-block definitions with STANDARD style, prompts, defaults, flags and placement checked with owned INSERT attributes. DWG includes generated files and same-version ODA resaves. Multiline, annotative and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_object_vectors_part_16.inc",
+          "tests/split/dwg_local_roundtrip_part_19.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/attdef_profile_witness.cpp",
+          "tests/attdef_profile_oracle.py",
+          "docs/qualification/attdef-profile.md"
+        ],
+        "owner": "src/entities/drw_entities_embedded_text.cpp",
+        "reason": "Single-line named-block definitions with STANDARD style, prompts, defaults, flags and placement checked with owned INSERT attributes. DWG includes generated files and same-version ODA resaves. Multiline, annotative and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md",
+            "readback": "tests/attdef_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md",
+            "readback": "tests/attdef_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md",
+            "readback": "tests/attdef_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md",
+            "readback": "tests/attdef_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md",
+            "readback": "tests/attdef_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md",
+            "readback": "tests/attdef_profile_oracle.py"
+          }
+        }
       },
       "dxf_read": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
           "AC1032"
         ],
         "witnesses": [
-          "tests/split/dxf_fixture_part_06.inc"
+          "tests/split/dxf_fixture_part_06.inc",
+          "tests/attdef_profile_witness.cpp",
+          "tests/attdef_profile_oracle.py",
+          "docs/qualification/attdef-profile.md"
         ],
         "owner": "src/entities/drw_entities_embedded_text.cpp",
-        "reason": "ASCII and binary AC1032 embedded MTEXT controls check attribute identity, orientation order, host fields and round trips. General annotation graphs and independent interoperability remain open."
+        "reason": "Single-line named-block definitions with STANDARD style, prompts, defaults, flags and placement checked with owned INSERT attributes. DWG includes generated files and same-version ODA resaves. Multiline, annotative and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md"
+          }
+        }
       },
       "dxf_write": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
           "AC1032"
         ],
         "witnesses": [
-          "tests/split/dxf_fixture_part_06.inc"
+          "tests/split/dxf_fixture_part_06.inc",
+          "tests/attdef_profile_witness.cpp",
+          "tests/attdef_profile_oracle.py",
+          "docs/qualification/attdef-profile.md"
         ],
         "owner": "src/dxf/libdxfrw_text.cpp",
-        "reason": "ASCII and binary AC1032 embedded MTEXT controls check attribute identity, orientation order, host fields and round trips. General annotation graphs and independent interoperability remain open."
+        "reason": "Single-line named-block definitions with STANDARD style, prompts, defaults, flags and placement checked with owned INSERT attributes. DWG includes generated files and same-version ODA resaves. Multiline, annotative and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md",
+            "readback": "tests/attdef_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md",
+            "readback": "tests/attdef_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md",
+            "readback": "tests/attdef_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md",
+            "readback": "tests/attdef_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md",
+            "readback": "tests/attdef_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md",
+            "readback": "tests/attdef_profile_oracle.py"
+          }
+        }
       }
     }
   },
   "oda:20.4.5:ATTDEF": {
     "operations": {
       "dwg_decode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
-          "AC1032"
-        ],
-        "witnesses": [
-          "tests/split/dwg_object_vectors_part_16.inc",
-          "tests/split/dwg_local_roundtrip_part_19.inc",
-          "tests/split/dwg_local_roundtrip_part_20.inc",
-          "tests/split/dwg_local_roundtrip_part_22.inc"
-        ],
-        "owner": "src/entities/drw_entities_embedded_text.cpp",
-        "reason": "Prompt and lock, detached version zero, outer STYLE, embedded MTEXT and APPID. Nonzero definition versions refuse. Earlier library frames remain readable. Block membership and general annotation graphs remain open."
-      },
-      "dwg_encode": {
-        "state": "partial",
-        "depth": 0,
-        "versions": [
+          "AC1015",
+          "AC1018",
           "AC1021",
           "AC1024",
           "AC1027",
@@ -11053,10 +11233,118 @@
           "tests/split/dwg_object_vectors_part_16.inc",
           "tests/split/dwg_local_roundtrip_part_19.inc",
           "tests/split/dwg_local_roundtrip_part_20.inc",
-          "tests/split/dwg_local_roundtrip_part_22.inc"
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/attdef_profile_witness.cpp",
+          "tests/attdef_profile_oracle.py",
+          "docs/qualification/attdef-profile.md"
         ],
         "owner": "src/entities/drw_entities_embedded_text.cpp",
-        "reason": "Prompt and lock, detached version zero, outer STYLE, embedded MTEXT and APPID. Nonzero definition versions refuse. Earlier library frames remain readable. Only the lock and definition version boundary is asserted before R2018. Block membership and general annotation graphs remain open."
+        "reason": "Single-line named-block definitions with STANDARD style, prompts, defaults, flags and placement checked with owned INSERT attributes. DWG includes generated files and same-version ODA resaves. Multiline, annotative and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/split/dwg_object_vectors_part_16.inc",
+          "tests/split/dwg_local_roundtrip_part_19.inc",
+          "tests/split/dwg_local_roundtrip_part_20.inc",
+          "tests/split/dwg_local_roundtrip_part_22.inc",
+          "tests/attdef_profile_witness.cpp",
+          "tests/attdef_profile_oracle.py",
+          "docs/qualification/attdef-profile.md"
+        ],
+        "owner": "src/entities/drw_entities_embedded_text.cpp",
+        "reason": "Single-line named-block definitions with STANDARD style, prompts, defaults, flags and placement checked with owned INSERT attributes. DWG includes generated files and same-version ODA resaves. Multiline, annotative and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md",
+            "readback": "tests/attdef_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md",
+            "readback": "tests/attdef_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md",
+            "readback": "tests/attdef_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md",
+            "readback": "tests/attdef_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md",
+            "readback": "tests/attdef_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 named block with two single-line STANDARD ATTDEFs and attributed INSERTs",
+            "fields": "tests/attdef_profile_witness.cpp",
+            "independent": "tests/attdef_profile_oracle.py",
+            "graph": "docs/qualification/attdef-profile.md",
+            "readback": "tests/attdef_profile_oracle.py"
+          }
+        }
       }
     }
   },
