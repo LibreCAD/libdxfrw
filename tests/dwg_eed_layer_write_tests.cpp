@@ -2,13 +2,17 @@
 #include "lc3_compat_check.cpp"
 #include "libdwgr.h"
 #include "intern/dwg_appdata.h"
+#include "intern/dwgbufferw.h"
+#include <array>
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <iterator>
 #include <memory>
 #include <string>
+#include <vector>
 
 // Compatibility probes: these historically had external linkage despite
 // not being declared in an installed header.
@@ -18,6 +22,40 @@ bool hasOnlyRepresentedTableAppData(const DRW_TableEntry&);
 namespace {
 using Order = DRW::DwgEedLayerByteOrder;
 constexpr std::uint32_t lineHandle = 0x130u;
+
+bool hexChunkControls() {
+    const std::array<DRW::Version, 6> versions{{DRW::AC1015, DRW::AC1018,
+        DRW::AC1021, DRW::AC1024, DRW::AC1027, DRW::AC1032}};
+    DRW_Variant app(1001, std::string("LC_TEST_POLYLINE_APP"));
+    for (const auto version : versions) {
+        for (const std::string& hex : {std::string("007FFF"), std::string("007fFf"),
+                                       std::string(), std::string(510, '0')}) {
+            const std::vector<std::uint8_t> bytes = hex.size() == 510
+                ? std::vector<std::uint8_t>(255, 0)
+                : hex.empty() ? std::vector<std::uint8_t>{}
+                              : std::vector<std::uint8_t>{0, 0x7f, 0xff};
+            DRW_Variant text(1004, hex), binary(1004, bytes);
+            dwgBufferW fromText, fromBytes;
+            if (!DRW_Entity::encodeDwgEed(version, {&app, &text}, {{0, 0x30}}, {}, 1252, fromText)
+                || !DRW_Entity::encodeDwgEed(version, {&app, &binary}, {{0, 0x30}}, {}, 1252, fromBytes)
+                || fromText.data() != fromBytes.data()) return false;
+        }
+        for (const std::string& hex : {std::string("0"), std::string("0G"),
+                                       std::string(512, '0')}) {
+            DRW_Variant text(1004, hex);
+            dwgBufferW output;
+            output.putRawChar8(0xa5);
+            const auto before = output.data();
+            if (DRW_Entity::encodeDwgEed(version, {&app, &text}, {{0, 0x30}}, {}, 1252, output)
+                || output.data() != before) return false;
+        }
+        DRW_Variant wrong(1004, std::int32_t{7});
+        dwgBufferW output;
+        if (DRW_Entity::encodeDwgEed(version, {&app, &wrong}, {{0, 0x30}}, {}, 1252, output))
+            return false;
+    }
+    return true;
+}
 
 class Writer final : public LC3CompatCheck, public DRW_DwgLegacyModelChainProvider,
                      public DRW_DwgDefaultPlotStyleProvider {
@@ -265,6 +303,7 @@ int main(int argc, char** argv) {
     struct Cleanup { std::filesystem::path path; ~Cleanup() {
         std::error_code error; std::filesystem::remove(path, error);
     }} cleanup{path};
+    if (!hexChunkControls()) { std::cerr << "DWG hexadecimal EED controls failed\n"; return 1; }
     if (!commonAppDataPolicyControls(path)) { std::cerr << "DWG app-data policy controls failed\n"; return 1; }
     if (!controls(path)) { std::cerr << "DWG EED layer writer controls failed\n"; return 1; }
     return 0;
