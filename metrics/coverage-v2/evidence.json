@@ -16777,40 +16777,494 @@
   "core:ENTITY:SPLINE": {
     "operations": {
       "dwg_decode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
           "AC1024",
           "AC1027",
           "AC1032"
         ],
+        "owner": "src/entities/drw_entities_mpolygon.cpp",
         "witnesses": [
+          "tests/spline_profile_witness.cpp",
+          "tests/spline_profile_oracle.py",
+          "docs/qualification/spline-profile.md",
           "tests/dwg_spline_witness.cpp",
           "tests/dwg_libredwg_spline_reference.py",
           "docs/research/pr106-spline-libredwg-witness.md"
         ],
+        "reason": "Bounded control, rational and fit spline profiles check ordered geometry, applicable tolerances, display and ownership independently. Mixed lists and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_common_writer.cpp",
+        "witnesses": [
+          "tests/spline_profile_witness.cpp",
+          "tests/spline_profile_oracle.py",
+          "docs/qualification/spline-profile.md"
+        ],
+        "reason": "Bounded control, rational and fit spline profiles check ordered geometry, applicable tolerances, display and ownership independently. Mixed lists and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md",
+            "readback": "tests/spline_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md",
+            "readback": "tests/spline_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md",
+            "readback": "tests/spline_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md",
+            "readback": "tests/spline_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md",
+            "readback": "tests/spline_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md",
+            "readback": "tests/spline_profile_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
         "owner": "src/entities/drw_entities_mpolygon.cpp",
-        "reason": "Pinned fit- and control-point samples agree with LibreDWG on ordered coordinates, knots and bounded fields. AutoCAD dumps corroborate the fit-point samples; the 2018 dump is shared with 2013. Weighted and nonplanar profiles, complete fields, graph and output remain open."
+        "witnesses": [
+          "tests/spline_profile_witness.cpp",
+          "tests/spline_profile_oracle.py",
+          "docs/qualification/spline-profile.md"
+        ],
+        "reason": "Bounded control, rational and fit spline profiles check ordered geometry, applicable tolerances, display and ownership independently. Mixed lists and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_block_write.cpp",
+        "witnesses": [
+          "tests/spline_profile_witness.cpp",
+          "tests/spline_profile_oracle.py",
+          "docs/qualification/spline-profile.md"
+        ],
+        "reason": "Bounded control, rational and fit spline profiles check ordered geometry, applicable tolerances, display and ownership independently. Mixed lists and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md",
+            "readback": "tests/spline_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md",
+            "readback": "tests/spline_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md",
+            "readback": "tests/spline_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md",
+            "readback": "tests/spline_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md",
+            "readback": "tests/spline_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md",
+            "readback": "tests/spline_profile_oracle.py"
+          }
+        }
       }
     }
   },
   "oda:20.4.40:SPLINE": {
     "operations": {
       "dwg_decode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
           "AC1024",
           "AC1027",
           "AC1032"
         ],
+        "owner": "src/entities/drw_entities_mpolygon.cpp",
         "witnesses": [
+          "tests/spline_profile_witness.cpp",
+          "tests/spline_profile_oracle.py",
+          "docs/qualification/spline-profile.md",
           "tests/dwg_spline_witness.cpp",
           "tests/dwg_libredwg_spline_reference.py",
           "docs/research/pr106-spline-libredwg-witness.md"
         ],
+        "reason": "Bounded control, rational and fit spline profiles check ordered geometry, applicable tolerances, display and ownership independently. Mixed lists and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_common_writer.cpp",
+        "witnesses": [
+          "tests/spline_profile_witness.cpp",
+          "tests/spline_profile_oracle.py",
+          "docs/qualification/spline-profile.md"
+        ],
+        "reason": "Bounded control, rational and fit spline profiles check ordered geometry, applicable tolerances, display and ownership independently. Mixed lists and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md",
+            "readback": "tests/spline_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md",
+            "readback": "tests/spline_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md",
+            "readback": "tests/spline_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md",
+            "readback": "tests/spline_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md",
+            "readback": "tests/spline_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md",
+            "readback": "tests/spline_profile_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
         "owner": "src/entities/drw_entities_mpolygon.cpp",
-        "reason": "Pinned fit- and control-point samples agree with LibreDWG on ordered coordinates, knots and bounded fields. AutoCAD dumps corroborate the fit-point samples; the 2018 dump is shared with 2013. Weighted and nonplanar profiles, complete fields, graph and output remain open."
+        "witnesses": [
+          "tests/spline_profile_witness.cpp",
+          "tests/spline_profile_oracle.py",
+          "docs/qualification/spline-profile.md"
+        ],
+        "reason": "Bounded control, rational and fit spline profiles check ordered geometry, applicable tolerances, display and ownership independently. Mixed lists and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_block_write.cpp",
+        "witnesses": [
+          "tests/spline_profile_witness.cpp",
+          "tests/spline_profile_oracle.py",
+          "docs/qualification/spline-profile.md"
+        ],
+        "reason": "Bounded control, rational and fit spline profiles check ordered geometry, applicable tolerances, display and ownership independently. Mixed lists and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md",
+            "readback": "tests/spline_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md",
+            "readback": "tests/spline_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md",
+            "readback": "tests/spline_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md",
+            "readback": "tests/spline_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md",
+            "readback": "tests/spline_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space SPLINE, planar cubic control and weighted curves and a 3D fit curve with tangents, layer 0",
+            "fields": "tests/spline_profile_witness.cpp",
+            "independent": "tests/spline_profile_oracle.py",
+            "graph": "docs/qualification/spline-profile.md",
+            "readback": "tests/spline_profile_oracle.py"
+          }
+        }
       }
     }
   },

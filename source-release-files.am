@@ -46,6 +46,7 @@ EXTRA_DIST = \
     docs/qualification/mtext-profile.md \
     docs/qualification/polyline-profile.md \
     docs/qualification/round-geometry-profile.md \
+    docs/qualification/spline-profile.md \
     docs/qualification/text-profile.md \
     docs/research/dwg-vx-fixed-libredwg-witness-2026-12-21.json \
     docs/research/dwg-xrecord-ac1024-native-resave-2026-12-22.json \
@@ -1294,6 +1295,8 @@ EXTRA_DIST = \
     tests/semantic_differential_adapter.cpp \
     tests/sortents_objects_allocation_tests.cpp \
     tests/spatial_filter_objects_allocation_tests.cpp \
+    tests/spline_profile_oracle.py \
+    tests/spline_profile_witness.cpp \
     tests/spline_rational_weight_precision_tests.cpp \
     tests/split/dimassoc_dwg_encoder_allocation_part_00.inc \
     tests/split/dimassoc_dwg_encoder_allocation_part_01.inc \
