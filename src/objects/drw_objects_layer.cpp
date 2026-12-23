@@ -325,6 +325,29 @@ bool DRW_LType::encodeDwgResolved(DRW::Version version, dwgBufferW *buf,
     }
 }
 
+namespace {
+
+// DWG stores an unsigned shape code while DXF uses a signed short.
+bool validLtypeGeometry(const DRW_LType& type, int maxShapeCode) {
+    return std::isfinite(type.length)
+        && std::all_of(type.path.begin(), type.path.end(),
+                       [](double value) { return std::isfinite(value); })
+        && std::all_of(type.segments.begin(), type.segments.end(),
+                       [maxShapeCode](const DRW_LTypeSegment& segment) {
+                           return std::isfinite(segment.length)
+                               && std::isfinite(segment.xOffset)
+                               && std::isfinite(segment.yOffset)
+                               && std::isfinite(segment.scale)
+                               && std::isfinite(segment.rotation)
+                               && segment.complexShapeCode >= 0
+                               && segment.complexShapeCode <= maxShapeCode
+                               && segment.shapeFlags >= 0
+                               && segment.shapeFlags <= 0x0F;
+                       });
+}
+
+} // namespace
+
 bool DRW_LType::validatePayloadFields() const {
     return size >= 0
         && size <= std::numeric_limits<std::uint8_t>::max()
@@ -334,21 +357,7 @@ bool DRW_LType::validatePayloadFields() const {
         && (shapeHandles.empty()
             || shapeHandles.size() == static_cast<std::size_t>(size))
         && alignment >= 0 && alignment <= std::numeric_limits<std::uint8_t>::max()
-        && std::isfinite(length)
-        && std::all_of(path.cbegin(), path.cend(),
-                       [](double value) { return std::isfinite(value); })
-        && std::all_of(segments.cbegin(), segments.cend(),
-                       [](const DRW_LTypeSegment& segment) {
-                           return std::isfinite(segment.length)
-                               && std::isfinite(segment.xOffset)
-                               && std::isfinite(segment.yOffset)
-                               && std::isfinite(segment.scale)
-                               && std::isfinite(segment.rotation)
-                               && segment.complexShapeCode >= 0
-                               && segment.complexShapeCode <= 0xFFFF
-                               && segment.shapeFlags >= 0
-                               && segment.shapeFlags <= 0x0F;
-                       })
+        && validLtypeGeometry(*this, 0xFFFF)
         && flags >= 0 && (flags & ~0x70) == 0
         && dwgSafety::validReactorCount(numReactors)
         && reactorHandles.size() <= dwgSafety::MaxReactorCount
@@ -363,22 +372,7 @@ bool DRW_LType::validateDxf() const {
         && (segments.empty()
             || segments.size() == static_cast<std::size_t>(size))
         && alignment == 'A'
-        && std::isfinite(length)
-        && std::all_of(path.cbegin(), path.cend(),
-                       [](double value) { return std::isfinite(value); })
-        && std::all_of(segments.cbegin(), segments.cend(),
-                       [](const DRW_LTypeSegment& segment) {
-                           return std::isfinite(segment.length)
-                               && std::isfinite(segment.xOffset)
-                               && std::isfinite(segment.yOffset)
-                               && std::isfinite(segment.scale)
-                               && std::isfinite(segment.rotation)
-                               && segment.complexShapeCode >= 0
-                               && segment.complexShapeCode
-                                      <= std::numeric_limits<std::int16_t>::max()
-                               && segment.shapeFlags >= 0
-                               && segment.shapeFlags <= 0x0F;
-                       })
+        && validLtypeGeometry(*this, std::numeric_limits<std::int16_t>::max())
         && flags >= 0 && (flags & ~0x70) == 0
         && ((flags & 0x20) == 0 || (flags & 0x10) != 0)
         && dwgSafety::validReactorCount(numReactors)
