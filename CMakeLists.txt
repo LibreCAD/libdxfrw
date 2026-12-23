@@ -1477,6 +1477,14 @@ libdxfrw_add_test(NAME libdxfrw_dwg_erased_block_record_table_recovery
     COMMAND libdxfrw_dwg_reader_matrix_tests --erased-block-record-table-recovery
     LABELS "fast;dwg;tables;generated;AC1015"
     TIMEOUT 30)
+libdxfrw_add_test(NAME libdxfrw_dwg_erased_insert_target
+    COMMAND libdxfrw_dwg_reader_matrix_tests --erased-insert-target
+    LABELS "fast;dwg;entities;generated;AC1018;AC1021;AC1024;AC1027;AC1032"
+    TIMEOUT 30)
+libdxfrw_add_test(NAME libdxfrw_dwg_staged_frame_custody
+    COMMAND libdxfrw_dwg_reader_matrix_tests --staged-frame-custody
+    LABELS "fast;dwg;entities;generated;ownership;AC1021"
+    TIMEOUT 30)
 
 libdxfrw_add_test(NAME libdxfrw_dwg_orphan_entity_sweep_recovery
     COMMAND libdxfrw_dwg_reader_matrix_tests --orphan-entity-sweep-recovery

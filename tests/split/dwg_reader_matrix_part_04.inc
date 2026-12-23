@@ -1646,6 +1646,181 @@ void testMalformedEedEntityDoesNotBlockFollowingEntity(TestContext& t) {
              "malformed entity publishes no partial LINE callback and the separate following block is still processed");
 }
 
+class FrameCustodyTestReader final : public dwgReader21 {
+public:
+    using dwgReader::DwgFrameMapLease;
+    using dwgReader::DwgStagedFrame;
+    using dwgReader::abandonStagedFrame;
+    using dwgReader::detachDwgSourceFrame;
+    using dwgReader::markDwgFrameOutcome;
+    using dwgReader::readDwgHandles;
+    using dwgReader::restoreStagedFrame;
+    using dwgReader::stageCurrentEntityFrame;
+    using dwgReader::stageDetachedDwgSourceFrame;
+    using dwgReader::validateStagedFrame;
+
+    FrameCustodyTestReader()
+        : dwgReader21(std::make_unique<dwgBuffer>(nullptr, 0u), nullptr) {
+        version = DRW::AC1021;
+    }
+};
+
+void testStagedFrameCustody(TestContext& t) {
+    constexpr std::uint32_t handle = 0xB10u;
+    for (unsigned scenario = 0u; scenario < 4u; ++scenario) {
+        std::vector<std::uint8_t> bytes;
+        auto map = journalHandleMap({{handle, {0u}}}, bytes);
+        dwgBuffer mapBuffer(map.data(), map.size());
+        FrameCustodyTestReader reader;
+        const bool indexed = !map.empty() && reader.readDwgHandles(
+            &mapBuffer, 0u, map.size(), bytes.size());
+        t.expect(indexed, "frame custody indexes the source map");
+        if (!indexed)
+            continue;
+        const auto it = reader.ObjectMap.find(handle);
+        t.expect(it != reader.ObjectMap.end(), "frame custody finds its source");
+        if (it == reader.ObjectMap.end())
+            continue;
+        const auto object = it->second;
+        FrameCustodyTestReader::DwgFrameMapLease lease;
+        const bool detached = reader.detachDwgSourceFrame(reader.ObjectMap, it, lease)
+            && reader.stageDetachedDwgSourceFrame(lease);
+        t.expect(detached, "frame custody detaches and stages its source");
+        if (!detached)
+            continue;
+        FrameCustodyTestReader::DwgStagedFrame frame;
+        frame.lease.emplace(std::move(lease));
+        DRW_DwgFramePublication publication;
+        publication.m_handle = handle;
+        publication.m_sourceOffset = object.loc;
+        publication.m_sourceMapOrdinal = object.sourceOrdinal;
+        publication.m_sourceOffsetSpace = object.sourceOffsetSpace;
+        publication.m_hasSourceLocation = true;
+        if (scenario == 3u) {
+            t.expect(!reader.validateStagedFrame(frame)
+                && reader.abandonStagedFrame(frame) && !frame.hasDetachedLease()
+                && reader.ObjectMap.empty()
+                && reader.m_dwgSourceFrameLedger.front().m_disposition
+                    == DRW_DwgFrameDisposition::Quarantined,
+                "receiptless frame is invalid and can be quarantined");
+            continue;
+        }
+        const bool staged = reader.stageCurrentEntityFrame(frame, publication);
+        t.expect(staged && reader.validateStagedFrame(frame)
+            && !reader.stageCurrentEntityFrame(frame, publication)
+            && reader.validateStagedFrame(frame),
+            "duplicate publication cannot replace the staged receipt");
+        if (!staged)
+            continue;
+        if (scenario == 0u) {
+            t.expect(reader.restoreStagedFrame(frame) && !frame.hasDetachedLease()
+                && reader.ObjectMap.count(handle) == 1u
+                && reader.m_dwgSourceFrameLedger.front().m_disposition
+                    == DRW_DwgFrameDisposition::Pending,
+                "restoring staged custody returns the source and pending ledger");
+        } else {
+            const bool failed = scenario != 2u || reader.markDwgFrameOutcome(
+                handle, DRW_DwgFrameDisposition::Failed,
+                DRW_DwgFrameCoverageReason::CallbackException);
+            const bool abandoned = failed && reader.abandonStagedFrame(frame);
+            const auto& entry = reader.m_dwgSourceFrameLedger.front();
+            t.expect(abandoned && !frame.hasDetachedLease() && reader.ObjectMap.empty()
+                && entry.m_publicationCount == 0u
+                && entry.m_disposition == (scenario == 2u ? DRW_DwgFrameDisposition::Failed
+                                                         : DRW_DwgFrameDisposition::Quarantined)
+                && (scenario != 2u || entry.m_reason == DRW_DwgFrameCoverageReason::CallbackException),
+                "abandoning custody preserves callback failure or quarantines the frame");
+        }
+    }
+}
+
+void testErasedInsertTarget(TestContext& t) {
+    constexpr std::uint32_t owner = 0x700u, insert = 0xB00u;
+    constexpr std::uint32_t erased = 0x600u, live = 0x601u;
+    for (const auto version : {DRW::AC1018, DRW::AC1021, DRW::AC1024,
+                               DRW::AC1027, DRW::AC1032}) {
+        for (const bool missing : {false, true}) {
+            std::ofstream output;
+            DRW_Header header;
+            ModelerDispatchFrameWriter writer(&output, &header, version);
+            const auto target = missing ? erased : live;
+            std::vector<std::uint8_t> encoded;
+            if (version == DRW::AC1018) {
+                JournalInsertWriter source;
+                source.handle = insert;
+                source.parentHandle = DRW::NoHandle;
+                source.setType();
+                source.blockRecH.ref = target;
+                encoded = journalFrame(source);
+            } else if (writer.encodeInsert(insert, DRW::NoHandle, target)) {
+                encoded = writer.buffer();
+            }
+            const bool generated = !encoded.empty();
+            t.expect(generated, "erased INSERT control encodes");
+            if (!generated)
+                continue;
+            for (const bool blockWalk : {false, true}) {
+                std::vector<std::uint8_t> bytes;
+                const auto map = journalHandleMap({{insert, encoded}}, bytes);
+                dwgRW parent("");
+                ModelerDispatchReader reader(std::make_unique<dwgBuffer>(
+                    bytes.data(), bytes.size()), &parent);
+                reader.setFormatVersion(version);
+                auto targetRecord = std::make_unique<DRW_Block_Record>();
+                targetRecord->handle = live;
+                targetRecord->name = "PLACED";
+                reader.blockRecordmap.emplace(live, targetRecord.get());
+                (void)targetRecord.release();
+                reader.m_danglingBlockRecords.insert(erased);
+                auto mapBytes = map;
+                dwgBuffer mapBuffer(mapBytes.data(), mapBytes.size());
+                const bool indexed = !map.empty() && reader.readDwgHandles(
+                    &mapBuffer, 0u, mapBytes.size(), bytes.size());
+                t.expect(indexed, "erased INSERT control indexes its source frame");
+                if (!indexed)
+                    continue;
+                dwgBuffer input(bytes.data(), bytes.size());
+                ModelerDispatchSink sink;
+                DRW_Block_Record record;
+                record.handle = owner;
+                record.name = "*Model_Space";
+                DwgBlockOwnershipTestAccess::setEntityHandles(record, {insert});
+                const bool read = blockWalk
+                    ? reader.walkBlockRecordEntities(&record, &input, sink)
+                    : reader.readDwgEntities(sink, &input);
+                const auto& diagnostics = reader.integrityDiagnostics();
+                const auto found = std::find_if(diagnostics.cbegin(), diagnostics.cend(),
+                    [](const DwgIntegrityDiagnostic& d) {
+                        return d.kind == DwgIntegrityCheckKind::EntityBlockRecordErased;
+                    });
+                const auto& ledger = reader.m_dwgSourceFrameLedger;
+                const auto frame = std::find_if(ledger.cbegin(), ledger.cend(),
+                    [](const DRW_DwgFrameCoverageEntry& e) { return e.m_handle == insert; });
+                if (missing) {
+                    t.expect(!read && !reader.entitySweepContained() && sink.inserts.empty()
+                        && reader.orphanedEntityRejections() == 0u
+                        && found != diagnostics.cend()
+                        && found->severity == DwgIntegritySeverity::Error
+                        && found->hasLogicalHandle && found->logicalHandle == insert
+                        && found->hasFileOffset && found->fileOffset == 0u
+                        && found->hasExpected && found->expected == erased
+                        && frame != ledger.cend() && frame->m_publicationCount == 0u
+                        && frame->m_disposition == DRW_DwgFrameDisposition::Failed,
+                        "erased INSERT fails with its target and source identified");
+                } else {
+                    t.expect(read && sink.inserts.size() == 1u
+                        && sink.inserts.front().entity.name == "PLACED"
+                        && sink.inserts.front().entity.blockRecH.ref == live
+                        && found == diagnostics.cend() && frame != ledger.cend()
+                        && frame->m_publicationCount == 1u
+                        && frame->m_disposition == DRW_DwgFrameDisposition::Published,
+                        "live INSERT publishes its resolved target once");
+                }
+            }
+        }
+    }
+}
+
 void testModelerInsertTargetResolution(TestContext& t) {
     constexpr std::uint32_t modelSpaceHandle = 0x700u;
     constexpr std::uint32_t insertHandle = 0xB00u;

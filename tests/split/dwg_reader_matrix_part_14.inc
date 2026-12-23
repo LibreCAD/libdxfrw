@@ -1545,6 +1545,18 @@ static std::optional<int> dispatchReaderMatrixSecond(int argc, char** argv) {
         std::cout << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
         return focused.failures == 0 ? 0 : 1;
     }
+    if (argc == 2 && std::string(argv[1]) == "--staged-frame-custody") {
+        TestContext focused;
+        testStagedFrameCustody(focused);
+        std::cout << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return focused.failures == 0 ? 0 : 1;
+    }
+    if (argc == 2 && std::string(argv[1]) == "--erased-insert-target") {
+        TestContext focused;
+        testErasedInsertTarget(focused);
+        std::cout << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
+        return focused.failures == 0 ? 0 : 1;
+    }
     if (argc == 2
         && std::string(argv[1]) == "--control-handle-slots") {
         TestContext focused;
@@ -1752,6 +1764,8 @@ int main(int argc, char** argv) {
     testBoundedEedApplicationChunks(context);
     testMalformedEedEntityDoesNotBlockFollowingEntity(context);
     testModelerInsertTargetResolution(context);
+    testErasedInsertTarget(context);
+    testStagedFrameCustody(context);
     testModelerAcDsBodyDispatch(context);
     testModelerAcDsRegionDispatch(context);
     testModelerUnclassifiedHandleTail(context);

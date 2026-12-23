@@ -89,3 +89,22 @@ first, it publishes and the conflicting INSERT is rejected. When the conflicting
 INSERT comes first, both are rejected, matching the bundled shared-ATTRIB test.
 An independent INSERT and the following LINE publish once. A separate control
 checks that a malformed child reference cannot consume a LINE in either slot.
+
+## INSERT targeting an erased block
+
+The public `libdxfrw_dwg_erased_insert_target` control covers the bundled
+“DWG INSERT that places an erased block record is rejected” case. It checks
+block walks and entity sweeps in AC1018, AC1021, AC1024, AC1027 and AC1032.
+An erased target produces no INSERT callback, a failed frame receipt and an
+error identifying the source offset, INSERT and target. The live control
+publishes once with the resolved block name. The full bundled suite remains
+uncompiled.
+
+## Staged frame custody
+
+The public `libdxfrw_dwg_staged_frame_custody` control uses an indexed source
+frame and the reader's actual lease transitions. It checks restoration to the
+source map, rejection of duplicate and receiptless publications, quarantine
+on abandonment, and preservation of a prior callback failure. This covers the
+frame-custody portions of the bundled cases at lines 21193 and 21263. It does
+not establish equivalence of the bundled pending INSERT aggregate containers.

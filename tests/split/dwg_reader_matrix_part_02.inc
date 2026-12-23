@@ -202,6 +202,27 @@ public:
         dwgBufferW& body = beginObject(handle);
         if (!source.encode(m_version, body, m_objectStrings, m_objectHandles))
             return false;
+        if (m_version == DRW::AC1021) {
+            // R2007 uses an MS frame and separate byte-aligned handle tail.
+            // This test writer otherwise inherits the R2010 frame assembler.
+            body.alignToByte();
+            if (!appendR2007StringStream(body, m_objectStrings, false))
+                return false;
+            body.alignToByte();
+            m_objectHandles.alignToByte();
+            if (body.data().empty() || !body.isGood() || !m_objectHandles.isGood())
+                return false;
+            const auto code = (body.data().front() >> 6u) & 3u;
+            body.patchRawLong32AtBit(code == 1u ? 10u : code == 0u ? 18u : 2u,
+                                     static_cast<std::uint32_t>(body.size() * 8u));
+            const auto start = m_buf.size();
+            m_buf.putModularShort(static_cast<std::int32_t>(
+                body.size() + m_objectHandles.size()));
+            m_buf.putBytes(body.data().data(), body.size());
+            m_buf.putBytes(m_objectHandles.data().data(), m_objectHandles.size());
+            m_buf.putRawShort16(m_buf.crc16(0xC0C1u, start, m_buf.size()));
+            return m_buf.isGood();
+        }
         finishObject();
         return !objectWriteFailed() && m_buf.isGood() && !m_buf.data().empty();
     }
@@ -1060,6 +1081,7 @@ AcDsBlobTestSection makeTwoPageAcDsSection(
 
 class ModelerDispatchReader final : public dwgReader27 {
 public:
+    using dwgReader::readDwgHandles;
     using dwgReader::readDwgBlocks;
     using dwgReader::readDwgEntities;
     using dwgReader::walkBlockRecordEntities;
