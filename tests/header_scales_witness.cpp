@@ -12,20 +12,20 @@
 #include <string>
 
 namespace {
-constexpr std::array<const char*, 33> keys{{
+constexpr std::array<const char*, 34> keys{{
     "LTSCALE", "CMLSCALE", "CELTSCALE", "DIMSCALE", "DIMASZ",
     "DIMEXO", "DIMDLI", "DIMRND", "DIMEXE", "DIMDLE",
     "DIMTP", "DIMTM", "DIMTXT", "DIMCEN", "DIMTSZ",
     "DIMLFAC", "DIMTVP", "DIMTFAC", "DIMGAP", "DIMALTF",
     "PDSIZE", "PLINEWID", "THICKNESS", "TRACEWID", "SKETCHINC",
     "FILLETRAD", "CHAMFERA", "CHAMFERB", "CHAMFERC", "CHAMFERD",
-    "ELEVATION", "PELEVATION", "DIMALTRND"
+    "ELEVATION", "PELEVATION", "DIMALTRND", "PSVPSCALE"
 }};
 constexpr std::array<DRW::Version, 6> versions{{DRW::AC1015, DRW::AC1018,
     DRW::AC1021, DRW::AC1024, DRW::AC1027, DRW::AC1032}};
 constexpr std::array<const char*, 6> names{{"AC1015", "AC1018", "AC1021",
     "AC1024", "AC1027", "AC1032"}};
-constexpr double values[][33] = {
+constexpr double values[][34] = {
     {
         1.25, 2.5, 0.75, 3.5, 0.125,
         0.25, 1.5, 0.375, 0.625, 0.25,
@@ -33,7 +33,7 @@ constexpr double values[][33] = {
         2.5, 0.25, 0.75, 0.125, 3.5,
         0.125, 0.25, -0.5, 1.5, 0.75,
         2.25, 0.5, 0.75, 1.25, 1.75,
-        -2.5, 3.5, 0.375
+        -2.5, 3.5, 0.375, 1.25
     },
     {
         4.5, 0.5, 2.25, 1.25, 2.75,
@@ -42,7 +42,7 @@ constexpr double values[][33] = {
         0.5, -0.5, 1.5, 0.375, 2.25,
         2.0, 1.25, 0.5, 2.75, 1.5,
         0.125, 1.5, 0.25, 0.75, 2.5,
-        4.25, -1.5, 0.625
+        4.25, -1.5, 0.625, 4.5
     },
     {
         1.0, 20.0, 1.0, 1.0, 0.18,
@@ -51,7 +51,7 @@ constexpr double values[][33] = {
         1.0, 0.0, 1.0, 0.09, 25.4,
         0.0, 0.0, 0.0, 1.0, 1.0,
         0.0, 0.0, 0.0, 0.0, 0.0,
-        0.0, 0.0, 0.0
+        0.0, 0.0, 0.0, 1.0
     }
 };
 

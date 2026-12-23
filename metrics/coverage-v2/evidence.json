@@ -11445,9 +11445,9 @@
   },
   "header:$PSVPSCALE": {
     "operations": {
-      "dxf_read": {
-        "state": "partial",
-        "depth": 0,
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -11455,16 +11455,56 @@
           "AC1024",
           "AC1027",
           "AC1032"
-        ],
-        "witnesses": [
-          "tests/split/dwg_reader_matrix_part_12.inc"
         ],
         "owner": "src/header/drw_header_codec.cpp",
-        "reason": "ASCII and binary file export and adapter reimport check the $PSVPSCALE group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Three positive scale profiles match ezdxf tags, LibreDWG and public callbacks before and after ODA resave across the listed versions.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $PSVPSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $PSVPSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $PSVPSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $PSVPSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $PSVPSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $PSVPSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
       },
-      "dxf_write": {
-        "state": "partial",
-        "depth": 0,
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -11473,11 +11513,179 @@
           "AC1027",
           "AC1032"
         ],
+        "owner": "src/header/drw_header_codec.cpp",
         "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md"
+        ],
+        "reason": "Three positive scale profiles match ezdxf tags, LibreDWG and public callbacks before and after ODA resave across the listed versions.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $PSVPSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-scales.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $PSVPSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-scales.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $PSVPSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-scales.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $PSVPSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-scales.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $PSVPSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-scales.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $PSVPSCALE, BD scalar",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-scales.md"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md",
           "tests/split/dwg_reader_matrix_part_12.inc"
         ],
+        "reason": "Three positive scale profiles match ezdxf tags, LibreDWG and public callbacks before and after ODA resave across the listed versions.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $PSVPSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $PSVPSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $PSVPSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $PSVPSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $PSVPSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $PSVPSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
         "owner": "src/header/drw_header_write.cpp",
-        "reason": "ASCII and binary file export and adapter reimport check the $PSVPSCALE group code, variant type and value. One generated value per version does not establish defaults, range handling or producer interoperability."
+        "witnesses": [
+          "tests/header_scales_witness.cpp",
+          "tests/header_scales_oracle.py",
+          "docs/qualification/header-scales.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Three positive scale profiles match ezdxf tags, LibreDWG and public callbacks before and after ODA resave across the listed versions.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $PSVPSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-scales.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $PSVPSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-scales.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $PSVPSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-scales.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $PSVPSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-scales.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $PSVPSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-scales.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $PSVPSCALE, group 40, ASCII and binary",
+            "fields": "tests/header_scales_witness.cpp",
+            "independent": "docs/qualification/header-scales.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-scales.md"
+          }
+        }
       }
     }
   },
