@@ -242,6 +242,48 @@ struct MLeaderTailSource final : LC3CompatCheck {
 };
 
 
+// Generated graph with a named MLEADERSTYLE and standard text style.
+struct MLeaderGraphSource final : LC3CompatCheck {
+    explicit MLeaderGraphSource(dwgRW& writer) : writer(writer) {
+        dictionary.handle = 0xA601u;
+        dictionary.parentHandle = DRW::DwgNamedObjectsDictionaryHandle;
+        dictionary.cloning = 1;
+        dictionary.hardOwner = 1;
+        dictionary.m_entries = {{"TAIL_STYLE", 0xA900u}};
+        style.handle = 0xA900u;
+        style.parentHandle = dictionary.handle;
+        style.name = "TAIL_STYLE";
+        style.setDwgCommonObjectState(0, 1, false);
+        style.textStyleHandle.ref = 0x13u;
+    }
+    void writeHeader(DRW_Header& h) override { h.vars.clear(); }
+    void writeDwgClasses() override {
+        accepted = writer.registerDwgNamedObjectDictionaryEntry(
+            "ACAD_MLEADERSTYLE", dictionary.handle) && accepted;
+        accepted = writer.registerMLeaderStyleObjectClass(&style) && accepted;
+    }
+    void writeObjects() override {
+        accepted = writer.writeDictionary(&dictionary) && accepted;
+        accepted = writer.writeMLeaderStyle(&style) && accepted;
+    }
+    void writeEntities() override {
+        DRW_MLeader m;
+        m.styleHandle.ref = style.handle;
+        m.context.textStyleHandle.ref = 0x13u;
+        m.styleTextStyleHandle.ref = 0x13u;
+        m.context.hasTextContents = true;
+        m.context.textLabel = "Graph label";
+        m.context.roots.emplace_back();
+        m.context.roots.back().leaderLines.emplace_back();
+        m.context.roots.back().leaderLines.back().points = {{1, 2, 0}, {3, 4, 0}};
+        accepted = writer.writeMLeader(&m) && accepted;
+    }
+    dwgRW& writer;
+    DRW_Dictionary dictionary;
+    DRW_MLeaderStyle style;
+    bool accepted = true;
+};
+
 template<class Dimension>
 struct Source final : LC3CompatCheck {
     Source(dwgRW& writer, DRW::Version version) : writer(writer), version(version) {
@@ -449,6 +491,17 @@ int main(int argc, char** argv) {
     std::cout << std::setprecision(17);
     if (argc < 2) return 2;
     const std::string mode = argv[1];
+    if (mode == "--write-mleader-graphs" && argc == 3) {
+        for (const auto version : {DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
+            const char* name = version == DRW::AC1024 ? "AC1024"
+                : version == DRW::AC1027 ? "AC1027" : "AC1032";
+            const auto path = std::string(argv[2]) + "/" + name + ".dwg";
+            dwgRW writer(path.c_str());
+            MLeaderGraphSource source(writer);
+            if (!writer.write(&source, version, true) || !source.accepted) return 1;
+        }
+        return 0;
+    }
     if (mode == "--write-mleaders" && argc == 3) {
         for (const auto version : {DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
             const char* name = version == DRW::AC1024 ? "AC1024"

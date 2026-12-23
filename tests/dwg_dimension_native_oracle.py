@@ -320,6 +320,50 @@ def generated_mleader_tail(codec, dwgread):
                         raise AssertionError((version, "independent generated", key, value, expected[key]))
 
 
+def generated_mleader_graph(codec, dwgread):
+    with tempfile.TemporaryDirectory(prefix="libdxfrw-mleader-graph-") as directory:
+        run(codec, "--write-mleader-graphs", directory)
+        for version in ("AC1024", "AC1027", "AC1032"):
+            path = str(Path(directory) / (version + ".dwg"))
+            rows = [json.loads(line) for line in run(codec, "--inspect-mleaders", path).splitlines()]
+            if len(rows) != 1:
+                raise AssertionError((version, "generated graph callback count", len(rows)))
+            row = rows[0]
+            if (row["style"] != 0xA900 or row["style_role"] != 5
+                    or row["text_style"] != [5, 0x13]
+                    or row["entity_text_style"] != [5, 0x13]
+                    or row["text"] != b"Graph label".hex()
+                    or len(row["roots"]) != 1 or len(row["roots"][0]["lines"]) != 1
+                    or row["roots"][0]["lines"][0]["points"] != [[1, 2, 0], [3, 4, 0]]):
+                raise AssertionError((version, "generated graph callback", row))
+            if not dwgread:
+                continue
+            objects = json.loads(run(dwgread, "-O", "JSON", path))["OBJECTS"]
+            members, by = model_members(objects, version)
+            entity, = [r for r in objects if r.get("entity") == "MULTILEADER"]
+            nod, = [r for r in objects if r.get("object") == "DICTIONARY"
+                    and r["handle"][-1] == 0x0C]
+            dictionary_ref = nod["items"]["ACAD_MLEADERSTYLE"]
+            dictionary = by[dictionary_ref[-1]]
+            style_ref = dictionary["items"]["TAIL_STYLE"]
+            style = by[style_ref[-1]]
+            if (entity["handle"][-1] != row["handle"] or row["handle"] not in members
+                    or entity["entmode"] != 2 or dictionary["object"] != "DICTIONARY"
+                    or dictionary_ref[0] != 2 or dictionary["ownerhandle"][0] != 4
+                    or dictionary["ownerhandle"][-1] != nod["handle"][-1]
+                    or style_ref[0] != 2 or style["object"] != "MLEADERSTYLE"
+                    or style["ownerhandle"][0] != 4
+                    or style["ownerhandle"][-1] != dictionary["handle"][-1]
+                    or entity["mleaderstyle"][0] != 5
+                    or entity["mleaderstyle"][-1] != style["handle"][-1]
+                    or by[entity["layer"][-1]].get("object") != "LAYER"):
+                raise AssertionError((version, "generated graph ownership"))
+            for ref in (entity["ctx.content.txt.style"], entity["text_style"], style["text_style"]):
+                target = by.get(ref[-1], {})
+                if ref[0] != 5 or target.get("object") != "STYLE" or target.get("name") != "STANDARD":
+                    raise AssertionError((version, "generated text style", ref))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--corpus", type=Path,
@@ -330,6 +374,7 @@ def main():
     args = parser.parse_args()
     if args.generated_only:
         generated_mleader_tail(args.codec, args.dwgread)
+        generated_mleader_graph(args.codec, args.dwgread)
         print("Three generated MULTILEADER tail controls passed")
         return
     if not args.corpus or not args.dwgread:

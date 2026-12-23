@@ -44042,7 +44042,23 @@
           "tests/dwg_dimension_native_oracle.py",
           "docs/qualification/linear-dimension-profile.md"
         ],
-        "reason": "Seven pinned ACadSharp versions compare 105 MULTILEADER source callbacks, context, entity, root and line fields with LibreDWG. Three generated tail controls check wire fields. Output and general graph closure remain open."
+        "reason": "Seven pinned ACadSharp versions compare 105 MULTILEADER callbacks with LibreDWG. Three generated controls check tail fields and named style ownership. General graph and replay closure remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_leaders.cpp",
+        "witnesses": [
+          "tests/linear_dimension_profile_witness.cpp",
+          "tests/dwg_dimension_native_oracle.py",
+          "docs/qualification/linear-dimension-profile.md"
+        ],
+        "reason": "Generated R2010, R2013 and R2018 controls check tail fields and a named MLEADERSTYLE graph through LibreDWG and public callbacks. General graphs and remapped replay remain unqualified."
       }
     }
   },
@@ -44065,7 +44081,23 @@
           "tests/dwg_dimension_native_oracle.py",
           "docs/qualification/linear-dimension-profile.md"
         ],
-        "reason": "Seven pinned ACadSharp versions compare 105 MULTILEADER source callbacks, context, entity, root and line fields with LibreDWG. Three generated tail controls check wire fields. Output and general graph closure remain open."
+        "reason": "Seven pinned ACadSharp versions compare 105 MULTILEADER callbacks with LibreDWG. Three generated controls check tail fields and named style ownership. General graph and replay closure remain open."
+      },
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_leaders.cpp",
+        "witnesses": [
+          "tests/linear_dimension_profile_witness.cpp",
+          "tests/dwg_dimension_native_oracle.py",
+          "docs/qualification/linear-dimension-profile.md"
+        ],
+        "reason": "Generated R2010, R2013 and R2018 controls check tail fields and a named MLEADERSTYLE graph through LibreDWG and public callbacks. General graphs and remapped replay remain unqualified."
       }
     }
   }

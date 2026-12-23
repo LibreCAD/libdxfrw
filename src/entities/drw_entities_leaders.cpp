@@ -1095,8 +1095,7 @@ bool DRW_MLeader::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t b
     if (!safeHandle(styleTextStyleHandle,  "text_style"))   return fail();
     if (!safeHandle(styleBlockHandle,      "block_style"))  return fail();
 
-    // 4. R14-R2007 per-arrowhead + per-blocklabel handles (counts came
-    //    from the body-side arrays read earlier).
+    // 4. Legacy arrow-head and all-version block-label handles follow.
     for (auto& a : arrowHeads)
         if (!safeHandle(a.handle, "arrowheads.handle")) return fail();
     for (auto& bl : blockLabels)

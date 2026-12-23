@@ -94,6 +94,38 @@ std::uint8_t expectedMLeaderColorNameFlags(const std::string& name,
         (!name.empty() ? 1u : 0u) | (!bookName.empty() ? 2u : 0u));
 }
 
+struct MLeaderTailFields {
+    bool negative = false;
+    std::uint16_t ipe = 0, justification = 0;
+    double scaleFactor = 0.0;
+    std::uint16_t direction = 0, top = 0, bottom = 0;
+    bool extended = false;
+};
+
+bool readMLeaderTailFields(DRW::Version version, dwgBuffer& wire,
+                           dwgBuffer& strings, const MLeaderCodecProbe& expected,
+                           MLeaderTailFields& tail) {
+    const std::int32_t count = wire.getBitLong();
+    if (count < 0 || static_cast<std::size_t>(count) != expected.blockLabels.size())
+        return false;
+    for (const auto& label : expected.blockLabels) {
+        const std::string text = strings.getVariableText(version, false);
+        const std::uint16_t index = wire.getBitShort();
+        const double width = wire.getBitDouble();
+        if (text != label.labelText || index != label.uiIndex || width != label.width)
+            return false;
+    }
+    tail.negative = wire.getBit() != 0u;
+    tail.ipe = wire.getBitShort();
+    tail.justification = wire.getBitShort();
+    tail.scaleFactor = wire.getBitDouble();
+    tail.direction = wire.getBitShort();
+    tail.top = wire.getBitShort();
+    tail.bottom = wire.getBitShort();
+    tail.extended = version >= DRW::AC1027 && wire.getBit() != 0u;
+    return wire.isGood() && strings.isGood();
+}
+
 bool inspectMLeaderRootWire(DRW::Version version,
                             const MLeaderRootFrame& frame,
                             const MLeaderCodecProbe& expectedEntity,
@@ -300,26 +332,9 @@ bool inspectMLeaderRootWire(DRW::Version version,
     const double entityBlockRotation = wire.getBitDouble();
     const std::uint16_t entityAttachmentType = wire.getBitShort();
     const bool entityAnnotative = wire.getBit() != 0u;
-    const std::int32_t blockLabelCount = wire.getBitLong();
-    if (blockLabelCount < 0
-        || static_cast<std::size_t>(blockLabelCount) != expectedEntity.blockLabels.size())
+    MLeaderTailFields tail;
+    if (!readMLeaderTailFields(version, wire, wireStrings, expectedEntity, tail))
         return false;
-    for (const auto& label : expectedEntity.blockLabels) {
-        const std::string text = wireStrings.getVariableText(version, false);
-        const std::uint16_t index = wire.getBitShort();
-        const double width = wire.getBitDouble();
-        if (text != label.labelText || index != label.uiIndex || width != label.width)
-            return false;
-    }
-    const bool negative = wire.getBit() != 0u;
-    const std::uint16_t ipe = wire.getBitShort();
-    const std::uint16_t justification = wire.getBitShort();
-    const double scaleFactor = wire.getBitDouble();
-    const std::uint16_t entityAttachmentDirection = wire.getBitShort();
-    const std::uint16_t entityTopAttach = wire.getBitShort();
-    const std::uint16_t entityBottomAttach = wire.getBitShort();
-    const bool extendedToText = version >= DRW::AC1027
-        ? wire.getBit() != 0u : false;
 
     const bool contextColorFieldsMatch = hasTextContents
         ? contextTextCmcRead && contextBgCmcRead
@@ -483,14 +498,14 @@ bool inspectMLeaderRootWire(DRW::Version version,
         && entityBlockRotation == expectedEntity.styleBlockRotation
         && entityAttachmentType == expectedEntity.styleAttachmentType
         && entityAnnotative == expectedEntity.isAnnotative
-        && negative == expectedEntity.isTextDirectionNegative
-        && ipe == expectedEntity.ipeAlign
-        && justification == expectedEntity.justification
-        && scaleFactor == expectedEntity.scaleFactor
-        && entityAttachmentDirection == expectedEntity.attachmentDirection
-        && entityTopAttach == expectedEntity.styleTopAttach
-        && entityBottomAttach == expectedEntity.styleBottomAttach
-        && extendedToText == expectedEntity.leaderExtendedToText
+        && tail.negative == expectedEntity.isTextDirectionNegative
+        && tail.ipe == expectedEntity.ipeAlign
+        && tail.justification == expectedEntity.justification
+        && tail.scaleFactor == expectedEntity.scaleFactor
+        && tail.direction == expectedEntity.attachmentDirection
+        && tail.top == expectedEntity.styleTopAttach
+        && tail.bottom == expectedEntity.styleBottomAttach
+        && tail.extended == expectedEntity.leaderExtendedToText
         && hasLastPoint == expected.isContentValid
         && hasDogleg == expected.unknown291
         && connectionPoint.x == expected.connectionPoint.x
