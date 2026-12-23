@@ -12,6 +12,61 @@
 namespace {
 using namespace geometry_profile;
 
+static void annotationPoint(const DRW_Coord& p) {
+    std::cout << '[' << p.x << ',' << p.y << ',' << p.z << ']';
+}
+static void annotationHex(const std::string& s) {
+    const char* digits = "0123456789abcdef";
+    std::cout << '"';
+    for (unsigned char c : s) std::cout << digits[c >> 4] << digits[c & 15];
+    std::cout << '"';
+}
+class AnnotationProbe final : public LC3CompatCheck {
+    static void common(const DRW_Entity& e) {
+        std::cout << "\"handle\":" << e.handle << ",\"owner\":" << e.parentHandle
+                  << ",\"layer\":" << e.dwgLayerHandle()
+                  << ",\"layer_role\":" << unsigned(e.dwgLayerHandleRole())
+                  << ",\"layer_name\":";
+        annotationHex(e.layer);
+    }
+public:
+    void addLeader(const DRW_Leader* e) override {
+        if (!e) return;
+        std::cout << "{\"kind\":\"leader\",";
+        common(*e);
+        std::cout << ",\"style\":"; annotationHex(e->style);
+        std::cout << ",\"annotation\":" << e->annotHandle
+                  << ",\"arrow\":" << e->arrow << ",\"path\":" << e->leadertype
+                  << ",\"flag\":" << e->flag << ",\"hook\":" << e->hookline
+                  << ",\"hookflag\":" << e->hookflag << ",\"color\":" << e->coloruse
+                  << ",\"origin\":"; annotationPoint(e->origin);
+        std::cout << ",\"extrusion\":"; annotationPoint(e->extrusionPoint);
+        std::cout << ",\"direction\":"; annotationPoint(e->horizdir);
+        std::cout << ",\"offsetblock\":"; annotationPoint(e->offsetblock);
+        std::cout << ",\"offsettext\":"; annotationPoint(e->offsettext);
+        std::cout << ",\"vertices\":[";
+        bool first = true;
+        for (const auto& p : e->vertexlist) {
+            if (!first) std::cout << ',';
+            first = false;
+            if (p) annotationPoint(*p); else std::cout << "null";
+        }
+        std::cout << "]}\n";
+    }
+    void addTolerance(const DRW_Tolerance& e) override {
+        std::cout << "{\"kind\":\"tolerance\",";
+        common(e);
+        std::cout << ",\"style\":"; annotationHex(e.dimStyleName);
+        std::cout << ",\"style_handle\":" << e.dimStyleH.ref
+                  << ",\"style_role\":" << unsigned(e.dimStyleH.rawCode)
+                  << ",\"text\":"; annotationHex(e.text);
+        std::cout << ",\"insertion\":"; annotationPoint(e.insertionPoint);
+        std::cout << ",\"direction\":"; annotationPoint(e.xAxisDirectionVector);
+        std::cout << ",\"extrusion\":"; annotationPoint(e.extPoint);
+        std::cout << "}\n";
+    }
+};
+
 template<class Dimension>
 struct Source final : LC3CompatCheck {
     Source(dwgRW& writer, DRW::Version version) : writer(writer), version(version) {
@@ -219,6 +274,11 @@ int main(int argc, char** argv) {
     std::cout << std::setprecision(17);
     if (argc < 2) return 2;
     const std::string mode = argv[1];
+    if (mode == "--inspect-annotations" && argc == 3) {
+        dwgRW input(argv[2]);
+        AnnotationProbe probe;
+        return input.read(&probe, false) ? 0 : 1;
+    }
     if (mode == "--inspect" && argc == 4) {
         const std::string kind = argv[2];
         if (kind == "linear") return process<DRW_DimLinear>(3, argv + 1, "inspect");

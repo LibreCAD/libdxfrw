@@ -103,7 +103,42 @@ def inspect(path, version, codec, reader):
             for key, value in expected.items():
                 if not equivalent(callbacks[handle].get(key), value):
                     raise AssertionError((path, kind, handle, key, callbacks[handle].get(key), value))
+    inspect_annotations(path, version, codec, members, by_handle)
 
+
+
+def inspect_annotations(path, version, codec, members, by_handle):
+    rows = [json.loads(line) for line in run(codec, "--inspect-annotations", str(path)).splitlines()]
+    records = {h: o for h, o in by_handle.items() if o.get("entity") in ("LEADER", "TOLERANCE")}
+    if len(records) != 4 or len(rows) != 4 or {r["handle"] for r in rows} != records.keys():
+        raise AssertionError((version, "annotation identities"))
+    for row in rows:
+        record = records[row["handle"]]
+        layer = by_handle[record["layer"][-1]]
+        style = by_handle[record["dimstyle"][-1]]
+        if (row["handle"] not in members or record.get("entmode") != 2
+                or layer.get("object") != "LAYER" or style.get("object") != "DIMSTYLE"):
+            raise AssertionError((version, row["handle"], "annotation graph"))
+        expected = {"owner": 0, "layer": record["layer"][-1], "layer_role": record["layer"][0],
+                    "layer_name": layer["name"].encode().hex(), "style": style["name"].encode().hex()}
+        if record["entity"] == "LEADER":
+            annotation = by_handle.get(record["associated_annotation"][-1], {})
+            if row["kind"] != "leader" or annotation.get("entity") != "MTEXT":
+                raise AssertionError((version, row["handle"], "leader annotation"))
+            expected.update(annotation=record["associated_annotation"][-1], arrow=record["arrowhead_on"],
+                path=record["path_type"], flag=record["annot_type"], hook=record["hookline_dir"],
+                hookflag=record["hookline_on"], origin=record["origin"], extrusion=record["extrusion"],
+                direction=record["x_direction"], offsetblock=record["inspt_offset"],
+                offsettext=record["endptproj"], vertices=record["points"])
+        else:
+            if row["kind"] != "tolerance":
+                raise AssertionError((version, row["handle"], "tolerance type"))
+            expected.update(style_handle=record["dimstyle"][-1], style_role=record["dimstyle"][0],
+                text=record["text_value"].encode().hex(), insertion=record["ins_pt"],
+                direction=record["x_direction"], extrusion=record["extrusion"])
+        for key, value in expected.items():
+            if not equivalent(row.get(key), value):
+                raise AssertionError((version, row["handle"], key, row.get(key), value))
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -118,7 +153,7 @@ def main():
         if data[:6] != version.encode() or hashlib.sha256(data).hexdigest() != digest:
             raise AssertionError((path, "source identity"))
         inspect(path, version, args.codec, args.dwgread)
-    print(f"{len(SAMPLES)} pinned ACadSharp drawings, {sum(k[1] for k in KINDS.values()) * len(SAMPLES)} dimensions matched")
+    print(f"{len(SAMPLES)} pinned ACadSharp drawings, {sum(k[1] for k in KINDS.values()) * len(SAMPLES)} dimensions and {4 * len(SAMPLES)} leader/tolerance records matched")
 
 
 if __name__ == "__main__":

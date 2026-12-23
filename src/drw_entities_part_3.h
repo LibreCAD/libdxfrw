@@ -1158,6 +1158,7 @@ public:
         altZero = d.altZero;
         altTolZero = d.altTolZero;
         textMove = d.textMove;
+        m_dwgDimensionLinksDecoded = d.m_dwgDimensionLinksDecoded;
         dimStyleH = d.dimStyleH;
         blockH = d.blockH;
         copyExtDataFrom(d);
@@ -1307,6 +1308,7 @@ private:
     int textMove {0};          /*!< text movement rule, DSTYLE variable 279 */
 
 protected:
+    bool m_dwgDimensionLinksDecoded{false};
     dwgHandle dimStyleH;
     dwgHandle blockH;
 };

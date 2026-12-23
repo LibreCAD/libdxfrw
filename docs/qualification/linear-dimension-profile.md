@@ -44,3 +44,10 @@ the original links independently of resolved names. Dimension copies and
 assignments preserve both handles, including their role and width metadata.
 The default wire-profile test checks copying and assignment for nine dimension
 types. This evidence covers the pinned source graphs and copy behavior.
+
+
+The same pinned comparison checks seven LEADER and 21 TOLERANCE records.
+It verifies public geometry, text, style names, layer links and model-space
+membership. The LEADER check also verifies its annotation reference against
+an MTEXT record, and TOLERANCE checks the DIMSTYLE handle and role. This
+source-only evidence leaves output and general graph qualification open.

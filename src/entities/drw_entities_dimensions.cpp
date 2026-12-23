@@ -72,6 +72,7 @@ bool DRW_Dimension::parseDwgDimensionHandles(DRW::Version version,
         return false;
     dimStyleH = parsedDimStyle;
     blockH = parsedBlock;
+    m_dwgDimensionLinksDecoded = true;
     *buf = probe;
     return true;
 }
