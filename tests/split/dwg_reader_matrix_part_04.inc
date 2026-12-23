@@ -1735,7 +1735,7 @@ void testStagedFrameCustody(TestContext& t) {
 }
 
 void testErasedInsertTarget(TestContext& t) {
-    constexpr std::uint32_t owner = 0x700u, insert = 0xB00u;
+    static constexpr std::uint32_t owner = 0x700u, insert = 0xB00u;
     constexpr std::uint32_t erased = 0x600u, live = 0x601u;
     for (const auto version : {DRW::AC1018, DRW::AC1021, DRW::AC1024,
                                DRW::AC1027, DRW::AC1032}) {
