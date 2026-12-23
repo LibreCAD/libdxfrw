@@ -5,6 +5,79 @@
 
 namespace drw_detail {
 
+// VIEW and VPORT use the same DXF codes for these appearance fields.
+// Color names retain record-specific string accounting in the caller.
+struct DxfViewAppearance {
+    unsigned int& renderMode;
+    bool& useDefaultLighting;
+    std::uint8_t& lightingType;
+    double& brightness;
+    double& contrast;
+    std::uint32_t& color;
+    int& rgb;
+    DRW_DwgCmcColorMetadata& cmc;
+
+    bool read(int code, const std::unique_ptr<dxfReader>& reader) {
+        switch (code) {
+        case 63: {
+            int value = 0;
+            if (!readDxfIntInRange(reader, 0, std::numeric_limits<int>::max(), value))
+                return false;
+            cmc = {};
+            color = static_cast<std::uint32_t>(value);
+            return true;
+        }
+        case 421:
+            if (!readDxfIntInRange(reader, 0, 0xFFFFFF, rgb))
+                return false;
+            cmc = {};
+            return true;
+        case 281: {
+            int value = 0;
+            if (!readDxfIntInRange(reader, 0, std::numeric_limits<int>::max(), value))
+                return false;
+            renderMode = static_cast<unsigned int>(value);
+            return true;
+        }
+        case 282: {
+            const int value = reader->getInt32();
+            if (value < 0 || value > std::numeric_limits<std::uint8_t>::max())
+                return false;
+            lightingType = static_cast<std::uint8_t>(value);
+            return true;
+        }
+        case 292: useDefaultLighting = reader->getBool(); return true;
+        case 141: brightness = reader->getDouble(); return true;
+        case 142: contrast = reader->getDouble(); return true;
+        default: return false;
+        }
+    }
+};
+
+// The UCS settings and reference codes common to VIEW and VPORT.
+struct DxfViewProperties {
+    int& ucsOrthoType;
+    double& ucsElevation;
+    std::uint32_t& background;
+    std::uint32_t& visualStyle;
+    std::uint32_t& sun;
+    std::uint32_t& namedUcs;
+    std::uint32_t& baseUcs;
+
+    bool read(int code, const std::unique_ptr<dxfReader>& reader) {
+        switch (code) {
+        case 79: ucsOrthoType = reader->getInt32(); return true;
+        case 146: ucsElevation = reader->getDouble(); return true;
+        case 332: background = static_cast<std::uint32_t>(reader->getHandleString()); return true;
+        case 348: visualStyle = static_cast<std::uint32_t>(reader->getHandleString()); return true;
+        case 361: sun = static_cast<std::uint32_t>(reader->getHandleString()); return true;
+        case 345: namedUcs = static_cast<std::uint32_t>(reader->getHandleString()); return true;
+        case 346: baseUcs = static_cast<std::uint32_t>(reader->getHandleString()); return true;
+        default: return false;
+        }
+    }
+};
+
 // VIEW and VPORT share the R2007 lighting and ambient CMC wire fields.
 struct DwgViewLighting {
     bool useDefault = true;

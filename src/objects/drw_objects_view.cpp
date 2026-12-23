@@ -783,6 +783,20 @@ bool DRW_UCS::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
 
 bool DRW_View::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     switch (code) {
+    case 79: case 146: case 332: case 348: case 361: case 345: case 346:
+        return drw_detail::DxfViewProperties{
+            ucsOrthoType,
+            ucsElevation,
+            m_backgroundHandle,
+            m_visualStyleHandle, m_sunHandle, namedUCS_ID, baseUCS_ID
+        }.read(code, reader);
+    case 63: case 421: case 281: case 282: case 292: case 141: case 142:
+        return drw_detail::DxfViewAppearance{
+            renderMode,
+            m_useDefaultLights,
+            m_defaultLightingType,
+            m_brightness, m_contrast, m_ambientColor, m_ambientColorRgb, m_ambientColorCmc
+        }.read(code, reader);
     case 40:
         size.y = reader->getDouble();
         break;
@@ -828,62 +842,12 @@ bool DRW_View::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     case 71:
         viewMode = reader->getInt32();
         break;
-    case 281:
-        {
-            int value = 0;
-            if (!readDxfIntInRange(reader, 0, std::numeric_limits<int>::max(), value))
-                return false;
-            renderMode = static_cast<unsigned int>(value);
-        }
-        break;
-    case 292:
-        m_useDefaultLights = reader->getBool();
-        break;
-    case 282:
-        {
-            int value = 0;
-            if (!readDxfIntInRange(reader, 0,
-                                   std::numeric_limits<std::uint8_t>::max(),
-                                   value))
-                return false;
-            m_defaultLightingType = static_cast<std::uint8_t>(value);
-        }
-        break;
-    case 141:
-        m_brightness = reader->getDouble();
-        break;
-    case 142:
-        m_contrast = reader->getDouble();
-        break;
-    case 63:
-        {
-            int value = 0;
-            if (!readDxfIntInRange(reader, 0, std::numeric_limits<int>::max(), value))
-                return false;
-            m_ambientColorCmc = {};
-            m_ambientColor = static_cast<std::uint32_t>(value);
-        }
-        break;
-    case 421:
-        if (!readDxfIntInRange(reader, 0, 0xFFFFFF, m_ambientColorRgb))
-            return false;
-        m_ambientColorCmc = {};
-        break;
     case 431:
         if (!replaceDxfRetainedStringField(
                 reader, m_dxfAmbientColorNameBytes, m_ambientColorName,
                 reader->getUtf8String()))
             return false;
         m_ambientColorCmc = {};
-        break;
-    case 332:
-        m_backgroundHandle = static_cast<std::uint32_t>(reader->getHandleString());
-        break;
-    case 348:
-        m_visualStyleHandle = static_cast<std::uint32_t>(reader->getHandleString());
-        break;
-    case 361:
-        m_sunHandle = static_cast<std::uint32_t>(reader->getHandleString());
         break;
     case 334:
         m_liveSectionHandle = static_cast<std::uint32_t>(reader->getHandleString());
@@ -898,18 +862,6 @@ bool DRW_View::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     case 111: case 121: case 131:
     case 112: case 122: case 132:
         readCoordTripletCode(code, reader, ucsOrigin, ucsXAxis, ucsYAxis);
-        break;
-    case 79:
-        ucsOrthoType = reader->getInt32();
-        break;
-    case 146:
-        ucsElevation = reader->getDouble();
-        break;
-    case 345:
-        namedUCS_ID = static_cast<std::uint32_t>(reader->getHandleString());
-        break;
-    case 346:
-        baseUCS_ID = static_cast<std::uint32_t>(reader->getHandleString());
         break;
     default:
         return DRW_TableEntry::parseCode(code, reader);

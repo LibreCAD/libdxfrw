@@ -2,6 +2,7 @@
 // Generated VIEW table-record allocation rollback/retry control.
 #include "lc3_compat_check.cpp"
 #include "libdxfrw.h"
+#include "intern/dxfreader.h"
 
 #include <array>
 #include <cstdlib>
@@ -10,6 +11,7 @@
 #include <iostream>
 #include <iterator>
 #include <new>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -17,6 +19,59 @@
 #include "support/table_allocation_io_fixture.h"
 
 namespace {
+
+struct ParsedView : DRW_View { using DRW_View::parseCode; };
+struct ParsedVport : DRW_Vport { using DRW_Vport::parseCode; };
+
+template <typename Record>
+bool parseViewField(Record& record, int code, const char* value) {
+    std::istringstream input(std::to_string(code) + "\n" + value + "\n");
+    std::unique_ptr<dxfReader> reader = std::make_unique<dxfReaderAscii>(&input);
+    int actualCode = 0;
+    return reader->readRec(&actualCode) && actualCode == code
+        && record.parseCode(code, reader);
+}
+
+bool sharedViewFields() {
+    ParsedView view;
+    ParsedVport vport;
+    const auto exercise = [](auto& record) {
+        return parseViewField(record, 63, "7")
+            && parseViewField(record, 421, "1193046")
+            && parseViewField(record, 281, "2")
+            && parseViewField(record, 282, "3")
+            && parseViewField(record, 292, "1")
+            && parseViewField(record, 141, "0.75")
+            && parseViewField(record, 142, "0.4")
+            && parseViewField(record, 79, "4")
+            && parseViewField(record, 146, "8.5")
+            && parseViewField(record, 332, "A1")
+            && parseViewField(record, 348, "A2")
+            && parseViewField(record, 361, "A3")
+            && parseViewField(record, 345, "A4")
+            && parseViewField(record, 346, "A5")
+            && !parseViewField(record, 63, "-1")
+            && !parseViewField(record, 421, "16777216")
+            && !parseViewField(record, 281, "-1")
+            && !parseViewField(record, 282, "256")
+            && parseViewField(record, 421, "1193046");
+    };
+    return exercise(view) && exercise(vport)
+        && view.m_ambientColor == 7u && view.m_ambientColorRgb == 1193046
+        && view.renderMode == 2u && view.m_defaultLightingType == 3u
+        && view.m_useDefaultLights && view.m_brightness == 0.75
+        && view.m_contrast == 0.4 && view.ucsOrthoType == 4
+        && view.ucsElevation == 8.5 && view.m_backgroundHandle == 0xA1u
+        && view.m_visualStyleHandle == 0xA2u && view.m_sunHandle == 0xA3u
+        && view.namedUCS_ID == 0xA4u && view.baseUCS_ID == 0xA5u
+        && vport.ambientColor == 7u && vport.ambientColorRgb == 1193046
+        && vport.renderMode == 2u && vport.defaultLightingType == 3u
+        && vport.useDefaultLighting && vport.brightness == 0.75
+        && vport.contrast == 0.4 && vport.ucsOrthoType == 4
+        && vport.ucsElevation == 8.5 && vport.backgroundHandle == 0xA1u
+        && vport.visualStyleHandle == 0xA2u && vport.m_sunHandle == 0xA3u
+        && vport.namedUcsHandle == 0xA4u && vport.baseUcsHandle == 0xA5u;
+}
 
 DRW_View makeView(DRW::Version version, bool modernExtras = false,
                   bool camera = false, bool resourceReferences = false) {
@@ -448,7 +503,7 @@ int main() {
             std::filesystem::remove_all(path, error);
         }
     } cleanup{directory};
-    return viewLegacyLossGuard(directory) && allocationSweep(directory)
+    return sharedViewFields() && viewLegacyLossGuard(directory) && allocationSweep(directory)
         && lossAvoidanceControls(directory)
         ? 0 : 2;
 }
