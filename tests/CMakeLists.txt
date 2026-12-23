@@ -5293,6 +5293,11 @@ libdxfrw_add_test(NAME libdxfrw_independent_header_dimension_flags
         ${CMAKE_CURRENT_SOURCE_DIR}/header_dimension_flags_oracle.py dxf
         --codec $<TARGET_FILE:libdxfrw_header_dimension_flags_witness>
     LABELS "advisory;independent;dxf;header;dimension" TIMEOUT 120)
+libdxfrw_add_test(NAME libdxfrw_independent_header_modern_dimension
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/dwg_header_modern_dimension_oracle.py --dxf
+        --codec $<TARGET_FILE:libdxfrw_dwg_header_modern_dimension_witness>
+    LABELS "advisory;independent;dxf;header;dimension" TIMEOUT 120)
 libdxfrw_add_test(NAME libdxfrw_independent_header_dimension_layout
     COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
         ${CMAKE_CURRENT_SOURCE_DIR}/header_dimension_flags_oracle.py dxf --layout

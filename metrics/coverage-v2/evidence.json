@@ -31561,6 +31561,96 @@
             "readback": "docs/qualification/header-modern-dimension.md"
           }
         }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_header_modern_dimension_witness.cpp",
+          "tests/dwg_header_modern_dimension_oracle.py",
+          "docs/qualification/header-modern-dimension.md"
+        ],
+        "reason": "Three scalar profiles match independent ezdxf group-40 tags across ASCII and binary input and output in the listed versions.",
+        "qualification": {
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMFXL, group 40, ASCII and binary",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMFXL, group 40, ASCII and binary",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMFXL, group 40, ASCII and binary",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMFXL, group 40, ASCII and binary",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/dwg_header_modern_dimension_witness.cpp",
+          "tests/dwg_header_modern_dimension_oracle.py",
+          "docs/qualification/header-modern-dimension.md"
+        ],
+        "reason": "Three scalar profiles match independent ezdxf group-40 tags across ASCII and binary input and output in the listed versions.",
+        "qualification": {
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMFXL, group 40, ASCII and binary",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-modern-dimension.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMFXL, group 40, ASCII and binary",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-modern-dimension.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMFXL, group 40, ASCII and binary",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-modern-dimension.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMFXL, group 40, ASCII and binary",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-modern-dimension.md"
+          }
+        }
       }
     }
   },
@@ -31649,6 +31739,96 @@
           },
           "AC1032": {
             "profile": "AC1032 HEADER DIMJOGANG, BD scalar",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-modern-dimension.md"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/dwg_header_modern_dimension_witness.cpp",
+          "tests/dwg_header_modern_dimension_oracle.py",
+          "docs/qualification/header-modern-dimension.md"
+        ],
+        "reason": "Three scalar profiles match independent ezdxf group-40 tags across ASCII and binary input and output in the listed versions.",
+        "qualification": {
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMJOGANG, group 40, ASCII and binary",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMJOGANG, group 40, ASCII and binary",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMJOGANG, group 40, ASCII and binary",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMJOGANG, group 40, ASCII and binary",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/dwg_header_modern_dimension_witness.cpp",
+          "tests/dwg_header_modern_dimension_oracle.py",
+          "docs/qualification/header-modern-dimension.md"
+        ],
+        "reason": "Three scalar profiles match independent ezdxf group-40 tags across ASCII and binary input and output in the listed versions.",
+        "qualification": {
+          "AC1021": {
+            "profile": "AC1021 HEADER $DIMJOGANG, group 40, ASCII and binary",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-modern-dimension.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $DIMJOGANG, group 40, ASCII and binary",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-modern-dimension.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $DIMJOGANG, group 40, ASCII and binary",
+            "fields": "tests/dwg_header_modern_dimension_witness.cpp",
+            "independent": "docs/qualification/header-modern-dimension.md",
+            "graph": "n/a: scalar HEADER setting with no ownership references",
+            "readback": "docs/qualification/header-modern-dimension.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $DIMJOGANG, group 40, ASCII and binary",
             "fields": "tests/dwg_header_modern_dimension_witness.cpp",
             "independent": "docs/qualification/header-modern-dimension.md",
             "graph": "n/a: scalar HEADER setting with no ownership references",
