@@ -55,6 +55,25 @@ bool dxfRW::failDxfWrite() noexcept {
     return false;
 }
 
+bool dxfRW::preflightDxfDisplayFields(const DRW_Entity& ent,
+                                    const char* recordName, bool checkTrueColor) {
+    // TEXT checks the name before truecolor. Other callers retain their
+    // existing truecolor checks and diagnostic order.
+    if (version < DRW::AC1018 && !ent.colorName.empty())
+        return rejectDxfWriteWithReason(recordName, "color name is not preserved by this DXF writer");
+    if (checkTrueColor && version < DRW::AC1018 && ent.color24 >= 0)
+        return rejectDxfWriteWithReason(recordName, "truecolor is not preserved by this DXF writer");
+    std::uint32_t transparency = 0;
+    if (version < DRW::AC1018
+        && DRW_Transparency::toDxfGroup440(ent.transparency, transparency)
+        && (transparency & DRW_Transparency::kTypeMask) == DRW_Transparency::kDxfAlphaType)
+        return rejectDxfWriteWithReason(recordName, "explicit transparency is not retained for this DXF target");
+    if ((version == DRW::AC1009 || version == DRW::AC1014)
+        && DRW_LW_Conv::lineWidth2dxfInt(ent.lWeight) >= 0)
+        return rejectDxfWriteWithReason(recordName, "lineweight is not preserved by this DXF writer");
+    return true;
+}
+
 bool dxfRW::planSourceBlockRecordHandles() {
     std::map<std::string, std::uint32_t> sourceNames;
     std::map<std::uint32_t, std::string> sourceHandles;

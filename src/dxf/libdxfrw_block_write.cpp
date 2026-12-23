@@ -563,18 +563,8 @@ bool dxfRW::writeLine(DRW_Line *ent) {
     // selected carrier before emitting the record, including derived lines.
     if (version < DRW::AC1018 && ent->color24 >= 0)
         return rejectDxfWriteWithReason("LINE", "truecolor is not preserved by this DXF writer");
-    // Group 430 is omitted before AC1018. Do not silently lose a retained
-    // LINE color name, including one without an explicit truecolor value.
-    if (version < DRW::AC1018 && !ent->colorName.empty())
-        return rejectDxfWriteWithReason("LINE", "color name is not preserved by this DXF writer");
-    std::uint32_t lineTransparency = 0;
-    if (version < DRW::AC1018
-        && DRW_Transparency::toDxfGroup440(ent->transparency, lineTransparency)
-        && (lineTransparency & DRW_Transparency::kTypeMask) == DRW_Transparency::kDxfAlphaType)
-        return rejectDxfWriteWithReason("LINE", "explicit transparency is not retained for this DXF target");
-    if ((version == DRW::AC1009 || version == DRW::AC1014)
-        && DRW_LW_Conv::lineWidth2dxfInt(ent->lWeight) >= 0)
-        return rejectDxfWriteWithReason("LINE", "lineweight is not preserved by this DXF writer");
+    if (!preflightDxfDisplayFields(*ent, "LINE"))
+        return false;
     EntityRecordScope scope(*this, ent);
     writer->writeString(0, "LINE");
     if (!writeEntity(ent))
@@ -643,50 +633,27 @@ bool dxfRW::writeRay(DRW_Ray *ent) {
             : rejectDxfWriteWithReason("RAY", "runtime type and entity tag disagree");
     if (ent != nullptr && ent->eType != DRW::RAY)
         return rejectDxfWriteWithReason("RAY", "runtime type and entity tag disagree or subtype is not supported");
-    if (!preflightEntity(ent))
-        return false;
-    if (version == DRW::AC1009)
-        return rejectUnsupportedDxfWrite("RAY");
-    DRW_Coord crd;
-    if (!normalizedDxfInfiniteLineDirection(ent->secPoint, crd))
-        return failDxfWrite();
-    EntityRecordScope scope(*this, ent);
-    writer->writeString(0, "RAY");
-    if (!writeEntity(ent))
-        return false;
-    if (version > DRW::AC1009) {
-        writer->writeString(100, "AcDbRay");
-    }
-    writer->writeDouble(10, ent->basePoint.x);
-    writer->writeDouble(20, ent->basePoint.y);
-    if (ent->basePoint.z != 0.0 || ent->secPoint.z != 0.0) {
-        writer->writeDouble(30, ent->basePoint.z);
-        writer->writeDouble(11, crd.x);
-        writer->writeDouble(21, crd.y);
-        writer->writeDouble(31, crd.z);
-    } else {
-        writer->writeDouble(11, crd.x);
-        writer->writeDouble(21, crd.y);
-    }
-    if (!ent->extData.empty() && !writeExtData(ent->extData))
-        return false;
-    return !writer->hasWriteError();
+    return writeDxfInfiniteLine(ent, false);
 }
 
 bool dxfRW::writeXline(DRW_Xline *ent) {
+    return writeDxfInfiniteLine(ent, true);
+}
+
+bool dxfRW::writeDxfInfiniteLine(DRW_Ray *ent, bool xline) {
     if (!preflightEntity(ent))
         return false;
     if (version == DRW::AC1009)
-        return rejectUnsupportedDxfWrite("XLINE");
+        return rejectUnsupportedDxfWrite(xline ? "XLINE" : "RAY");
     DRW_Coord crd;
     if (!normalizedDxfInfiniteLineDirection(ent->secPoint, crd))
         return failDxfWrite();
     EntityRecordScope scope(*this, ent);
-    writer->writeString(0, "XLINE");
+    writer->writeString(0, xline ? "XLINE" : "RAY");
     if (!writeEntity(ent))
         return false;
     if (version > DRW::AC1009) {
-        writer->writeString(100, "AcDbXline");
+        writer->writeString(100, xline ? "AcDbXline" : "AcDbRay");
     }
     writer->writeDouble(10, ent->basePoint.x);
     writer->writeDouble(20, ent->basePoint.y);
@@ -716,16 +683,8 @@ bool dxfRW::writeCircle(DRW_Circle *ent) {
     // This writer omits per-entity linetype scale and visibility in R12.
     if (version == DRW::AC1009 && (ent->ltypeScale != 1.0 || !ent->visible))
         return rejectDxfWriteWithReason("CIRCLE", "linetype scale or visibility is not preserved by this DXF writer");
-    if (version < DRW::AC1018 && !ent->colorName.empty())
-        return rejectDxfWriteWithReason("CIRCLE", "color name is not preserved by this DXF writer");
-    std::uint32_t circleTransparency = 0;
-    if (version < DRW::AC1018
-        && DRW_Transparency::toDxfGroup440(ent->transparency, circleTransparency)
-        && (circleTransparency & DRW_Transparency::kTypeMask) == DRW_Transparency::kDxfAlphaType)
-        return rejectDxfWriteWithReason("CIRCLE", "explicit transparency is not retained for this DXF target");
-    if ((version == DRW::AC1009 || version == DRW::AC1014)
-        && DRW_LW_Conv::lineWidth2dxfInt(ent->lWeight) >= 0)
-        return rejectDxfWriteWithReason("CIRCLE", "lineweight is not preserved by this DXF writer");
+    if (!preflightDxfDisplayFields(*ent, "CIRCLE"))
+        return false;
     EntityRecordScope scope(*this, ent);
     writer->writeString(0, "CIRCLE");
     if (!writeEntity(ent))
@@ -763,16 +722,8 @@ bool dxfRW::writeArc(DRW_Arc *ent) {
     // selected carrier before emitting the record, including derived arcs.
     if (version < DRW::AC1018 && ent->color24 >= 0)
         return rejectDxfWriteWithReason("ARC", "truecolor is not preserved by this DXF writer");
-    if (version < DRW::AC1018 && !ent->colorName.empty())
-        return rejectDxfWriteWithReason("ARC", "color name is not preserved by this DXF writer");
-    std::uint32_t arcTransparency = 0;
-    if (version < DRW::AC1018
-        && DRW_Transparency::toDxfGroup440(ent->transparency, arcTransparency)
-        && (arcTransparency & DRW_Transparency::kTypeMask) == DRW_Transparency::kDxfAlphaType)
-        return rejectDxfWriteWithReason("ARC", "explicit transparency is not retained for this DXF target");
-    if ((version == DRW::AC1009 || version == DRW::AC1014)
-        && DRW_LW_Conv::lineWidth2dxfInt(ent->lWeight) >= 0)
-        return rejectDxfWriteWithReason("ARC", "lineweight is not preserved by this DXF writer");
+    if (!preflightDxfDisplayFields(*ent, "ARC"))
+        return false;
     EntityRecordScope scope(*this, ent);
     writer->writeString(0, "ARC");
     if (!writeEntity(ent))

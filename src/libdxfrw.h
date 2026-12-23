@@ -2085,7 +2085,10 @@ public:
     class WriteAttemptScope;
     class RecordStateScope;
     class EntityRecordScope;
+    bool writeDxfInfiniteLine(DRW_Ray *ent, bool xline);
     bool preflightEntity(const DRW_Entity *ent);
+    bool preflightDxfDisplayFields(const DRW_Entity& ent, const char* recordName,
+                                   bool checkTrueColor = false);
     bool writeEntityReferenceGroups(const DRW_Entity *ent);
     bool preflightTableEntry(const DRW_TableEntry *ent);
     bool resolveSortEntsEntityHandle(std::uint32_t source,
