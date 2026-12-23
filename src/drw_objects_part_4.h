@@ -389,49 +389,7 @@ public:
     if (this != &o) {
       DRW_TableEntry::operator=(o);
       copyPersistentFields(o);
-      m_dxfPersistentSubentityBody = false;
-      m_dxfAssociativeGeomSubclass = 0;
-      m_dxfAssociativeActionSubclass = false;
-      m_dxfAssociativeNetworkSubclass = false;
-      m_dxfAssociativeVariableSubclass = false;
-      m_dxfAssociativeActionIntIndex = 0;
-      m_dxfAssociativeActionOwnerSeen = false;
-      m_dxfAssociativeActionBodySeen = false;
-      m_dxfAssociativeActionUnexpectedField = false;
-      m_dxfAssociativeActionDependencyCount = -1;
-      m_dxfAssociativeNetworkIntIndex = 0;
-      m_dxfAssociativeNetworkActionCount = -1;
-      m_dxfAssociativeNetworkOwnedActionCount = -1;
-      m_dxfAssociativeNetworkUnexpectedField = false;
-      m_dxfAssociativeVariableStringIndex = 0;
-      m_dxfAssociativeVariableClassVersionSeen = false;
-      m_dxfAssociativeVariableDiscriminatorSeen = false;
-      m_dxfAssociativeVariableBoolIndex = 0;
-      m_dxfAssociativeVariableUnexpectedField = false;
-      m_dxfAssociativeConstraintGroupSubclass = false;
-      m_dxfConstraintGroupStage = 0u;
-      m_dxfConstraintGroupActionsRemaining = 0u;
-      m_dxfConstraintGroupNodesRemaining = 0u;
-      m_dxfConstraintGroupConnectionsRemaining = 0u;
-      m_dxfConstraintGroupPointIndex = 0u;
-      m_dxfConstraintGroupPointTarget = 0u;
-      m_dxfConstraintGroupPointBaseCode = 10;
-      m_dxfConstraintGroupPointAfterStage = 0u;
-      m_dxfConstraintNode = {};
-      m_dxfConstraintGroupUnexpectedField = false;
-      m_dxfAssociativeDimDependencyBodyStage = 0u;
-      m_dxfAssociativeDimDependencyBodyUnexpectedField = false;
-      m_dxfAssociativeValueDependencySubclass = false;
-      m_dxfAssociativeValueDependencyIntIndex = 0u;
-      m_dxfAssociativeValueDependencyNameSeen = false;
-      m_dxfAssociativeValueDependencyValueSeen = false;
-      m_dxfAssociativeValueDependencyUnexpectedField = false;
-      m_dxfGeomClassVersionPresent = false;
-      m_dxfGeomEnabledPresent = false;
-      m_dxfGeomSubentityClassNamePresent = false;
-      m_dxfGeomSubentityTailCount = 0u;
-      m_dxfGeomSubentityUnexpectedField = false;
-      m_dxfGeomDependentOnCompoundObjectPresent = false;
+      resetDxfParseState();
       tType = DRW::ASSOCIATIVEOBJECT;
     }
     return *this;
@@ -579,8 +537,63 @@ private:
   void startDxfConstraintGroup(bool unexpected);
   bool parseDxfConstraintGroup(int code, const std::unique_ptr<dxfReader>& reader);
 
-  void copyPersistentFields(const DRW_AssociativeObject& o) {
-    m_recordName = o.m_recordName;
+  void resetDxfParseState() {
+      m_dxfPersistentSubentityBody = false;
+      m_dxfAssociativeGeomSubclass = 0;
+      m_dxfAssociativeActionSubclass = false;
+      m_dxfAssociativeNetworkSubclass = false;
+      m_dxfAssociativeVariableSubclass = false;
+      m_dxfAssociativeActionIntIndex = 0;
+      m_dxfAssociativeActionOwnerSeen = false;
+      m_dxfAssociativeActionBodySeen = false;
+      m_dxfAssociativeActionUnexpectedField = false;
+      m_dxfAssociativeActionDependencyCount = -1;
+      m_dxfAssociativeNetworkIntIndex = 0;
+      m_dxfAssociativeNetworkActionCount = -1;
+      m_dxfAssociativeNetworkOwnedActionCount = -1;
+      m_dxfAssociativeNetworkUnexpectedField = false;
+      m_dxfAssociativeVariableStringIndex = 0;
+      m_dxfAssociativeVariableClassVersionSeen = false;
+      m_dxfAssociativeVariableDiscriminatorSeen = false;
+      m_dxfAssociativeVariableBoolIndex = 0;
+      m_dxfAssociativeVariableUnexpectedField = false;
+      m_dxfAssociativeConstraintGroupSubclass = false;
+      m_dxfConstraintGroupStage = 0u;
+      m_dxfConstraintGroupActionsRemaining = 0u;
+      m_dxfConstraintGroupNodesRemaining = 0u;
+      m_dxfConstraintGroupConnectionsRemaining = 0u;
+      m_dxfConstraintGroupPointIndex = 0u;
+      m_dxfConstraintGroupPointTarget = 0u;
+      m_dxfConstraintGroupPointBaseCode = 10;
+      m_dxfConstraintGroupPointAfterStage = 0u;
+      m_dxfConstraintNode = {};
+      m_dxfConstraintGroupUnexpectedField = false;
+      m_dxfAssociativeDimDependencyBodyStage = 0u;
+      m_dxfAssociativeDimDependencyBodyUnexpectedField = false;
+      m_dxfAssociativeValueDependencySubclass = false;
+      m_dxfAssociativeValueDependencyIntIndex = 0u;
+      m_dxfAssociativeValueDependencyNameSeen = false;
+      m_dxfAssociativeValueDependencyValueSeen = false;
+      m_dxfAssociativeValueDependencyUnexpectedField = false;
+      m_dxfGeomClassVersionPresent = false;
+      m_dxfGeomEnabledPresent = false;
+      m_dxfGeomSubentityClassNamePresent = false;
+      m_dxfGeomSubentityTailCount = 0u;
+      m_dxfGeomSubentityUnexpectedField = false;
+      m_dxfGeomDependentOnCompoundObjectPresent = false;
+      m_dxfAssociativeDependencySubclass = false;
+      m_dxfAssociativeDependencyIntIndex = 0;
+      m_dxfAssociativeDependencyBoolIndex = 0;
+      m_dxfAssociativeDependencyHandleIndex = 0;
+      m_dxfAssociativeDependencyNameSeen = false;
+      m_dxfAssociativeDependencyBodyHandleSeen = false;
+      m_dxfAssociativeDependencyUnexpectedField = false;
+  }
+
+  void copyPersistentFields(const DRW_AssociativeObject& o,
+                            bool copyRecordName = true) {
+    if (copyRecordName)
+      m_recordName = o.m_recordName;
     m_classVersion = o.m_classVersion;
     m_dependencyBodyVersion = o.m_dependencyBodyVersion;
     m_dimBaseVersion = o.m_dimBaseVersion;
