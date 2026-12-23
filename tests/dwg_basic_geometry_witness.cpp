@@ -114,15 +114,24 @@ struct GeometryCapture final : LC3CompatCheck {
 
 // Report the public source identities separately from the geometry values.
 // A space-mode entity may have an implicit owner and no explicit owner handle.
-struct GeometryGraphCapture final : LC3CompatCheck {
-    void row(const char* type, const DRW_Entity& entity) const {
+struct EntityGraphCapture final : LC3CompatCheck {
+    static void hexName(const std::string& name) {
+        if (name.empty()) std::cout << '-';
+        for (unsigned char c : name)
+            std::cout << std::hex << std::setw(2) << std::setfill('0') << int(c);
+        std::cout << std::dec;
+    }
+    static void row(const char* type, const DRW_Entity& entity,
+                    const DRW_Text* text = nullptr) {
         std::cout << type << ' ' << entity.handle << ' ' << entity.parentHandle
                   << ' ' << entity.dwgLayerHandle() << ' '
                   << unsigned(entity.dwgLayerHandleRole()) << ' ';
-        if (entity.layer.empty()) std::cout << '-';
-        for (unsigned char c : entity.layer)
-            std::cout << std::hex << std::setw(2) << std::setfill('0') << int(c);
-        std::cout << std::dec << '\n';
+        hexName(entity.layer);
+        if (text != nullptr) {
+            std::cout << ' ' << text->styleH.ref << ' ' << unsigned(text->styleH.rawCode) << ' ';
+            hexName(text->style);
+        }
+        std::cout << '\n';
     }
     void addLine(const DRW_Line& p) override { row("LINE", p); }
     void addPoint(const DRW_Point& p) override { row("POINT", p); }
@@ -133,6 +142,11 @@ struct GeometryGraphCapture final : LC3CompatCheck {
     void addXline(const DRW_Xline& p) override { row("XLINE", p); }
     void addSolid(const DRW_Solid& p) override { row("SOLID", p); }
     void add3dFace(const DRW_3Dface& p) override { row("3DFACE", p); }
+};
+
+struct TextGraphCapture final : LC3CompatCheck {
+    void addText(const DRW_Text& p) override { EntityGraphCapture::row("TEXT", p, &p); }
+    void addMText(const DRW_MText& p) override { EntityGraphCapture::row("MTEXT", p, &p); }
 };
 
 // Project only the geometry into a new drawing; source graph identities are
@@ -170,8 +184,13 @@ DRW::Version projectionVersion(const std::string& name) {
 }
 
 int main(int argc, char** argv) {
+    if (argc == 3 && std::string(argv[1]) == "--text-graph") {
+        TextGraphCapture capture;
+        dwgR reader(argv[2]);
+        return reader.read(&capture, false) ? 0 : 1;
+    }
     if (argc == 3 && std::string(argv[1]) == "--graph") {
-        GeometryGraphCapture capture;
+        EntityGraphCapture capture;
         dwgR reader(argv[2]);
         return reader.read(&capture, false) ? 0 : 1;
     }

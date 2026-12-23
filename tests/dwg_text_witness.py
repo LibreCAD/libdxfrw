@@ -11,6 +11,7 @@ import re
 import subprocess
 
 from acadsharp_witness import SHA256
+from dwg_basic_geometry_witness import verify_entity_graph
 
 COUNTS = {"T": 29, "M": 36}
 
@@ -135,6 +136,53 @@ def compare(actual, reference, label, counts=None):
             remaining.pop(index)
 
 
+def text_graph(reader, dwgread, path):
+    output = subprocess.run([reader, "--text-graph", str(path)], check=True,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            text=True, timeout=90).stdout
+    rows, styles = {}, {}
+
+    def decode_name(value):
+        return "" if value == "-" else bytes.fromhex(value).decode("utf-8")
+
+    for line in output.splitlines():
+        kind, handle, owner, layer, role, name, style, style_role, style_name = line.split()
+        handle = int(handle)
+        if handle in rows:
+            raise AssertionError((path, "duplicate text callback", handle))
+        rows[handle] = (kind, int(owner), int(layer), int(role), decode_name(name))
+        styles[handle] = (int(style), int(style_role), decode_name(style_name))
+
+    objects = json.loads(subprocess.run(
+        [dwgread, "-O", "JSON", str(path)], check=True, stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE, timeout=90).stdout)["OBJECTS"]
+    verify_entity_graph(rows, objects, path, {"TEXT": "T", "MTEXT": "M"}, COUNTS)
+    by_handle = {obj["handle"][-1]: obj for obj in objects if "handle" in obj}
+    verify_text_styles(styles, by_handle, path)
+
+    # The style comparison must detect a changed reference or resolved name.
+    handle = next(iter(styles))
+    style, role, name = styles[handle]
+    for changed in ((style + 1, role, name), (style, role ^ 1, name),
+                    (style, role, name + "_changed")):
+        altered = dict(styles)
+        altered[handle] = changed
+        try:
+            verify_text_styles(altered, by_handle, path)
+        except AssertionError:
+            continue
+        raise AssertionError((path, "text style mutation accepted", changed))
+
+
+def verify_text_styles(styles, by_handle, path):
+    for handle, (style, role, name) in styles.items():
+        source = by_handle[handle]["style"]
+        target = by_handle.get(style, {})
+        if (style != source[-1] or role != source[0] or target.get("object") != "STYLE"
+                or name != target.get("name")):
+            raise AssertionError((path, handle, "text style link", styles[handle], source))
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--reader", required=True)
@@ -150,8 +198,9 @@ def main():
     compare(actual, dxf(args.dxf), "DXF")
     if args.dwgread:
         compare(actual, libredwg(args.dwgread, args.dwg), "LibreDWG")
+        text_graph(args.reader, args.dwgread, args.dwg)
     print(f"{args.version}: 29 TEXT and 36 MTEXT match"
-          + (" DXF and LibreDWG" if args.dwgread else " DXF"))
+          + (" DXF and LibreDWG, including block, layer and style links" if args.dwgread else " DXF"))
 
 
 if __name__ == "__main__":

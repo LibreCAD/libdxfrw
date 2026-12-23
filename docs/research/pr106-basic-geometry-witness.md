@@ -49,8 +49,11 @@ extrusion, size, rotation and alignment for TEXT; MTEXT checks the primary
 placement, direction, dimensions, attachment, flow, spacing and background
 flags. It normalizes DXF caret newlines, paragraph markers and Unicode escapes.
 R2018 embedded context fields are excluded from the primary DXF fields.
-Style references, rendering, graph closure and native CAD qualification remain
-open. Run `ctest --test-dir build -R '^libdxfrw_dwg_text_witness_' --output-on-failure`.
+With LibreDWG available, the source witness also checks the 65 text callback
+identities, block membership, layer links and text-style handles, roles and
+names per version. Negative controls reject altered style links. Rendering,
+general graph closure and native CAD qualification remain open. Run
+`ctest --test-dir build -R '^libdxfrw_dwg_text_witness_' --output-on-failure`.
 # Native generated geometry
 
 The optional `LIBDXFRW_ENABLE_ODA_BASIC_GEOMETRY` CMake control uses

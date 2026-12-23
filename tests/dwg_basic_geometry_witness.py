@@ -195,7 +195,7 @@ def geometry_graph(reader, dwgread, path):
     objects = json.loads(subprocess.run(
         [dwgread, "-O", "JSON", str(path)], check=True, stdout=subprocess.PIPE,
         stderr=subprocess.PIPE, timeout=90).stdout)["OBJECTS"]
-    verify_geometry_graph(rows, objects, path)
+    verify_entity_graph(rows, objects, path)
     # Check that the oracle rejects changes to a callback's link evidence.
     handle = next(iter(rows))
     kind, owner, layer, role, name = rows[handle]
@@ -206,7 +206,7 @@ def geometry_graph(reader, dwgread, path):
         altered = dict(rows)
         altered[handle] = changed
         try:
-            verify_geometry_graph(altered, objects, path)
+            verify_entity_graph(altered, objects, path)
         except AssertionError:
             continue
         raise AssertionError((path, "graph mutation accepted", changed))
@@ -220,21 +220,21 @@ def geometry_graph(reader, dwgread, path):
     block["entities"] = [ref for ref in block["entities"] if ref[-1] != handle]
     altered_objects[block_index] = block
     try:
-        verify_geometry_graph(rows, altered_objects, path)
+        verify_entity_graph(rows, altered_objects, path)
     except AssertionError:
         pass
     else:
         raise AssertionError((path, "missing block membership accepted", handle))
 
 
-def verify_geometry_graph(rows, objects, path):
+def verify_entity_graph(rows, objects, path, kinds=KINDS, expected_counts=COUNTS):
     by_handle = {o["handle"][-1]: o for o in objects if "handle" in o}
     if len(by_handle) != sum("handle" in o for o in objects):
         raise AssertionError((path, "duplicate source handles"))
-    records = {h: o for h, o in by_handle.items() if o.get("entity") in KINDS}
+    records = {h: o for h, o in by_handle.items() if o.get("entity") in kinds}
     if rows.keys() != records.keys():
         raise AssertionError((path, "callback identities", rows.keys(), records.keys()))
-    counts = {kind: 0 for kind in COUNTS}
+    counts = {kind: 0 for kind in expected_counts}
     memberships = {}
     for block in objects:
         if block.get("object") != "BLOCK_HEADER":
@@ -245,7 +245,7 @@ def verify_geometry_graph(rows, objects, path):
                 memberships.setdefault(handle, []).append(block)
     for handle, record in records.items():
         kind, owner, layer, role, name = rows[handle]
-        expected_kind = KINDS[record["entity"]]
+        expected_kind = kinds[record["entity"]]
         counts[expected_kind] += 1
         layer_ref = record["layer"]
         target = by_handle.get(layer_ref[-1], {})
@@ -269,7 +269,7 @@ def verify_geometry_graph(rows, objects, path):
                 or name != target.get("name")):
             raise AssertionError((path, handle, "callback graph", rows[handle],
                                   expected_owner, layer_ref, target.get("name")))
-    if counts != COUNTS:
+    if counts != expected_counts:
         raise AssertionError((path, "source profile counts", counts))
 
 
