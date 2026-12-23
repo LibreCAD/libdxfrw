@@ -30,37 +30,50 @@ bool stageDwgEed(Chunks& chunks, std::size_t baseIndex, Values& values,
     return true;
 }
 
-// Publish values and pending references together. Table records own raw
-// pointers while entities retain shared pointers.
+// Table records own raw pointers while entities retain shared pointers.
+template <class Values, class Staged>
+void appendDwgEedValues(Values& values, Staged& staged, std::true_type) {
+    for (auto& value : staged) {
+        values.push_back(value.get());
+        value.release();
+    }
+}
+
+template <class Values, class Staged>
+void appendDwgEedValues(Values& values, Staged& staged, std::false_type) {
+    values.insert(values.end(), staged.begin(), staged.end());
+}
+
+template <class Values>
+void restoreDwgEedValues(Values& values, std::size_t size, std::true_type) {
+    while (values.size() > size) {
+        delete values.back();
+        values.pop_back();
+    }
+}
+
+template <class Values>
+void restoreDwgEedValues(Values& values, std::size_t size, std::false_type) {
+    values.resize(size);
+}
+
+// Publish values and pending references together.
 template <class Values, class Staged, class Refs>
 bool publishDwgEed(Values& values, Staged& staged, std::size_t limit,
                    Refs& appRefs, const Refs& stagedAppRefs,
                    Refs& layerRefs, const Refs& stagedLayerRefs) {
+    using RawValues = std::is_pointer<typename Values::value_type>;
     const auto oldValues = values.size();
     const auto oldAppRefs = appRefs.size();
     const auto oldLayerRefs = layerRefs.size();
     if (oldValues > limit || staged.size() > limit - oldValues)
         return false;
     try {
-        if constexpr (std::is_pointer_v<typename Values::value_type>) {
-            for (auto& value : staged) {
-                values.push_back(value.get());
-                value.release();
-            }
-        } else {
-            values.insert(values.end(), staged.begin(), staged.end());
-        }
+        appendDwgEedValues(values, staged, RawValues{});
         appRefs.insert(appRefs.end(), stagedAppRefs.begin(), stagedAppRefs.end());
         layerRefs.insert(layerRefs.end(), stagedLayerRefs.begin(), stagedLayerRefs.end());
     } catch (...) {
-        if constexpr (std::is_pointer_v<typename Values::value_type>) {
-            while (values.size() > oldValues) {
-                delete values.back();
-                values.pop_back();
-            }
-        } else {
-            values.resize(oldValues);
-        }
+        restoreDwgEedValues(values, oldValues, RawValues{});
         appRefs.resize(oldAppRefs);
         layerRefs.resize(oldLayerRefs);
         return false;
