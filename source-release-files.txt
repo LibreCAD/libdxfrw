@@ -492,6 +492,7 @@ src/intern/dwgbuffer.cpp
 src/intern/dwgbuffer.h
 src/intern/dwgbufferw.cpp
 src/intern/dwgbufferw.h
+src/intern/dwgeedstaging.h
 src/intern/dwghatchboundary.h
 src/intern/dwgheadersection.h
 src/intern/dwgobjectframe.cpp

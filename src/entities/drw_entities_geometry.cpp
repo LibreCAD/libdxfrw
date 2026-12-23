@@ -14,6 +14,7 @@
 
 #include "drw_entities_preamble.h"
 #include "intern/dxfretainedfields.h"
+#include "intern/dwgeedstaging.h"
 #line 53
 
 
@@ -567,24 +568,13 @@ bool DRW_Entity::parseDwg(DRW::Version version, dwgBuffer *buf, dwgBuffer* strBu
     std::vector<std::shared_ptr<DRW_Variant>> parsedExtData;
     std::vector<PendingHandleRef> parsedAppIdResolutions;
     std::vector<PendingHandleRef> parsedLayerRefResolutions;
-    try {
-        for (DwgEedChunk& chunk : eedChunks) {
-            const std::size_t appIndex =
-                extData.size() + parsedExtData.size();
-            parsedExtData.push_back(
-                std::make_shared<DRW_Variant>(1001, std::string{}));
-            parsedAppIdResolutions.push_back({appIndex, chunk.appHandle});
-            for (DRW_Variant& item : chunk.items)
-                parsedExtData.push_back(
-                    std::make_shared<DRW_Variant>(std::move(item)));
-            for (const DwgEedHandleRef& ref : chunk.layerRefs) {
-                parsedLayerRefResolutions.push_back(
-                    {appIndex + 1 + ref.itemIndex, ref.handleRef});
-            }
-        }
-    } catch (...) {
+    const auto makeValue = [](auto&&... args) {
+        return std::make_shared<DRW_Variant>(std::forward<decltype(args)>(args)...);
+    };
+    if (!drw_detail::stageDwgEed(eedChunks, extData.size(), parsedExtData,
+                                 parsedAppIdResolutions, parsedLayerRefResolutions,
+                                 makeValue))
         return false;
-    }
     DRW_DBG(" [bidi-debug pre-graphFlag bufpos="); DRW_DBG(buf->getPosition()); DRW_DBG(" bitpos="); DRW_DBG(buf->getBitPos()); DRW_DBG("]\n");
     bool graphFlag = false;
     if (!readBoundedBit(*buf, bodyEndBit, graphFlag))
@@ -832,36 +822,10 @@ bool DRW_Entity::parseDwg(DRW::Version version, dwgBuffer *buf, dwgBuffer* strBu
     if (!buf->isGood() || !bodyWithinBounds())
         return false;
 
-    const std::size_t oldExtDataSize = extData.size();
-    const std::size_t oldAppResolutionSize =
-        pendingAppIdResolutions.size();
-    const std::size_t oldLayerResolutionSize =
-        pendingLayerRefResolutions.size();
-    const auto rollbackEed = [this, oldExtDataSize,
-                              oldAppResolutionSize, oldLayerResolutionSize]() {
-        extData.resize(oldExtDataSize);
-        pendingAppIdResolutions.resize(oldAppResolutionSize);
-        pendingLayerRefResolutions.resize(oldLayerResolutionSize);
-    };
-    if (parsedExtData.size() > DRW_TableEntry::kMaxExtendedDataItems
-        || extData.size() > DRW_TableEntry::kMaxExtendedDataItems
-        || parsedExtData.size()
-               > DRW_TableEntry::kMaxExtendedDataItems - extData.size())
-        return false;
-    try {
-        extData.insert(extData.end(), parsedExtData.begin(),
-                       parsedExtData.end());
-        pendingAppIdResolutions.insert(
-            pendingAppIdResolutions.end(), parsedAppIdResolutions.begin(),
-            parsedAppIdResolutions.end());
-        pendingLayerRefResolutions.insert(
-            pendingLayerRefResolutions.end(),
-            parsedLayerRefResolutions.begin(), parsedLayerRefResolutions.end());
-    } catch (...) {
-        rollbackEed();
-        return false;
-    }
-    return true;
+    return drw_detail::publishDwgEed(
+        extData, parsedExtData, DRW_TableEntry::kMaxExtendedDataItems,
+        pendingAppIdResolutions, parsedAppIdResolutions,
+        pendingLayerRefResolutions, parsedLayerRefResolutions);
 }
 
 bool DRW_Entity::parseDwgEntHandle(

@@ -205,6 +205,7 @@ dist_noinst_HEADERS = \
     intern/dwg_ac1024_ltype_member_wire.h \
     intern/dwg_xrecord_verified_source.h \
     intern/dwgappinfo.h \
+    intern/dwgeedstaging.h \
     intern/dwgreader.h \
     intern/dwgreader_detail.h \
     intern/dwgreader_ownership_detail.h \

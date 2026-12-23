@@ -2,6 +2,7 @@
 #include "lc3_compat_check.cpp"
 #include "libdwgr.h"
 #include "intern/dwg_appdata.h"
+#include "intern/dwgeedstaging.h"
 #include "intern/dwgbufferw.h"
 #include <array>
 #include <chrono>
@@ -11,6 +12,8 @@
 #include <iostream>
 #include <iterator>
 #include <memory>
+#include <new>
+#include <type_traits>
 #include <string>
 #include <vector>
 
@@ -22,6 +25,82 @@ bool hasOnlyRepresentedTableAppData(const DRW_TableEntry&);
 namespace {
 using Order = DRW::DwgEedLayerByteOrder;
 constexpr std::uint32_t lineHandle = 0x130u;
+
+// Force failure after values and app references have been published.
+struct TestEedRef {
+    std::size_t index;
+    std::uint32_t handle;
+};
+struct TestLayerRef {
+    std::size_t itemIndex;
+    std::uint32_t handleRef;
+};
+struct TestEedChunk {
+    std::uint32_t appHandle;
+    std::vector<int> items;
+    std::vector<TestLayerRef> layerRefs;
+};
+struct TestEedRefs : std::vector<TestEedRef> {
+    bool fail{false};
+    template <class Iterator>
+    iterator insert(const_iterator where, Iterator first, Iterator last) {
+        if (fail) throw std::bad_alloc();
+        return std::vector<TestEedRef>::insert(where, first, last);
+    }
+};
+struct TestRawEedValues : std::vector<int*> {
+    ~TestRawEedValues() { for (auto* value : *this) delete value; }
+};
+
+template <class Pointer, class Values>
+bool stagedEedControls(Values& values) {
+    std::vector<TestEedChunk> chunks{{0x30u, {42, 43}, {{1u, 0x51u}}},
+                                     {0x31u, {44}, {}}};
+    std::vector<Pointer> staged;
+    TestEedRefs appRefs, layerRefs, stagedApps, stagedLayers;
+    appRefs.push_back({0u, 1u});
+    layerRefs.push_back({0u, 2u});
+    const auto make = [](auto&&... args) -> Pointer {
+        if constexpr (sizeof...(args) == 2) {
+            if constexpr (std::is_same_v<Pointer, std::unique_ptr<int>>)
+                return std::make_unique<int>(1001);
+            else return std::make_shared<int>(1001);
+        } else {
+            if constexpr (std::is_same_v<Pointer, std::unique_ptr<int>>)
+                return std::make_unique<int>(std::forward<decltype(args)>(args)...);
+            else return std::make_shared<int>(std::forward<decltype(args)>(args)...);
+        }
+    };
+    if (!drw_detail::stageDwgEed(chunks, values.size(), staged, stagedApps, stagedLayers, make)
+        || staged.size() != 5u || stagedApps.size() != 2u
+        || stagedApps[0].index != 1u || stagedApps[1].index != 4u
+        || stagedLayers.size() != 1u || stagedLayers[0].index != 3u
+        || stagedLayers[0].handle != 0x51u) return false;
+    // A failed raw publication transfers ownership, so stage again for retry.
+    layerRefs.fail = true;
+    if (drw_detail::publishDwgEed(values, staged, 10u, appRefs, stagedApps, layerRefs, stagedLayers)
+        || values.size() != 1u || *values[0] != 7
+        || appRefs.size() != 1u || layerRefs.size() != 1u) return false;
+    staged.clear();
+    stagedApps.clear();
+    stagedLayers.clear();
+    if (!drw_detail::stageDwgEed(chunks, values.size(), staged, stagedApps, stagedLayers, make))
+        return false;
+    layerRefs.fail = false;
+    if (drw_detail::publishDwgEed(values, staged, 5u, appRefs, stagedApps, layerRefs, stagedLayers)
+        || values.size() != 1u) return false;
+    return drw_detail::publishDwgEed(values, staged, 6u, appRefs, stagedApps, layerRefs, stagedLayers)
+        && values.size() == 6u && *values[5] == 44
+        && appRefs.size() == 3u && layerRefs.size() == 2u;
+}
+
+bool stagedEedOwnershipControls() {
+    std::vector<std::shared_ptr<int>> shared{std::make_shared<int>(7)};
+    TestRawEedValues raw;
+    raw.push_back(new int(7));
+    return stagedEedControls<std::shared_ptr<int>>(shared)
+        && stagedEedControls<std::unique_ptr<int>>(raw);
+}
 
 bool hexChunkControls() {
     const std::array<DRW::Version, 6> versions{{DRW::AC1015, DRW::AC1018,
@@ -303,6 +382,7 @@ int main(int argc, char** argv) {
     struct Cleanup { std::filesystem::path path; ~Cleanup() {
         std::error_code error; std::filesystem::remove(path, error);
     }} cleanup{path};
+    if (!stagedEedOwnershipControls()) { std::cerr << "DWG EED staging controls failed\n"; return 1; }
     if (!hexChunkControls()) { std::cerr << "DWG hexadecimal EED controls failed\n"; return 1; }
     if (!commonAppDataPolicyControls(path)) { std::cerr << "DWG app-data policy controls failed\n"; return 1; }
     if (!controls(path)) { std::cerr << "DWG EED layer writer controls failed\n"; return 1; }
