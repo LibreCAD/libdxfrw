@@ -33,6 +33,7 @@ docs/SOURCE_RELEASE.md
 docs/STATUS.md
 docs/UPGRADE_SUPPORT.md
 docs/qualification/additional-geometry-profile.md
+docs/qualification/attributed-insert-profile.md
 docs/qualification/basic-dxf-geometry.md
 docs/qualification/header-dimension-flags.md
 docs/qualification/header-modern-dimension.md
@@ -666,6 +667,8 @@ tests/attdef_source_profile_controls.h
 tests/attdef_source_tests.cpp
 tests/attdef_xrecord_controls.h
 tests/attribute_subclass_alignment_tests.cpp
+tests/attributed_insert_profile_oracle.py
+tests/attributed_insert_profile_witness.cpp
 tests/background_objects_allocation_tests.cpp
 tests/block_children_source_controls.h
 tests/block_control_reactor_tests.cpp

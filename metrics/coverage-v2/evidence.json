@@ -11063,92 +11063,382 @@
   "core:ENTITY:ATTRIB": {
     "operations": {
       "dwg_decode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
           "AC1032"
         ],
         "witnesses": [
           "tests/split/dwg_object_vectors_part_16.inc",
           "tests/dwg_legacy_compound_oda.py",
-          "tests/dwg_legacy_insert_chain_tests.cpp"
+          "tests/dwg_legacy_insert_chain_tests.cpp",
+          "tests/attributed_insert_profile_witness.cpp",
+          "tests/attributed_insert_profile_oracle.py",
+          "docs/qualification/attributed-insert-profile.md"
         ],
         "owner": "src/entities/drw_entities_embedded_text.cpp",
-        "reason": "Outer annotative data, STYLE, nested MTEXT and APPID with empty and populated payloads. Block membership and general annotation graphs remain open. AC1015 planned INSERT attributes preserve values, tags, positions, heights, rotations, style and owners in LibreDWG before and after ODA AC1032 resave. Other attribute profiles and general graph closure remain open."
+        "reason": "Single-line INSERT-owned attributes with standard style, tags, values, placement and sequence ownership checked independently. DWG includes generated files and same-version ODA resaves. Multiline attributes, definitions, custom styles and general annotation graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md"
+          }
+        }
       },
       "dwg_encode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
           "AC1032"
         ],
         "witnesses": [
           "tests/split/dwg_object_vectors_part_16.inc",
           "tests/dwg_legacy_compound_oda.py",
-          "tests/dwg_legacy_insert_chain_tests.cpp"
+          "tests/dwg_legacy_insert_chain_tests.cpp",
+          "tests/attributed_insert_profile_witness.cpp",
+          "tests/attributed_insert_profile_oracle.py",
+          "docs/qualification/attributed-insert-profile.md"
         ],
         "owner": "src/entities/drw_entities_embedded_text.cpp",
-        "reason": "Outer annotative data, STYLE, nested MTEXT and APPID with empty and populated payloads. Block membership and general annotation graphs remain open. AC1015 planned INSERT attributes preserve values, tags, positions, heights, rotations, style and owners in LibreDWG before and after ODA AC1032 resave. Other attribute profiles and general graph closure remain open."
+        "reason": "Single-line INSERT-owned attributes with standard style, tags, values, placement and sequence ownership checked independently. DWG includes generated files and same-version ODA resaves. Multiline attributes, definitions, custom styles and general annotation graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md",
+            "readback": "tests/attributed_insert_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md",
+            "readback": "tests/attributed_insert_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md",
+            "readback": "tests/attributed_insert_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md",
+            "readback": "tests/attributed_insert_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md",
+            "readback": "tests/attributed_insert_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md",
+            "readback": "tests/attributed_insert_profile_oracle.py"
+          }
+        }
       },
       "dxf_read": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
           "AC1032"
         ],
         "witnesses": [
-          "tests/split/dxf_fixture_part_06.inc"
+          "tests/split/dxf_fixture_part_06.inc",
+          "tests/attributed_insert_profile_witness.cpp",
+          "tests/attributed_insert_profile_oracle.py",
+          "docs/qualification/attributed-insert-profile.md"
         ],
         "owner": "src/entities/drw_entities_embedded_text.cpp",
-        "reason": "ASCII and binary AC1032 embedded MTEXT controls check attribute identity, orientation order, host fields and round trips. General annotation graphs and independent interoperability remain open."
+        "reason": "Single-line INSERT-owned attributes with standard style, tags, values, placement and sequence ownership checked independently. DWG includes generated files and same-version ODA resaves. Multiline attributes, definitions, custom styles and general annotation graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md"
+          }
+        }
       },
       "dxf_write": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
           "AC1032"
         ],
         "witnesses": [
-          "tests/split/dxf_fixture_part_06.inc"
+          "tests/split/dxf_fixture_part_06.inc",
+          "tests/attributed_insert_profile_witness.cpp",
+          "tests/attributed_insert_profile_oracle.py",
+          "docs/qualification/attributed-insert-profile.md"
         ],
         "owner": "src/dxf/libdxfrw_text.cpp",
-        "reason": "ASCII and binary AC1032 embedded MTEXT controls check attribute identity, orientation order, host fields and round trips. General annotation graphs and independent interoperability remain open."
+        "reason": "Single-line INSERT-owned attributes with standard style, tags, values, placement and sequence ownership checked independently. DWG includes generated files and same-version ODA resaves. Multiline attributes, definitions, custom styles and general annotation graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md",
+            "readback": "tests/attributed_insert_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md",
+            "readback": "tests/attributed_insert_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md",
+            "readback": "tests/attributed_insert_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md",
+            "readback": "tests/attributed_insert_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md",
+            "readback": "tests/attributed_insert_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md",
+            "readback": "tests/attributed_insert_profile_oracle.py"
+          }
+        }
       }
     }
   },
   "oda:20.4.4:ATTRIB": {
     "operations": {
       "dwg_decode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
           "AC1032"
         ],
         "witnesses": [
           "tests/split/dwg_object_vectors_part_16.inc",
           "tests/dwg_legacy_compound_oda.py",
-          "tests/dwg_legacy_insert_chain_tests.cpp"
+          "tests/dwg_legacy_insert_chain_tests.cpp",
+          "tests/attributed_insert_profile_witness.cpp",
+          "tests/attributed_insert_profile_oracle.py",
+          "docs/qualification/attributed-insert-profile.md"
         ],
         "owner": "src/entities/drw_entities_embedded_text.cpp",
-        "reason": "Outer annotative data, STYLE, nested MTEXT and APPID with empty and populated payloads. Block membership and general annotation graphs remain open. AC1015 planned INSERT attributes preserve values, tags, positions, heights, rotations, style and owners in LibreDWG before and after ODA AC1032 resave. Other attribute profiles and general graph closure remain open."
+        "reason": "Single-line INSERT-owned attributes with standard style, tags, values, placement and sequence ownership checked independently. DWG includes generated files and same-version ODA resaves. Multiline attributes, definitions, custom styles and general annotation graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md"
+          }
+        }
       },
       "dwg_encode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
           "AC1032"
         ],
         "witnesses": [
           "tests/split/dwg_object_vectors_part_16.inc",
           "tests/dwg_legacy_compound_oda.py",
-          "tests/dwg_legacy_insert_chain_tests.cpp"
+          "tests/dwg_legacy_insert_chain_tests.cpp",
+          "tests/attributed_insert_profile_witness.cpp",
+          "tests/attributed_insert_profile_oracle.py",
+          "docs/qualification/attributed-insert-profile.md"
         ],
         "owner": "src/entities/drw_entities_embedded_text.cpp",
-        "reason": "Outer annotative data, STYLE, nested MTEXT and APPID with empty and populated payloads. Block membership and general annotation graphs remain open. AC1015 planned INSERT attributes preserve values, tags, positions, heights, rotations, style and owners in LibreDWG before and after ODA AC1032 resave. Other attribute profiles and general graph closure remain open."
+        "reason": "Single-line INSERT-owned attributes with standard style, tags, values, placement and sequence ownership checked independently. DWG includes generated files and same-version ODA resaves. Multiline attributes, definitions, custom styles and general annotation graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md",
+            "readback": "tests/attributed_insert_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md",
+            "readback": "tests/attributed_insert_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md",
+            "readback": "tests/attributed_insert_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md",
+            "readback": "tests/attributed_insert_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md",
+            "readback": "tests/attributed_insert_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 single-line INSERT-owned ATTRIB, STANDARD style, one or two children",
+            "fields": "tests/attributed_insert_profile_witness.cpp",
+            "independent": "tests/attributed_insert_profile_oracle.py",
+            "graph": "docs/qualification/attributed-insert-profile.md",
+            "readback": "tests/attributed_insert_profile_oracle.py"
+          }
+        }
       }
     }
   },

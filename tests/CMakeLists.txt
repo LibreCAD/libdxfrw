@@ -436,6 +436,13 @@ target_compile_options(libdxfrw_insert_profile_witness PRIVATE ${LIBDXFRW_WARNIN
 target_include_directories(libdxfrw_insert_profile_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(libdxfrw_insert_profile_witness PRIVATE dxfrw)
 
+add_executable(libdxfrw_attributed_insert_profile_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/attributed_insert_profile_witness.cpp)
+target_compile_features(libdxfrw_attributed_insert_profile_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_attributed_insert_profile_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_attributed_insert_profile_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_attributed_insert_profile_witness PRIVATE dxfrw)
+
 add_executable(libdxfrw_spline_profile_witness
     ${CMAKE_CURRENT_SOURCE_DIR}/spline_profile_witness.cpp)
 target_compile_features(libdxfrw_spline_profile_witness PRIVATE cxx_std_17)
@@ -520,6 +527,13 @@ if(LIBDXFRW_ENABLE_ODA_BASIC_GEOMETRY)
             --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
             --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
         LABELS "dwg;geometry;independent;native" TIMEOUT 300)
+    libdxfrw_add_test(NAME libdxfrw_dwg_attributed_insert_profile_oda
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/attributed_insert_profile_oracle.py --dwg
+            --codec $<TARGET_FILE:libdxfrw_attributed_insert_profile_witness>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+            --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
+        LABELS "dwg;blocks;independent;native" TIMEOUT 300)
     libdxfrw_add_test(NAME libdxfrw_dwg_insert_profile_oda
         COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
             ${CMAKE_CURRENT_SOURCE_DIR}/insert_profile_oracle.py --dwg
@@ -726,6 +740,11 @@ libdxfrw_add_test(NAME libdxfrw_independent_dxf_mtext_profile
         ${CMAKE_CURRENT_SOURCE_DIR}/mtext_profile_oracle.py --dxf
         --codec $<TARGET_FILE:libdxfrw_mtext_profile_witness>
     LABELS "advisory;independent;dxf;text" TIMEOUT 120)
+libdxfrw_add_test(NAME libdxfrw_independent_dxf_attributed_insert_profile
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/attributed_insert_profile_oracle.py --dxf
+        --codec $<TARGET_FILE:libdxfrw_attributed_insert_profile_witness>
+    LABELS "advisory;independent;dxf;blocks" TIMEOUT 120)
 libdxfrw_add_test(NAME libdxfrw_independent_dxf_insert_profile
     COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
         ${CMAKE_CURRENT_SOURCE_DIR}/insert_profile_oracle.py --dxf
