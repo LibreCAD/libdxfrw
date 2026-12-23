@@ -1101,6 +1101,7 @@ private:
     struct DwgEntityWriteState;
     struct DwgExceptionRollback;
     struct DwgTableWriteState;
+    struct DwgGuardedCompoundCommit;
     LIBDXFRW_NODISCARD DwgEntityWriteState captureEntityWriteState(
         DRW_Entity *entity) const;
     LIBDXFRW_NODISCARD DwgTableWriteState captureTableWriteState(

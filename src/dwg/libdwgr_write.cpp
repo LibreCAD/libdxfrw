@@ -97,6 +97,43 @@ struct dwgRW::DwgExceptionRollback {
     }
 };
 
+// Guarded compound writers must finish every potentially throwing operation
+// before moving the rollback checkpoint or publishing their receipts.
+struct dwgRW::DwgGuardedCompoundCommit {
+    enum class Profile { LegacyInsert, LegacyPolyline, ModernPolyline };
+
+    static bool finish(dwgRW& owner, dwgWriter::CompoundWriteCheckpoint& checkpoint,
+                       const std::vector<DwgEntityWriteState>& mutations,
+                       DRW::DwgObjectFrameReceipt& frame,
+                       DRW::DwgCompoundEntityWriteReceipt& receipt,
+                       std::uint32_t handle, Profile profile) {
+        auto transaction = std::make_unique<DwgWriteTransaction>();
+        transaction->entityMutations = mutations;
+        owner.rememberCallerMutations(mutations);
+        bool* failure = profile == Profile::LegacyInsert ? &g_throwNextLegacyInsertLateForTest
+                      : profile == Profile::LegacyPolyline ? &g_throwNextLegacyPolylineLateForTest
+                                                          : &g_throwNextAc1021PolylineLateForTest;
+        if (*failure) {
+            *failure = false;
+            throw std::bad_alloc();
+        }
+        static_assert(std::is_nothrow_move_assignable<dwgWriter::CompoundWriteCheckpoint>::value,
+                      "compound checkpoint commit must not throw");
+        static_assert(std::is_nothrow_move_assignable<DRW::DwgObjectFrameReceipt>::value,
+                      "compound frame receipt commit must not throw");
+        static_assert(std::is_nothrow_move_assignable<DRW::DwgCompoundEntityWriteReceipt>::value,
+                      "compound receipt commit must not throw");
+        transaction->checkpoint = std::move(checkpoint);
+        owner.m_lastDwgObjectFrame = std::move(frame);
+        owner.m_lastDwgObjectFrameValid = true;
+        owner.m_lastDwgCompoundEntityWriteReceipt = std::move(receipt);
+        owner.m_lastWriteTransaction = std::move(transaction);
+        ++owner.m_successfulEntityWrites;
+        owner.m_lastSuccessfulEntityHandle = handle;
+        return owner.recordWriteResult(WriteSkipKind::Entity, true);
+    }
+};
+
 dwgRW::DwgEntityWriteState dwgRW::captureEntityWriteState(
     DRW_Entity *entity) const {
     DwgEntityWriteState state;
@@ -1687,29 +1724,9 @@ bool dwgRW::writeInsert(DRW_Insert *ent) {
             return fail();
     }
     receipt.valid = true;
-    if (legacyChain) {
-        auto transaction = std::make_unique<DwgWriteTransaction>();
-        transaction->entityMutations = mutations;
-        rememberCallerMutations(mutations);
-        if (g_throwNextLegacyInsertLateForTest) {
-            g_throwNextLegacyInsertLateForTest = false;
-            throw std::bad_alloc();
-        }
-        static_assert(std::is_nothrow_move_assignable<dwgWriter::CompoundWriteCheckpoint>::value,
-                      "legacy INSERT transaction commit must not throw");
-        static_assert(std::is_nothrow_move_assignable<DRW::DwgObjectFrameReceipt>::value,
-                      "legacy INSERT frame receipt commit must not throw");
-        static_assert(std::is_nothrow_move_assignable<DRW::DwgCompoundEntityWriteReceipt>::value,
-                      "legacy INSERT compound receipt commit must not throw");
-        transaction->checkpoint = std::move(checkpoint);
-        m_lastDwgObjectFrame = std::move(parentFrame);
-        m_lastDwgObjectFrameValid = true;
-        m_lastDwgCompoundEntityWriteReceipt = std::move(receipt);
-        m_lastWriteTransaction = std::move(transaction);
-        ++m_successfulEntityWrites;
-        m_lastSuccessfulEntityHandle = ent->handle;
-        return recordWriteResult(WriteSkipKind::Entity, true);
-    }
+    if (legacyChain)
+        return DwgGuardedCompoundCommit::finish(*this, checkpoint, mutations, parentFrame,
+            receipt, ent->handle, DwgGuardedCompoundCommit::Profile::LegacyInsert);
     ++m_successfulEntityWrites;
     m_lastSuccessfulEntityHandle = ent->handle;
     m_lastDwgObjectFrame = std::move(parentFrame);
@@ -2277,35 +2294,10 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
             return fail();
         }
     }
-    if (guardedPolyline) {
-        // All potentially throwing work precedes moving the rollback
-        // checkpoint or publishing success/receipt state.
-        auto transaction = std::make_unique<DwgWriteTransaction>();
-        transaction->entityMutations = mutations;
-        rememberCallerMutations(mutations);
-        if (legacyChain && g_throwNextLegacyPolylineLateForTest) {
-            g_throwNextLegacyPolylineLateForTest = false;
-            throw std::bad_alloc();
-        }
-        if (guardedChildProfile && g_throwNextAc1021PolylineLateForTest) {
-            g_throwNextAc1021PolylineLateForTest = false;
-            throw std::bad_alloc();
-        }
-        static_assert(std::is_nothrow_move_assignable<dwgWriter::CompoundWriteCheckpoint>::value,
-                      "polyline transaction commit must not throw");
-        static_assert(std::is_nothrow_move_assignable<DRW::DwgObjectFrameReceipt>::value,
-                      "polyline frame receipt commit must not throw");
-        static_assert(std::is_nothrow_move_assignable<DRW::DwgCompoundEntityWriteReceipt>::value,
-                      "polyline compound receipt commit must not throw");
-        transaction->checkpoint = std::move(checkpoint);
-        m_lastDwgObjectFrame = std::move(parentFrame);
-        m_lastDwgObjectFrameValid = true;
-        m_lastDwgCompoundEntityWriteReceipt = std::move(receipt);
-        m_lastWriteTransaction = std::move(transaction);
-        ++m_successfulEntityWrites;
-        m_lastSuccessfulEntityHandle = ent->handle;
-        return recordWriteResult(WriteSkipKind::Entity, true);
-    }
+    if (guardedPolyline)
+        return DwgGuardedCompoundCommit::finish(*this, checkpoint, mutations, parentFrame,
+            receipt, ent->handle, legacyChain ? DwgGuardedCompoundCommit::Profile::LegacyPolyline
+                                            : DwgGuardedCompoundCommit::Profile::ModernPolyline);
     ++m_successfulEntityWrites;
     m_lastSuccessfulEntityHandle = ent->handle;
     m_lastDwgObjectFrame = std::move(parentFrame);
