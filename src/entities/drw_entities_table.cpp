@@ -329,34 +329,7 @@ void DRW_Table::resetDwgState() {
     m_headerSuppressed = false;
     m_tableStyleHandle = 0;
     m_content = DRW_TableContent{};
-    m_dxfSubclass = DxfSubclass::Entity;
-    m_dxfRowsExpected = -1;
-    m_dxfColumnsExpected = -1;
-    m_dxfRowHeightsRead = 0;
-    m_dxfColumnWidthsRead = 0;
-    m_dxfNextCell = 0;
-    m_dxfCurrentCell = -1;
-    m_dxfInCellValue = false;
-    m_dxfStructuredCellValue = false;
-    m_dxfValueFields = 0u;
-    m_dxfDataVersionRead = false;
-    m_dxfTablePropertiesStarted = false;
-    m_dxfCurrentCellAlignmentRead = false;
-    m_dxfCurrentCellTextStyleRead = false;
-    m_dxfCurrentCellTextHeightRead = false;
-    m_dxfCurrentCellOverridesRead = 0u;
-    m_dxfTableAlignmentOverridesRead = 0u;
-    m_dxfTableRowTextStylesRead = 0u;
-    m_dxfTableRowTextHeightsRead = 0u;
-    m_dxfTableBorderLineweightReads.fill(0u);
-    m_dxfTableBorderVisibilityReads.fill(0u);
-    m_dxfTableRowTextColorsRead = 0u;
-    m_dxfTableRowFillNoneRead = 0u;
-    m_dxfTableRowFillColorsRead = 0u;
-    m_dxfUnsupportedData = false;
-    m_dxfAttributesExpected = -1;
-    m_dxfAttributesRead = 0;
-    m_dxfAttributesContentIndex = -1;
+    resetDxfParserState();
 }
 
 bool DRW_Table::encodeDwg(DRW::Version version, dwgBufferW *buf,
