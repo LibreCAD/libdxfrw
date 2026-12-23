@@ -430,6 +430,16 @@ target_include_directories(libdxfrw_linear_dimension_profile_witness PRIVATE ${C
 target_link_libraries(libdxfrw_linear_dimension_profile_witness PRIVATE dxfrw)
 
 find_program(LIBDXFRW_BASIC_GEOMETRY_DWGREAD NAMES dwgread)
+set(mleader_tail_reader_args)
+if(LIBDXFRW_BASIC_GEOMETRY_DWGREAD)
+    list(APPEND mleader_tail_reader_args --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD})
+endif()
+libdxfrw_add_test(NAME libdxfrw_dwg_mleader_tail_layout
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/dwg_dimension_native_oracle.py
+        --generated-only --codec $<TARGET_FILE:libdxfrw_linear_dimension_profile_witness>
+        ${mleader_tail_reader_args}
+    LABELS "dwg;mleader;generated;wire;fast" TIMEOUT 120)
 set(LIBDXFRW_ACADSHARP_DIMENSION_CORPUS "" CACHE PATH
     "ACadSharp samples directory for pinned dimension read qualification")
 if(LIBDXFRW_ACADSHARP_DIMENSION_CORPUS)

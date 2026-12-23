@@ -54,6 +54,13 @@ source-only evidence leaves output and general graph qualification open.
 
 
 The pinned comparison also checks 105 MULTILEADER callbacks across seven
-versions. It compares layer and MLEADERSTYLE handle roles, context values,
-root geometry and leader-line points against LibreDWG. This evidence covers
-the source records and their model-space membership.
+versions. It compares layer and MLEADERSTYLE handle roles, text and context
+fields, attachment values, root geometry and leader-line fields against
+LibreDWG. This evidence covers the source records and their model-space
+membership.
+
+The generated MULTILEADER tail control covers R2010, R2013 and R2018. It
+checks zero roots, block-label text and handle roles, text direction,
+justification, scale, and distinct context and entity attachment values.
+When `dwgread` is available, the control also compares its output with
+LibreDWG. The label reference is synthetic and graph closure remains open.

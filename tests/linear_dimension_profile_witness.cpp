@@ -68,6 +68,15 @@ public:
 };
 
 class MLeaderProbe final : public LC3CompatCheck {
+    static void breaks(const std::vector<std::pair<DRW_Coord, DRW_Coord>>& values) {
+        std::cout << '[';
+        for (std::size_t i = 0; i < values.size(); ++i) {
+            if (i) std::cout << ',';
+            std::cout << '['; annotationPoint(values[i].first);
+            std::cout << ','; annotationPoint(values[i].second); std::cout << ']';
+        }
+        std::cout << ']';
+    }
 public:
     void addMLeader(const DRW_MLeader* p) override {
         if (!p) return;
@@ -80,20 +89,112 @@ public:
                   << ",\"scale\":" << c.overallScale << ",\"base\":";
         annotationPoint(c.contentBasePoint);
         std::cout << ",\"height\":" << c.textHeight << ",\"arrow\":" << c.arrowHeadSize
-                  << ",\"gap\":" << c.landingGap << ",\"roots\":[";
+                  << ",\"gap\":" << c.landingGap;
+        std::cout << ",\"ctx_left\":" << c.styleLeftAttach;
+        std::cout << ",\"ctx_right\":" << c.styleRightAttach;
+        std::cout << ",\"ctx_angle\":" << c.textAlignType;
+        std::cout << ",\"ctx_attachment\":" << c.attachmentType;
+        std::cout << ",\"has_text\":" << c.hasTextContents;
+        std::cout << ",\"line_spacing\":" << c.lineSpacingFactor;
+        std::cout << ",\"line_spacing_style\":" << c.lineSpacingStyle;
+        std::cout << ",\"alignment\":" << c.alignment;
+        std::cout << ",\"flow\":" << c.flowDirection;
+        std::cout << ",\"rotation\":" << c.textRotation;
+        std::cout << ",\"width\":" << c.boundaryWidth;
+        std::cout << ",\"text_height\":" << c.boundaryHeight;
+        std::cout << ",\"bg_scale\":" << c.bgScaleFactor;
+        std::cout << ",\"bg_transparency\":" << c.bgTransparency;
+        std::cout << ",\"bg_fill\":" << c.bgFillEnabled;
+        std::cout << ",\"bg_mask\":" << c.bgMaskFillOn;
+        std::cout << ",\"column_type\":" << c.columnType;
+        std::cout << ",\"auto_height\":" << c.textHeightAuto;
+        std::cout << ",\"column_width\":" << c.columnWidth;
+        std::cout << ",\"column_gutter\":" << c.columnGutter;
+        std::cout << ",\"column_reversed\":" << c.columnFlowReversed;
+        std::cout << ",\"word_break\":" << c.wordBreak;
+        std::cout << ",\"normal_reversed\":" << c.isNormalReversed;
+        std::cout << ",\"flags\":" << p->overrideFlags;
+        std::cout << ",\"leader_type\":" << p->leaderType;
+        std::cout << ",\"line_weight\":" << p->leaderLineWeight;
+        std::cout << ",\"landing\":" << p->landingEnabled;
+        std::cout << ",\"dogleg\":" << p->doglegEnabled;
+        std::cout << ",\"landing_dist\":" << p->landingDistance;
+        std::cout << ",\"default_arrow\":" << p->defaultArrowHeadSize;
+        std::cout << ",\"style_content\":" << p->styleContentType;
+        std::cout << ",\"left\":" << p->styleLeftAttach;
+        std::cout << ",\"right\":" << p->styleRightAttach;
+        std::cout << ",\"angle\":" << p->styleTextAngleType;
+        std::cout << ",\"unknown175\":" << p->unknown175;
+        std::cout << ",\"frame\":" << p->styleTextFrameEnabled;
+        std::cout << ",\"block_rotation\":" << p->styleBlockRotation;
+        std::cout << ",\"attachment\":" << p->styleAttachmentType;
+        std::cout << ",\"annotative\":" << p->isAnnotative;
+        std::cout << ",\"negative\":" << p->isTextDirectionNegative;
+        std::cout << ",\"ipe\":" << p->ipeAlign;
+        std::cout << ",\"justification\":" << p->justification;
+        std::cout << ",\"entity_scale\":" << p->scaleFactor;
+        std::cout << ",\"attach_dir\":" << p->attachmentDirection;
+        std::cout << ",\"top\":" << p->styleTopAttach;
+        std::cout << ",\"bottom\":" << p->styleBottomAttach;
+        std::cout << ",\"extended\":" << p->leaderExtendedToText;
+        std::cout << ",\"base_point\":"; annotationPoint(c.basePoint);
+        std::cout << ",\"base_direction\":"; annotationPoint(c.baseDirection);
+        std::cout << ",\"base_vertical\":"; annotationPoint(c.baseVertical);
+        std::cout << ",\"normal\":"; annotationPoint(c.textNormal);
+        std::cout << ",\"location\":"; annotationPoint(c.textLocation);
+        std::cout << ",\"direction\":"; annotationPoint(c.textDirection);
+        std::cout << ",\"block_scale\":"; annotationPoint(p->styleBlockScale);
+        std::cout << ",\"text_style\":[" << unsigned(c.textStyleHandle.rawCode) << ',' << c.textStyleHandle.ref << ']';
+        std::cout << ",\"line_type\":[" << unsigned(p->leaderLineTypeHandle.rawCode) << ',' << p->leaderLineTypeHandle.ref << ']';
+        std::cout << ",\"arrow_handle\":[" << unsigned(p->arrowHeadHandle.rawCode) << ',' << p->arrowHeadHandle.ref << ']';
+        std::cout << ",\"entity_text_style\":[" << unsigned(p->styleTextStyleHandle.rawCode) << ',' << p->styleTextStyleHandle.ref << ']';
+        std::cout << ",\"block_style\":[" << unsigned(p->styleBlockHandle.rawCode) << ',' << p->styleBlockHandle.ref << ']';
+        std::cout << ",\"text\":"; annotationHex(c.textLabel);
+        std::cout << ",\"ctx_top\":" << c.styleTopAttach
+                  << ",\"ctx_bottom\":" << c.styleBottomAttach
+                  << ",\"labels\":[";
+        for (std::size_t i = 0; i < p->blockLabels.size(); ++i) {
+            if (i) std::cout << ',';
+            const auto& label = p->blockLabels[i];
+            std::cout << "{\"text\":"; annotationHex(label.labelText);
+            std::cout << ",\"index\":" << label.uiIndex << ",\"width\":" << label.width
+                      << ",\"handle\":[" << unsigned(label.attDefHandle.rawCode)
+                      << ',' << label.attDefHandle.ref << "]}";
+        }
+        std::cout << ']';
+        std::cout << ",\"column_sizes\":[";
+        for (std::size_t i = 0; i < c.columnSizes.size(); ++i) {
+            if (i) std::cout << ',';
+            std::cout << c.columnSizes[i];
+        }
+        std::cout << "],\"roots\":[";
         bool first = true;
         for (const auto& root : c.roots) {
             if (!first) std::cout << ',';
             first = false;
             std::cout << "{\"connection\":"; annotationPoint(root.connectionPoint);
             std::cout << ",\"direction\":"; annotationPoint(root.direction);
+            std::cout << ",\"valid\":" << root.isContentValid << ",\"dogleg\":" << root.unknown291
+                      << ",\"attach_dir\":" << root.attachmentDirection << ",\"breaks\":";
+            breaks(root.breaks);
             std::cout << ",\"index\":" << root.leaderIndex << ",\"distance\":" << root.landingDistance
                       << ",\"lines\":[";
             bool firstLine = true;
             for (const auto& line : root.leaderLines) {
                 if (!firstLine) std::cout << ',';
                 firstLine = false;
-                std::cout << "{\"points\":[";
+                std::cout << "{\"index\":" << line.leaderLineIndex
+                          << ",\"type\":" << line.leaderType
+                          << ",\"weight\":" << line.lineWeight
+                          << ",\"arrow\":" << line.arrowSize
+                          << ",\"flags\":" << line.overrideFlags
+                          << ",\"ltype\":[" << unsigned(line.lineTypeHandle.rawCode)
+                          << ',' << line.lineTypeHandle.ref << ']'
+                          << ",\"arrow_handle\":[" << unsigned(line.arrowHandle.rawCode)
+                          << ',' << line.arrowHandle.ref << ']'
+                          << ",\"breaks\":";
+                breaks(line.breaks);
+                std::cout << ",\"points\":[";
                 bool firstPoint = true;
                 for (const auto& pnt : line.points) {
                     if (!firstPoint) std::cout << ',';
@@ -105,6 +206,39 @@ public:
         }
         std::cout << "]}\n";
     }
+};
+
+// A wire-only control with deliberately distinct context and entity values.
+// The label reference is synthetic and does not qualify the ownership graph.
+struct MLeaderTailSource final : LC3CompatCheck {
+    explicit MLeaderTailSource(dwgRW& writer) : writer(writer) {}
+    void writeHeader(DRW_Header& h) override { h.vars.clear(); }
+    void writeEntities() override {
+        DRW_MLeader m;
+        m.context.hasTextContents = true;
+        m.context.textLabel = "Test label";
+        m.context.styleTopAttach = 9;
+        m.context.styleBottomAttach = 10;
+        m.context.basePoint = {1, 2, 3};
+        m.context.textLocation = {4, 5, 6};
+        m.isTextDirectionNegative = true;
+        m.ipeAlign = 2;
+        m.justification = 3;
+        m.scaleFactor = 2.5;
+        m.attachmentDirection = 1;
+        m.styleTopAttach = 7;
+        m.styleBottomAttach = 8;
+        m.leaderExtendedToText = true;
+        DRW_MLeader::BlockLabelEntry label;
+        label.labelText = "Attribute";
+        label.uiIndex = 4;
+        label.width = 3.5;
+        label.attDefHandle.ref = 0x123;
+        m.blockLabels.push_back(label);
+        accepted = writer.writeMLeader(&m);
+    }
+    dwgRW& writer;
+    bool accepted = false;
 };
 
 
@@ -315,6 +449,17 @@ int main(int argc, char** argv) {
     std::cout << std::setprecision(17);
     if (argc < 2) return 2;
     const std::string mode = argv[1];
+    if (mode == "--write-mleaders" && argc == 3) {
+        for (const auto version : {DRW::AC1024, DRW::AC1027, DRW::AC1032}) {
+            const char* name = version == DRW::AC1024 ? "AC1024"
+                : version == DRW::AC1027 ? "AC1027" : "AC1032";
+            const auto path = std::string(argv[2]) + "/" + name + ".dwg";
+            dwgRW writer(path.c_str());
+            MLeaderTailSource source(writer);
+            if (!writer.write(&source, version, true) || !source.accepted) return 1;
+        }
+        return 0;
+    }
     if (mode == "--inspect-mleaders" && argc == 3) {
         dwgRW input(argv[2]);
         MLeaderProbe probe;

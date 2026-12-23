@@ -44042,7 +44042,7 @@
           "tests/dwg_dimension_native_oracle.py",
           "docs/qualification/linear-dimension-profile.md"
         ],
-        "reason": "Seven pinned ACadSharp versions compare 105 MULTILEADER source callbacks, layer and style roles, context values and root geometry with LibreDWG. Output and general graph closure remain open."
+        "reason": "Seven pinned ACadSharp versions compare 105 MULTILEADER source callbacks, context, entity, root and line fields with LibreDWG. Three generated tail controls check wire fields. Output and general graph closure remain open."
       }
     }
   },
@@ -44065,7 +44065,7 @@
           "tests/dwg_dimension_native_oracle.py",
           "docs/qualification/linear-dimension-profile.md"
         ],
-        "reason": "Seven pinned ACadSharp versions compare 105 MULTILEADER source callbacks, layer and style roles, context values and root geometry with LibreDWG. Output and general graph closure remain open."
+        "reason": "Seven pinned ACadSharp versions compare 105 MULTILEADER source callbacks, context, entity, root and line fields with LibreDWG. Three generated tail controls check wire fields. Output and general graph closure remain open."
       }
     }
   }

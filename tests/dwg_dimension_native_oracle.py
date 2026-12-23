@@ -7,6 +7,7 @@ import json
 import math
 from pathlib import Path
 import subprocess
+import tempfile
 
 
 REVISION = "ba961f0b85957d6519b3d192a8b7dbf1655b2c74"
@@ -144,6 +145,72 @@ def inspect_annotations(path, version, codec, members, by_handle):
                 raise AssertionError((version, row["handle"], key, row.get(key), value))
 
 
+MLEADER_FIELDS = {
+    "ctx_left": "ctx.text_left",
+    "ctx_right": "ctx.text_right",
+    "ctx_angle": "ctx.text_angletype",
+    "ctx_attachment": "ctx.text_alignment",
+    "has_text": "ctx.has_content_txt",
+    "line_spacing": "ctx.content.txt.line_spacing_factor",
+    "line_spacing_style": "ctx.content.txt.line_spacing_style",
+    "alignment": "ctx.content.txt.alignment",
+    "flow": "ctx.content.txt.flow",
+    "rotation": "ctx.content.txt.rotation",
+    "width": "ctx.content.txt.width",
+    "text_height": "ctx.content.txt.height",
+    "bg_scale": "ctx.content.txt.bg_scale",
+    "bg_transparency": "ctx.content.txt.bg_transparency",
+    "bg_fill": "ctx.content.txt.is_bg_fill",
+    "bg_mask": "ctx.content.txt.is_bg_mask_fill",
+    "column_type": "ctx.content.txt.col_type",
+    "auto_height": "ctx.content.txt.is_height_auto",
+    "column_width": "ctx.content.txt.col_width",
+    "column_gutter": "ctx.content.txt.col_gutter",
+    "column_reversed": "ctx.content.txt.is_col_flow_reversed",
+    "word_break": "ctx.content.txt.word_break",
+    "normal_reversed": "ctx.is_normal_reversed",
+    "flags": "flags",
+    "line_weight": "line_linewt",
+    "landing": "has_landing",
+    "dogleg": "has_dogleg",
+    "landing_dist": "landing_dist",
+    "default_arrow": "arrow_size",
+    "style_content": "style_content",
+    "left": "text_left",
+    "right": "text_right",
+    "angle": "text_angletype",
+    "unknown175": "text_alignment",
+    "frame": "has_text_frame",
+    "block_rotation": "block_rotation",
+    "attachment": "style_attachment",
+    "annotative": "is_annotative",
+    "negative": "is_neg_textdir",
+    "ipe": "ipe_alignment",
+    "justification": "justification",
+    "entity_scale": "scale_factor",
+    "attach_dir": "attach_dir",
+    "top": "attach_top",
+    "bottom": "attach_bottom",
+    "extended": "is_text_extended",
+    "base_point": "ctx.base",
+    "base_direction": "ctx.base_dir",
+    "base_vertical": "ctx.base_vert",
+    "normal": "ctx.content.txt.normal",
+    "location": "ctx.content.txt.location",
+    "direction": "ctx.content.txt.direction",
+    "block_scale": "block_scale",
+    "column_sizes": "ctx.content.txt.col_sizes",
+    "text": "ctx.content.txt.default_text",
+    "text_style": "ctx.content.txt.style",
+    "line_type": "line_ltype",
+    "arrow_handle": "arrow_handle",
+    "entity_text_style": "text_style",
+    "block_style": "block_style",
+    "ctx_top": "ctx.text_top",
+    "ctx_bottom": "ctx.text_bottom",
+}
+
+
 def inspect_mleaders(path, version, codec, members, by_handle):
     rows = [json.loads(line) for line in run(codec, "--inspect-mleaders", str(path)).splitlines()]
     records = {h: o for h, o in by_handle.items() if o.get("entity") == "MULTILEADER"}
@@ -163,22 +230,110 @@ def inspect_mleaders(path, version, codec, members, by_handle):
                     "gap": record["ctx.landing_gap"]}
         if "class_version" in record:
             expected["version"] = record["class_version"]
-        expected["roots"] = [
-            {"connection": root.get("lastleaderlinepoint"), "direction": root.get("dogleg_vector"),
-             "index": root["branch_index"], "distance": root.get("dogleg_length", 0),
-             "lines": [{"points": line["points"]} for line in root["lines"]]}
-            for root in record["ctx.leaders"]]
+        handle_fields = {"text_style", "line_type", "arrow_handle",
+                         "entity_text_style", "block_style"}
+        for key, source_key in MLEADER_FIELDS.items():
+            # LibreDWG omits fields absent in older versions and inactive branches.
+            if source_key not in record:
+                continue
+            value = record[source_key]
+            if key == "text":
+                value = value.encode().hex()
+            elif key in handle_fields:
+                value = [value[0], value[-1]]
+            expected[key] = value
+
+        def break_pairs(values):
+            return [[item["start"], item["end"]] for item in values]
+
+        roots = []
+        for root in record["ctx.leaders"]:
+            lines = []
+            for line in root["lines"]:
+                item = {"points": line["points"], "index": line["line_index"],
+                        "breaks": break_pairs(line.get("breaks", []))}
+                # Override fields are present starting with R2010.
+                if "type" in line:
+                    item.update(type=line["type"], weight=line["linewt"],
+                                arrow=line["arrow_size"], flags=line["flags"],
+                                ltype=[line["ltype"][0], line["ltype"][-1]],
+                                arrow_handle=[line["arrow_handle"][0], line["arrow_handle"][-1]])
+                else:
+                    item.update(type=1, weight=0, arrow=0, flags=0,
+                                ltype=[0, 0], arrow_handle=[0, 0])
+                lines.append(item)
+            roots.append({"connection": root.get("lastleaderlinepoint", [0, 0, 0]),
+                          "direction": root.get("dogleg_vector", [0, 0, 0]),
+                          "valid": root["has_lastleaderlinepoint"], "dogleg": root["has_dogleg"],
+                          "attach_dir": root.get("attach_dir", 0),
+                          "breaks": break_pairs(root.get("breaks", [])),
+                          "index": root["branch_index"], "distance": root.get("dogleg_length", 0),
+                          "lines": lines})
+        expected["roots"] = roots
+        expected["labels"] = [
+            {"text": label["label_text"].encode().hex(), "index": label["ui_index"],
+             "width": label["width"], "handle": [label["attdef"][0], label["attdef"][-1]]}
+            for label in record.get("blocklabels", [])]
         for key, value in expected.items():
             if not equivalent(row.get(key), value):
                 raise AssertionError((version, row["handle"], key, row.get(key), value))
 
+def generated_mleader_tail(codec, dwgread):
+    # The label handle is deliberately synthetic. This checks wire fields only.
+    expected = {"text": b"Test label".hex(), "ctx_top": 9, "ctx_bottom": 10,
+                "negative": 1, "ipe": 2, "justification": 3, "entity_scale": 2.5,
+                "attach_dir": 1, "top": 7, "bottom": 8,
+                "base_point": [1, 2, 3], "location": [4, 5, 6],
+                "labels": [{"text": b"Attribute".hex(), "index": 4, "width": 3.5,
+                            "handle": [4, 0x123]}]}
+    with tempfile.TemporaryDirectory(prefix="libdxfrw-mleader-tail-") as directory:
+        run(codec, "--write-mleaders", directory)
+        for version in ("AC1024", "AC1027", "AC1032"):
+            expected["extended"] = int(version != "AC1024")
+            path = str(Path(directory) / (version + ".dwg"))
+            rows = [json.loads(line) for line in run(codec, "--inspect-mleaders", path).splitlines()]
+            if len(rows) != 1:
+                raise AssertionError((version, "generated callback count", len(rows)))
+            for key, value in expected.items():
+                if not equivalent(rows[0].get(key), value):
+                    raise AssertionError((version, "generated", key, rows[0].get(key), value))
+            if dwgread:
+                records = [r for r in json.loads(run(dwgread, "-O", "JSON", path))["OBJECTS"]
+                           if r.get("entity") == "MULTILEADER"]
+                if len(records) != 1:
+                    raise AssertionError((version, "independent generated count", len(records)))
+                record = records[0]
+                independent = {"negative": record["is_neg_textdir"], "ipe": record["ipe_alignment"],
+                    "justification": record["justification"], "entity_scale": record["scale_factor"],
+                    "attach_dir": record["attach_dir"], "top": record["attach_top"],
+                    "bottom": record["attach_bottom"], "ctx_top": record["ctx.text_top"],
+                    "ctx_bottom": record["ctx.text_bottom"],
+                    "base_point": record["ctx.base"], "location": record["ctx.content.txt.location"],
+                    "text": record["ctx.content.txt.default_text"].encode().hex(),
+                    "labels": [{"text": item["label_text"].encode().hex(), "index": item["ui_index"],
+                                "width": item["width"], "handle": [item["attdef"][0], item["attdef"][-1]]}
+                               for item in record.get("blocklabels", [])]}
+                if version != "AC1024":
+                    independent["extended"] = record["is_text_extended"]
+                for key, value in independent.items():
+                    if not equivalent(value, expected[key]):
+                        raise AssertionError((version, "independent generated", key, value, expected[key]))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--corpus", type=Path, required=True,
+    parser.add_argument("--corpus", type=Path,
                         help=f"ACadSharp samples directory at {REVISION}")
     parser.add_argument("--codec", required=True)
-    parser.add_argument("--dwgread", required=True)
+    parser.add_argument("--dwgread")
+    parser.add_argument("--generated-only", action="store_true")
     args = parser.parse_args()
+    if args.generated_only:
+        generated_mleader_tail(args.codec, args.dwgread)
+        print("Three generated MULTILEADER tail controls passed")
+        return
+    if not args.corpus or not args.dwgread:
+        parser.error("--corpus and --dwgread are required for source comparison")
     for version, digest in SAMPLES.items():
         path = args.corpus / f"sample_{version}.dwg"
         data = path.read_bytes()
