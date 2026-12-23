@@ -1348,6 +1348,10 @@ protected:
   void resumeLegacyCompoundAfterOwnedSequence(
       dwgBuffer &source, std::uint32_t owner, std::uint32_t sequence,
       bool haveNextLinks);
+  [[nodiscard]] bool readLegacyCompoundSequence(
+      dwgBuffer &source, std::uint32_t sequence, std::uint32_t owner,
+      DwgIntegrityAddressSpace offsetSpace, DwgSourceFrameLease &borrowed,
+      DRW_DwgFramePublication &publication);
 
   [[nodiscard]] bool
   stageCurrentEntityFrame(DwgStagedFrame &frame,

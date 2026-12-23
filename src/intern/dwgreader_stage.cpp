@@ -1097,6 +1097,41 @@ void dwgReader::resumeLegacyCompoundAfterOwnedSequence(
   }
 }
 
+bool dwgReader::readLegacyCompoundSequence(
+    dwgBuffer &source, std::uint32_t sequence, std::uint32_t owner,
+    DwgIntegrityAddressSpace offsetSpace, DwgSourceFrameLease &borrowed,
+    DRW_DwgFramePublication &publication) {
+  const auto found = ObjectMap.find(sequence);
+  if (found == ObjectMap.end() ||
+      !borrowDwgSourceFrame(ObjectMap, found, borrowed) ||
+      borrowed.object.handle != sequence)
+    return false;
+  DwgObjectFrame frame;
+  if (!frame.readAt(source, version, borrowed.object.loc)) {
+    recordObjectFrameFailure(borrowed.object, offsetSpace);
+    return false;
+  }
+  auto &body = frame.body();
+  dwgBuffer input(body.data(), body.size(), &decoder);
+  if (input.getObjType(version) != dwgType::SEQEND || !input.isGood())
+    return false;
+  input.resetPosition();
+  DRW_SeqEnd end;
+  if (!end.parseDwg(version, &input, frame.bodyBitSize()) || !input.isGood() ||
+      end.handle != sequence) {
+    if (end.handle != sequence)
+      parsedEntityHandleMismatch = true;
+    return false;
+  }
+  if (end.parentHandle != owner) {
+    parsedEntityOwnerMismatch = true;
+    return false;
+  }
+  publication = makeTypedEntityFramePublication(version, borrowed.object,
+                                                 dwgType::SEQEND, end);
+  return true;
+}
+
 dwgReader::DwgMappedEntityOutcome dwgReader::stageLegacyInsertAggregate(
     DRW_Insert &&insert, const DRW_DwgFramePublication &publication,
     dwgBuffer *dbuf, DRW_Interface &intfa,
@@ -1247,37 +1282,10 @@ dwgReader::DwgMappedEntityOutcome dwgReader::stageLegacyInsertAggregate(
         return reject();
     } else {
       discoveredHandles.push_back(sequenceHandle);
-      const auto sequenceIt = ObjectMap.find(sequenceHandle);
-      if (sequenceIt == ObjectMap.end())
+      if (!readLegacyCompoundSequence(*dbuf, sequenceHandle, insertHandle,
+                                      offsetSpace, borrowedSequence,
+                                      sequencePublication))
         return reject();
-      if (!borrowDwgSourceFrame(ObjectMap, sequenceIt, borrowedSequence) ||
-          borrowedSequence.object.handle != sequenceHandle)
-        return reject();
-      DwgObjectFrame sequenceFrame;
-      if (!sequenceFrame.readAt(*dbuf, version, borrowedSequence.object.loc)) {
-        recordObjectFrameFailure(borrowedSequence.object, offsetSpace);
-        return reject();
-      }
-      std::vector<std::uint8_t> &sequenceBody = sequenceFrame.body();
-      dwgBuffer sequenceBuffer(sequenceBody.data(), sequenceBody.size(), &decoder);
-      if (sequenceBuffer.getObjType(version) != dwgType::SEQEND ||
-          !sequenceBuffer.isGood())
-        return reject();
-      sequenceBuffer.resetPosition();
-      DRW_SeqEnd sequenceEnd;
-      if (!sequenceEnd.parseDwg(version, &sequenceBuffer,
-                                sequenceFrame.bodyBitSize()) ||
-          !sequenceBuffer.isGood() || sequenceEnd.handle != sequenceHandle) {
-        if (sequenceEnd.handle != sequenceHandle)
-          parsedEntityHandleMismatch = true;
-        return reject();
-      }
-      if (sequenceEnd.parentHandle != insertHandle) {
-        parsedEntityOwnerMismatch = true;
-        return reject();
-      }
-      sequencePublication = makeTypedEntityFramePublication(
-          version, borrowedSequence.object, dwgType::SEQEND, sequenceEnd);
     }
 
     const DwgMappedEntityOutcome parentOutcome =
@@ -2035,42 +2043,12 @@ dwgReader::stageLegacyPolylineChain(DRW_Polyline &&polyline,
     if (!reachedLast)
       return reject();
 
-    const auto sequenceIt = ObjectMap.find(sequenceHandle);
-    if (sequenceIt == ObjectMap.end())
-      return reject();
     DwgSourceFrameLease borrowedSequence;
-    if (!borrowDwgSourceFrame(ObjectMap, sequenceIt, borrowedSequence) ||
-        borrowedSequence.object.handle != sequenceHandle) {
+    DRW_DwgFramePublication sequencePublication;
+    if (!readLegacyCompoundSequence(*dbuf, sequenceHandle, parentHandle,
+                                    offsetSpace, borrowedSequence,
+                                    sequencePublication))
       return reject();
-    }
-    DwgObjectFrame sequenceFrame;
-    if (!sequenceFrame.readAt(*dbuf, version, borrowedSequence.object.loc)) {
-      recordObjectFrameFailure(borrowedSequence.object, offsetSpace);
-      return reject();
-    }
-    std::vector<std::uint8_t> &sequenceBody = sequenceFrame.body();
-    dwgBuffer sequenceBuffer(sequenceBody.data(), sequenceBody.size(),
-                             &decoder);
-    if (sequenceBuffer.getObjType(version) != dwgType::SEQEND ||
-        !sequenceBuffer.isGood()) {
-      return reject();
-    }
-    sequenceBuffer.resetPosition();
-    DRW_SeqEnd sequenceEnd;
-    if (!sequenceEnd.parseDwg(version, &sequenceBuffer,
-                              sequenceFrame.bodyBitSize()) ||
-        !sequenceBuffer.isGood() || sequenceEnd.handle != sequenceHandle) {
-      if (sequenceEnd.handle != sequenceHandle)
-        parsedEntityHandleMismatch = true;
-      return reject();
-    }
-    if (sequenceEnd.parentHandle != parentHandle) {
-      parsedEntityOwnerMismatch = true;
-      return reject();
-    }
-    const DRW_DwgFramePublication sequencePublication =
-        makeTypedEntityFramePublication(version, borrowedSequence.object,
-                                        dwgType::SEQEND, sequenceEnd);
 
     if (stagePendingPolyline(std::move(polyline), publication, intfa) ==
         DwgMappedEntityOutcome::Rejected) {
