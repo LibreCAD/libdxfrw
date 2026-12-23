@@ -34620,5 +34620,1481 @@
         }
       }
     }
+  },
+  "header:$UCSORG": {
+    "operations": {
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_orthographic_ucs_witness.cpp",
+          "tests/header_orthographic_ucs_oracle.py",
+          "docs/qualification/header-orthographic-ucs.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Three origin and orthonormal axis profiles match independent DXF tags, LibreDWG and public callbacks before and after ODA resave.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $UCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $UCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $UCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $UCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $UCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $UCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/header_orthographic_ucs_witness.cpp",
+          "tests/header_orthographic_ucs_oracle.py",
+          "docs/qualification/header-orthographic-ucs.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Three origin and orthonormal axis profiles match independent DXF tags, LibreDWG and public callbacks before and after ODA resave.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $UCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $UCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $UCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $UCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $UCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $UCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          }
+        }
+      },
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_orthographic_ucs_witness.cpp",
+          "tests/header_orthographic_ucs_oracle.py",
+          "docs/qualification/header-orthographic-ucs.md"
+        ],
+        "reason": "Three origin and orthonormal axis profiles match independent DXF tags, LibreDWG and public callbacks before and after ODA resave.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $UCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $UCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $UCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $UCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $UCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $UCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_orthographic_ucs_witness.cpp",
+          "tests/header_orthographic_ucs_oracle.py",
+          "docs/qualification/header-orthographic-ucs.md"
+        ],
+        "reason": "Three origin and orthonormal axis profiles match independent DXF tags, LibreDWG and public callbacks before and after ODA resave.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $UCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $UCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $UCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $UCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $UCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $UCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          }
+        }
+      }
+    }
+  },
+  "header:$UCSXDIR": {
+    "operations": {
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_orthographic_ucs_witness.cpp",
+          "tests/header_orthographic_ucs_oracle.py",
+          "docs/qualification/header-orthographic-ucs.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Three origin and orthonormal axis profiles match independent DXF tags, LibreDWG and public callbacks before and after ODA resave.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $UCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $UCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $UCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $UCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $UCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $UCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/header_orthographic_ucs_witness.cpp",
+          "tests/header_orthographic_ucs_oracle.py",
+          "docs/qualification/header-orthographic-ucs.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Three origin and orthonormal axis profiles match independent DXF tags, LibreDWG and public callbacks before and after ODA resave.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $UCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $UCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $UCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $UCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $UCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $UCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          }
+        }
+      },
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_orthographic_ucs_witness.cpp",
+          "tests/header_orthographic_ucs_oracle.py",
+          "docs/qualification/header-orthographic-ucs.md"
+        ],
+        "reason": "Three origin and orthonormal axis profiles match independent DXF tags, LibreDWG and public callbacks before and after ODA resave.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $UCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $UCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $UCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $UCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $UCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $UCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_orthographic_ucs_witness.cpp",
+          "tests/header_orthographic_ucs_oracle.py",
+          "docs/qualification/header-orthographic-ucs.md"
+        ],
+        "reason": "Three origin and orthonormal axis profiles match independent DXF tags, LibreDWG and public callbacks before and after ODA resave.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $UCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $UCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $UCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $UCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $UCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $UCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          }
+        }
+      }
+    }
+  },
+  "header:$UCSYDIR": {
+    "operations": {
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_orthographic_ucs_witness.cpp",
+          "tests/header_orthographic_ucs_oracle.py",
+          "docs/qualification/header-orthographic-ucs.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Three origin and orthonormal axis profiles match independent DXF tags, LibreDWG and public callbacks before and after ODA resave.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $UCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $UCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $UCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $UCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $UCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $UCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/header_orthographic_ucs_witness.cpp",
+          "tests/header_orthographic_ucs_oracle.py",
+          "docs/qualification/header-orthographic-ucs.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Three origin and orthonormal axis profiles match independent DXF tags, LibreDWG and public callbacks before and after ODA resave.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $UCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $UCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $UCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $UCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $UCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $UCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          }
+        }
+      },
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_orthographic_ucs_witness.cpp",
+          "tests/header_orthographic_ucs_oracle.py",
+          "docs/qualification/header-orthographic-ucs.md"
+        ],
+        "reason": "Three origin and orthonormal axis profiles match independent DXF tags, LibreDWG and public callbacks before and after ODA resave.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $UCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $UCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $UCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $UCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $UCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $UCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_orthographic_ucs_witness.cpp",
+          "tests/header_orthographic_ucs_oracle.py",
+          "docs/qualification/header-orthographic-ucs.md"
+        ],
+        "reason": "Three origin and orthonormal axis profiles match independent DXF tags, LibreDWG and public callbacks before and after ODA resave.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $UCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $UCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $UCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $UCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $UCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $UCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          }
+        }
+      }
+    }
+  },
+  "header:$PUCSORG": {
+    "operations": {
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_orthographic_ucs_witness.cpp",
+          "tests/header_orthographic_ucs_oracle.py",
+          "docs/qualification/header-orthographic-ucs.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Three origin and orthonormal axis profiles match independent DXF tags, LibreDWG and public callbacks before and after ODA resave.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $PUCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $PUCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $PUCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $PUCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $PUCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $PUCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/header_orthographic_ucs_witness.cpp",
+          "tests/header_orthographic_ucs_oracle.py",
+          "docs/qualification/header-orthographic-ucs.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Three origin and orthonormal axis profiles match independent DXF tags, LibreDWG and public callbacks before and after ODA resave.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $PUCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $PUCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $PUCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $PUCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $PUCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $PUCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          }
+        }
+      },
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_orthographic_ucs_witness.cpp",
+          "tests/header_orthographic_ucs_oracle.py",
+          "docs/qualification/header-orthographic-ucs.md"
+        ],
+        "reason": "Three origin and orthonormal axis profiles match independent DXF tags, LibreDWG and public callbacks before and after ODA resave.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $PUCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $PUCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $PUCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $PUCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $PUCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $PUCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_orthographic_ucs_witness.cpp",
+          "tests/header_orthographic_ucs_oracle.py",
+          "docs/qualification/header-orthographic-ucs.md"
+        ],
+        "reason": "Three origin and orthonormal axis profiles match independent DXF tags, LibreDWG and public callbacks before and after ODA resave.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $PUCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $PUCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $PUCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $PUCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $PUCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $PUCSORG, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          }
+        }
+      }
+    }
+  },
+  "header:$PUCSXDIR": {
+    "operations": {
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_orthographic_ucs_witness.cpp",
+          "tests/header_orthographic_ucs_oracle.py",
+          "docs/qualification/header-orthographic-ucs.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Three origin and orthonormal axis profiles match independent DXF tags, LibreDWG and public callbacks before and after ODA resave.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $PUCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $PUCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $PUCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $PUCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $PUCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $PUCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/header_orthographic_ucs_witness.cpp",
+          "tests/header_orthographic_ucs_oracle.py",
+          "docs/qualification/header-orthographic-ucs.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Three origin and orthonormal axis profiles match independent DXF tags, LibreDWG and public callbacks before and after ODA resave.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $PUCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $PUCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $PUCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $PUCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $PUCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $PUCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          }
+        }
+      },
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_orthographic_ucs_witness.cpp",
+          "tests/header_orthographic_ucs_oracle.py",
+          "docs/qualification/header-orthographic-ucs.md"
+        ],
+        "reason": "Three origin and orthonormal axis profiles match independent DXF tags, LibreDWG and public callbacks before and after ODA resave.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $PUCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $PUCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $PUCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $PUCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $PUCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $PUCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_orthographic_ucs_witness.cpp",
+          "tests/header_orthographic_ucs_oracle.py",
+          "docs/qualification/header-orthographic-ucs.md"
+        ],
+        "reason": "Three origin and orthonormal axis profiles match independent DXF tags, LibreDWG and public callbacks before and after ODA resave.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $PUCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $PUCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $PUCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $PUCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $PUCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $PUCSXDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          }
+        }
+      }
+    }
+  },
+  "header:$PUCSYDIR": {
+    "operations": {
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_orthographic_ucs_witness.cpp",
+          "tests/header_orthographic_ucs_oracle.py",
+          "docs/qualification/header-orthographic-ucs.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Three origin and orthonormal axis profiles match independent DXF tags, LibreDWG and public callbacks before and after ODA resave.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $PUCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $PUCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $PUCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $PUCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $PUCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $PUCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_write.cpp",
+        "witnesses": [
+          "tests/header_orthographic_ucs_witness.cpp",
+          "tests/header_orthographic_ucs_oracle.py",
+          "docs/qualification/header-orthographic-ucs.md",
+          "tests/split/dwg_reader_matrix_part_12.inc"
+        ],
+        "reason": "Three origin and orthonormal axis profiles match independent DXF tags, LibreDWG and public callbacks before and after ODA resave.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $PUCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $PUCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $PUCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $PUCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $PUCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $PUCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          }
+        }
+      },
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_orthographic_ucs_witness.cpp",
+          "tests/header_orthographic_ucs_oracle.py",
+          "docs/qualification/header-orthographic-ucs.md"
+        ],
+        "reason": "Three origin and orthonormal axis profiles match independent DXF tags, LibreDWG and public callbacks before and after ODA resave.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $PUCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $PUCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $PUCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $PUCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $PUCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $PUCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/header/drw_header_codec.cpp",
+        "witnesses": [
+          "tests/header_orthographic_ucs_witness.cpp",
+          "tests/header_orthographic_ucs_oracle.py",
+          "docs/qualification/header-orthographic-ucs.md"
+        ],
+        "reason": "Three origin and orthonormal axis profiles match independent DXF tags, LibreDWG and public callbacks before and after ODA resave.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 HEADER $PUCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 HEADER $PUCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 HEADER $PUCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 HEADER $PUCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 HEADER $PUCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 HEADER $PUCSYDIR, groups 10/20/30, ASCII and binary",
+            "fields": "tests/header_orthographic_ucs_witness.cpp",
+            "independent": "docs/qualification/header-orthographic-ucs.md",
+            "graph": "n/a: current UCS coordinate has no ownership references",
+            "readback": "docs/qualification/header-orthographic-ucs.md"
+          }
+        }
+      }
+    }
   }
 }

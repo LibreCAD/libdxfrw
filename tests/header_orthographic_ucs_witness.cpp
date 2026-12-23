@@ -10,18 +10,32 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace {
-constexpr std::array<const char*, 12> keys{{
+std::vector<const char*> keys{
     "UCSORGTOP", "UCSORGBOTTOM", "UCSORGLEFT", "UCSORGRIGHT", "UCSORGFRONT", "UCSORGBACK",
     "PUCSORGTOP", "PUCSORGBOTTOM", "PUCSORGLEFT", "PUCSORGRIGHT", "PUCSORGFRONT", "PUCSORGBACK"
-}};
+};
+bool axes = false;
 constexpr std::array<DRW::Version, 6> versions{{DRW::AC1015, DRW::AC1018, DRW::AC1021,
     DRW::AC1024, DRW::AC1027, DRW::AC1032}};
 constexpr std::array<const char*, 6> names{{"AC1015", "AC1018", "AC1021",
     "AC1024", "AC1027", "AC1032"}};
 
 DRW_Coord value(unsigned profile, std::size_t index) {
+    if (axes) {
+        const auto role = index % 3u;
+        if (role == 0u) {
+            if (profile == 2u) return {0, 0, 0};
+            const double n = static_cast<double>(index + 1u) + 20.0 * profile;
+            return {n + 0.25, -n - 0.5, n + 0.75};
+        }
+        if (profile == 2u) return role == 1u ? DRW_Coord(1, 0, 0) : DRW_Coord(0, 1, 0);
+        if ((profile + index / 3u) % 2u == 0u)
+            return role == 1u ? DRW_Coord(0, 1, 0) : DRW_Coord(-1, 0, 0);
+        return role == 1u ? DRW_Coord(0, 0, 1) : DRW_Coord(1, 0, 0);
+    }
     if (profile == 2u) return {0, 0, 0};
     const double n = static_cast<double>(index + 1u) + 20.0 * profile;
     return {n + 0.25, -n - 0.5, n + 0.75};
@@ -97,14 +111,22 @@ int convertDxf(char** argv) {
 }
 
 int main(int argc, char** argv) {
-    if (argc == 7 && std::string(argv[1]) == "--dxf") return convertDxf(argv);
+    std::string operation = argc > 1 ? argv[1] : "";
+    if (argc > 1 && std::string(argv[1]).find("--axes-") == 0u) {
+        axes = true;
+        keys = {"UCSORG", "UCSXDIR", "UCSYDIR", "PUCSORG", "PUCSXDIR", "PUCSYDIR"};
+        const std::string mode = std::string(argv[1]).substr(7);
+        if (mode == "dxf" || mode == "read" || mode == "write") operation = "--" + mode;
+        else return 2;
+    }
+    if (argc == 7 && operation == "--dxf") return convertDxf(argv);
     if (argc != 3) return 2;
-    if (std::string(argv[1]) == "--read") {
+    if (operation == "--read") {
         dwgRW input(argv[2]);
         Reader reader;
         return input.read(&reader, true) && reader.received ? 0 : 1;
     }
-    if (std::string(argv[1]) != "--write") return 2;
+    if (operation != "--write") return 2;
     for (std::size_t i = 0; i < versions.size(); ++i) {
         for (unsigned profile = 0; profile < 3u; ++profile) {
             const auto path = std::string(argv[2]) + "/" + names[i] + "-"

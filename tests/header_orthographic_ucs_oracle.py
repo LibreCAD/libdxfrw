@@ -14,9 +14,22 @@ KEYS = tuple(prefix + "UCSORG" + direction
 VERSIONS = (("AC1015", 2000), ("AC1018", 2004), ("AC1021", 2007),
             ("AC1024", 2010), ("AC1027", 2013), ("AC1032", 2018))
 SIGNATURE = b"AutoCAD Binary DXF\r\n\x1a\0"
+AXES = False
 
 
 def value(profile, index):
+    if AXES:
+        role = index % 3
+        if role == 0:
+            if profile == 2:
+                return (0.0, 0.0, 0.0)
+            n = index + 1 + 20 * profile
+            return (n + 0.25, -n - 0.5, n + 0.75)
+        if profile == 2:
+            return (1, 0, 0) if role == 1 else (0, 1, 0)
+        if (profile + index // 3) % 2 == 0:
+            return (0, 1, 0) if role == 1 else (-1, 0, 0)
+        return (0, 0, 1) if role == 1 else (1, 0, 0)
     if profile == 2:
         return (0.0, 0.0, 0.0)
     n = index + 1 + 20 * profile
@@ -28,6 +41,8 @@ def expected(profile):
 
 
 def run(*args):
+    if AXES and len(args) > 1 and args[1] in ("--write", "--read", "--dxf"):
+        args = (args[0], "--axes-" + args[1][2:], *args[2:])
     return subprocess.run(args, check=True, capture_output=True, text=True, timeout=180).stdout
 
 
@@ -141,14 +156,19 @@ def check_dxf(codec, root):
 
 
 def main():
+    global AXES, KEYS
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--dxf", action="store_true")
     mode.add_argument("--dwg", action="store_true")
+    parser.add_argument("--axes", action="store_true")
     parser.add_argument("--codec", required=True)
     parser.add_argument("--dwgread")
     parser.add_argument("--oda")
     args = parser.parse_args()
+    if args.axes:
+        AXES = True
+        KEYS = tuple(prefix + key for prefix in ("", "P") for key in ("UCSORG", "UCSXDIR", "UCSYDIR"))
     if args.dwg and not (args.dwgread and args.oda):
         parser.error("--dwg requires --dwgread and --oda")
     with tempfile.TemporaryDirectory(prefix="orthographic-ucs-") as directory:

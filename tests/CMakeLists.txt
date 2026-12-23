@@ -504,6 +504,13 @@ if(LIBDXFRW_ENABLE_DWG_HEADER_UNITS_ORACLE)
             --dwgread ${LIBDXFRW_HEADER_UNITS_DWGREAD}
             --oda ${LIBDXFRW_HEADER_UNITS_ODA}
         LABELS "dwg;header;ucs;independent;native" TIMEOUT 600)
+    libdxfrw_add_test(NAME libdxfrw_dwg_header_ucs_axes_native
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/header_orthographic_ucs_oracle.py --dwg --axes
+            --codec $<TARGET_FILE:libdxfrw_header_orthographic_ucs_witness>
+            --dwgread ${LIBDXFRW_HEADER_UNITS_DWGREAD}
+            --oda ${LIBDXFRW_HEADER_UNITS_ODA}
+        LABELS "dwg;header;ucs;independent;native" TIMEOUT 600)
     libdxfrw_add_test(NAME libdxfrw_dwg_header_modern_dimension_native
         COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
             ${CMAKE_CURRENT_SOURCE_DIR}/dwg_header_modern_dimension_oracle.py
@@ -5310,6 +5317,11 @@ libdxfrw_add_test(NAME libdxfrw_independent_header_dimension_flags
 libdxfrw_add_test(NAME libdxfrw_independent_header_orthographic_ucs
     COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
         ${CMAKE_CURRENT_SOURCE_DIR}/header_orthographic_ucs_oracle.py --dxf
+        --codec $<TARGET_FILE:libdxfrw_header_orthographic_ucs_witness>
+    LABELS "advisory;independent;dxf;header;ucs" TIMEOUT 120)
+libdxfrw_add_test(NAME libdxfrw_independent_header_ucs_axes
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/header_orthographic_ucs_oracle.py --dxf --axes
         --codec $<TARGET_FILE:libdxfrw_header_orthographic_ucs_witness>
     LABELS "advisory;independent;dxf;header;ucs" TIMEOUT 120)
 libdxfrw_add_test(NAME libdxfrw_independent_header_modern_dimension
