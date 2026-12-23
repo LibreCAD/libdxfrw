@@ -877,6 +877,7 @@ tests/dwg_modern_header_default_tests.cpp
 tests/dwg_modern_header_section_size_tests.cpp
 tests/dwg_modern_repeated_header_tests.cpp
 tests/dwg_mtext_r2018_extents_tests.cpp
+tests/dwg_mtext_r2018_style_native.py
 tests/dwg_mtext_rotation_direction_tests.cpp
 tests/dwg_nextgis_geometry_reference.py
 tests/dwg_object_staging_cxx14_tests.cpp

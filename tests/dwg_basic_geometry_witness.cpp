@@ -121,12 +121,15 @@ struct EntityGraphCapture final : LC3CompatCheck {
             std::cout << std::hex << std::setw(2) << std::setfill('0') << int(c);
         std::cout << std::dec;
     }
-    static void row(const char* type, const DRW_Entity& entity,
-                    const DRW_Text* text = nullptr) {
+    static void prefix(const char* type, const DRW_Entity& entity) {
         std::cout << type << ' ' << entity.handle << ' ' << entity.parentHandle
                   << ' ' << entity.dwgLayerHandle() << ' '
                   << unsigned(entity.dwgLayerHandleRole()) << ' ';
         hexName(entity.layer);
+    }
+    static void row(const char* type, const DRW_Entity& entity,
+                    const DRW_Text* text = nullptr) {
+        prefix(type, entity);
         if (text != nullptr) {
             std::cout << ' ' << text->styleH.ref << ' ' << unsigned(text->styleH.rawCode) << ' ';
             hexName(text->style);
@@ -152,6 +155,39 @@ struct TextGraphCapture final : LC3CompatCheck {
 struct PolylineGraphCapture final : LC3CompatCheck {
     void addLWPolyline(const DRW_LWPolyline& p) override {
         EntityGraphCapture::row("LWPOLYLINE", p);
+    }
+};
+
+struct InsertGraphCapture final : LC3CompatCheck {
+    void addTable(const DRW_Table&) override {}
+    void addInsert(const DRW_Insert& p) override {
+        EntityGraphCapture::prefix("INSERT", p);
+        std::cout << ' ' << p.blockRecH.ref << ' ' << unsigned(p.blockRecH.rawCode) << ' ';
+        EntityGraphCapture::hexName(p.name);
+        std::cout << ' ' << p.seqendH.ref << ' ' << unsigned(p.seqendH.rawCode)
+                  << ' ' << p.attribHandles.size();
+        for (const auto& ref : p.attribHandles)
+            std::cout << ' ' << ref.ref << ' ' << unsigned(ref.rawCode);
+        std::cout << '\n';
+        for (const auto& attribute : p.attlist) {
+            if (!attribute) continue;
+            EntityGraphCapture::prefix("ATTRIB", *attribute);
+            std::cout << ' ' << p.handle << ' ' << attribute->styleH.ref
+                      << ' ' << unsigned(attribute->styleH.rawCode) << ' ';
+            EntityGraphCapture::hexName(attribute->style);
+            std::cout << ' ';
+            EntityGraphCapture::hexName(attribute->tag);
+            std::cout << ' ';
+            EntityGraphCapture::hexName(attribute->text);
+            if (attribute->mtext) {
+                std::cout << ' ' << attribute->mtext->styleH.ref << ' '
+                          << unsigned(attribute->mtext->styleH.rawCode) << ' ';
+                EntityGraphCapture::hexName(attribute->mtext->style);
+                std::cout << ' ';
+                EntityGraphCapture::hexName(attribute->mtext->text);
+            }
+            std::cout << '\n';
+        }
     }
 };
 
@@ -190,6 +226,11 @@ DRW::Version projectionVersion(const std::string& name) {
 }
 
 int main(int argc, char** argv) {
+    if (argc == 3 && std::string(argv[1]) == "--insert-graph") {
+        InsertGraphCapture capture;
+        dwgR reader(argv[2]);
+        return reader.read(&capture, false) ? 0 : 1;
+    }
     if (argc == 3 && std::string(argv[1]) == "--polyline-graph") {
         PolylineGraphCapture capture;
         dwgR reader(argv[2]);

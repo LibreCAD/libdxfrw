@@ -9682,6 +9682,14 @@ target_link_libraries(libdxfrw_dwg_mtext_r2018_extents_tests PRIVATE dxfrw)
 libdxfrw_add_test(NAME libdxfrw_dwg_mtext_r2018_extents
     COMMAND libdxfrw_dwg_mtext_r2018_extents_tests
     LABELS "fast;dwg;mtext;AC1032;generated;alignment" TIMEOUT 30)
+if(LIBDXFRW_ENABLE_ODA_BASIC_GEOMETRY)
+    libdxfrw_add_test(NAME libdxfrw_dwg_mtext_r2018_attribute_style_native
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_mtext_r2018_style_native.py
+            --fixture-writer $<TARGET_FILE:libdxfrw_dwg_mtext_r2018_extents_tests>
+            --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
+        LABELS "dwg;mtext;AC1032;native;generated" TIMEOUT 450)
+endif()
 
 add_executable(libdxfrw_dxf_idbuffer_reference_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dxf_idbuffer_reference_tests.cpp)

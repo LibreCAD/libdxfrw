@@ -925,12 +925,14 @@ bool DRW_Attrib::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
     if (!ret)
         return fail();
 
-    // Native ATTDEF places the inherited TEXT style before embedded MTEXT.
+    // Native ATTDEF and multiline ATTRIB place the inherited TEXT style
+    // before the embedded MTEXT handle stream.
     dwgHandle parsedStyleH;
     auto readStyle = [&] {
         return readBoundedDwgHandle(handleProbe, handleEndBit, 0, false, parsedStyleH);
     };
-    if (nativeDefinition && !readStyle())
+    const bool earlyStyle = nativeDefinition || hasEmbeddedMText;
+    if (earlyStyle && !readStyle())
         return fail();
 
     if (hasEmbeddedMText) {
@@ -949,7 +951,7 @@ bool DRW_Attrib::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
             return fail();
     }
 
-    if ((!nativeDefinition && !readStyle())
+    if ((!earlyStyle && !readStyle())
         || !handleProbe.isGood() || !sBuf->isGood()
         || currentDwgBit(buf) > bodyEndBit
         || currentDwgBit(sBuf) > stringEndBit)
@@ -1072,14 +1074,14 @@ bool DRW_Attrib::encodeDwg(DRW::Version version, dwgBufferW *buf,
       return false;
 
     const auto styleRef = styleH.ref ? styleH.ref : DRW::DwgStandardTextStyleHandle;
-    if (nativeDefinition)
+    if (nativeDefinition || hasEmbeddedMText)
       putHardPointerHandle(handleStage, styleRef);
     appendBitBuffer(handleStage, embeddedHandles);
     if (hasEmbeddedMText && !m_r2018OuterAnnotativeData.empty())
       putHardPointerHandle(handleStage, m_r2018OuterAnnotativeAppHandle == 0
                                    ? DRW::DwgAcadAppIdHandle
                                    : m_r2018OuterAnnotativeAppHandle);
-    if (!nativeDefinition)
+    if (!nativeDefinition && !hasEmbeddedMText)
       putHardPointerHandle(handleStage, styleRef);
     if (!buf->isGood() || !stringStage->isGood() || !handleStage->isGood())
       return false;

@@ -25,6 +25,15 @@ The same check covers 23 LWPOLYLINE records per version, with 21 implicit
 model-space and two explicitly owned block records. It checks callback
 identity, layer links and unique block membership, including mutation controls.
 
+The pinned source check also compares 14 INSERTs and four owned ATTRIBs per
+version. It checks block targets, sequence references, attribute ownership,
+layer and style links, and the multiline attribute's embedded text. LibreDWG
+truncates anonymous block names in this corpus, so the paired DXF supplies
+the full name where the INSERT handle is present. Two INSERT handles per
+version have no paired DXF record and use the independent DWG block name.
+The optional ODA control `libdxfrw_dwg_mtext_r2018_attribute_style_native`
+checks distinct host and embedded styles and text before and after resaving.
+
 The source witness covers geometry fields in BLOCKS and ENTITIES. A separate
 generated whole-file check writes default and explicit geometry in six DWG
 versions for all nine types, then compares libdxfrw and, when available,
