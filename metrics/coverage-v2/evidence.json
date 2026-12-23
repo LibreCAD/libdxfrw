@@ -42523,5 +42523,253 @@
         }
       }
     }
+  },
+  "core:ENTITY:DIMENSION_LINEAR": {
+    "operations": {
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/linear_dimension_profile_witness.cpp",
+          "tests/linear_dimension_profile_oracle.py",
+          "docs/qualification/linear-dimension-profile.md"
+        ],
+        "owner": "src/entities/drw_entities_dimensions.cpp",
+        "reason": "Bounded horizontal planar linear dimensions verify geometry and named DIMSTYLE references. Existing anonymous blocks, overrides and other dimensions remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/linear_dimension_profile_oracle.py",
+            "graph": "docs/qualification/linear-dimension-profile.md",
+            "readback": "tests/linear_dimension_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/linear_dimension_profile_oracle.py",
+            "graph": "docs/qualification/linear-dimension-profile.md",
+            "readback": "tests/linear_dimension_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/linear_dimension_profile_oracle.py",
+            "graph": "docs/qualification/linear-dimension-profile.md",
+            "readback": "tests/linear_dimension_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/linear_dimension_profile_oracle.py",
+            "graph": "docs/qualification/linear-dimension-profile.md",
+            "readback": "tests/linear_dimension_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/linear_dimension_profile_oracle.py",
+            "graph": "docs/qualification/linear-dimension-profile.md",
+            "readback": "tests/linear_dimension_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/linear_dimension_profile_oracle.py",
+            "graph": "docs/qualification/linear-dimension-profile.md",
+            "readback": "tests/linear_dimension_profile_oracle.py"
+          }
+        }
+      },
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/linear_dimension_profile_witness.cpp",
+          "tests/linear_dimension_profile_oracle.py",
+          "docs/qualification/linear-dimension-profile.md"
+        ],
+        "owner": "src/entities/drw_entities_dimensions.cpp",
+        "reason": "Bounded horizontal planar linear dimensions verify geometry and named DIMSTYLE references. Existing anonymous blocks, overrides and other dimensions remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/linear_dimension_profile_oracle.py",
+            "graph": "docs/qualification/linear-dimension-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/linear_dimension_profile_oracle.py",
+            "graph": "docs/qualification/linear-dimension-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/linear_dimension_profile_oracle.py",
+            "graph": "docs/qualification/linear-dimension-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/linear_dimension_profile_oracle.py",
+            "graph": "docs/qualification/linear-dimension-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/linear_dimension_profile_oracle.py",
+            "graph": "docs/qualification/linear-dimension-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/linear_dimension_profile_oracle.py",
+            "graph": "docs/qualification/linear-dimension-profile.md"
+          }
+        }
+      }
+    }
+  },
+  "oda:20.4.24:DIMENSION_LINEAR": {
+    "operations": {
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/linear_dimension_profile_witness.cpp",
+          "tests/linear_dimension_profile_oracle.py",
+          "docs/qualification/linear-dimension-profile.md"
+        ],
+        "owner": "src/entities/drw_entities_dimensions.cpp",
+        "reason": "Bounded horizontal planar linear dimensions verify geometry and named DIMSTYLE references. Existing anonymous blocks, overrides and other dimensions remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/linear_dimension_profile_oracle.py",
+            "graph": "docs/qualification/linear-dimension-profile.md",
+            "readback": "tests/linear_dimension_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/linear_dimension_profile_oracle.py",
+            "graph": "docs/qualification/linear-dimension-profile.md",
+            "readback": "tests/linear_dimension_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/linear_dimension_profile_oracle.py",
+            "graph": "docs/qualification/linear-dimension-profile.md",
+            "readback": "tests/linear_dimension_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/linear_dimension_profile_oracle.py",
+            "graph": "docs/qualification/linear-dimension-profile.md",
+            "readback": "tests/linear_dimension_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/linear_dimension_profile_oracle.py",
+            "graph": "docs/qualification/linear-dimension-profile.md",
+            "readback": "tests/linear_dimension_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/linear_dimension_profile_oracle.py",
+            "graph": "docs/qualification/linear-dimension-profile.md",
+            "readback": "tests/linear_dimension_profile_oracle.py"
+          }
+        }
+      },
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/linear_dimension_profile_witness.cpp",
+          "tests/linear_dimension_profile_oracle.py",
+          "docs/qualification/linear-dimension-profile.md"
+        ],
+        "owner": "src/entities/drw_entities_dimensions.cpp",
+        "reason": "Bounded horizontal planar linear dimensions verify geometry and named DIMSTYLE references. Existing anonymous blocks, overrides and other dimensions remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/linear_dimension_profile_oracle.py",
+            "graph": "docs/qualification/linear-dimension-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/linear_dimension_profile_oracle.py",
+            "graph": "docs/qualification/linear-dimension-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/linear_dimension_profile_oracle.py",
+            "graph": "docs/qualification/linear-dimension-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/linear_dimension_profile_oracle.py",
+            "graph": "docs/qualification/linear-dimension-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/linear_dimension_profile_oracle.py",
+            "graph": "docs/qualification/linear-dimension-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/linear_dimension_profile_oracle.py",
+            "graph": "docs/qualification/linear-dimension-profile.md"
+          }
+        }
+      }
+    }
   }
 }

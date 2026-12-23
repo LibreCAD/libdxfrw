@@ -511,7 +511,7 @@ static void putDimHandles(dwgBufferW *buf, const dwgHandle& dimStyleH, const dwg
     hb->putHandle(dsH);
 
     dwgHandle bhH;
-    bhH.code = (blockH.ref == 0) ? 0 : 5;
+    bhH.code = DRW::DwgHardPointer;
     bhH.ref  = blockH.ref;
     bhH.size = 0;
     if (bhH.ref != 0) { std::uint32_t t = bhH.ref; while (t != 0) { t >>= 8; ++bhH.size; } }

@@ -7,6 +7,7 @@
 
 template<class T> struct Probe : T {
     using T::encodeDwg;
+    void clearBlock() { this->blockH = dwgHandle{}; }
     void setup(unsigned n) {
         this->handle = 0xA100 + n;
         this->parentHandle = 0xA200;
@@ -67,6 +68,15 @@ int main() {
         }
         if (hash != expected[i]) {
             std::cerr << "Dimension wire mismatch for version " << i << ": " << std::hex << hash << '\n';
+            return 1;
+        }
+        Probe<DRW_DimLinear> linear;
+        linear.setup(0);
+        linear.clearBlock();
+        dwgBufferW body, strings, handles;
+        if (!linear.encodeDwg(versions[i], &body, 0, &strings, &handles)
+            || handles.data().empty() || handles.data().back() != 0x50u) {
+            std::cerr << "Missing null hard-pointer role for version " << i << '\n';
             return 1;
         }
     }

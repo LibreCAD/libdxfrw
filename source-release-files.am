@@ -46,6 +46,7 @@ EXTRA_DIST = \
     docs/qualification/insert-profile.md \
     docs/qualification/leader-profile.md \
     docs/qualification/line-profile.md \
+    docs/qualification/linear-dimension-profile.md \
     docs/qualification/lwpolyline-profile.md \
     docs/qualification/mtext-profile.md \
     docs/qualification/polyline-profile.md \
@@ -1155,6 +1156,8 @@ EXTRA_DIST = \
     tests/light_dxf_proxy_replay_tests.cpp \
     tests/line_profile_oracle.py \
     tests/line_profile_witness.cpp \
+    tests/linear_dimension_profile_oracle.py \
+    tests/linear_dimension_profile_witness.cpp \
     tests/ltype_string_area_test_helpers.h \
     tests/ltype_table_allocation_tests.cpp \
     tests/lwpolyline_profile_oracle.py \
