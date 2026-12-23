@@ -1471,7 +1471,7 @@ bool dwgReader::readDwgEntityWithOutput(dwgBuffer *dbuf, objHandle &obj,
       case dwgType::GEOPOSITIONMARKER: {
         DRW_GeoPositionMarker e;
         if (entryParse(e, buff, bs, ret)) {
-          publishRawPeer(e, &DRW_Interface::addGeoPositionMarker, nullptr,
+          publishRawPeer(e, &DRW_Interface::addGeoPositionMarker, resolvedClass,
                          e.hasDataStorageBinaryData());
         }
         break;

@@ -2,6 +2,7 @@
 #include "dx_iface.h"
 #include "dx_dwg_class_section_wire.h"
 #include "intern/dwgreader21.h"
+#include "intern/dwgbufferw.h"
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -134,6 +135,126 @@ public:
     using dwgReader::readDwgClassesTail;
     void cap(std::size_t value) { m_dwgClassSourceByteLimit = value; }
 };
+
+// A class-dispatched typed entity must retain the same class identity in its
+// raw peer. The class ordinal is file-local.
+class GeoMarkerWriter final : public DRW_GeoPositionMarker {
+public:
+    using DRW_GeoPositionMarker::encodeDwg;
+};
+
+class GeoMarkerReader final : public dwgReader21 {
+public:
+    GeoMarkerReader() : dwgReader21(std::make_unique<dwgBuffer>(nullptr, 0u), nullptr) {
+        version = DRW::AC1027;
+    }
+    void addClass(std::uint16_t number, const char* record, const char* name) {
+        auto* entry = new DRW_Class();
+        entry->classNum = number;
+        entry->recName = record;
+        entry->className = name;
+        entry->entityFlag = 1;
+        entry->dwgType = DRW_GeoPositionMarker::kDwgType;
+        classesmap[number] = entry;
+    }
+    using dwgReader::readDwgEntity;
+};
+
+class GeoMarkerSink final : public dx_iface {
+public:
+    void addGeoPositionMarker(const DRW_GeoPositionMarker& value) override {
+        ++typed;
+        position = value.m_position;
+    }
+    void addUnsupportedObject(const DRW_UnsupportedObject& value) override {
+        ++raw;
+        rawValue = value;
+    }
+    unsigned typed = 0u, raw = 0u;
+    DRW_Coord position;
+    DRW_UnsupportedObject rawValue;
+};
+
+std::vector<std::uint8_t> geoMarkerClassFrame(
+    std::uint16_t classNumber) {
+    GeoMarkerWriter marker;
+    marker.handle = 0x89;
+    marker.color = 256;
+    marker.ltypeScale = 1.0;
+    marker.m_classVersion = 0;
+    marker.m_position = DRW_Coord(100.0, 200.0, 5.0);
+    marker.m_radius = 3.5;
+    marker.m_notes = "Survey note";
+    marker.m_landingGap = 1.25;
+    marker.m_mtextVisible = true;
+    marker.m_textAlignment = 2;
+
+    dwgBufferW body;
+    dwgBufferW strings;
+    dwgBufferW handles;
+    if (!marker.encodeDwg(DRW::AC1027, &body, 0, &strings, &handles))
+        return {};
+
+    body.alignToByte();
+    strings.alignToByte();
+    if (!strings.data().empty())
+        body.putBytes(strings.data().data(), strings.data().size());
+    for (int i = 0; i < 7; ++i)
+        body.putBit(0);
+    const auto stringBitSize = static_cast<std::uint16_t>(
+        strings.data().empty() ? 0 : strings.data().size() * 8u + 7u);
+    body.putRawShort16(stringBitSize);
+    body.putBit(!strings.data().empty());
+    body.alignToByte();
+
+    handles.alignToByte();
+    const std::size_t dataBytes = body.size();
+    if (!handles.data().empty())
+        body.putBytes(handles.data().data(), handles.data().size());
+    const auto handleBitSize = static_cast<std::uint32_t>(
+        (body.size() - dataBytes) * 8u);
+
+    // The entity encoder writes the fixed type. A real CLASSES-dispatched
+    // record carries its file-local class ordinal in the OT field instead.
+    dwgBuffer encoded(body.data().data(), body.data().size());
+    if (encoded.getObjType(DRW::AC1027) != DRW_GeoPositionMarker::kDwgType)
+        return {};
+    dwgBufferW remapped;
+    remapped.putObjType(DRW::AC1027, classNumber);
+    for (std::size_t bit = 18; bit < body.bitCount(); ++bit)
+        remapped.putBit(encoded.getBit());
+    remapped.alignToByte();
+
+    dwgBufferW frame;
+    frame.putModularShort(static_cast<std::int32_t>(remapped.size()));
+    frame.putUModularChar(handleBitSize);
+    frame.putBytes(remapped.data().data(), remapped.data().size());
+    const std::uint16_t crc = frame.crc16(
+        0xC0C1, 0, frame.data().size());
+    frame.putRawShort16(crc);
+    return frame.data();
+}
+
+bool geoMarkerClassIdentity() {
+    constexpr std::uint16_t number = 550u;
+    const auto frame = geoMarkerClassFrame(number);
+    CHECK(!frame.empty());
+    for (const char* record : {"GEOPOSITIONMARKER", "POSITIONMARKER"}) {
+        GeoMarkerReader reader;
+        reader.addClass(number, record, "AcDbGeoPositionMarker");
+        GeoMarkerSink sink;
+        dwgBuffer input(frame.data(), frame.size());
+        objHandle object(number, 0x89u, 0u);
+        CHECK(reader.readDwgEntity(&input, object, sink));
+        CHECK(sink.typed == 1u && sink.raw == 1u);
+        CHECK(sink.position.x == 100.0 && sink.position.y == 200.0);
+        CHECK(sink.rawValue.m_isCustomClass && sink.rawValue.m_hasClassDefinition);
+        CHECK(sink.rawValue.m_recordName == record);
+        CHECK(sink.rawValue.m_className == "AcDbGeoPositionMarker");
+        CHECK(sink.rawValue.m_handle == 0x89u);
+    }
+    return true;
+}
 
 bool captureContracts() {
     std::vector<std::uint8_t> bytes(16u, 0xA5u);
@@ -801,7 +922,7 @@ int main(int argc, char** argv) {
     { std::ofstream out(path, std::ios::binary); out.write(reinterpret_cast<const char*>(bytes.data()), bytes.size()); }
     std::ifstream input(path, std::ios::binary), reference(path, std::ios::binary);
     dwgBuffer file(&input), fileControl(&reference);
-    if (!captureContracts() || !readerTails() || !physicalCursor(memory, control, bytes)
+    if (!geoMarkerClassIdentity() || !captureContracts() || !readerTails() || !physicalCursor(memory, control, bytes)
         || !physicalCursor(file, fileControl, bytes) || !adapterContracts() || !native(argv[1])
         || !evidenceContracts(argv[1]) || !nameEvidenceContracts(argv[1])) return 1;
     std::cout << "DWG class source: " << checks << " checks PASS; no framing/semantic qualification\n";
