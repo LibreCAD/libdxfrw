@@ -54,8 +54,12 @@ struct DxfViewAppearance {
     }
 };
 
-// The UCS settings and reference codes common to VIEW and VPORT.
+// The geometry, UCS settings and reference codes common to VIEW and VPORT.
 struct DxfViewProperties {
+    double& lens;
+    double& frontClip;
+    double& backClip;
+    int& viewMode;
     int& ucsOrthoType;
     double& ucsElevation;
     std::uint32_t& background;
@@ -66,6 +70,10 @@ struct DxfViewProperties {
 
     bool read(int code, const std::unique_ptr<dxfReader>& reader) {
         switch (code) {
+        case 42: lens = reader->getDouble(); return true;
+        case 43: frontClip = reader->getDouble(); return true;
+        case 44: backClip = reader->getDouble(); return true;
+        case 71: viewMode = reader->getInt32(); return true;
         case 79: ucsOrthoType = reader->getInt32(); return true;
         case 146: ucsElevation = reader->getDouble(); return true;
         case 332: background = static_cast<std::uint32_t>(reader->getHandleString()); return true;

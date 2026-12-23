@@ -43,6 +43,10 @@ bool sharedViewFields() {
             && parseViewField(record, 292, "1")
             && parseViewField(record, 141, "0.75")
             && parseViewField(record, 142, "0.4")
+            && parseViewField(record, 42, "50")
+            && parseViewField(record, 43, "0.25")
+            && parseViewField(record, 44, "100")
+            && parseViewField(record, 71, "3")
             && parseViewField(record, 79, "4")
             && parseViewField(record, 146, "8.5")
             && parseViewField(record, 332, "A1")
@@ -61,6 +65,8 @@ bool sharedViewFields() {
         && view.renderMode == 2u && view.m_defaultLightingType == 3u
         && view.m_useDefaultLights && view.m_brightness == 0.75
         && view.m_contrast == 0.4 && view.ucsOrthoType == 4
+        && view.lensLen == 50.0 && view.frontClippingPlaneOffset == 0.25
+        && view.backClippingPlaneOffset == 100.0 && view.viewMode == 3
         && view.ucsElevation == 8.5 && view.m_backgroundHandle == 0xA1u
         && view.m_visualStyleHandle == 0xA2u && view.m_sunHandle == 0xA3u
         && view.namedUCS_ID == 0xA4u && view.baseUCS_ID == 0xA5u
@@ -68,6 +74,8 @@ bool sharedViewFields() {
         && vport.renderMode == 2u && vport.defaultLightingType == 3u
         && vport.useDefaultLighting && vport.brightness == 0.75
         && vport.contrast == 0.4 && vport.ucsOrthoType == 4
+        && vport.lensHeight == 50.0 && vport.frontClip == 0.25
+        && vport.backClip == 100.0 && vport.viewMode == 3
         && vport.ucsElevation == 8.5 && vport.backgroundHandle == 0xA1u
         && vport.visualStyleHandle == 0xA2u && vport.m_sunHandle == 0xA3u
         && vport.namedUcsHandle == 0xA4u && vport.baseUcsHandle == 0xA5u;

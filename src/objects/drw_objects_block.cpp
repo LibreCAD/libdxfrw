@@ -1510,8 +1510,11 @@ bool DRW_Textstyle::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t
 */
 bool DRW_Vport::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     switch (code) {
+    case 42: case 43: case 44: case 71:
     case 79: case 146: case 332: case 348: case 361: case 345: case 346:
         return drw_detail::DxfViewProperties{
+            lensHeight, frontClip,
+            backClip, viewMode,
             ucsOrthoType,
             ucsElevation,
             backgroundHandle,
@@ -1584,23 +1587,11 @@ bool DRW_Vport::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     case 41:
         ratio = reader->getDouble();
         break;
-    case 42:
-        lensHeight = reader->getDouble();
-        break;
-    case 43:
-        frontClip = reader->getDouble();
-        break;
-    case 44:
-        backClip = reader->getDouble();
-        break;
     case 50:
         snapAngle = reader->getDouble();
         break;
     case 51:
         twistAngle = reader->getDouble();
-        break;
-    case 71:
-        viewMode = reader->getInt32();
         break;
     case 72:
         circleZoom = reader->getInt32();

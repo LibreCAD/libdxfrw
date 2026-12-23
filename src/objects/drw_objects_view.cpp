@@ -783,8 +783,11 @@ bool DRW_UCS::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs){
 
 bool DRW_View::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     switch (code) {
+    case 42: case 43: case 44: case 71:
     case 79: case 146: case 332: case 348: case 361: case 345: case 346:
         return drw_detail::DxfViewProperties{
+            lensLen, frontClippingPlaneOffset,
+            backClippingPlaneOffset, viewMode,
             ucsOrthoType,
             ucsElevation,
             m_backgroundHandle,
@@ -827,20 +830,8 @@ bool DRW_View::parseCode(int code, const std::unique_ptr<dxfReader>& reader){
     case 32:
         targetPoint.z = reader->getDouble();
         break;
-    case 42:
-        lensLen = reader->getDouble();
-        break;
-    case 43:
-        frontClippingPlaneOffset = reader->getDouble();
-        break;
-    case 44:
-        backClippingPlaneOffset = reader->getDouble();
-        break;
     case 50:
         twistAngle = reader->getDouble();
-        break;
-    case 71:
-        viewMode = reader->getInt32();
         break;
     case 431:
         if (!replaceDxfRetainedStringField(
