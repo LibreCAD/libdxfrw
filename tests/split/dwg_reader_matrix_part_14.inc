@@ -146,6 +146,92 @@ void testJournalledSharedCompoundChildren(TestContext& t) {
     testJournalledSharedCompoundChildrenForType(t, false);
     testJournalledSharedCompoundChildrenForType(t, true);
 }
+void testJournalledUndeclaredInsertChild(TestContext& t) {
+    constexpr std::uint32_t record = 0x960u, block = 0x961u, parent = 0x962u,
+        attribute = 0x963u, extra = 0x964u, sequence = 0x965u,
+        line = 0x966u, endBlock = 0x967u;
+    for (const bool extraSequence : {false, true}) {
+      for (const bool model : {false, true}) {
+        for (const bool childrenFirst : {false, true}) {
+            const std::uint32_t owner = model ? DRW::NoHandle : record;
+            JournalBlockWriter begin, finish;
+            begin.handle = block;
+            begin.parentHandle = owner;
+            begin.name = model ? "*Model_Space" : "UNDECLARED_ATTRIBUTE";
+            begin.color = DRW::ColorByLayer;
+            begin.setLayer(0x12u);
+            finish.handle = endBlock;
+            finish.parentHandle = owner;
+            finish.color = DRW::ColorByLayer;
+            finish.setLayer(0x12u);
+            finish.name = "";
+            finish.setIsEnd(true);
+            JournalInsertWriter insert;
+            insert.handle = parent;
+            insert.parentHandle = owner;
+            insert.setType();
+            dwgHandle ref;
+            ref.ref = attribute;
+            insert.attribHandles.push_back(ref);
+            insert.seqendH.ref = sequence;
+            const auto makeAttribute = [](std::uint32_t handle, std::uint32_t ownerHandle) {
+                JournalEntityWriter<DRW_Attrib> value;
+                value.handle = handle;
+                value.parentHandle = ownerHandle;
+                value.text = "value";
+                value.tag = "TAG";
+                value.height = 1.0;
+                return journalFrame(value);
+            };
+            JournalEntityWriter<DRW_SeqEnd> seq;
+            seq.handle = sequence;
+            seq.parentHandle = parent;
+            JournalEntityWriter<DRW_SeqEnd> extraSeq;
+            extraSeq.handle = extra;
+            extraSeq.parentHandle = parent;
+            JournalEntityWriter<DRW_Line> lineWriter;
+            lineWriter.handle = line;
+            lineWriter.parentHandle = owner;
+            lineWriter.basePoint = DRW_Coord(1, 2, 0);
+            lineWriter.secPoint = DRW_Coord(3, 4, 0);
+            const std::vector<JournalFrame> frames{{record, {0u}}, {block, journalFrame(begin)},
+                {parent, journalFrame(insert)}, {attribute, makeAttribute(attribute, parent)},
+                {extra, extraSequence ? journalFrame(extraSeq) : makeAttribute(extra, parent)},
+                {sequence, journalFrame(seq)},
+                {line, journalFrame(lineWriter)}, {endBlock, journalFrame(finish)}};
+            const std::vector<std::uint32_t> order = childrenFirst
+                ? std::vector<std::uint32_t>{attribute, sequence, parent, line}
+                : std::vector<std::uint32_t>{parent, line};
+            std::vector<std::uint8_t> bytes;
+            auto map = journalHandleMap(frames, bytes);
+            JournalIsolationReader reader;
+            JournalIsolationSink sink, sweep;
+            const bool read = !map.empty() && reader.run(bytes, map, record, block,
+                endBlock, begin.name, order, true, sink, sweep, false, true,
+                extraSequence ? 0u : 1u);
+            std::vector<std::string> expected{"block"};
+            if (model) expected.push_back("endBlock");
+            expected.push_back("insert");
+            expected.push_back("line");
+            if (!model) expected.push_back("endBlock");
+            const std::string label = extraSequence ? "undeclared SEQEND" : "undeclared ATTRIB";
+            t.expect(read, label + " leaves a contained sweep failure and no staged state");
+            t.expect(sink.callbacks == expected && sweep.callbacks.empty(),
+                label + " preserves callback order");
+            t.expect(sink.parents == std::vector<std::uint32_t>{parent}
+                && sink.childCounts == std::vector<std::size_t>{1u}
+                && sink.insertAttributes == std::vector<std::uint32_t>{attribute}
+                && sink.lines == std::vector<std::uint32_t>{line},
+                label + " preserves the declared attribute and independent LINE");
+            t.expect(reader.quarantinedWithoutPublication(extra),
+                label + " is quarantined without publication");
+            t.expect(reader.publishedExactly({extra}, {parent, attribute, sequence, line}),
+                label + " preserves the declared frame receipts");
+        }
+      }
+    }
+}
+
 void testJournalledInsertForeignEntity(TestContext& t) {
     constexpr std::uint32_t record = 0x950u, block = 0x951u, parent = 0x952u,
         attribute = 0x953u, sequence = 0x954u, line = 0x955u, endBlock = 0x956u;
@@ -1481,6 +1567,7 @@ static std::optional<int> dispatchReaderMatrixSecond(int argc, char** argv) {
         testJournalledCompoundSelfReference(focused);
         testJournalledSharedCompoundChildren(focused);
         testJournalledInsertForeignEntity(focused);
+        testJournalledUndeclaredInsertChild(focused);
         std::cout << (focused.failures == 0 ? "PASS" : "FAIL") << '\n';
         return focused.failures == 0 ? 0 : 1;
     }
@@ -1721,6 +1808,7 @@ int main(int argc, char** argv) {
     testJournalledCompoundSelfReference(context);
     testJournalledSharedCompoundChildren(context);
     testJournalledInsertForeignEntity(context);
+    testJournalledUndeclaredInsertChild(context);
     testResidualDwgEntitySweep(context);
     testPolylineStageRollbackTranscript(context);
     testLocatedPolylineCallbackPublication(context);

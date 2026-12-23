@@ -108,3 +108,22 @@ source map, rejection of duplicate and receiptless publications, quarantine
 on abandonment, and preservation of a prior callback failure. This covers the
 frame-custody portions of the bundled cases at lines 21193 and 21263. It does
 not establish equivalence of the bundled pending INSERT aggregate containers.
+
+## Undeclared INSERT children
+
+`libdxfrw_dwg_journalled_compound_isolation` now checks an INSERT with one
+declared ATTRIB and SEQEND plus an undeclared ATTRIB or SEQEND. Named and
+model-space blocks exercise parent-first and child-first block lists. The
+extra frame remains outside the block's declared entity list and is handled
+by the residual entity sweep. The valid INSERT publishes its declared
+attribute once, the following LINE publishes, and the extra frame is
+quarantined without publication. The sweep reports failure and leaves no
+staged compound state.
+
+This covers the observable publication and quarantine portions of the
+bundled cases at lines 24093 and 27690. The ATTRIB case increments the
+entity parse-failure counter once. The SEQEND case returns a structural
+failure with no increment. The bundled test stages both SEQENDs before the
+INSERT and checks a counter increment, so that exact staging transition
+and counter equivalence remain unqualified. The unexpected-SEQEND case
+at line 24752 also requires a separate pending-group control.

@@ -2138,6 +2138,8 @@ public:
         callbacks.emplace_back("insert");
         parents.push_back(value.handle);
         childCounts.push_back(value.attlist.size());
+        for (const auto& attribute : value.attlist)
+            insertAttributes.push_back(attribute ? attribute->handle : DRW::NoHandle);
     }
     void addDwgBlockReachability(const DRW_DwgBlockReachability&) override {
         ++reachabilities;
@@ -2146,6 +2148,7 @@ public:
     std::vector<std::uint32_t> parents;
     std::vector<std::uint32_t> lines;
     std::vector<std::size_t> childCounts;
+    std::vector<std::uint32_t> insertAttributes;
     std::size_t reachabilities{0};
 };
 
@@ -2165,7 +2168,8 @@ public:
              std::uint32_t endHandle, const UTF8STRING& name,
              const std::vector<std::uint32_t>& order, bool malformed,
              JournalIsolationSink& sink, JournalIsolationSink& sweep,
-             bool structural = false) {
+             bool structural = false, bool expectContainedSweepFailure = false,
+             std::size_t expectedFailures = 1u) {
         dwgBuffer mapBuffer(map.data(), map.size());
         if (!dwgReader::readDwgHandles(&mapBuffer, 0u, map.size(), bytes.size(),
                 DwgIntegrityAddressSpace::DecodedBuffer, 77))
@@ -2200,8 +2204,11 @@ public:
         blocksResult = blocks;
         dwgBuffer remaining(bytes.data(), bytes.size(), &decoder);
         const bool entities = dwgReader::readDwgEntities(sweep, &remaining);
-        return (structural ? !blocks : blocks) && entities && ObjectMap.empty()
-            && (malformed ? m_entityParseFailures != 0u : m_entityParseFailures == 0u)
+        return (structural ? !blocks : blocks)
+            && (expectContainedSweepFailure ? !entities : entities)
+            && ObjectMap.empty()
+            && (expectContainedSweepFailure ? m_entityParseFailures == expectedFailures
+                : (malformed ? m_entityParseFailures != 0u : m_entityParseFailures == 0u))
             && m_pendingInsertStates.empty()
             && m_orphanAttribStates.empty() && m_pendingPolylineStates.empty()
             && m_orphanPolylineVertexStates.empty() && m_stagedSeqEnds.empty();
@@ -2231,6 +2238,17 @@ public:
                 return false;
         }
         return true;
+    }
+
+    bool quarantinedWithoutPublication(std::uint32_t handle) const {
+        const auto found = std::find_if(m_dwgSourceFrameLedger.cbegin(),
+            m_dwgSourceFrameLedger.cend(), [handle](const auto& entry) {
+                return entry.m_handle == handle;
+            });
+        return found != m_dwgSourceFrameLedger.cend()
+            && found->m_disposition == DRW_DwgFrameDisposition::Quarantined
+            && found->m_reason == DRW_DwgFrameCoverageReason::Quarantined
+            && found->m_publicationCount == 0u;
     }
 };
 
