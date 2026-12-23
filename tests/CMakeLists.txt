@@ -1315,6 +1315,12 @@ libdxfrw_add_test(NAME libdxfrw_dwg_facade_rollback_receipt
     COMMAND libdxfrw_dwg_facade_rollback_receipt_tests
     LABELS "dwg;fast;transaction;receipt"
     TIMEOUT 30)
+libdxfrw_add_test(NAME libdxfrw_dwg_table_receipt_order
+    COMMAND libdxfrw_dwg_facade_rollback_receipt_tests --table-order
+        ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/dwg/ordinary_enc_AC1015.dwg
+    LABELS "dwg;fast;receipt;table"
+    TIMEOUT 30)
+
 
 
 add_executable(libdxfrw_dwg_legacy_model_chain_optin_tests

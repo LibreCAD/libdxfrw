@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "lc3_compat_check.cpp"
 #include "libdwgr.h"
+#include <algorithm>
+#include <set>
 #include <chrono>
 #include <filesystem>
 #include <iostream>
@@ -8,6 +10,50 @@
 #include <iterator>
 
 namespace {
+// Table receipts follow source order after their public callbacks, including
+// the legacy viewport-entity control retained as a raw object.
+struct TableReceiptReader final : LC3CompatCheck {
+    std::set<std::uint32_t> layers;
+    std::set<std::uint32_t> rawControls;
+    std::set<std::uint32_t> receipts;
+    std::uint64_t lastOrdinal=0;
+    unsigned controls=0, layerReceipts=0, rawReceipts=0, reports=0;
+    bool valid=true;
+    void addLayer(const DRW_Layer& layer) override { layers.insert(layer.handle); }
+    void addUnsupportedObject(const DRW_UnsupportedObject& raw) override {
+        if (raw.m_recordName == DRW_UnsupportedObject::vportEntityHeaderControlRecordName())
+            valid=rawControls.insert(raw.m_handle).second && valid;
+    }
+    void addDwgFramePublication(const DRW_DwgFramePublication& p) override {
+        if (p.m_carrier != DRW_DwgFramePublication::Carrier::Control
+            && (p.m_isEntity || p.m_carrier != DRW_DwgFramePublication::Carrier::Typed)) return;
+        if (!receipts.empty() && p.m_sourceMapOrdinal < lastOrdinal) valid=false;
+        lastOrdinal=p.m_sourceMapOrdinal;
+        valid=receipts.insert(p.m_handle).second && valid;
+        if (p.m_carrier == DRW_DwgFramePublication::Carrier::Control) ++controls;
+        if (p.m_recordName == "layer") {
+            ++layerReceipts;
+            valid=layers.count(p.m_handle)!=0u && valid;
+        }
+        if (p.m_recordName == DRW_UnsupportedObject::vportEntityHeaderControlRecordName()) {
+            ++rawReceipts;
+            valid=rawControls.count(p.m_handle)!=0u && valid;
+        }
+    }
+    void addDwgFrameCoverageReport(const DRW_DwgFrameCoverageReport& report) override {
+        ++reports;
+        valid=report.m_status==DRW_DwgFrameCoverageStatus::FinalizedComplete && valid;
+    }
+};
+
+bool checkTableReceiptOrder(const char* path) {
+    TableReceiptReader probe;
+    dwgRW input(path);
+    return input.read(&probe,true) && probe.valid && probe.controls==10u
+        && probe.layerReceipts>0u && probe.rawReceipts==1u
+        && probe.rawControls.size()==1u && probe.reports==1u;
+}
+
 struct Writer final : LC3CompatCheck {
     explicit Writer(dwgRW& output) : output(output) {}
     void writeEntities() override {
@@ -311,7 +357,13 @@ bool checkWideEed(const std::filesystem::path& dir) {
 
 }
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc==3 && std::string(argv[1])=="--table-order") {
+        if (checkTableReceiptOrder(argv[2])) return 0;
+        std::cerr << "TABLE receipt source order or callback delivery failed\n";
+        return 1;
+    }
+    if (argc!=1) return 2;
     const auto dir=std::filesystem::temp_directory_path() /
         ("libdxfrw-rollback-receipt-"+std::to_string(
             std::chrono::steady_clock::now().time_since_epoch().count()));

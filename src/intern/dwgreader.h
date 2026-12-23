@@ -1071,6 +1071,8 @@ protected:
   [[nodiscard]] bool
   publishDeferredTableFramePublications(DRW_Interface &intfa);
   [[nodiscard]] bool
+  publishDeferredRawObject(DRW_Interface &intfa, const DRW_UnsupportedObject &raw);
+  [[nodiscard]] bool
   publishDeferredRawObjects(DRW_Interface &intfa,
                             std::vector<DRW_UnsupportedObject> &objects);
   [[nodiscard]] bool validateDeferredCompoundState();

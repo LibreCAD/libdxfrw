@@ -55,11 +55,38 @@ bool requiresAggregateDelivery(std::int16_t type) {
 } // namespace
 
 bool dwgReader::publishDeferredTableFramePublications(DRW_Interface &intfa) {
+  // The legacy viewport-entity control is retained as a raw callback, but its
+  // frame is a table control and shares the source ordering of table receipts.
+  const auto publishControlsBefore = [&](std::uint64_t ordinal, bool all) {
+    if (m_dwgFrameCoverageStatus == DRW_DwgFrameCoverageStatus::NotAvailable)
+      return true;
+    for (;;) {
+      auto next = m_deferredRawObjects.end();
+      std::uint64_t nextOrdinal = 0;
+      for (auto it = m_deferredRawObjects.begin(); it != m_deferredRawObjects.end(); ++it) {
+        if (it->m_recordName != DRW_UnsupportedObject::vportEntityHeaderControlRecordName())
+          continue;
+        const auto source = sourceFrameIdForHandle(it->m_handle);
+        if (next == m_deferredRawObjects.end() || source.ordinal < nextOrdinal) {
+          next = it;
+          nextOrdinal = source.ordinal;
+        }
+      }
+      if (next == m_deferredRawObjects.end() || (!all && nextOrdinal >= ordinal))
+        return true;
+      if (!publishDeferredRawObject(intfa, *next))
+        return false;
+      m_deferredRawObjects.erase(next);
+    }
+  };
   for (const DRW_DwgFramePublication &publication :
        m_deferredTableFramePublications) {
-    if (!publishDwgFramePublication(intfa, publication))
+    if (!publishControlsBefore(publication.m_sourceMapOrdinal, false)
+        || !publishDwgFramePublication(intfa, publication))
       return false;
   }
+  if (!publishControlsBefore(0u, true))
+    return false;
   m_deferredTableFramePublications.clear();
   if (m_ac1024LayerControlSource) {
     if (auto *sink = dynamic_cast<DRW_DwgAc1024LayerControlSourceHandler *>(&intfa))
