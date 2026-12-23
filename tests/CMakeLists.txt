@@ -4428,6 +4428,10 @@ libdxfrw_add_test(NAME libdxfrw_dimassoc_dxf_allocation_rollback_retry
     LABELS "fast;dxf;dimassoc;allocation;transaction;generated"
     TIMEOUT 120)
 
+libdxfrw_add_test(NAME libdxfrw_dimassoc_numeric_bounds
+    COMMAND libdxfrw_dimassoc_physical_transport_tests --numeric-bounds
+    LABELS "fast;dxf;dimassoc;numeric;generated")
+
 libdxfrw_add_test(NAME dwg2dxf_sunstudy_dxf_graph
     COMMAND ${CMAKE_COMMAND} "-DADAPTER_TEST=$<TARGET_FILE:libdxfrw_dwg2dxf_adapter_tests>" "-DPYTHON=${LIBDXFRW_PYTHON_EXECUTABLE}" "-DAUTHOR=${CMAKE_SOURCE_DIR}/tools/audit_sunstudy_dxf_graph.py" "-DOUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}" -P ${CMAKE_CURRENT_SOURCE_DIR}/run_sunstudy_dxf_graph_test.cmake
     LABELS "fast;dxf;graph;adapter;transaction"

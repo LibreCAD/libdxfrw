@@ -40,6 +40,35 @@ public:
     std::int32_t reactorCount() const noexcept { return numReactors; }
 };
 
+bool numericBounds() {
+    for (const int code : {70, 71, 72}) {
+        for (const int value : {-1, 0, 1, 2, 255, 256}) {
+            std::ostringstream text;
+            text << "100\nAcDbDimAssoc\n";
+            if (code == 72) text << "1\nAcDbOsnapPointRef\n";
+            text << code << '\n' << value << '\n';
+            std::istringstream input(text.str());
+            std::unique_ptr<dxfReader> reader = std::make_unique<dxfReaderAscii>(&input);
+            DimensionAssociationProbe association;
+            int field = 0;
+            bool accepted = true;
+            bool reached = false;
+            while (reader->readRec(&field)) {
+                reached = field == code;
+                if (!association.parseCode(field, reader)) { accepted = false; break; }
+                if (reached) break;
+            }
+            const bool expected = value >= 0 && value <= (code == 70 ? 1 : 255);
+            if (!reached || accepted != expected) return false;
+            if (accepted && code == 70 && association.m_isTransSpace != (value != 0)) return false;
+            if (accepted && code == 71 && association.m_rotatedDimensionType != value) return false;
+            if (accepted && code == 72 && (association.m_osnapRefs.size() != 1u
+                || association.m_osnapRefs.front().m_objectOsnapType != value)) return false;
+        }
+    }
+    return true;
+}
+
 class DimensionAssociationCapture final : public dx_iface {
 public:
     void attachData(dx_data& data) {
@@ -1066,6 +1095,8 @@ bool runAdapterClosureRetryRoundtrip(const std::string& outputPath,
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string(argv[1]) == "--numeric-bounds")
+        return numericBounds() ? 0 : 1;
     if (argc == 3 && std::string(argv[1]) == "--stale-generation-output")
         return runStaleGenerationOutput(argv[2]) ? 0 : 1;
     if (argc == 3 && std::string(argv[1]) == "--adapter-closure-retry-ascii")
