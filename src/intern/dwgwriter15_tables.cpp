@@ -1955,9 +1955,22 @@ bool dwgWriter15::emitLtypeRecord(std::uint32_t handle, const DRW_LType& lt) {
         && ((handle == reservedHandle::LTYPE_BYBLOCK && !m_haveLtypeByBlock)
             || (handle == reservedHandle::LTYPE_BYLAYER && !m_haveLtypeByLayer)
             || (handle == reservedHandle::LTYPE_CONTINUOUS && !m_haveLtypeContinuous));
-    if (!syntheticLegacy)
+    const std::string name = toUpperCase(lt.name);
+    const bool custom = name != "BYBLOCK" && name != "BYLAYER"
+        && name != "CONTINUOUS";
+    if (!syntheticLegacy && !custom)
         return emitTableRecord(handle, lt, DRW::DwgLTypeObjectType);
     DRW_LType object = lt;
+    if (custom) {
+        // An absent extension dictionary has no handle slot in R2004+.
+        // ODA expects typed null hard pointers for the remaining LTYPE slots.
+        if (m_version >= DRW::AC1018 && object.xDictHandle == 0
+            && object.extensionDictionaryFlag() == 0)
+            object.setDwgCommonObjectState(object.reactorCount(), 1,
+                                          object.hasDataStorageBinaryData());
+        if (object.xrefBlockHandle.ref == 0)
+            object.xrefBlockHandle.code = DRW::DwgHardPointer;
+    }
     if (!prepareDwgCommonObjectState(object, m_version))
         return false;
     std::vector<DRW_Entity::PendingHandleRef> appIdRefs;

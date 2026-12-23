@@ -314,7 +314,10 @@ bool DRW_LType::encodeDwgResolved(DRW::Version version, dwgBufferW *buf,
                 ref = segments[index].styleHandle.ref;
             if (ref == 0 && !shapeHandles.empty())
                 ref = shapeHandles[index];
-            hb->putHandle(makeRefW(ref, DRW::DwgHardPointer));
+            dwgHandle style = makeRefW(ref, DRW::DwgHardPointer);
+            if (ref == 0 && typedLegacyNulls)
+                style.code = DRW::DwgHardPointer;
+            hb->putHandle(style);
         }
         if (!buf->isGood() || !sb->isGood() || !hb->isGood())
             return false;

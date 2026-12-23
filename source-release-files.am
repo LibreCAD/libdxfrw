@@ -47,6 +47,7 @@ EXTRA_DIST = \
     docs/qualification/leader-profile.md \
     docs/qualification/line-profile.md \
     docs/qualification/linear-dimension-profile.md \
+    docs/qualification/ltype-simple-profile.md \
     docs/qualification/lwpolyline-profile.md \
     docs/qualification/mtext-profile.md \
     docs/qualification/polyline-profile.md \

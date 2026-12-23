@@ -44106,5 +44106,253 @@
         "reason": "Generated R2010, R2013 and R2018 controls check tail fields and a named MLEADERSTYLE graph through LibreDWG and public callbacks. Explicit caller-remapped replay passes for the generated profile. General graphs and automatic remapping remain unqualified."
       }
     }
+  },
+  "core:OBJECT:LTYPE": {
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "witnesses": [
+          "tests/dwg_layer_writer.cpp",
+          "tests/dwg_layer_writer.py",
+          "tests/dwg_layer_witness.py",
+          "docs/qualification/ltype-simple-profile.md"
+        ],
+        "reason": "The bounded simple LTYPE profile checks pattern fields, table ownership and the DWG layer reference using independent tags, LibreDWG and ODA resaves. Complex shapes, embedded text and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 named simple LTYPE, two dashes and layer reference, no supplied EED, reactors or external references",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/ltype-simple-profile.md",
+            "graph": "docs/qualification/ltype-simple-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 named simple LTYPE, two dashes and layer reference, no supplied EED, reactors or external references",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/ltype-simple-profile.md",
+            "graph": "docs/qualification/ltype-simple-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 named simple LTYPE, two dashes and layer reference, no supplied EED, reactors or external references",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/ltype-simple-profile.md",
+            "graph": "docs/qualification/ltype-simple-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 named simple LTYPE, two dashes and layer reference, no supplied EED, reactors or external references",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/ltype-simple-profile.md",
+            "graph": "docs/qualification/ltype-simple-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 named simple LTYPE, two dashes and layer reference, no supplied EED, reactors or external references",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/ltype-simple-profile.md",
+            "graph": "docs/qualification/ltype-simple-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 named simple LTYPE, two dashes and layer reference, no supplied EED, reactors or external references",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/ltype-simple-profile.md",
+            "graph": "docs/qualification/ltype-simple-profile.md"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_layer.cpp",
+        "witnesses": [
+          "tests/dwg_layer_writer.cpp",
+          "tests/dwg_layer_writer.py",
+          "tests/dwg_layer_witness.py",
+          "docs/qualification/ltype-simple-profile.md"
+        ],
+        "reason": "The bounded simple LTYPE profile checks pattern fields, table ownership and the DWG layer reference using independent tags, LibreDWG and ODA resaves. Complex shapes, embedded text and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 named simple LTYPE, two dashes and layer reference, no supplied EED, reactors or external references",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/ltype-simple-profile.md",
+            "graph": "docs/qualification/ltype-simple-profile.md",
+            "readback": "docs/qualification/ltype-simple-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 named simple LTYPE, two dashes and layer reference, no supplied EED, reactors or external references",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/ltype-simple-profile.md",
+            "graph": "docs/qualification/ltype-simple-profile.md",
+            "readback": "docs/qualification/ltype-simple-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 named simple LTYPE, two dashes and layer reference, no supplied EED, reactors or external references",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/ltype-simple-profile.md",
+            "graph": "docs/qualification/ltype-simple-profile.md",
+            "readback": "docs/qualification/ltype-simple-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 named simple LTYPE, two dashes and layer reference, no supplied EED, reactors or external references",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/ltype-simple-profile.md",
+            "graph": "docs/qualification/ltype-simple-profile.md",
+            "readback": "docs/qualification/ltype-simple-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 named simple LTYPE, two dashes and layer reference, no supplied EED, reactors or external references",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/ltype-simple-profile.md",
+            "graph": "docs/qualification/ltype-simple-profile.md",
+            "readback": "docs/qualification/ltype-simple-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 named simple LTYPE, two dashes and layer reference, no supplied EED, reactors or external references",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/ltype-simple-profile.md",
+            "graph": "docs/qualification/ltype-simple-profile.md",
+            "readback": "docs/qualification/ltype-simple-profile.md"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_block.cpp",
+        "witnesses": [
+          "tests/dwg_layer_writer.cpp",
+          "tests/dwg_layer_writer.py",
+          "tests/dwg_layer_witness.py",
+          "docs/qualification/ltype-simple-profile.md"
+        ],
+        "reason": "The bounded simple LTYPE profile checks pattern fields, table ownership and the DWG layer reference using independent tags, LibreDWG and ODA resaves. Complex shapes, embedded text and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 named simple LTYPE with two dashes and table ownership",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/ltype-simple-profile.md",
+            "graph": "docs/qualification/ltype-simple-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 named simple LTYPE with two dashes and table ownership",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/ltype-simple-profile.md",
+            "graph": "docs/qualification/ltype-simple-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 named simple LTYPE with two dashes and table ownership",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/ltype-simple-profile.md",
+            "graph": "docs/qualification/ltype-simple-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 named simple LTYPE with two dashes and table ownership",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/ltype-simple-profile.md",
+            "graph": "docs/qualification/ltype-simple-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 named simple LTYPE with two dashes and table ownership",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/ltype-simple-profile.md",
+            "graph": "docs/qualification/ltype-simple-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 named simple LTYPE with two dashes and table ownership",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/ltype-simple-profile.md",
+            "graph": "docs/qualification/ltype-simple-profile.md"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_table_write.cpp",
+        "witnesses": [
+          "tests/dwg_layer_writer.cpp",
+          "tests/dwg_layer_writer.py",
+          "tests/dwg_layer_witness.py",
+          "docs/qualification/ltype-simple-profile.md"
+        ],
+        "reason": "The bounded simple LTYPE profile checks pattern fields, table ownership and the DWG layer reference using independent tags, LibreDWG and ODA resaves. Complex shapes, embedded text and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 named simple LTYPE with two dashes and table ownership",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/ltype-simple-profile.md",
+            "graph": "docs/qualification/ltype-simple-profile.md",
+            "readback": "docs/qualification/ltype-simple-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 named simple LTYPE with two dashes and table ownership",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/ltype-simple-profile.md",
+            "graph": "docs/qualification/ltype-simple-profile.md",
+            "readback": "docs/qualification/ltype-simple-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 named simple LTYPE with two dashes and table ownership",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/ltype-simple-profile.md",
+            "graph": "docs/qualification/ltype-simple-profile.md",
+            "readback": "docs/qualification/ltype-simple-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 named simple LTYPE with two dashes and table ownership",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/ltype-simple-profile.md",
+            "graph": "docs/qualification/ltype-simple-profile.md",
+            "readback": "docs/qualification/ltype-simple-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 named simple LTYPE with two dashes and table ownership",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/ltype-simple-profile.md",
+            "graph": "docs/qualification/ltype-simple-profile.md",
+            "readback": "docs/qualification/ltype-simple-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 named simple LTYPE with two dashes and table ownership",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/ltype-simple-profile.md",
+            "graph": "docs/qualification/ltype-simple-profile.md",
+            "readback": "docs/qualification/ltype-simple-profile.md"
+          }
+        }
+      }
+    }
   }
 }
