@@ -136,6 +136,7 @@ def dwg_inspect(reader, path, version):
     if sorted(r["entity"] for r in entities) != ["INSERT", "INSERT", "INSERT", "LINE"]:
         raise AssertionError(("unexpected entities", path))
     model, block = blocks["*Model_Space"], blocks[NAME]
+    (layer,) = [r for r in records if r.get("object") == "LAYER" and r["name"] == "0"]
     inserts = [r for r in records if r.get("entity") == "INSERT"]
     ids = [ref(r["handle"]) for r in inserts]
 
@@ -162,12 +163,18 @@ def dwg_inspect(reader, path, version):
     if (
         line["entmode"] != 0
         or ref(line["ownerhandle"]) != ref(block["handle"])
+        or ref(line["layer"]) != ref(layer["handle"])
         or not equal((*line["start"], *line["end"]), LINE)
     ):
         raise AssertionError(("line owner", path, line))
     result = []
     for i, r in enumerate(inserts):
-        if r["entmode"] != 2 or ref(r["block_header"]) != ref(block["handle"]):
+        if (
+            r["entmode"] != 2
+            or ref(r["block_header"]) != ref(block["handle"])
+            or ref(r["layer"]) != ref(layer["handle"])
+            or r["has_attribs"]
+        ):
             raise AssertionError(("insert target", path, i))
         grid = (
             r.get("num_cols", 1),

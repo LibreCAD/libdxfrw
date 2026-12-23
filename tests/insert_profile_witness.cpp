@@ -69,6 +69,7 @@ template <class Writer> struct Source : LC3CompatCheck {
 struct Capture final : LC3CompatCheck, DRW_DxfSparseMaterialRawPolicy, Report {
     bool wantsDxfSparseMaterialRawCapture() const noexcept override { return true; }
     bool inBlock = false;
+    bool noAttributes = true;
     unsigned blocks = 0, lines = 0;
     DRW_Block block;
     DRW_Line line;
@@ -91,7 +92,10 @@ struct Capture final : LC3CompatCheck, DRW_DxfSparseMaterialRawPolicy, Report {
             std::cout << '\n';
         }
     }
-    void addInsert(const DRW_Insert &e) override { entries.push_back(e); }
+    void addInsert(const DRW_Insert &e) override {
+        noAttributes = noAttributes && e.attlist.empty();
+        entries.push_back(e);
+    }
     void report() const {
         std::cout << "B " << blocks << ' ' << lines << '\n';
         for (const auto &e : entries) {
@@ -153,7 +157,8 @@ int main(int argc, char **argv) {
             ok = r.read(&c, false);
         }
         c.report();
-        return ok && c.entries.size() == 3 && c.blocks == 1 && c.lines == 1 ? 0 : 1;
+        return ok && c.entries.size() == 3 && c.blocks == 1 && c.lines == 1 && c.noAttributes ? 0
+                                                                                              : 1;
     }
     if (argc == 6 && std::string(argv[1]) == "--project-dxf") {
         auto v = versionFor(argv[2]);
@@ -161,7 +166,8 @@ int main(int argc, char **argv) {
             return 2;
         Capture c;
         dxfRW r(argv[3]), w(argv[4]);
-        if (!r.read(&c, false) || c.entries.size() != 3 || c.blocks != 1 || c.lines != 1)
+        if (!r.read(&c, false) || c.entries.size() != 3 || c.blocks != 1 || c.lines != 1 ||
+            !c.noAttributes)
             return 1;
         Project p(w, c);
         return w.write(&p, v, std::string(argv[5]) == "binary") && p.accepted ? 0 : 1;
