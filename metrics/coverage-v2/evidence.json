@@ -6869,69 +6869,985 @@
   },
   "core:ENTITY:POLYLINE_2D": {
     "operations": {
-      "dwg_encode": {
-        "state": "partial",
-        "depth": 0,
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_mtext_hatch.cpp",
+        "witnesses": [
+          "tests/polyline_profile_witness.cpp",
+          "tests/polyline_profile_oracle.py",
+          "docs/qualification/polyline-profile.md"
+        ],
+        "reason": "Bounded model-space geometry and display profiles, ordered vertices and SEQEND ownership checked independently. Meshes, fitted curves and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/dwg/libdwgr_write.cpp",
         "witnesses": [
+          "tests/polyline_profile_witness.cpp",
+          "tests/polyline_profile_oracle.py",
+          "docs/qualification/polyline-profile.md",
           "tests/dwg_legacy_polyline_chain_tests.cpp",
           "tests/dwg_legacy_compound_oda.py"
         ],
-        "reason": "Preplanned AC1015 model-space output for single and mixed 2D and 3D polylines. LibreDWG checks parent and child neighbors in the source, ordered membership after ODA resave, VERTEX ownership and a distinct SEQEND for each parent. Unplanned compounds, other owners and full field parity remain open."
+        "reason": "Bounded model-space geometry and display profiles, ordered vertices and SEQEND ownership checked independently. Meshes, fitted curves and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_mtext_hatch.cpp",
+        "witnesses": [
+          "tests/polyline_profile_witness.cpp",
+          "tests/polyline_profile_oracle.py",
+          "docs/qualification/polyline-profile.md"
+        ],
+        "reason": "Bounded model-space geometry and display profiles, ordered vertices and SEQEND ownership checked independently. Meshes, fitted curves and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_block_write.cpp",
+        "witnesses": [
+          "tests/polyline_profile_witness.cpp",
+          "tests/polyline_profile_oracle.py",
+          "docs/qualification/polyline-profile.md"
+        ],
+        "reason": "Bounded model-space geometry and display profiles, ordered vertices and SEQEND ownership checked independently. Meshes, fitted curves and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          }
+        }
       }
     }
   },
   "oda:20.4.16:POLYLINE_2D": {
     "operations": {
-      "dwg_encode": {
-        "state": "partial",
-        "depth": 0,
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_mtext_hatch.cpp",
+        "witnesses": [
+          "tests/polyline_profile_witness.cpp",
+          "tests/polyline_profile_oracle.py",
+          "docs/qualification/polyline-profile.md"
+        ],
+        "reason": "Bounded model-space geometry and display profiles, ordered vertices and SEQEND ownership checked independently. Meshes, fitted curves and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/dwg/libdwgr_write.cpp",
         "witnesses": [
+          "tests/polyline_profile_witness.cpp",
+          "tests/polyline_profile_oracle.py",
+          "docs/qualification/polyline-profile.md",
           "tests/dwg_legacy_polyline_chain_tests.cpp",
           "tests/dwg_legacy_compound_oda.py"
         ],
-        "reason": "Preplanned AC1015 model-space output for single and mixed 2D and 3D polylines. LibreDWG checks parent and child neighbors in the source, ordered membership after ODA resave, VERTEX ownership and a distinct SEQEND for each parent. Unplanned compounds, other owners and full field parity remain open."
+        "reason": "Bounded model-space geometry and display profiles, ordered vertices and SEQEND ownership checked independently. Meshes, fitted curves and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_mtext_hatch.cpp",
+        "witnesses": [
+          "tests/polyline_profile_witness.cpp",
+          "tests/polyline_profile_oracle.py",
+          "docs/qualification/polyline-profile.md"
+        ],
+        "reason": "Bounded model-space geometry and display profiles, ordered vertices and SEQEND ownership checked independently. Meshes, fitted curves and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_block_write.cpp",
+        "witnesses": [
+          "tests/polyline_profile_witness.cpp",
+          "tests/polyline_profile_oracle.py",
+          "docs/qualification/polyline-profile.md"
+        ],
+        "reason": "Bounded model-space geometry and display profiles, ordered vertices and SEQEND ownership checked independently. Meshes, fitted curves and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space POLYLINE_2D, open and closed 2D paths with elevation, thickness, widths, signed bulges and extrusion, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          }
+        }
       }
     }
   },
   "core:ENTITY:POLYLINE_3D": {
     "operations": {
-      "dwg_encode": {
-        "state": "partial",
-        "depth": 0,
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_mtext_hatch.cpp",
+        "witnesses": [
+          "tests/polyline_profile_witness.cpp",
+          "tests/polyline_profile_oracle.py",
+          "docs/qualification/polyline-profile.md"
+        ],
+        "reason": "Bounded model-space geometry and display profiles, ordered vertices and SEQEND ownership checked independently. Meshes, fitted curves and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/dwg/libdwgr_write.cpp",
         "witnesses": [
+          "tests/polyline_profile_witness.cpp",
+          "tests/polyline_profile_oracle.py",
+          "docs/qualification/polyline-profile.md",
           "tests/dwg_legacy_polyline_chain_tests.cpp",
           "tests/dwg_legacy_compound_oda.py"
         ],
-        "reason": "Preplanned AC1015 model-space output for single and mixed 2D and 3D polylines. LibreDWG checks parent and child neighbors in the source, ordered membership after ODA resave, VERTEX ownership and a distinct SEQEND for each parent. Unplanned compounds, other owners and full field parity remain open."
+        "reason": "Bounded model-space geometry and display profiles, ordered vertices and SEQEND ownership checked independently. Meshes, fitted curves and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_mtext_hatch.cpp",
+        "witnesses": [
+          "tests/polyline_profile_witness.cpp",
+          "tests/polyline_profile_oracle.py",
+          "docs/qualification/polyline-profile.md"
+        ],
+        "reason": "Bounded model-space geometry and display profiles, ordered vertices and SEQEND ownership checked independently. Meshes, fitted curves and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_block_write.cpp",
+        "witnesses": [
+          "tests/polyline_profile_witness.cpp",
+          "tests/polyline_profile_oracle.py",
+          "docs/qualification/polyline-profile.md"
+        ],
+        "reason": "Bounded model-space geometry and display profiles, ordered vertices and SEQEND ownership checked independently. Meshes, fitted curves and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          }
+        }
       }
     }
   },
   "oda:20.4.17:POLYLINE_3D": {
     "operations": {
-      "dwg_encode": {
-        "state": "partial",
-        "depth": 0,
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_mtext_hatch.cpp",
+        "witnesses": [
+          "tests/polyline_profile_witness.cpp",
+          "tests/polyline_profile_oracle.py",
+          "docs/qualification/polyline-profile.md"
+        ],
+        "reason": "Bounded model-space geometry and display profiles, ordered vertices and SEQEND ownership checked independently. Meshes, fitted curves and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/dwg/libdwgr_write.cpp",
         "witnesses": [
+          "tests/polyline_profile_witness.cpp",
+          "tests/polyline_profile_oracle.py",
+          "docs/qualification/polyline-profile.md",
           "tests/dwg_legacy_polyline_chain_tests.cpp",
           "tests/dwg_legacy_compound_oda.py"
         ],
-        "reason": "Preplanned AC1015 model-space output for single and mixed 2D and 3D polylines. LibreDWG checks parent and child neighbors in the source, ordered membership after ODA resave, VERTEX ownership and a distinct SEQEND for each parent. Unplanned compounds, other owners and full field parity remain open."
+        "reason": "Bounded model-space geometry and display profiles, ordered vertices and SEQEND ownership checked independently. Meshes, fitted curves and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_mtext_hatch.cpp",
+        "witnesses": [
+          "tests/polyline_profile_witness.cpp",
+          "tests/polyline_profile_oracle.py",
+          "docs/qualification/polyline-profile.md"
+        ],
+        "reason": "Bounded model-space geometry and display profiles, ordered vertices and SEQEND ownership checked independently. Meshes, fitted curves and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_block_write.cpp",
+        "witnesses": [
+          "tests/polyline_profile_witness.cpp",
+          "tests/polyline_profile_oracle.py",
+          "docs/qualification/polyline-profile.md"
+        ],
+        "reason": "Bounded model-space geometry and display profiles, ordered vertices and SEQEND ownership checked independently. Meshes, fitted curves and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space POLYLINE_3D, closed 3D path with varying Z, layer 0 and built-in linetypes",
+            "fields": "tests/polyline_profile_witness.cpp",
+            "independent": "tests/polyline_profile_oracle.py",
+            "graph": "docs/qualification/polyline-profile.md",
+            "readback": "tests/polyline_profile_oracle.py"
+          }
+        }
       }
     }
   },
