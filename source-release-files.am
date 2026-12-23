@@ -54,6 +54,7 @@ EXTRA_DIST = \
     docs/qualification/polyline-profile.md \
     docs/qualification/round-geometry-profile.md \
     docs/qualification/spline-profile.md \
+    docs/qualification/style-simple-profile.md \
     docs/qualification/text-profile.md \
     docs/qualification/tolerance-profile.md \
     docs/research/dwg-vx-fixed-libredwg-witness-2026-12-21.json \
@@ -918,6 +919,8 @@ EXTRA_DIST = \
     tests/dwg_spatial_index_oracle_dump.cpp \
     tests/dwg_spatial_index_reference.py \
     tests/dwg_spline_witness.cpp \
+    tests/dwg_style_writer.cpp \
+    tests/dwg_style_writer.py \
     tests/dwg_summary_reference.py \
     tests/dwg_summary_section_tests.cpp \
     tests/dwg_table_candidate_binding_tests.cpp \

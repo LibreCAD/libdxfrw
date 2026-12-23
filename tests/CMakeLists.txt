@@ -967,6 +967,32 @@ libdxfrw_add_test(NAME libdxfrw_dwg_layer_file_roundtrip
     LABELS "dwg;layer;generated;independent-output"
     TIMEOUT 120)
 
+add_executable(libdxfrw_dwg_style_writer ${CMAKE_CURRENT_SOURCE_DIR}/dwg_style_writer.cpp)
+target_compile_features(libdxfrw_dwg_style_writer PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_style_writer PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_style_writer PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dwg_style_writer PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_dwg_style_file_roundtrip
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/dwg_style_writer.py
+        --probe $<TARGET_FILE:libdxfrw_dwg_style_writer> ${_layer_oracle}
+    LABELS "dwg;dxf;style;generated;independent-output"
+    TIMEOUT 120)
+option(LIBDXFRW_ENABLE_ODA_STYLE "Check simple STYLE resaves with ODA and LibreDWG" OFF)
+if(LIBDXFRW_ENABLE_ODA_STYLE)
+    find_program(LIBDXFRW_STYLE_ODA NAMES ODAFileConverter)
+    if(NOT LIBDXFRW_STYLE_ODA OR NOT LIBDXFRW_LAYER_DWGREAD)
+        message(FATAL_ERROR "STYLE resave control requires ODAFileConverter and dwgread")
+    endif()
+    libdxfrw_add_test(NAME libdxfrw_dwg_style_native_resave
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_style_writer.py
+            --probe $<TARGET_FILE:libdxfrw_dwg_style_writer>
+            --dwgread ${LIBDXFRW_LAYER_DWGREAD} --oda ${LIBDXFRW_STYLE_ODA}
+        LABELS "dwg;dxf;style;native;independent-output"
+        TIMEOUT 300)
+endif()
+
 add_executable(libdxfrw_dwg_ac1015_object_nulls_tests dwg_ac1015_object_nulls_tests.cpp)
 target_compile_features(libdxfrw_dwg_ac1015_object_nulls_tests PRIVATE cxx_std_17)
 target_compile_options(libdxfrw_dwg_ac1015_object_nulls_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
