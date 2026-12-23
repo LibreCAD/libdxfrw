@@ -1620,8 +1620,8 @@ bool dwgWriter15::resolveEntityDimensionStyle(
         : leader != nullptr ? leader->style : tolerance->dimStyleName;
     if (handle.ref64 != 0u && handle.ref64 != handle.ref)
         return false;
-    if (dimension == nullptr && !style.empty()
-        && (handle.ref == 0u || handle.rawCode != 0u)) {
+    if (!style.empty() && (handle.rawCode != 0u
+        || (dimension == nullptr && handle.ref == 0u))) {
         const auto named = m_writingCtx.dimstyleMap.find(toUpperCase(style));
         if (named == m_writingCtx.dimstyleMap.end()
             || (m_dwgTableRecordsComplete

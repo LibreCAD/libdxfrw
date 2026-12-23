@@ -8,6 +8,12 @@
 template<class T> struct Probe : T {
     using T::encodeDwg;
     void clearBlock() { this->blockH = dwgHandle{}; }
+    void setupLinkMetadata() {
+        this->dimStyleH.code = this->dimStyleH.rawCode = 5;
+        this->dimStyleH.size = 2; this->dimStyleH.ref64 = this->dimStyleH.ref;
+        this->blockH.code = this->blockH.rawCode = 5;
+        this->blockH.size = 3; this->blockH.ref64 = this->blockH.ref;
+    }
     void setup(unsigned n) {
         this->handle = 0xA100 + n;
         this->parentHandle = 0xA200;
@@ -43,6 +49,25 @@ void hashStream(std::uint64_t& hash, const dwgBufferW& buffer) {
         add(static_cast<std::uint8_t>(size >> shift));
     for (auto byte : buffer.data()) add(byte);
 }
+bool sameHandle(const dwgHandle& a, const dwgHandle& b) {
+    return a.code == b.code && a.rawCode == b.rawCode && a.size == b.size
+        && a.ref == b.ref && a.ref64 == b.ref64;
+}
+
+template<class T> bool checkDimensionCopies() {
+    Probe<T> source;
+    source.setup(0);
+    source.setupLinkMetadata();
+    const T& original = source;
+    T copied(original), assigned;
+    assigned = original;
+    const auto matches = [&original](const T& candidate) {
+        return sameHandle(candidate.dwgDimensionStyleHandle(), original.dwgDimensionStyleHandle())
+            && sameHandle(candidate.dwgDimensionBlockHandle(), original.dwgDimensionBlockHandle());
+    };
+    return matches(copied) && matches(assigned);
+}
+
 template<class T> bool check(DRW::Version version, unsigned n, std::uint64_t& hash) {
     Probe<T> p; p.setup(n);
     dwgBufferW body, strings, handles;
@@ -51,6 +76,14 @@ template<class T> bool check(DRW::Version version, unsigned n, std::uint64_t& ha
     return true;
 }
 int main() {
+    if (!(checkDimensionCopies<DRW_DimAligned>() && checkDimensionCopies<DRW_DimLinear>()
+        && checkDimensionCopies<DRW_DimRadial>() && checkDimensionCopies<DRW_DimLargeRadial>()
+        && checkDimensionCopies<DRW_DimDiametric>() && checkDimensionCopies<DRW_DimAngular>()
+        && checkDimensionCopies<DRW_DimAngular3p>() && checkDimensionCopies<DRW_DimArc>()
+        && checkDimensionCopies<DRW_DimOrdinate>())) {
+        std::cerr << "Dimension copy lost DWG links\n";
+        return 1;
+    }
     constexpr DRW::Version versions[] = {
         DRW::AC1015, DRW::AC1018, DRW::AC1021, DRW::AC1024, DRW::AC1027, DRW::AC1032};
     constexpr std::uint64_t expected[] = {

@@ -1158,6 +1158,8 @@ public:
         altZero = d.altZero;
         altTolZero = d.altTolZero;
         textMove = d.textMove;
+        dimStyleH = d.dimStyleH;
+        blockH = d.blockH;
         copyExtDataFrom(d);
     }
     DRW_Dimension& operator=(const DRW_Dimension&) = default;
@@ -1192,6 +1194,13 @@ public:
     void setDefPoint(const DRW_Coord p) {defPoint =p;}
     DRW_Coord getTextPoint() const {return textPoint;}    /*!< Middle point of text, code 11, 21 & 31 */
     void setTextPoint(const DRW_Coord p) {textPoint =p;}
+    // Original DWG links remain available independently of resolved names.
+    LIBDXFRW_NODISCARD const dwgHandle& dwgDimensionStyleHandle() const noexcept {
+        return dimStyleH;
+    }
+    LIBDXFRW_NODISCARD const dwgHandle& dwgDimensionBlockHandle() const noexcept {
+        return blockH;
+    }
     std::string getStyle() const {return style;}          /*!< Dimension style, code 3 */
     void setStyle(const std::string s) {style = s;}
     int getAlign() const { return align;}                 /*!< attachment point, code 71 */

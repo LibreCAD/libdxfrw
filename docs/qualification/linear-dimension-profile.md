@@ -36,3 +36,11 @@ from that revision and make `dwgread` available to CMake. Build
 `ctest -R libdxfrw_dwg_dimension_native_corpus --output-on-failure` in the build
 directory. The comparison establishes read agreement for these files. It does
 not establish their original producer or general writer interoperability.
+
+The corpus also compares callback layer, dimension-style and picture-block
+handle identities and wire roles with LibreDWG. The read-only
+`dwgDimensionStyleHandle()` and `dwgDimensionBlockHandle()` accessors retain
+the original links independently of resolved names. Dimension copies and
+assignments preserve both handles, including their role and width metadata.
+The default wire-profile test checks copying and assignment for nine dimension
+types. This evidence covers the pinned source graphs and copy behavior.

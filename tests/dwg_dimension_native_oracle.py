@@ -92,8 +92,13 @@ def inspect(path, version, codec, reader):
                     or layer.get("object") != "LAYER"):
                 raise AssertionError((path, kind, handle, "dimension graph"))
             dimension_blocks.add(block_handle)
+            style_ref, block_ref, layer_ref = record["dimstyle"], record["block"], record["layer"]
             expected = {"def": record["def_pt"], "mid": record["text_midpt"] + [record["elevation"]],
-                        "style": styles[record["dimstyle"][-1]], "text": record.get("user_text", "")}
+                        "style": styles[style_ref[-1]], "text": record.get("user_text", ""),
+                        "owner": 0, "layer": layer_ref[-1], "layer_role": layer_ref[0],
+                        "layer_name": layer["name"], "style_handle": style_ref[-1],
+                        "style_role": style_ref[0], "block_handle": block_ref[-1],
+                        "block_role": block_ref[0]}
             expected.update({key: record[field] for key, field in fields.items()})
             for key, value in expected.items():
                 if not equivalent(callbacks[handle].get(key), value):

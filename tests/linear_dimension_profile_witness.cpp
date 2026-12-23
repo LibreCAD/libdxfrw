@@ -109,7 +109,19 @@ struct Capture final : LC3CompatCheck {
     void report(bool includeHandle = false) const {
         for (const auto& d : dimensions) {
             std::cout << "{";
-            if (includeHandle) std::cout << "\"handle\":" << d.handle << ",";
+            if (includeHandle) {
+                const auto& style = d.dwgDimensionStyleHandle();
+                const auto& block = d.dwgDimensionBlockHandle();
+                std::cout << "\"handle\":" << d.handle
+                          << ",\"owner\":" << d.parentHandle
+                          << ",\"layer\":" << d.dwgLayerHandle()
+                          << ",\"layer_role\":" << unsigned(d.dwgLayerHandleRole())
+                          << ",\"layer_name\":" << std::quoted(d.layer)
+                          << ",\"style_handle\":" << style.ref
+                          << ",\"style_role\":" << unsigned(style.rawCode)
+                          << ",\"block_handle\":" << block.ref
+                          << ",\"block_role\":" << unsigned(block.rawCode) << ",";
+            }
             std::cout << "\"style\":" << std::quoted(d.getStyle())
                       << ",\"text\":" << std::quoted(d.getText()) << ",\"def\":";
             point(d.getDefPoint());
