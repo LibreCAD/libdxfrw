@@ -477,7 +477,8 @@ bool makeR2007TableFrame(std::uint16_t cellType, R2007TableFrame& frame,
                          std::uint8_t blockRecordHandleRole =
                              DRW::DwgHardPointer,
                          std::uint8_t tableStyleHandleRole =
-                             DRW::DwgHardPointer) {
+                             DRW::DwgHardPointer,
+                         bool oversizedCellString = false) {
     constexpr std::uint32_t ac1018CellOverrideFlags = 0x0003FFE0u;
     const bool knownCellOverrideProfile = cellOverrideFlags == 0u
         || (version == DRW::AC1018 && cellOverrideFlags != 0u
@@ -646,9 +647,9 @@ bool makeR2007TableFrame(std::uint16_t cellType, R2007TableFrame& frame,
         }
         if (version > DRW::AC1018) {
             body.putBitLong(0);   // reserved R2007+ value field
-            body.putBitLong(0);   // CadValue format flags
-            body.putBitLong(1);   // integer CadValue
-            body.putBitLong(42);
+            body.putBitLong(oversizedCellString ? 4 : 0); // format flags
+            body.putBitLong(oversizedCellString ? 4 : 1); // string or integer
+            body.putBitLong(oversizedCellString ? 0x7fffffff : 42);
             body.putBitLong(0);   // unit type
             strings.putBitShort(0); // empty format string
             strings.putBitShort(0); // empty display string

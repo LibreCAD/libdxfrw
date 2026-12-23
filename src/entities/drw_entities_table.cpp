@@ -1420,11 +1420,34 @@ bool DRW_Table::parseDwgWithR21Profile(DRW::Version version, dwgBuffer *buf,
     bool cellsParseComplete = true;
     for (std::uint32_t row = 0; row < rows && cellsParseComplete; ++row) {
         for (std::uint32_t column = 0; column < columns; ++column) {
-            if (!parseR2007TableCell(
-                    version, autoCad2007Profile, buf, cellStrBuf, &hBuff,
-                    m_content.m_rows[row].m_cells[column],
-                    m_semanticContentComplete, &m_content.m_subrecordRanges,
-                    tableBounds)) {
+            // Cell semantics are optional. Isolate invalid cursors while
+            // retaining any bounded prefix and previously decoded cells.
+            dwgBuffer cellBody = buf->forkIndependent();
+            dwgBuffer cellStrings = sBuf->forkIndependent();
+            dwgBuffer cellHandles = hBuff.forkIndependent();
+            DRW_TableCell parsedCell;
+            bool cellComplete = m_semanticContentComplete;
+            const std::size_t rangeCount = m_content.m_subrecordRanges.size();
+            const bool cellParsed = parseR2007TableCell(
+                    version, autoCad2007Profile, &cellBody,
+                    cellStrBuf ? &cellStrings : nullptr, &cellHandles,
+                    parsedCell, cellComplete, &m_content.m_subrecordRanges,
+                    tableBounds);
+            if (!cellParsed && (!cellBody.isGood() || !cellStrings.isGood()
+                                || !cellHandles.isGood())) {
+                m_content.m_subrecordRanges.resize(rangeCount);
+                cellsParseComplete = false;
+                m_semanticContentComplete = false;
+                break;
+            }
+            // A bounded prefix can still carry useful type and range evidence.
+            *buf = cellBody;
+            if (cellStrBuf)
+                *cellStrBuf = cellStrings;
+            hBuff = cellHandles;
+            m_content.m_rows[row].m_cells[column] = std::move(parsedCell);
+            m_semanticContentComplete = cellComplete;
+            if (!cellParsed) {
                 cellsParseComplete = false;
                 m_semanticContentComplete = false;
                 break;

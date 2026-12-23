@@ -1,5 +1,20 @@
 # Private DWG safety test migration
 
+## R2007 TABLE controls
+
+Apply `librecad-107-r2007-table-profile.patch` to the pinned LibreCAD
+checkout when running the two R2007 ACAD_TABLE cell tests. Their synthetic
+frames use the AutoCAD 2007 layout, so the test reader selects that producer
+profile. Real files still require normal AppInfo classification. Both controls
+pass with the standalone provider. The incomplete-cell control checks that the
+INSERT shell, table style, grid and previously decoded cells survive while
+semantic completeness is cleared.
+
+The standalone `libdxfrw_dwg_object_vectors` regression also checks an
+unreadable optional cell string and a successful same-object retry. These
+results qualify the two named controls only. The full private LibreCAD suite
+still has inaccessible test interfaces and remains unqualified.
+
 The bundled LibreCAD suite cannot compile unchanged against the standalone
 provider. A syntax-only compile with the error limit disabled reports 153
 errors. Of these, 95 refer to the old block-walk outcome type, 38 to the
