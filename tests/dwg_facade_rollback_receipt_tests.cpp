@@ -184,6 +184,69 @@ struct LayerEedReader final : LC3CompatCheck {
     std::vector<DRW_Line> lines;
 };
 
+// The public facade reports aggregate skips. A transaction restores those
+// counters and caller state. Invalid EED still prevents file publication.
+struct EedRollbackWriter final : LC3CompatCheck {
+    explicit EedRollbackWriter(dwgRW& output) : output(output) {}
+    void writeLayers() override {
+        DRW_Layer layer;
+        layer.name="KEPT_LAYER";
+        valid=output.addLayer(&layer) && valid;
+    }
+    void writeAppId() override {
+        for (const char* name : {"LC_KEPT","LC_LOST"}) {
+            DRW_AppId app;
+            app.name=name;
+            valid=output.addAppId(&app) && valid;
+        }
+    }
+    void writeEntities() override {
+        DRW_Line rejected;
+        LayerEedWriter::kept(rejected.extData);
+        LayerEedWriter::lost(rejected.extData);
+        const auto before=output.getWriteSkipCounters().entityWrites;
+        const auto transaction=output.beginDwgWriteTransaction(true,true,true);
+        if (!transaction) { valid=false; return; }
+        const bool refused=!output.writeLine(&rejected);
+        const bool counted=output.getWriteSkipCounters().entityWrites==before+1u;
+        const bool rolledBack=output.rollbackDwgWriteTransaction(transaction);
+        DRW::DwgObjectFrameReceipt frame;
+        const bool hasFrame=output.getLastDwgObjectFrame(frame);
+        valid=valid && refused && counted && rolledBack
+            && output.getWriteSkipCounters().entityWrites==before
+            && !hasFrame && !frame.valid
+            && rejected.handle==0u;
+        DRW_Line accepted;
+        accepted.secPoint={10,5,0};
+        LayerEedWriter::kept(accepted.extData);
+        valid=output.writeLine(&accepted) && valid;
+    }
+    dwgRW& output;
+    bool valid=true;
+};
+
+bool checkEedRollback(const std::filesystem::path& dir, DRW::Version version) {
+    const auto path=(dir/"eed-rollback.dwg").string();
+    const std::string sentinel="prior EED destination";
+    { std::ofstream prior(path,std::ios::binary|std::ios::trunc); prior<<sentinel; }
+    dwgRW output(path.c_str());
+    EedRollbackWriter writer(output);
+    if (output.write(&writer,version,false) || !writer.valid
+        || output.getWriteSkipCounters().entityWrites!=0u
+        || output.getLastDiagnostic().code!="dwg-entity-eed") return false;
+    { std::ifstream prior(path,std::ios::binary);
+      if (std::string(std::istreambuf_iterator<char>(prior),{})!=sentinel) return false; }
+    LayerEedWriter retry(output);
+    if (!output.write(&retry,version,false) || !retry.valid || !retry.accepted) return false;
+    dwgRW input(path.c_str());
+    LayerEedReader reader;
+    if (!input.read(&reader,false) || reader.lines.size()!=1u) return false;
+    const auto& data=reader.lines.front().extData;
+    return data.size()==2u && data[0] && data[1]
+        && std::string(data[0]->c_str())=="LC_KEPT"
+        && std::string(data[1]->c_str())=="KEPT_LAYER" && data[1]->isLayerRef();
+}
+
 bool checkLayerEed(const std::filesystem::path& dir, DRW::Version version, bool lostFirst) {
     const auto path=(dir/"layer-eed.dwg").string();
     { std::ofstream prior(path,std::ios::binary); prior<<"prior destination"; }
@@ -259,6 +322,10 @@ int main() {
     } cleanup{dir};
     for (const auto version : {DRW::AC1015,DRW::AC1018,DRW::AC1021,
                                DRW::AC1024,DRW::AC1027,DRW::AC1032}) {
+        if (!checkEedRollback(dir,version)) {
+            std::cerr<<"EED transaction rollback failed for "<<static_cast<int>(version)<<std::endl;
+            return 1;
+        }
         for (const bool lostFirst : {false,true}) {
             if (!checkLayerEed(dir,version,lostFirst)) {
                 std::cerr<<"layer EED readback failed for "<<static_cast<int>(version)<<std::endl;
