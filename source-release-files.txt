@@ -50,6 +50,7 @@ docs/qualification/polyline-profile.md
 docs/qualification/round-geometry-profile.md
 docs/qualification/spline-profile.md
 docs/qualification/text-profile.md
+docs/qualification/tolerance-profile.md
 docs/research/dwg-vx-fixed-libredwg-witness-2026-12-21.json
 docs/research/dwg-xrecord-ac1024-native-resave-2026-12-22.json
 docs/research/pr106-ac1024-class-witness.md
@@ -1590,6 +1591,8 @@ tests/test_scratch.h
 tests/text_profile_oracle.py
 tests/text_profile_witness.cpp
 tests/textstyle_table_allocation_tests.cpp
+tests/tolerance_profile_oracle.py
+tests/tolerance_profile_witness.cpp
 tests/ucs_table_allocation_tests.cpp
 tests/underlay_objects_allocation_tests.cpp
 tests/view_table_allocation_tests.cpp

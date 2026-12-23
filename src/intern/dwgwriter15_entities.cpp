@@ -1611,13 +1611,16 @@ bool dwgWriter15::resolveEntityDimensionStyle(
         DRW_Entity& entity, ScopedEntityDimensionStyle& restore) {
     auto* dimension = dynamic_cast<DRW_Dimension*>(&entity);
     auto* leader = dynamic_cast<DRW_Leader*>(&entity);
-    if (dimension == nullptr && leader == nullptr)
+    auto* tolerance = dynamic_cast<DRW_Tolerance*>(&entity);
+    if (dimension == nullptr && leader == nullptr && tolerance == nullptr)
         return true;
-    dwgHandle& handle = dimension != nullptr ? dimension->dimStyleH : leader->dimStyleH;
-    const std::string& style = dimension != nullptr ? dimension->style : leader->style;
+    dwgHandle& handle = dimension != nullptr ? dimension->dimStyleH
+        : leader != nullptr ? leader->dimStyleH : tolerance->dimStyleH;
+    const std::string& style = dimension != nullptr ? dimension->style
+        : leader != nullptr ? leader->style : tolerance->dimStyleName;
     if (handle.ref64 != 0u && handle.ref64 != handle.ref)
         return false;
-    if (leader != nullptr && !style.empty()
+    if (dimension == nullptr && !style.empty()
         && (handle.ref == 0u || handle.rawCode != 0u)) {
         const auto named = m_writingCtx.dimstyleMap.find(toUpperCase(style));
         if (named == m_writingCtx.dimstyleMap.end()

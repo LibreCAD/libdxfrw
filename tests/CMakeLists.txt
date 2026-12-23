@@ -429,6 +429,13 @@ target_compile_options(libdxfrw_leader_profile_witness PRIVATE ${LIBDXFRW_WARNIN
 target_include_directories(libdxfrw_leader_profile_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(libdxfrw_leader_profile_witness PRIVATE dxfrw)
 
+add_executable(libdxfrw_tolerance_profile_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/tolerance_profile_witness.cpp)
+target_compile_features(libdxfrw_tolerance_profile_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_tolerance_profile_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_tolerance_profile_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_tolerance_profile_witness PRIVATE dxfrw)
+
 add_executable(libdxfrw_round_geometry_profile_witness
     ${CMAKE_CURRENT_SOURCE_DIR}/round_geometry_profile_witness.cpp)
 target_compile_features(libdxfrw_round_geometry_profile_witness PRIVATE cxx_std_17)
@@ -541,6 +548,13 @@ if(LIBDXFRW_ENABLE_ODA_BASIC_GEOMETRY)
             --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
             --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
         LABELS "dwg;leader;independent;native" TIMEOUT 300)
+    libdxfrw_add_test(NAME libdxfrw_dwg_tolerance_profile_oda
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/tolerance_profile_oracle.py
+            --codec $<TARGET_FILE:libdxfrw_tolerance_profile_witness>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+            --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
+        LABELS "dwg;tolerance;independent;native" TIMEOUT 300)
     libdxfrw_add_test(NAME libdxfrw_dwg_additional_geometry_profile_oda
         COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
             ${CMAKE_CURRENT_SOURCE_DIR}/additional_geometry_profile_oracle.py --dwg
@@ -803,6 +817,11 @@ libdxfrw_add_test(NAME libdxfrw_independent_dxf_leader_profile
         ${CMAKE_CURRENT_SOURCE_DIR}/leader_profile_oracle.py --dxf
         --codec $<TARGET_FILE:libdxfrw_leader_profile_witness>
     LABELS "advisory;independent;dxf;leader" TIMEOUT 120)
+libdxfrw_add_test(NAME libdxfrw_independent_dxf_tolerance_profile
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/tolerance_profile_oracle.py --dxf
+        --codec $<TARGET_FILE:libdxfrw_tolerance_profile_witness>
+    LABELS "advisory;independent;dxf;tolerance" TIMEOUT 120)
 libdxfrw_add_test(NAME libdxfrw_independent_dxf_additional_geometry_profile
     COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
         ${CMAKE_CURRENT_SOURCE_DIR}/additional_geometry_profile_oracle.py --dxf

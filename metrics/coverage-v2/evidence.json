@@ -42155,5 +42155,373 @@
         }
       }
     }
+  },
+  "core:ENTITY:TOLERANCE": {
+    "operations": {
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/tolerance_profile_witness.cpp",
+          "tests/tolerance_profile_oracle.py",
+          "docs/qualification/tolerance-profile.md"
+        ],
+        "owner": "src/entities/drw_entities_annotation.cpp",
+        "reason": "Bounded unannotated model-space tolerances verify geometry, display and named DIMSTYLE references. Custom graphs, EED and other resources remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md",
+            "readback": "tests/tolerance_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md",
+            "readback": "tests/tolerance_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md",
+            "readback": "tests/tolerance_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md",
+            "readback": "tests/tolerance_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md",
+            "readback": "tests/tolerance_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md",
+            "readback": "tests/tolerance_profile_oracle.py"
+          }
+        }
+      },
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/tolerance_profile_witness.cpp",
+          "tests/tolerance_profile_oracle.py",
+          "docs/qualification/tolerance-profile.md"
+        ],
+        "owner": "src/entities/drw_entities_annotation.cpp",
+        "reason": "Bounded unannotated model-space tolerances verify geometry, display and named DIMSTYLE references. Custom graphs, EED and other resources remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/tolerance_profile_witness.cpp",
+          "tests/tolerance_profile_oracle.py",
+          "docs/qualification/tolerance-profile.md"
+        ],
+        "owner": "src/entities/drw_entities_annotation.cpp",
+        "reason": "Bounded unannotated model-space tolerances verify geometry, display and named DIMSTYLE references. Custom graphs, EED and other resources remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/tolerance_profile_witness.cpp",
+          "tests/tolerance_profile_oracle.py",
+          "docs/qualification/tolerance-profile.md"
+        ],
+        "owner": "src/dxf/libdxfrw_text.cpp",
+        "reason": "Bounded unannotated model-space tolerances verify geometry, display and named DIMSTYLE references. Custom graphs, EED and other resources remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md",
+            "readback": "tests/tolerance_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md",
+            "readback": "tests/tolerance_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md",
+            "readback": "tests/tolerance_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md",
+            "readback": "tests/tolerance_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md",
+            "readback": "tests/tolerance_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md",
+            "readback": "tests/tolerance_profile_oracle.py"
+          }
+        }
+      }
+    }
+  },
+  "oda:20.4.49:TOLERANCE": {
+    "operations": {
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/tolerance_profile_witness.cpp",
+          "tests/tolerance_profile_oracle.py",
+          "docs/qualification/tolerance-profile.md"
+        ],
+        "owner": "src/entities/drw_entities_annotation.cpp",
+        "reason": "Bounded unannotated model-space tolerances verify geometry, display and named DIMSTYLE references. Custom graphs, EED and other resources remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md",
+            "readback": "tests/tolerance_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md",
+            "readback": "tests/tolerance_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md",
+            "readback": "tests/tolerance_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md",
+            "readback": "tests/tolerance_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md",
+            "readback": "tests/tolerance_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md",
+            "readback": "tests/tolerance_profile_oracle.py"
+          }
+        }
+      },
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/tolerance_profile_witness.cpp",
+          "tests/tolerance_profile_oracle.py",
+          "docs/qualification/tolerance-profile.md"
+        ],
+        "owner": "src/entities/drw_entities_annotation.cpp",
+        "reason": "Bounded unannotated model-space tolerances verify geometry, display and named DIMSTYLE references. Custom graphs, EED and other resources remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/tolerance_profile_witness.cpp",
+            "independent": "tests/tolerance_profile_oracle.py",
+            "graph": "docs/qualification/tolerance-profile.md"
+          }
+        }
+      }
+    }
   }
 }
