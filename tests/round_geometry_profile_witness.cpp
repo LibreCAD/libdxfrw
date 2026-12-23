@@ -2,6 +2,7 @@
 #include "lc3_compat_check.cpp"
 #include "libdxfrw.h"
 #include "libdwgr.h"
+#include "geometry_display_profile.h"
 
 #include <array>
 #include <iomanip>
@@ -10,24 +11,7 @@
 #include <vector>
 
 namespace {
-constexpr std::array<DRW::Version, 6> versions{{DRW::AC1015, DRW::AC1018,
-    DRW::AC1021, DRW::AC1024, DRW::AC1027, DRW::AC1032}};
-constexpr std::array<const char*, 6> names{{"AC1015", "AC1018", "AC1021",
-    "AC1024", "AC1027", "AC1032"}};
-
-DRW::Version versionFor(const std::string& name) {
-    for (std::size_t i = 0; i < names.size(); ++i)
-        if (name == names[i]) return versions[i];
-    return DRW::UNKNOWNV;
-}
-
-void style(DRW_Entity& p, unsigned i) {
-    p.color = i == 0u ? 256 : (i == 1u ? 1 : 42);
-    p.lWeight = DRW_LW_Conv::dxfInt2lineWidth(i == 0u ? -1 : (i == 1u ? 25 : 50));
-    p.ltypeScale = i == 0u ? 1 : (i == 1u ? 2.5 : 0.5);
-    p.visible = i != 1u;
-    p.lineType = i == 0u ? "BYLAYER" : (i == 1u ? "BYBLOCK" : "CONTINUOUS");
-}
+using namespace geometry_profile;
 
 template<class Writer>
 struct Source final : LC3CompatCheck {
@@ -71,7 +55,7 @@ struct Source final : LC3CompatCheck {
     bool accepted = true;
 };
 
-struct Capture : LC3CompatCheck, DRW_DxfSparseMaterialRawPolicy {
+struct Capture : LC3CompatCheck, DRW_DxfSparseMaterialRawPolicy, Report {
     bool wantsDxfSparseMaterialRawCapture() const noexcept override { return true; }
     std::vector<DRW_Point> points;
     std::vector<DRW_Circle> circles;
@@ -80,14 +64,6 @@ struct Capture : LC3CompatCheck, DRW_DxfSparseMaterialRawPolicy {
     void addCircle(const DRW_Circle& p) override { circles.push_back(p); }
     void addArc(const DRW_Arc& p) override { arcs.push_back(p); }
     bool complete() const { return points.size() == 3 && circles.size() == 3 && arcs.size() == 3; }
-    static void coord(const DRW_Coord& p) {
-        std::cout << ' ' << p.x << ' ' << p.y << ' ' << p.z;
-    }
-    static void common(const DRW_Entity& p) {
-        std::cout << ' ' << p.color << ' ' << DRW_LW_Conv::lineWidth2dxfInt(p.lWeight)
-            << ' ' << p.ltypeScale << ' ' << int(p.visible) << ' ' << p.lineType
-            << ' ' << p.layer << '\n';
-    }
     void report() const {
         for (const auto& p : points) {
             std::cout << "P"; coord(p.basePoint); std::cout << ' ' << p.thickness;

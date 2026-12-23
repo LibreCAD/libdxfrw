@@ -32,6 +32,7 @@ docs/DWG_SUMMARY_INFO.md
 docs/SOURCE_RELEASE.md
 docs/STATUS.md
 docs/UPGRADE_SUPPORT.md
+docs/qualification/additional-geometry-profile.md
 docs/qualification/basic-dxf-geometry.md
 docs/qualification/header-dimension-flags.md
 docs/qualification/header-modern-dimension.md
@@ -639,6 +640,8 @@ tests/acadsharp_witness.py
 tests/acds_delivery_tests.cpp
 tests/acis_sat_allocation_tests.cpp
 tests/adapter_build_context_tests.py
+tests/additional_geometry_profile_oracle.py
+tests/additional_geometry_profile_witness.cpp
 tests/appid_table_allocation_tests.cpp
 tests/appid_test_helpers.h
 tests/application_handle_width_controls.h
@@ -1094,6 +1097,7 @@ tests/gbk_codepage_tests.cpp
 tests/gcc_overloaded_virtual_probe.py
 tests/generated_raw_dwg_object.h
 tests/geodata_objects_allocation_tests.cpp
+tests/geometry_display_profile.h
 tests/golden/committed.json
 tests/graph_preservation_tests.cpp
 tests/hardening_tests.cpp

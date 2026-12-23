@@ -429,6 +429,13 @@ target_compile_options(libdxfrw_round_geometry_profile_witness PRIVATE ${LIBDXFR
 target_include_directories(libdxfrw_round_geometry_profile_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(libdxfrw_round_geometry_profile_witness PRIVATE dxfrw)
 
+add_executable(libdxfrw_additional_geometry_profile_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/additional_geometry_profile_witness.cpp)
+target_compile_features(libdxfrw_additional_geometry_profile_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_additional_geometry_profile_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_additional_geometry_profile_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_additional_geometry_profile_witness PRIVATE dxfrw)
+
 add_executable(libdxfrw_header_scales_witness
     ${CMAKE_CURRENT_SOURCE_DIR}/header_scales_witness.cpp)
 target_compile_features(libdxfrw_header_scales_witness PRIVATE cxx_std_17)
@@ -464,6 +471,13 @@ if(LIBDXFRW_ENABLE_ODA_BASIC_GEOMETRY)
             --oda-converter ${LIBDXFRW_BASIC_GEOMETRY_ODA}
         LABELS "dwg;basic-geometry;native;independent-output"
         TIMEOUT 300)
+    libdxfrw_add_test(NAME libdxfrw_dwg_additional_geometry_profile_oda
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/additional_geometry_profile_oracle.py --dwg
+            --codec $<TARGET_FILE:libdxfrw_additional_geometry_profile_witness>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+            --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
+        LABELS "dwg;geometry;independent;native" TIMEOUT 300)
     libdxfrw_add_test(NAME libdxfrw_dwg_round_geometry_profile_oda
         COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
             ${CMAKE_CURRENT_SOURCE_DIR}/round_geometry_profile_oracle.py --dwg
@@ -611,6 +625,11 @@ endif()
 
 set(_polyline_width_oracle)
 if(LIBDXFRW_ENABLE_INDEPENDENT_DXF_ORACLE)
+libdxfrw_add_test(NAME libdxfrw_independent_dxf_additional_geometry_profile
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/additional_geometry_profile_oracle.py --dxf
+        --codec $<TARGET_FILE:libdxfrw_additional_geometry_profile_witness>
+    LABELS "advisory;independent;dxf;geometry" TIMEOUT 120)
 libdxfrw_add_test(NAME libdxfrw_independent_dxf_round_geometry_profile
     COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
         ${CMAKE_CURRENT_SOURCE_DIR}/round_geometry_profile_oracle.py --dxf
