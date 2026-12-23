@@ -39,6 +39,19 @@ thread_local bool g_throwNextLegacyInsertLateForTest = false;
 thread_local bool g_throwNextLegacyBlockEntityForTest = false;
 thread_local bool g_throwNextLegacyBlockEntityLateForTest = false;
 thread_local bool g_throwNextFixedObjectAfterFrameForTest = false;
+
+struct DwgScopedChildPermit {
+    DRW_Entity** slot;
+    DRW_Entity* previous;
+
+    DwgScopedChildPermit(DRW_Entity** slot, DRW_Entity* child)
+        : slot(slot), previous(slot ? *slot : nullptr) {
+        if (slot) *slot = child;
+    }
+    ~DwgScopedChildPermit() { if (slot) *slot = previous; }
+    DwgScopedChildPermit(const DwgScopedChildPermit&) = delete;
+    DwgScopedChildPermit& operator=(const DwgScopedChildPermit&) = delete;
+};
 }
 // Internal test seams: no dwgRW or consumer class layout changes.
 void drwThrowNextLegacyPolylineForTest() { g_throwNextLegacyPolylineForTest = true; }
@@ -103,6 +116,36 @@ struct dwgRW::DwgExceptionRollback {
 // before moving the rollback checkpoint or publishing their receipts.
 struct dwgRW::DwgGuardedCompoundCommit {
     enum class Profile { LegacyInsert, LegacyPolyline, ModernPolyline };
+
+    static bool appendFrame(DRW::DwgCompoundEntityWriteReceipt& receipt,
+                            DRW::DwgCompoundEntityFrameRole role,
+                            const DRW::DwgObjectFrameReceipt& frame,
+                            std::uint32_t expectedHandle) {
+        if (!frame.valid || frame.generation == 0 || expectedHandle == 0
+            || frame.objectHandle != expectedHandle)
+            return false;
+        for (const auto& existing : receipt.frames)
+            if (existing.frame.objectHandle == expectedHandle)
+                return false;
+        receipt.frames.push_back({role, frame});
+        return true;
+    }
+
+    static bool fail(dwgRW& owner, dwgWriter::CompoundWriteCheckpoint& checkpoint,
+                     const std::vector<DwgEntityWriteState>& mutations,
+                     dwgWriter15* objectWriter, bool batch, bool hasCheckpoint,
+                     const std::vector<dwgWriter15::EntityFrameCheckpoint>& frames) {
+        if (batch) {
+            if (!frames.empty() && !objectWriter->rollbackEntityFrameBatch(frames))
+                owner.writer->markObjectWriteFailure();
+        } else if (hasCheckpoint) {
+            owner.writer->rollbackCompoundWrite(checkpoint);
+        }
+        owner.restoreEntityWriteStates(mutations);
+        owner.m_lastWriteTransaction.reset();
+        owner.m_lastDwgCompoundEntityWriteReceipt = {};
+        return owner.recordWriteResult(WriteSkipKind::Entity, false);
+    }
 
     // The remaining profiles use either per-frame rollback or a compound
     // checkpoint. Preserve the existing publication and allocation order.
@@ -1568,17 +1611,8 @@ bool dwgRW::writeInsert(DRW_Insert *ent) {
     }
     DwgExceptionRollback exceptionGuard(*this, checkpoint, mutations, legacyChain);
     const auto fail = [&]() {
-        if (useEntityFrameBatchRollback) {
-            if (!frameCheckpoints.empty()
-                && !objectWriter->rollbackEntityFrameBatch(frameCheckpoints))
-                writer->markObjectWriteFailure();
-        } else if (hasCheckpoint) {
-            writer->rollbackCompoundWrite(checkpoint);
-        }
-        restoreEntityWriteStates(mutations);
-        m_lastWriteTransaction.reset();
-        m_lastDwgCompoundEntityWriteReceipt = {};
-        return recordWriteResult(WriteSkipKind::Entity, false);
+        return DwgGuardedCompoundCommit::fail(*this, checkpoint, mutations,
+            objectWriter, useEntityFrameBatchRollback, hasCheckpoint, frameCheckpoints);
     };
 
     if (hasEmptyLegacySequence && version >= DRW::AC1018)
@@ -1677,21 +1711,6 @@ bool dwgRW::writeInsert(DRW_Insert *ent) {
     DRW::DwgCompoundEntityWriteReceipt receipt;
     receipt.parentHandle = ent->handle;
     receipt.parentOwnerHandle = ent->parentHandle;
-    const auto appendFrame = [&receipt](
-            DRW::DwgCompoundEntityFrameRole role,
-            const DRW::DwgObjectFrameReceipt& frame,
-            std::uint32_t expectedHandle) {
-        if (!frame.valid || frame.generation == 0 || expectedHandle == 0
-            || frame.objectHandle != expectedHandle)
-            return false;
-        for (const DRW::DwgCompoundEntityFrameReceipt& existing :
-             receipt.frames) {
-            if (existing.frame.objectHandle == expectedHandle)
-                return false;
-        }
-        receipt.frames.push_back({role, frame});
-        return true;
-    };
 
     // BLOCK_RECORD.entMap is an ordered ownership list in R2004+.  Emit the
     // owner before its ATTRIB children so a reader can consume the sequence
@@ -1702,22 +1721,14 @@ bool dwgRW::writeInsert(DRW_Insert *ent) {
     if (useEntityFrameBatchRollback)
         frameCheckpoints.push_back(objectWriter->m_lastEntityFrameCheckpoint);
     if (!writer->getLastDwgObjectFrame(parentFrame)
-        || !appendFrame(DRW::DwgCompoundEntityFrameRole::Parent,
-                        parentFrame, ent->handle))
+        || !DwgGuardedCompoundCommit::appendFrame(
+                receipt, DRW::DwgCompoundEntityFrameRole::Parent, parentFrame, ent->handle))
         return fail();
 
     auto* file = legacyChain ? nullptr : dynamic_cast<dwgWriter15File*>(objectWriter);
     const auto encodeInsertChild = [&](DRW_Entity* child, const auto& encode) {
-        struct ScopedChildPermit {
-            DRW_Entity** slot;
-            DRW_Entity* previous;
-            ~ScopedChildPermit() { if (slot != nullptr) *slot = previous; }
-        } permit{!legacyChain && objectWriter ? &objectWriter->m_insertChildPermit : nullptr,
-                 nullptr};
-        if (permit.slot != nullptr) {
-            permit.previous = *permit.slot;
-            *permit.slot = child;
-        }
+        DwgScopedChildPermit permit(
+            !legacyChain && objectWriter ? &objectWriter->m_insertChildPermit : nullptr, child);
         return encode();
     };
     for (std::size_t i = 0; i < ent->attlist.size(); ++i) {
@@ -1731,8 +1742,9 @@ bool dwgRW::writeInsert(DRW_Insert *ent) {
             frameCheckpoints.push_back(objectWriter->m_lastEntityFrameCheckpoint);
         DRW::DwgObjectFrameReceipt attributeFrame;
         if (!writer->getLastDwgObjectFrame(attributeFrame)
-            || !appendFrame(DRW::DwgCompoundEntityFrameRole::Attribute,
-                            attributeFrame, attrib->handle))
+            || !DwgGuardedCompoundCommit::appendFrame(
+                receipt, DRW::DwgCompoundEntityFrameRole::Attribute, attributeFrame,
+                attrib->handle))
             return fail();
     }
     if (legacyChain && g_throwNextLegacyInsertForTest) {
@@ -1751,8 +1763,9 @@ bool dwgRW::writeInsert(DRW_Insert *ent) {
             frameCheckpoints.push_back(objectWriter->m_lastEntityFrameCheckpoint);
         DRW::DwgObjectFrameReceipt seqEndFrame;
         if (!writer->getLastDwgObjectFrame(seqEndFrame)
-            || !appendFrame(DRW::DwgCompoundEntityFrameRole::SeqEnd,
-                            seqEndFrame, ent->seqendH.ref))
+            || !DwgGuardedCompoundCommit::appendFrame(
+                receipt, DRW::DwgCompoundEntityFrameRole::SeqEnd, seqEndFrame,
+                ent->seqendH.ref))
             return fail();
     }
     receipt.valid = true;
@@ -2055,17 +2068,8 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
     if (useEntityFrameBatchRollback)
         frameCheckpoints.reserve(ent->vertlist.size() + 2u);
     const auto fail = [&]() {
-        if (useEntityFrameBatchRollback) {
-            if (!frameCheckpoints.empty()
-                && !objectWriter->rollbackEntityFrameBatch(frameCheckpoints))
-                writer->markObjectWriteFailure();
-        } else {
-            writer->rollbackCompoundWrite(checkpoint);
-        }
-        restoreEntityWriteStates(mutations);
-        m_lastWriteTransaction.reset();
-        m_lastDwgCompoundEntityWriteReceipt = {};
-        return recordWriteResult(WriteSkipKind::Entity, false);
+        return DwgGuardedCompoundCommit::fail(*this, checkpoint, mutations,
+            objectWriter, useEntityFrameBatchRollback, true, frameCheckpoints);
     };
     if (ent->vertlist.size() > dwgSafety::MaxOwnedObjectCount
         || ent->vertlist.size()
@@ -2151,20 +2155,6 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
     DRW::DwgCompoundEntityWriteReceipt receipt;
     receipt.parentHandle = ent->handle;
     receipt.parentOwnerHandle = ent->parentHandle;
-    const auto appendFrame = [&receipt](
-        DRW::DwgCompoundEntityFrameRole role,
-        const DRW::DwgObjectFrameReceipt& frame, std::uint32_t expectedHandle) {
-        if (!frame.valid || frame.generation == 0 || expectedHandle == 0
-            || frame.objectHandle != expectedHandle) {
-            return false;
-        }
-        for (const auto& existing : receipt.frames) {
-            if (existing.frame.objectHandle == expectedHandle)
-                return false;
-        }
-        receipt.frames.push_back({role, frame});
-        return true;
-    };
 
     bool parentEncoded;
     if (!surfaceChildProfile) {
@@ -2181,8 +2171,8 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
         frameCheckpoints.push_back(objectWriter->m_lastEntityFrameCheckpoint);
     DRW::DwgObjectFrameReceipt parentFrame;
     if (!writer->getLastDwgObjectFrame(parentFrame)
-        || !appendFrame(DRW::DwgCompoundEntityFrameRole::Parent, parentFrame,
-                        ent->handle))
+        || !DwgGuardedCompoundCommit::appendFrame(
+                receipt, DRW::DwgCompoundEntityFrameRole::Parent, parentFrame, ent->handle))
         return fail();
     const auto parentOwnsEmittedChildren = [&]() {
         if (!ac1021ModelChildProfile || typeid(*ent) != typeid(DRW_Polyline)
@@ -2216,16 +2206,9 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
         // Bind the permit to this writer and exact child, only for the
         // duration of encoding. The modern writer consumes it before any
         // callbacks so a reentrant write cannot inherit it.
-        struct ScopedChildPermit {
-            DRW_Entity*& slot;
-            DRW_Entity* previous;
-            ~ScopedChildPermit() { slot = previous; }
-        };
         if (!guardedChildProfile)
             return writer->encodeEntity(child);
-        ScopedChildPermit permit{objectWriter->m_ac1021PolylineChildPermit,
-                                 objectWriter->m_ac1021PolylineChildPermit};
-        permit.slot = child;
+        DwgScopedChildPermit permit(&objectWriter->m_ac1021PolylineChildPermit, child);
         return writer->encodeEntity(child);
     };
     auto* file = legacyChain ? nullptr : dynamic_cast<dwgWriter15File*>(objectWriter);
@@ -2244,8 +2227,8 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
             frameCheckpoints.push_back(objectWriter->m_lastEntityFrameCheckpoint);
         DRW::DwgObjectFrameReceipt vertexFrame;
         if (!writer->getLastDwgObjectFrame(vertexFrame)
-            || !appendFrame(DRW::DwgCompoundEntityFrameRole::Vertex,
-                            vertexFrame, v->handle)) {
+            || !DwgGuardedCompoundCommit::appendFrame(
+                receipt, DRW::DwgCompoundEntityFrameRole::Vertex, vertexFrame, v->handle)) {
             return fail();
         }
         if (qualifyGroupVertices && hasEmittedReactor
@@ -2297,8 +2280,8 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
         frameCheckpoints.push_back(objectWriter->m_lastEntityFrameCheckpoint);
     DRW::DwgObjectFrameReceipt seqEndFrame;
     if (!writer->getLastDwgObjectFrame(seqEndFrame)
-        || !appendFrame(DRW::DwgCompoundEntityFrameRole::SeqEnd,
-                        seqEndFrame, seqEnd.handle)
+        || !DwgGuardedCompoundCommit::appendFrame(
+                receipt, DRW::DwgCompoundEntityFrameRole::SeqEnd, seqEndFrame, seqEnd.handle)
         || receipt.frames.size() != ent->vertlist.size() + 2) {
         return fail();
     }
