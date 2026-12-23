@@ -19,3 +19,20 @@ point, three-point dimension point and ordinate leader endpoint on resave.
 The oracle checks those points against LibreDWG and checks their stability on
 a second ODA resave. Original placement preservation through ODA remains
 unqualified for these types. Ordinate controls exercise both axis flags.
+
+## External drawing read comparison
+
+The optional `libdxfrw_dwg_dimension_native_corpus` test compares public
+callbacks against LibreDWG on seven versions of the [ACadSharp test sheet](https://github.com/DomCR/ACadSharp/tree/ba961f0b85957d6519b3d192a8b7dbf1655b2c74/samples).
+The test pins each file's SHA-256 and checks all 77 dimension records by handle,
+including subtype geometry, text, style, and text placement. It also checks
+model-space membership, layer references and distinct anonymous block targets.
+It covers R14 through R2018. The upstream repository is MIT licensed. The sample files are
+provided separately and are not copied into this source release.
+
+Configure `LIBDXFRW_ACADSHARP_DIMENSION_CORPUS` with the `samples` directory
+from that revision and make `dwgread` available to CMake. Build
+`libdxfrw_linear_dimension_profile_witness`, then run
+`ctest -R libdxfrw_dwg_dimension_native_corpus --output-on-failure` in the build
+directory. The comparison establishes read agreement for these files. It does
+not establish their original producer or general writer interoperability.

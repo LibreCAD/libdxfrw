@@ -810,6 +810,7 @@ tests/dwg_dictionary_oracle_dump.cpp
 tests/dwg_dictionary_reference.py
 tests/dwg_dictionaryvar_oracle_dump.cpp
 tests/dwg_dictionaryvar_reference.py
+tests/dwg_dimension_native_oracle.py
 tests/dwg_dynamic_block_witness.cpp
 tests/dwg_eed_layer_write_tests.cpp
 tests/dwg_ellipse_geometry_reader_tests.cpp

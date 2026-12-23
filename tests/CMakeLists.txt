@@ -429,6 +429,22 @@ target_compile_options(libdxfrw_linear_dimension_profile_witness PRIVATE ${LIBDX
 target_include_directories(libdxfrw_linear_dimension_profile_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(libdxfrw_linear_dimension_profile_witness PRIVATE dxfrw)
 
+find_program(LIBDXFRW_BASIC_GEOMETRY_DWGREAD NAMES dwgread)
+set(LIBDXFRW_ACADSHARP_DIMENSION_CORPUS "" CACHE PATH
+    "ACadSharp samples directory for pinned dimension read qualification")
+if(LIBDXFRW_ACADSHARP_DIMENSION_CORPUS)
+    if(NOT LIBDXFRW_BASIC_GEOMETRY_DWGREAD)
+        message(FATAL_ERROR "Dimension corpus qualification requires dwgread")
+    endif()
+    libdxfrw_add_test(NAME libdxfrw_dwg_dimension_native_corpus
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_dimension_native_oracle.py
+            --corpus ${LIBDXFRW_ACADSHARP_DIMENSION_CORPUS}
+            --codec $<TARGET_FILE:libdxfrw_linear_dimension_profile_witness>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+        LABELS "dwg;dimension;independent;native-corpus" TIMEOUT 300)
+endif()
+
 add_executable(libdxfrw_dimension_wire_profile_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/dimension_wire_profile_tests.cpp)
 target_compile_features(libdxfrw_dimension_wire_profile_tests PRIVATE cxx_std_17)
@@ -529,7 +545,6 @@ target_compile_features(libdxfrw_header_scales_witness PRIVATE cxx_std_17)
 target_compile_options(libdxfrw_header_scales_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
 target_include_directories(libdxfrw_header_scales_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(libdxfrw_header_scales_witness PRIVATE dxfrw)
-find_program(LIBDXFRW_BASIC_GEOMETRY_DWGREAD NAMES dwgread)
 set(_basic_geometry_oracle)
 if(LIBDXFRW_BASIC_GEOMETRY_DWGREAD)
     list(APPEND _basic_geometry_oracle --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD})

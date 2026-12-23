@@ -106,9 +106,11 @@ struct Capture final : LC3CompatCheck {
     static void point(const DRW_Coord& p) {
         std::cout << "[" << p.x << "," << p.y << "," << p.z << "]";
     }
-    void report() const {
+    void report(bool includeHandle = false) const {
         for (const auto& d : dimensions) {
-            std::cout << "{\"style\":" << std::quoted(d.getStyle())
+            std::cout << "{";
+            if (includeHandle) std::cout << "\"handle\":" << d.handle << ",";
+            std::cout << "\"style\":" << std::quoted(d.getStyle())
                       << ",\"text\":" << std::quoted(d.getText()) << ",\"def\":";
             point(d.getDefPoint());
             std::cout << ",\"mid\":";
@@ -181,12 +183,12 @@ int process(int argc, char** argv, const std::string& mode) {
         }
         return 0;
     }
-    if (argc == 3 && mode == "read") {
+    if (argc == 3 && (mode == "read" || mode == "inspect")) {
         dwgRW reader(argv[2]);
         Capture<Dimension> capture;
         const bool ok = reader.read(&capture, false);
-        capture.report();
-        return ok && capture.dimensions.size() == 3 ? 0 : 1;
+        capture.report(mode == "inspect");
+        return ok && (mode == "inspect" || capture.dimensions.size() == 3) ? 0 : 1;
     }
     if (argc == 5 && mode == "replay") {
         const auto version = versionFor(argv[2]);
@@ -205,6 +207,17 @@ int main(int argc, char** argv) {
     std::cout << std::setprecision(17);
     if (argc < 2) return 2;
     const std::string mode = argv[1];
+    if (mode == "--inspect" && argc == 4) {
+        const std::string kind = argv[2];
+        if (kind == "linear") return process<DRW_DimLinear>(3, argv + 1, "inspect");
+        if (kind == "aligned") return process<DRW_DimAligned>(3, argv + 1, "inspect");
+        if (kind == "radial") return process<DRW_DimRadial>(3, argv + 1, "inspect");
+        if (kind == "diametric") return process<DRW_DimDiametric>(3, argv + 1, "inspect");
+        if (kind == "angular") return process<DRW_DimAngular>(3, argv + 1, "inspect");
+        if (kind == "angular3p") return process<DRW_DimAngular3p>(3, argv + 1, "inspect");
+        if (kind == "ordinate") return process<DRW_DimOrdinate>(3, argv + 1, "inspect");
+        return 2;
+    }
     if (mode == "--write-dwg") return process<DRW_DimLinear>(argc, argv, "write");
     if (mode == "--read-dwg") return process<DRW_DimLinear>(argc, argv, "read");
     if (mode == "--replay-dwg") return process<DRW_DimLinear>(argc, argv, "replay");

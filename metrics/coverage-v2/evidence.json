@@ -42603,10 +42603,11 @@
         "witnesses": [
           "tests/linear_dimension_profile_witness.cpp",
           "tests/linear_dimension_profile_oracle.py",
-          "docs/qualification/linear-dimension-profile.md"
+          "docs/qualification/linear-dimension-profile.md",
+          "tests/dwg_dimension_native_oracle.py"
         ],
         "owner": "src/entities/drw_entities_dimensions.cpp",
-        "reason": "Bounded horizontal planar linear dimensions verify geometry and named DIMSTYLE references. Existing anonymous blocks, overrides and other dimensions remain open.",
+        "reason": "Bounded horizontal planar linear dimensions verify geometry and named DIMSTYLE references. Existing anonymous blocks, overrides and other dimensions remain open. Seven pinned external ACadSharp drawings also match LibreDWG on 77 planar dimension callbacks; original producer provenance remains unverified.",
         "qualification": {
           "AC1015": {
             "profile": "AC1015 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
@@ -42727,10 +42728,11 @@
         "witnesses": [
           "tests/linear_dimension_profile_witness.cpp",
           "tests/linear_dimension_profile_oracle.py",
-          "docs/qualification/linear-dimension-profile.md"
+          "docs/qualification/linear-dimension-profile.md",
+          "tests/dwg_dimension_native_oracle.py"
         ],
         "owner": "src/entities/drw_entities_dimensions.cpp",
-        "reason": "Bounded horizontal planar radial dimensions verify geometry and named DIMSTYLE references. Existing anonymous blocks, overrides and other dimension types remain open.",
+        "reason": "Bounded horizontal planar radial dimensions verify geometry and named DIMSTYLE references. Existing anonymous blocks, overrides and other dimension types remain open. Seven pinned external ACadSharp drawings also match LibreDWG on 77 planar dimension callbacks; original producer provenance remains unverified.",
         "qualification": {
           "AC1015": {
             "profile": "AC1015 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
@@ -42851,10 +42853,11 @@
         "witnesses": [
           "tests/linear_dimension_profile_witness.cpp",
           "tests/linear_dimension_profile_oracle.py",
-          "docs/qualification/linear-dimension-profile.md"
+          "docs/qualification/linear-dimension-profile.md",
+          "tests/dwg_dimension_native_oracle.py"
         ],
         "owner": "src/entities/drw_entities_dimensions.cpp",
-        "reason": "Bounded horizontal planar diametric dimensions verify geometry and named DIMSTYLE references. Existing anonymous blocks, overrides and other dimension types remain open.",
+        "reason": "Bounded horizontal planar diametric dimensions verify geometry and named DIMSTYLE references. Existing anonymous blocks, overrides and other dimension types remain open. Seven pinned external ACadSharp drawings also match LibreDWG on 77 planar dimension callbacks; original producer provenance remains unverified.",
         "qualification": {
           "AC1015": {
             "profile": "AC1015 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
@@ -42975,10 +42978,11 @@
         "witnesses": [
           "tests/linear_dimension_profile_witness.cpp",
           "tests/linear_dimension_profile_oracle.py",
-          "docs/qualification/linear-dimension-profile.md"
+          "docs/qualification/linear-dimension-profile.md",
+          "tests/dwg_dimension_native_oracle.py"
         ],
         "owner": "src/entities/drw_entities_dimensions.cpp",
-        "reason": "Bounded horizontal planar aligned dimensions verify geometry and named DIMSTYLE references. Existing anonymous blocks, overrides and other dimension types remain open.",
+        "reason": "Bounded horizontal planar aligned dimensions verify geometry and named DIMSTYLE references. Existing anonymous blocks, overrides and other dimension types remain open. Seven pinned external ACadSharp drawings also match LibreDWG on 77 planar dimension callbacks; original producer provenance remains unverified.",
         "qualification": {
           "AC1015": {
             "profile": "AC1015 horizontal planar model-space aligned DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
@@ -43099,10 +43103,11 @@
         "witnesses": [
           "tests/linear_dimension_profile_witness.cpp",
           "tests/linear_dimension_profile_oracle.py",
-          "docs/qualification/linear-dimension-profile.md"
+          "docs/qualification/linear-dimension-profile.md",
+          "tests/dwg_dimension_native_oracle.py"
         ],
         "owner": "src/entities/drw_entities_dimensions.cpp",
-        "reason": "Bounded horizontal planar linear dimensions verify geometry and named DIMSTYLE references. Existing anonymous blocks, overrides and other dimensions remain open.",
+        "reason": "Bounded horizontal planar linear dimensions verify geometry and named DIMSTYLE references. Existing anonymous blocks, overrides and other dimensions remain open. Seven pinned external ACadSharp drawings also match LibreDWG on 77 planar dimension callbacks; original producer provenance remains unverified.",
         "qualification": {
           "AC1015": {
             "profile": "AC1015 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
@@ -43223,10 +43228,11 @@
         "witnesses": [
           "tests/linear_dimension_profile_witness.cpp",
           "tests/linear_dimension_profile_oracle.py",
-          "docs/qualification/linear-dimension-profile.md"
+          "docs/qualification/linear-dimension-profile.md",
+          "tests/dwg_dimension_native_oracle.py"
         ],
         "owner": "src/entities/drw_entities_dimensions.cpp",
-        "reason": "Bounded horizontal planar radial dimensions verify geometry and named DIMSTYLE references. Existing anonymous blocks, overrides and other dimension types remain open.",
+        "reason": "Bounded horizontal planar radial dimensions verify geometry and named DIMSTYLE references. Existing anonymous blocks, overrides and other dimension types remain open. Seven pinned external ACadSharp drawings also match LibreDWG on 77 planar dimension callbacks; original producer provenance remains unverified.",
         "qualification": {
           "AC1015": {
             "profile": "AC1015 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
@@ -43347,10 +43353,11 @@
         "witnesses": [
           "tests/linear_dimension_profile_witness.cpp",
           "tests/linear_dimension_profile_oracle.py",
-          "docs/qualification/linear-dimension-profile.md"
+          "docs/qualification/linear-dimension-profile.md",
+          "tests/dwg_dimension_native_oracle.py"
         ],
         "owner": "src/entities/drw_entities_dimensions.cpp",
-        "reason": "Bounded horizontal planar diametric dimensions verify geometry and named DIMSTYLE references. Existing anonymous blocks, overrides and other dimension types remain open.",
+        "reason": "Bounded horizontal planar diametric dimensions verify geometry and named DIMSTYLE references. Existing anonymous blocks, overrides and other dimension types remain open. Seven pinned external ACadSharp drawings also match LibreDWG on 77 planar dimension callbacks; original producer provenance remains unverified.",
         "qualification": {
           "AC1015": {
             "profile": "AC1015 horizontal planar model-space linear DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
@@ -43471,10 +43478,11 @@
         "witnesses": [
           "tests/linear_dimension_profile_witness.cpp",
           "tests/linear_dimension_profile_oracle.py",
-          "docs/qualification/linear-dimension-profile.md"
+          "docs/qualification/linear-dimension-profile.md",
+          "tests/dwg_dimension_native_oracle.py"
         ],
         "owner": "src/entities/drw_entities_dimensions.cpp",
-        "reason": "Bounded horizontal planar aligned dimensions verify geometry and named DIMSTYLE references. Existing anonymous blocks, overrides and other dimension types remain open.",
+        "reason": "Bounded horizontal planar aligned dimensions verify geometry and named DIMSTYLE references. Existing anonymous blocks, overrides and other dimension types remain open. Seven pinned external ACadSharp drawings also match LibreDWG on 77 planar dimension callbacks; original producer provenance remains unverified.",
         "qualification": {
           "AC1015": {
             "profile": "AC1015 horizontal planar model-space aligned DIMENSION, layer 0, built-in linetypes and named DIMSTYLE",
@@ -43538,8 +43546,8 @@
         "reason": "Generated planar geometry and remapped replay match independent LibreDWG. ODA normalizes placement points on resave. Producer files and original placement preservation remain unqualified."
       },
       "dwg_decode": {
-        "state": "partial",
-        "depth": 2,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -43551,10 +43559,49 @@
         "witnesses": [
           "tests/linear_dimension_profile_witness.cpp",
           "tests/linear_dimension_profile_oracle.py",
-          "docs/qualification/linear-dimension-profile.md"
+          "docs/qualification/linear-dimension-profile.md",
+          "tests/dwg_dimension_native_oracle.py"
         ],
         "owner": "src/entities/drw_entities_dimensions.cpp",
-        "reason": "Generated planar geometry and remapped replay match independent LibreDWG. ODA normalizes placement points on resave. Producer files and original placement preservation remain unqualified."
+        "reason": "The pinned ACadSharp planar model-space two-line angular records match independent LibreDWG geometry, text and style by handle. Model-space membership and distinct anonymous block and layer references are checked. ODA resave placement preservation and general output remain unqualified.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 XY-plane model-space two-line angular DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 XY-plane model-space two-line angular DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 XY-plane model-space two-line angular DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 XY-plane model-space two-line angular DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 XY-plane model-space two-line angular DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 XY-plane model-space two-line angular DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          }
+        }
       }
     }
   },
@@ -43580,8 +43627,8 @@
         "reason": "Generated planar geometry and remapped replay match independent LibreDWG. ODA normalizes placement points on resave. Producer files and original placement preservation remain unqualified."
       },
       "dwg_decode": {
-        "state": "partial",
-        "depth": 2,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -43593,10 +43640,49 @@
         "witnesses": [
           "tests/linear_dimension_profile_witness.cpp",
           "tests/linear_dimension_profile_oracle.py",
-          "docs/qualification/linear-dimension-profile.md"
+          "docs/qualification/linear-dimension-profile.md",
+          "tests/dwg_dimension_native_oracle.py"
         ],
         "owner": "src/entities/drw_entities_dimensions.cpp",
-        "reason": "Generated planar geometry and remapped replay match independent LibreDWG. ODA normalizes placement points on resave. Producer files and original placement preservation remain unqualified."
+        "reason": "The pinned ACadSharp planar model-space three-point angular records match independent LibreDWG geometry, text and style by handle. Model-space membership and distinct anonymous block and layer references are checked. ODA resave placement preservation and general output remain unqualified.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 XY-plane model-space three-point angular DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 XY-plane model-space three-point angular DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 XY-plane model-space three-point angular DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 XY-plane model-space three-point angular DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 XY-plane model-space three-point angular DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 XY-plane model-space three-point angular DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          }
+        }
       }
     }
   },
@@ -43622,8 +43708,8 @@
         "reason": "Generated planar geometry and remapped replay match independent LibreDWG. ODA normalizes placement points on resave. Producer files and original placement preservation remain unqualified."
       },
       "dwg_decode": {
-        "state": "partial",
-        "depth": 2,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -43635,10 +43721,49 @@
         "witnesses": [
           "tests/linear_dimension_profile_witness.cpp",
           "tests/linear_dimension_profile_oracle.py",
-          "docs/qualification/linear-dimension-profile.md"
+          "docs/qualification/linear-dimension-profile.md",
+          "tests/dwg_dimension_native_oracle.py"
         ],
         "owner": "src/entities/drw_entities_dimensions.cpp",
-        "reason": "Generated planar geometry and remapped replay match independent LibreDWG. ODA normalizes placement points on resave. Producer files and original placement preservation remain unqualified."
+        "reason": "The pinned ACadSharp planar model-space ordinate records match independent LibreDWG geometry, text and style by handle. Model-space membership and distinct anonymous block and layer references are checked. ODA resave placement preservation and general output remain unqualified.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 XY-plane model-space ordinate DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 XY-plane model-space ordinate DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 XY-plane model-space ordinate DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 XY-plane model-space ordinate DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 XY-plane model-space ordinate DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 XY-plane model-space ordinate DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          }
+        }
       }
     }
   },
@@ -43664,8 +43789,8 @@
         "reason": "Generated planar geometry and remapped replay match independent LibreDWG. ODA normalizes placement points on resave. Producer files and original placement preservation remain unqualified."
       },
       "dwg_decode": {
-        "state": "partial",
-        "depth": 2,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -43677,10 +43802,49 @@
         "witnesses": [
           "tests/linear_dimension_profile_witness.cpp",
           "tests/linear_dimension_profile_oracle.py",
-          "docs/qualification/linear-dimension-profile.md"
+          "docs/qualification/linear-dimension-profile.md",
+          "tests/dwg_dimension_native_oracle.py"
         ],
         "owner": "src/entities/drw_entities_dimensions.cpp",
-        "reason": "Generated planar geometry and remapped replay match independent LibreDWG. ODA normalizes placement points on resave. Producer files and original placement preservation remain unqualified."
+        "reason": "The pinned ACadSharp planar model-space two-line angular records match independent LibreDWG geometry, text and style by handle. Model-space membership and distinct anonymous block and layer references are checked. ODA resave placement preservation and general output remain unqualified.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 XY-plane model-space two-line angular DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 XY-plane model-space two-line angular DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 XY-plane model-space two-line angular DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 XY-plane model-space two-line angular DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 XY-plane model-space two-line angular DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 XY-plane model-space two-line angular DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          }
+        }
       }
     }
   },
@@ -43706,8 +43870,8 @@
         "reason": "Generated planar geometry and remapped replay match independent LibreDWG. ODA normalizes placement points on resave. Producer files and original placement preservation remain unqualified."
       },
       "dwg_decode": {
-        "state": "partial",
-        "depth": 2,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -43719,10 +43883,49 @@
         "witnesses": [
           "tests/linear_dimension_profile_witness.cpp",
           "tests/linear_dimension_profile_oracle.py",
-          "docs/qualification/linear-dimension-profile.md"
+          "docs/qualification/linear-dimension-profile.md",
+          "tests/dwg_dimension_native_oracle.py"
         ],
         "owner": "src/entities/drw_entities_dimensions.cpp",
-        "reason": "Generated planar geometry and remapped replay match independent LibreDWG. ODA normalizes placement points on resave. Producer files and original placement preservation remain unqualified."
+        "reason": "The pinned ACadSharp planar model-space three-point angular records match independent LibreDWG geometry, text and style by handle. Model-space membership and distinct anonymous block and layer references are checked. ODA resave placement preservation and general output remain unqualified.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 XY-plane model-space three-point angular DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 XY-plane model-space three-point angular DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 XY-plane model-space three-point angular DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 XY-plane model-space three-point angular DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 XY-plane model-space three-point angular DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 XY-plane model-space three-point angular DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          }
+        }
       }
     }
   },
@@ -43748,8 +43951,8 @@
         "reason": "Generated planar geometry and remapped replay match independent LibreDWG. ODA normalizes placement points on resave. Producer files and original placement preservation remain unqualified."
       },
       "dwg_decode": {
-        "state": "partial",
-        "depth": 2,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -43761,10 +43964,49 @@
         "witnesses": [
           "tests/linear_dimension_profile_witness.cpp",
           "tests/linear_dimension_profile_oracle.py",
-          "docs/qualification/linear-dimension-profile.md"
+          "docs/qualification/linear-dimension-profile.md",
+          "tests/dwg_dimension_native_oracle.py"
         ],
         "owner": "src/entities/drw_entities_dimensions.cpp",
-        "reason": "Generated planar geometry and remapped replay match independent LibreDWG. ODA normalizes placement points on resave. Producer files and original placement preservation remain unqualified."
+        "reason": "The pinned ACadSharp planar model-space ordinate records match independent LibreDWG geometry, text and style by handle. Model-space membership and distinct anonymous block and layer references are checked. ODA resave placement preservation and general output remain unqualified.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 XY-plane model-space ordinate DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 XY-plane model-space ordinate DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 XY-plane model-space ordinate DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 XY-plane model-space ordinate DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 XY-plane model-space ordinate DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 XY-plane model-space ordinate DIMENSION with named DIMSTYLE and distinct anonymous block",
+            "fields": "tests/linear_dimension_profile_witness.cpp",
+            "independent": "tests/dwg_dimension_native_oracle.py",
+            "graph": "tests/dwg_dimension_native_oracle.py"
+          }
+        }
       }
     }
   }
