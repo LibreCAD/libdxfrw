@@ -116,8 +116,8 @@
   "oda:20.4.18:ARC": {
     "operations": {
       "dwg_decode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -128,6 +128,9 @@
         ],
         "owner": "src/entities/drw_entities_basic.cpp",
         "witnesses": [
+          "tests/round_geometry_profile_witness.cpp",
+          "tests/round_geometry_profile_oracle.py",
+          "docs/qualification/round-geometry-profile.md",
           "tests/dwg_circle_arc_positive_radius_reader_tests.cpp",
           "tests/split/dwg_local_roundtrip_part_10.inc",
           "tests/dwg_basic_geometry_wire_layout_tests.cpp",
@@ -136,11 +139,49 @@
           "tests/dwg_nextgis_geometry_reference.py",
           "docs/research/pr106-nextgis-autocad2016-witness.json"
         ],
-        "reason": "Six-version generated ODA field order and retry; pinned ACadSharp AC1021/24/27/32 geometry matches separately saved DXF and LibreDWG. Native CAD and graph qualification remain open. Six versions of NextGIS publisher-declared AutoCAD 2016 geometry match LibreDWG; native output remains unqualified."
+        "reason": "Three model-space profiles check geometry, ACI, lineweight, scale, visibility and built-in linetypes with independent readers and ownership checks. Other common data and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          }
+        }
       },
       "dwg_encode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -151,21 +192,68 @@
         ],
         "owner": "src/entities/drw_entities_basic.cpp",
         "witnesses": [
+          "tests/round_geometry_profile_witness.cpp",
+          "tests/round_geometry_profile_oracle.py",
+          "docs/qualification/round-geometry-profile.md",
           "tests/dwg_basic_geometry_wire_layout_tests.cpp",
           "tests/dwg_basic_geometry_writer.cpp",
           "tests/dwg_basic_geometry_writer.py",
           "tests/dwg_basic_geometry_native.py",
           "docs/research/pr106-basic-geometry-witness.md"
         ],
-        "reason": "Generated field scan and whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
+        "reason": "Three model-space profiles check geometry, ACI, lineweight, scale, visibility and built-in linetypes with independent readers and ownership checks. Other common data and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          }
+        }
       }
     }
   },
   "oda:20.4.31:POINT": {
     "operations": {
       "dwg_decode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -176,17 +264,58 @@
         ],
         "owner": "src/entities/drw_entities_basic.cpp",
         "witnesses": [
+          "tests/round_geometry_profile_witness.cpp",
+          "tests/round_geometry_profile_oracle.py",
+          "docs/qualification/round-geometry-profile.md",
           "tests/dwg_basic_geometry_wire_layout_tests.cpp",
           "tests/dwg_basic_geometry_witness.py",
           "tests/dwg_basic_geometry_witness.cpp",
           "tests/dwg_nextgis_geometry_reference.py",
           "docs/research/pr106-nextgis-autocad2016-witness.json"
         ],
-        "reason": "Six-version generated ODA field order and retry; pinned ACadSharp AC1021/24/27/32 geometry matches separately saved DXF and LibreDWG. Native CAD and graph qualification remain open. Six versions of NextGIS publisher-declared AutoCAD 2016 geometry match LibreDWG; native output remains unqualified."
+        "reason": "Three model-space profiles check geometry, ACI, lineweight, scale, visibility and built-in linetypes with independent readers and ownership checks. Other common data and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          }
+        }
       },
       "dwg_encode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -197,13 +326,60 @@
         ],
         "owner": "src/entities/drw_entities_common_writer.cpp",
         "witnesses": [
+          "tests/round_geometry_profile_witness.cpp",
+          "tests/round_geometry_profile_oracle.py",
+          "docs/qualification/round-geometry-profile.md",
           "tests/dwg_basic_geometry_wire_layout_tests.cpp",
           "tests/dwg_basic_geometry_writer.cpp",
           "tests/dwg_basic_geometry_writer.py",
           "tests/dwg_basic_geometry_native.py",
           "docs/research/pr106-basic-geometry-witness.md"
         ],
-        "reason": "Generated field scan and whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
+        "reason": "Three model-space profiles check geometry, ACI, lineweight, scale, visibility and built-in linetypes with independent readers and ownership checks. Other common data and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          }
+        }
       }
     }
   },
@@ -464,8 +640,8 @@
   "oda:20.4.20:CIRCLE": {
     "operations": {
       "dwg_decode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -476,6 +652,9 @@
         ],
         "owner": "src/entities/drw_entities_basic.cpp",
         "witnesses": [
+          "tests/round_geometry_profile_witness.cpp",
+          "tests/round_geometry_profile_oracle.py",
+          "docs/qualification/round-geometry-profile.md",
           "tests/dwg_circle_arc_positive_radius_reader_tests.cpp",
           "tests/split/dwg_local_roundtrip_part_10.inc",
           "tests/dwg_basic_geometry_wire_layout_tests.cpp",
@@ -484,11 +663,49 @@
           "tests/dwg_nextgis_geometry_reference.py",
           "docs/research/pr106-nextgis-autocad2016-witness.json"
         ],
-        "reason": "Six-version generated ODA field order and retry; pinned ACadSharp AC1021/24/27/32 geometry matches separately saved DXF and LibreDWG. Native CAD and graph qualification remain open. Six versions of NextGIS publisher-declared AutoCAD 2016 geometry match LibreDWG; native output remains unqualified."
+        "reason": "Three model-space profiles check geometry, ACI, lineweight, scale, visibility and built-in linetypes with independent readers and ownership checks. Other common data and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          }
+        }
       },
       "dwg_encode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -499,13 +716,60 @@
         ],
         "owner": "src/entities/drw_entities_common_writer.cpp",
         "witnesses": [
+          "tests/round_geometry_profile_witness.cpp",
+          "tests/round_geometry_profile_oracle.py",
+          "docs/qualification/round-geometry-profile.md",
           "tests/dwg_basic_geometry_wire_layout_tests.cpp",
           "tests/dwg_basic_geometry_writer.cpp",
           "tests/dwg_basic_geometry_writer.py",
           "tests/dwg_basic_geometry_native.py",
           "docs/research/pr106-basic-geometry-witness.md"
         ],
-        "reason": "Generated field scan and whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
+        "reason": "Three model-space profiles check geometry, ACI, lineweight, scale, visibility and built-in linetypes with independent readers and ownership checks. Other common data and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          }
+        }
       }
     }
   },
@@ -4489,7 +4753,7 @@
           "tests/dwg_basic_geometry_native.py",
           "docs/research/pr106-basic-geometry-witness.md"
         ],
-        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
+        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018\u2013AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
       }
     }
   },
@@ -4529,7 +4793,7 @@
           "tests/dwg_basic_geometry_native.py",
           "docs/research/pr106-basic-geometry-witness.md"
         ],
-        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
+        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018\u2013AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
       }
     }
   },
@@ -4569,7 +4833,7 @@
           "tests/dwg_basic_geometry_native.py",
           "docs/research/pr106-basic-geometry-witness.md"
         ],
-        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
+        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018\u2013AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
       }
     }
   },
@@ -4609,7 +4873,7 @@
           "tests/dwg_basic_geometry_native.py",
           "docs/research/pr106-basic-geometry-witness.md"
         ],
-        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
+        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018\u2013AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
       }
     }
   },
@@ -4649,7 +4913,7 @@
           "tests/dwg_basic_geometry_native.py",
           "docs/research/pr106-basic-geometry-witness.md"
         ],
-        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018–AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
+        "reason": "Generated whole-file geometry matches libdxfrw and LibreDWG in six versions. LibreDWG also confirms geometry after ODA resave, including separate default and explicit AC1015 chains. General graph and producer qualification remain open. The bounded model-space graph checks unique identities, layer 0 ownership and block membership before and after ODA AC2018 resave; planned AC1015 uses explicit neighbors. A separate AC1018\u2013AC1032 profile checks named layers and exclusive model, paper and named-block membership before and after ODA resave. A planned AC1015 profile also checks two named layers and explicit model-space links, with identity and geometry preserved through ODA resave. An attributed INSERT also references a named block containing all nine basic types on both layers, with independently checked ownership and links before and after resave."
       }
     }
   },
@@ -19679,8 +19943,8 @@
   "core:ENTITY:POINT": {
     "operations": {
       "dxf_read": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -19690,16 +19954,57 @@
           "AC1032"
         ],
         "witnesses": [
+          "tests/round_geometry_profile_witness.cpp",
+          "tests/round_geometry_profile_oracle.py",
+          "docs/qualification/round-geometry-profile.md",
           "tests/dxf_basic_geometry_oracle.py",
           "tests/dxf_basic_geometry_projection.cpp",
           "tests/dwg_basic_geometry_witness.cpp"
         ],
-        "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
-        "owner": "src/entities/drw_entities_common_writer.cpp"
+        "reason": "Three model-space profiles check geometry, ACI, lineweight, scale, visibility and built-in linetypes with independent readers and ownership checks. Other common data and arbitrary graphs remain open.",
+        "owner": "src/entities/drw_entities_common_writer.cpp",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          }
+        }
       },
       "dxf_write": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -19709,16 +20014,63 @@
           "AC1032"
         ],
         "witnesses": [
+          "tests/round_geometry_profile_witness.cpp",
+          "tests/round_geometry_profile_oracle.py",
+          "docs/qualification/round-geometry-profile.md",
           "tests/dxf_basic_geometry_oracle.py",
           "tests/dxf_basic_geometry_projection.cpp",
           "tests/dwg_basic_geometry_witness.cpp"
         ],
-        "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
-        "owner": "src/dxf/libdxfrw_block_write.cpp"
+        "reason": "Three model-space profiles check geometry, ACI, lineweight, scale, visibility and built-in linetypes with independent readers and ownership checks. Other common data and arbitrary graphs remain open.",
+        "owner": "src/dxf/libdxfrw_block_write.cpp",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          }
+        }
       },
       "dwg_decode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -19728,16 +20080,57 @@
           "AC1032"
         ],
         "witnesses": [
+          "tests/round_geometry_profile_witness.cpp",
+          "tests/round_geometry_profile_oracle.py",
+          "docs/qualification/round-geometry-profile.md",
           "tests/dxf_basic_geometry_oracle.py",
           "tests/dxf_basic_geometry_projection.cpp",
           "tests/dwg_basic_geometry_witness.cpp"
         ],
-        "reason": "Two independently generated DXF geometry profiles are projected to DWG. LibreDWG and typed callbacks check fields, layer references and model-space links before and after same-version ODA resave. Other common fields, arbitrary graph contexts and producer interoperability remain open.",
-        "owner": "src/intern/dwgreader_entities.cpp"
+        "reason": "Three model-space profiles check geometry, ACI, lineweight, scale, visibility and built-in linetypes with independent readers and ownership checks. Other common data and arbitrary graphs remain open.",
+        "owner": "src/intern/dwgreader_entities.cpp",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          }
+        }
       },
       "dwg_encode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -19747,20 +20140,67 @@
           "AC1032"
         ],
         "witnesses": [
+          "tests/round_geometry_profile_witness.cpp",
+          "tests/round_geometry_profile_oracle.py",
+          "docs/qualification/round-geometry-profile.md",
           "tests/dxf_basic_geometry_oracle.py",
           "tests/dxf_basic_geometry_projection.cpp",
           "tests/dwg_basic_geometry_witness.cpp"
         ],
-        "reason": "Two independently generated DXF geometry profiles are projected to DWG. LibreDWG and typed callbacks check fields, layer references and model-space links before and after same-version ODA resave. Other common fields, arbitrary graph contexts and producer interoperability remain open.",
-        "owner": "src/dwg/libdwgr_write.cpp"
+        "reason": "Three model-space profiles check geometry, ACI, lineweight, scale, visibility and built-in linetypes with independent readers and ownership checks. Other common data and arbitrary graphs remain open.",
+        "owner": "src/dwg/libdwgr_write.cpp",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space POINT, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          }
+        }
       }
     }
   },
   "core:ENTITY:CIRCLE": {
     "operations": {
       "dxf_read": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -19770,16 +20210,57 @@
           "AC1032"
         ],
         "witnesses": [
+          "tests/round_geometry_profile_witness.cpp",
+          "tests/round_geometry_profile_oracle.py",
+          "docs/qualification/round-geometry-profile.md",
           "tests/dxf_basic_geometry_oracle.py",
           "tests/dxf_basic_geometry_projection.cpp",
           "tests/dwg_basic_geometry_witness.cpp"
         ],
-        "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
-        "owner": "src/entities/drw_entities_basic.cpp"
+        "reason": "Three model-space profiles check geometry, ACI, lineweight, scale, visibility and built-in linetypes with independent readers and ownership checks. Other common data and arbitrary graphs remain open.",
+        "owner": "src/entities/drw_entities_basic.cpp",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          }
+        }
       },
       "dxf_write": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -19789,16 +20270,63 @@
           "AC1032"
         ],
         "witnesses": [
+          "tests/round_geometry_profile_witness.cpp",
+          "tests/round_geometry_profile_oracle.py",
+          "docs/qualification/round-geometry-profile.md",
           "tests/dxf_basic_geometry_oracle.py",
           "tests/dxf_basic_geometry_projection.cpp",
           "tests/dwg_basic_geometry_witness.cpp"
         ],
-        "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
-        "owner": "src/dxf/libdxfrw_block_write.cpp"
+        "reason": "Three model-space profiles check geometry, ACI, lineweight, scale, visibility and built-in linetypes with independent readers and ownership checks. Other common data and arbitrary graphs remain open.",
+        "owner": "src/dxf/libdxfrw_block_write.cpp",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          }
+        }
       },
       "dwg_decode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -19808,16 +20336,57 @@
           "AC1032"
         ],
         "witnesses": [
+          "tests/round_geometry_profile_witness.cpp",
+          "tests/round_geometry_profile_oracle.py",
+          "docs/qualification/round-geometry-profile.md",
           "tests/dxf_basic_geometry_oracle.py",
           "tests/dxf_basic_geometry_projection.cpp",
           "tests/dwg_basic_geometry_witness.cpp"
         ],
-        "reason": "Two independently generated DXF geometry profiles are projected to DWG. LibreDWG and typed callbacks check fields, layer references and model-space links before and after same-version ODA resave. Other common fields, arbitrary graph contexts and producer interoperability remain open.",
-        "owner": "src/intern/dwgreader_entities.cpp"
+        "reason": "Three model-space profiles check geometry, ACI, lineweight, scale, visibility and built-in linetypes with independent readers and ownership checks. Other common data and arbitrary graphs remain open.",
+        "owner": "src/intern/dwgreader_entities.cpp",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          }
+        }
       },
       "dwg_encode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -19827,20 +20396,67 @@
           "AC1032"
         ],
         "witnesses": [
+          "tests/round_geometry_profile_witness.cpp",
+          "tests/round_geometry_profile_oracle.py",
+          "docs/qualification/round-geometry-profile.md",
           "tests/dxf_basic_geometry_oracle.py",
           "tests/dxf_basic_geometry_projection.cpp",
           "tests/dwg_basic_geometry_witness.cpp"
         ],
-        "reason": "Two independently generated DXF geometry profiles are projected to DWG. LibreDWG and typed callbacks check fields, layer references and model-space links before and after same-version ODA resave. Other common fields, arbitrary graph contexts and producer interoperability remain open.",
-        "owner": "src/dwg/libdwgr_write.cpp"
+        "reason": "Three model-space profiles check geometry, ACI, lineweight, scale, visibility and built-in linetypes with independent readers and ownership checks. Other common data and arbitrary graphs remain open.",
+        "owner": "src/dwg/libdwgr_write.cpp",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space CIRCLE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          }
+        }
       }
     }
   },
   "core:ENTITY:ARC": {
     "operations": {
       "dxf_read": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -19850,16 +20466,57 @@
           "AC1032"
         ],
         "witnesses": [
+          "tests/round_geometry_profile_witness.cpp",
+          "tests/round_geometry_profile_oracle.py",
+          "docs/qualification/round-geometry-profile.md",
           "tests/dxf_basic_geometry_oracle.py",
           "tests/dxf_basic_geometry_projection.cpp",
           "tests/dwg_basic_geometry_witness.cpp"
         ],
-        "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
-        "owner": "src/entities/drw_entities_basic.cpp"
+        "reason": "Three model-space profiles check geometry, ACI, lineweight, scale, visibility and built-in linetypes with independent readers and ownership checks. Other common data and arbitrary graphs remain open.",
+        "owner": "src/entities/drw_entities_basic.cpp",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          }
+        }
       },
       "dxf_write": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -19869,16 +20526,63 @@
           "AC1032"
         ],
         "witnesses": [
+          "tests/round_geometry_profile_witness.cpp",
+          "tests/round_geometry_profile_oracle.py",
+          "docs/qualification/round-geometry-profile.md",
           "tests/dxf_basic_geometry_oracle.py",
           "tests/dxf_basic_geometry_projection.cpp",
           "tests/dwg_basic_geometry_witness.cpp"
         ],
-        "reason": "Two generated geometry profiles exercise typed callbacks and fresh model-space output with named layers in ASCII and binary. Other common fields, graph contexts and malformed input remain open.",
-        "owner": "src/dxf/libdxfrw_block_write.cpp"
+        "reason": "Three model-space profiles check geometry, ACI, lineweight, scale, visibility and built-in linetypes with independent readers and ownership checks. Other common data and arbitrary graphs remain open.",
+        "owner": "src/dxf/libdxfrw_block_write.cpp",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          }
+        }
       },
       "dwg_decode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -19888,16 +20592,57 @@
           "AC1032"
         ],
         "witnesses": [
+          "tests/round_geometry_profile_witness.cpp",
+          "tests/round_geometry_profile_oracle.py",
+          "docs/qualification/round-geometry-profile.md",
           "tests/dxf_basic_geometry_oracle.py",
           "tests/dxf_basic_geometry_projection.cpp",
           "tests/dwg_basic_geometry_witness.cpp"
         ],
-        "reason": "Two independently generated DXF geometry profiles are projected to DWG. LibreDWG and typed callbacks check fields, layer references and model-space links before and after same-version ODA resave. Other common fields, arbitrary graph contexts and producer interoperability remain open.",
-        "owner": "src/intern/dwgreader_entities.cpp"
+        "reason": "Three model-space profiles check geometry, ACI, lineweight, scale, visibility and built-in linetypes with independent readers and ownership checks. Other common data and arbitrary graphs remain open.",
+        "owner": "src/intern/dwgreader_entities.cpp",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md"
+          }
+        }
       },
       "dwg_encode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -19907,12 +20652,59 @@
           "AC1032"
         ],
         "witnesses": [
+          "tests/round_geometry_profile_witness.cpp",
+          "tests/round_geometry_profile_oracle.py",
+          "docs/qualification/round-geometry-profile.md",
           "tests/dxf_basic_geometry_oracle.py",
           "tests/dxf_basic_geometry_projection.cpp",
           "tests/dwg_basic_geometry_witness.cpp"
         ],
-        "reason": "Two independently generated DXF geometry profiles are projected to DWG. LibreDWG and typed callbacks check fields, layer references and model-space links before and after same-version ODA resave. Other common fields, arbitrary graph contexts and producer interoperability remain open.",
-        "owner": "src/dwg/libdwgr_write.cpp"
+        "reason": "Three model-space profiles check geometry, ACI, lineweight, scale, visibility and built-in linetypes with independent readers and ownership checks. Other common data and arbitrary graphs remain open.",
+        "owner": "src/dwg/libdwgr_write.cpp",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space ARC, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/round_geometry_profile_witness.cpp",
+            "independent": "tests/round_geometry_profile_oracle.py",
+            "graph": "docs/qualification/round-geometry-profile.md",
+            "readback": "tests/round_geometry_profile_oracle.py"
+          }
+        }
       }
     }
   },
