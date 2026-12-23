@@ -54,9 +54,6 @@ bool readDimension(dwgBuffer* source, DRW::Version version, std::uint32_t bs,
 }
 }
 
-static void putDimHandles(dwgBufferW *buf, const dwgHandle& dimStyleH, const dwgHandle& blockH,
-                          dwgBufferW *hBuf = nullptr);
-
 bool DRW_Dimension::parseDwgDimensionHandles(DRW::Version version,
                                              dwgBuffer *buf,
                                              std::uint64_t handleEndBit) {
@@ -504,19 +501,8 @@ bool DRW_Dimension::encodeDwgDimBase(DRW::Version version, dwgBufferW *buf,
 static void putDimHandles(dwgBufferW *buf, const dwgHandle& dimStyleH, const dwgHandle& blockH,
                           dwgBufferW *hBuf){
     dwgBufferW *hb = hBuf ? hBuf : buf;
-    dwgHandle dsH;
-    dsH.code = 5;
-    dsH.ref  = (dimStyleH.ref == 0) ? 0x15 : dimStyleH.ref;
-    dsH.size = 0;
-    if (dsH.ref != 0) { std::uint32_t t = dsH.ref; while (t != 0) { t >>= 8; ++dsH.size; } }
-    hb->putHandle(dsH);
-
-    dwgHandle bhH;
-    bhH.code = DRW::DwgHardPointer;
-    bhH.ref  = blockH.ref;
-    bhH.size = 0;
-    if (bhH.ref != 0) { std::uint32_t t = bhH.ref; while (t != 0) { t >>= 8; ++bhH.size; } }
-    hb->putHandle(bhH);
+    putHardPointerHandle(hb, dimStyleH.ref == 0u ? DRW::DwgStandardDimstyleHandle : dimStyleH.ref);
+    putHardPointerHandle(hb, blockH.ref);
 }
 
 // All dimension types share the common record and reference tail. The
