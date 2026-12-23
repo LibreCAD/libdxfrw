@@ -38601,7 +38601,7 @@
           "tests/lwpolyline_profile_oracle.py",
           "docs/qualification/lwpolyline-profile.md"
         ],
-        "reason": "Three bounded model-space profiles check ordered vertices, widths, bulges, flags, elevation, extrusion and display properties with independent readers and ownership checks. Vertex IDs and arbitrary graphs remain open.",
+        "reason": "Three bounded model-space profiles check ordered vertices, widths, bulges, flags, elevation, extrusion and display properties. DWG vertex IDs are checked from AC1024 onward and refused in earlier versions. Arbitrary graphs remain open.",
         "owner": "src/intern/dwgreader_entities.cpp",
         "qualification": {
           "AC1015": {
@@ -38623,19 +38623,19 @@
             "graph": "docs/qualification/lwpolyline-profile.md"
           },
           "AC1024": {
-            "profile": "AC1024 model-space LWPOLYLINE, layer 0, built-in linetypes, no vertex IDs or custom references",
+            "profile": "AC1024 model-space LWPOLYLINE, layer 0, built-in linetypes, including vertex IDs, no custom references",
             "fields": "tests/lwpolyline_profile_witness.cpp",
             "independent": "tests/lwpolyline_profile_oracle.py",
             "graph": "docs/qualification/lwpolyline-profile.md"
           },
           "AC1027": {
-            "profile": "AC1027 model-space LWPOLYLINE, layer 0, built-in linetypes, no vertex IDs or custom references",
+            "profile": "AC1027 model-space LWPOLYLINE, layer 0, built-in linetypes, including vertex IDs, no custom references",
             "fields": "tests/lwpolyline_profile_witness.cpp",
             "independent": "tests/lwpolyline_profile_oracle.py",
             "graph": "docs/qualification/lwpolyline-profile.md"
           },
           "AC1032": {
-            "profile": "AC1032 model-space LWPOLYLINE, layer 0, built-in linetypes, no vertex IDs or custom references",
+            "profile": "AC1032 model-space LWPOLYLINE, layer 0, built-in linetypes, including vertex IDs, no custom references",
             "fields": "tests/lwpolyline_profile_witness.cpp",
             "independent": "tests/lwpolyline_profile_oracle.py",
             "graph": "docs/qualification/lwpolyline-profile.md"
@@ -38658,7 +38658,7 @@
           "tests/lwpolyline_profile_oracle.py",
           "docs/qualification/lwpolyline-profile.md"
         ],
-        "reason": "Three bounded model-space profiles check ordered vertices, widths, bulges, flags, elevation, extrusion and display properties with independent readers and ownership checks. Vertex IDs and arbitrary graphs remain open.",
+        "reason": "Three bounded model-space profiles check ordered vertices, widths, bulges, flags, elevation, extrusion and display properties. DWG vertex IDs are checked from AC1024 onward and refused in earlier versions. Arbitrary graphs remain open.",
         "owner": "src/dwg/libdwgr_write.cpp",
         "qualification": {
           "AC1015": {
@@ -38683,21 +38683,21 @@
             "readback": "tests/lwpolyline_profile_oracle.py"
           },
           "AC1024": {
-            "profile": "AC1024 model-space LWPOLYLINE, layer 0, built-in linetypes, no vertex IDs or custom references",
+            "profile": "AC1024 model-space LWPOLYLINE, layer 0, built-in linetypes, including vertex IDs, no custom references",
             "fields": "tests/lwpolyline_profile_witness.cpp",
             "independent": "tests/lwpolyline_profile_oracle.py",
             "graph": "docs/qualification/lwpolyline-profile.md",
             "readback": "tests/lwpolyline_profile_oracle.py"
           },
           "AC1027": {
-            "profile": "AC1027 model-space LWPOLYLINE, layer 0, built-in linetypes, no vertex IDs or custom references",
+            "profile": "AC1027 model-space LWPOLYLINE, layer 0, built-in linetypes, including vertex IDs, no custom references",
             "fields": "tests/lwpolyline_profile_witness.cpp",
             "independent": "tests/lwpolyline_profile_oracle.py",
             "graph": "docs/qualification/lwpolyline-profile.md",
             "readback": "tests/lwpolyline_profile_oracle.py"
           },
           "AC1032": {
-            "profile": "AC1032 model-space LWPOLYLINE, layer 0, built-in linetypes, no vertex IDs or custom references",
+            "profile": "AC1032 model-space LWPOLYLINE, layer 0, built-in linetypes, including vertex IDs, no custom references",
             "fields": "tests/lwpolyline_profile_witness.cpp",
             "independent": "tests/lwpolyline_profile_oracle.py",
             "graph": "docs/qualification/lwpolyline-profile.md",

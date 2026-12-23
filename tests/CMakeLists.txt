@@ -492,6 +492,13 @@ if(LIBDXFRW_ENABLE_ODA_BASIC_GEOMETRY)
             --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
             --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
         LABELS "dwg;geometry;independent;native" TIMEOUT 300)
+    libdxfrw_add_test(NAME libdxfrw_dwg_lwpolyline_vertex_ids_oda
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/lwpolyline_profile_oracle.py --dwg-ids
+            --codec $<TARGET_FILE:libdxfrw_lwpolyline_profile_witness>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+            --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
+        LABELS "dwg;geometry;independent;native" TIMEOUT 300)
     libdxfrw_add_test(NAME libdxfrw_dwg_round_geometry_profile_oda
         COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
             ${CMAKE_CURRENT_SOURCE_DIR}/round_geometry_profile_oracle.py --dwg

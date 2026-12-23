@@ -21,6 +21,8 @@ using drw_detail::DwgFrameExceptionScope;
 // Internal shared preflight, also enforced by the SOLID/TRACE DWG codecs.
 bool drwHasDwgSingleElevation(const DRW_Trace& entity) noexcept;
 bool drwHasDwgTextAlignmentElevation(const DRW_Text& text) noexcept;
+bool drwHasEncodableDwgLWPolylineVertexIds(const DRW_LWPolyline& polyline,
+                                          DRW::Version version) noexcept;
 bool drwHasEncodableDwgViewportAngles(const DRW_Viewport& entity) noexcept;
 bool drwHasEncodableDwgHatchPatternAngles(const DRW_Hatch& entity) noexcept;
 
@@ -814,6 +816,9 @@ bool dwgRW::encodeEntityForWrite(DRW_Entity *ent,
                 || static_cast<const DRW_3Dface*>(ent)->invisibleflag > DRW_3Dface::AllEdges))
         || (typeid(*ent) == typeid(DRW_Text)
             && !drwHasDwgTextAlignmentElevation(static_cast<const DRW_Text&>(*ent)))
+        || (typeid(*ent) == typeid(DRW_LWPolyline)
+            && !drwHasEncodableDwgLWPolylineVertexIds(
+                static_cast<const DRW_LWPolyline&>(*ent), version))
         || (typeid(*ent) == typeid(DRW_Hatch)
             && !drwHasEncodableDwgHatchPatternAngles(static_cast<const DRW_Hatch&>(*ent)))
         || (version > DRW::AC1014 && typeid(*ent) == typeid(DRW_Viewport)

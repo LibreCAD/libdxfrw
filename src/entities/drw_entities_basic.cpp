@@ -325,12 +325,20 @@ bool DRW_3Dface::encodeDwg(DRW::Version version, dwgBufferW *buf,
   }
 }
 
+bool drwHasEncodableDwgLWPolylineVertexIds(const DRW_LWPolyline& polyline,
+                                          DRW::Version version) noexcept {
+  return version >= DRW::AC1024
+      || std::none_of(polyline.vertlist.begin(), polyline.vertlist.end(),
+                      [](const auto& vertex) { return vertex && vertex->identifier != 0; });
+}
+
 bool DRW_LWPolyline::encodeDwg(DRW::Version version, dwgBufferW *buf,
                                std::uint32_t bs, dwgBufferW *strBuf,
                                dwgBufferW *handleBuf) {
   (void)bs;
   (void)strBuf;
-  if (buf == nullptr || !validatePayloadFields())
+  if (buf == nullptr || !validatePayloadFields()
+      || !drwHasEncodableDwgLWPolylineVertexIds(*this, version))
     return false;
 
   drw_detail::DwgBodyWriter body(buf, strBuf, handleBuf, oType);

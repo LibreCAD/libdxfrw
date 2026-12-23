@@ -30,12 +30,24 @@ def geometry(i):
 EXPECTED = [(geometry(i), common(i)) for i in range(3)]
 
 
-def check(actual, path):
-    if not equal(actual, EXPECTED):
-        raise AssertionError((str(path), actual, EXPECTED))
+def expected(identifiers=False):
+    result = []
+    for geometry, common in EXPECTED:
+        values = list(geometry)
+        if identifiers:
+            for j in range(4):
+                values[14 + 6*j] = 100 + j
+        result.append((tuple(values), common))
+    return result
 
 
-def callbacks(codec, mode, path):
+def check(actual, path, identifiers=False):
+    wanted = expected(identifiers)
+    if not equal(actual, wanted):
+        raise AssertionError((str(path), actual, wanted))
+
+
+def callbacks(codec, mode, path, identifiers=False):
     actual = []
     for line in run(codec, mode, str(path)).splitlines():
         tag, *values = line.split()
@@ -44,7 +56,7 @@ def callbacks(codec, mode, path):
         c = (int(values[33]), int(values[34]), float(values[35]),
              bool(int(values[36])), values[37], values[38])
         actual.append((tuple(map(float, values[:33])), c))
-    check(actual, path)
+    check(actual, path, identifiers)
 
 
 def dxf_source(path, version, mode, whole):
@@ -98,7 +110,7 @@ def dxf_inspect(path, version):
     check(actual, path)
 
 
-def dwg_inspect(reader, path, version):
+def dwg_inspect(reader, path, version, identifiers=False):
     if path.read_bytes()[:6] != version.encode():
         raise AssertionError(("version", path))
     records = json.loads(run(reader, "-O", "JSON", str(path)))["OBJECTS"]
@@ -144,7 +156,7 @@ def dwg_inspect(reader, path, version):
         c = (color, (-1, 25, 50)[i], r["ltype_scale"], not bool(r["invisible"]),
              ("BYLAYER", "BYBLOCK", "CONTINUOUS")[r["ltype_flags"]], "0")
         actual.append((g, c))
-    check(actual, path)
+    check(actual, path, identifiers)
 
 
 def check_dxf(codec, root):
@@ -165,24 +177,25 @@ def check_dxf(codec, root):
     print(f"{count} independent LWPOLYLINE DXF conversions passed")
 
 
-def check_dwg(codec, reader, oda, root):
+def check_dwg(codec, reader, oda, root, identifiers=False):
     generated = root / "generated"
     generated.mkdir()
-    run(codec, "--write-dwg", str(generated))
+    run(codec, "--write-dwg-ids" if identifiers else "--write-dwg", str(generated))
     for version, year in VERSIONS:
         incoming, outgoing = root / (version + "-in"), root / (version + "-out")
         incoming.mkdir()
         outgoing.mkdir()
         source = generated / (version + ".dwg")
-        dwg_inspect(reader, source, version)
-        callbacks(codec, "--read-dwg", source)
+        has_ids = identifiers and year >= 2010
+        dwg_inspect(reader, source, version, has_ids)
+        callbacks(codec, "--read-dwg", source, has_ids)
         (incoming / source.name).write_bytes(source.read_bytes())
         run(oda, str(incoming), str(outgoing), f"ACAD{year}", "DWG", "0", "1", "*.dwg")
         result = outgoing / source.name
         if not result.is_file() or result.with_suffix(".dwg.err").exists():
             raise AssertionError(("ODA refused", version))
-        dwg_inspect(reader, result, version)
-        callbacks(codec, "--read-dwg", result)
+        dwg_inspect(reader, result, version, has_ids)
+        callbacks(codec, "--read-dwg", result, has_ids)
     print("6 generated LWPOLYLINE DWGs and 6 ODA resaves passed")
 
 
@@ -191,18 +204,19 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--dxf", action="store_true")
     mode.add_argument("--dwg", action="store_true")
+    mode.add_argument("--dwg-ids", action="store_true")
     parser.add_argument("--codec", required=True)
     parser.add_argument("--dwgread")
     parser.add_argument("--oda")
     args = parser.parse_args()
-    if args.dwg and not (args.dwgread and args.oda):
+    if (args.dwg or args.dwg_ids) and not (args.dwgread and args.oda):
         parser.error("--dwg requires --dwgread and --oda")
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         if args.dxf:
             check_dxf(args.codec, root)
         else:
-            check_dwg(args.codec, args.dwgread, args.oda, root)
+            check_dwg(args.codec, args.dwgread, args.oda, root, args.dwg_ids)
 
 
 if __name__ == "__main__":

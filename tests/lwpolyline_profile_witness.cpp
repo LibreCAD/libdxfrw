@@ -3,12 +3,32 @@
 #include "libdxfrw.h"
 #include "libdwgr.h"
 #include "geometry_display_profile.h"
+#include "intern/dwgbufferw.h"
 
 #include <iomanip>
+#include <fstream>
+#include <iterator>
 #include <vector>
 
 namespace {
 using namespace geometry_profile;
+
+struct CodecProbe : DRW_LWPolyline {
+    using DRW_LWPolyline::encodeDwg;
+};
+
+bool checkLegacyCodecRefusal() {
+    CodecProbe p;
+    p.addVertex()->identifier = 100;
+    dwgBufferW body;
+    body.putBit(1);
+    const auto bytes = body.data();
+    const auto bit = body.bitPos();
+    for (const auto version : {DRW::AC1015, DRW::AC1018, DRW::AC1021})
+        if (p.encodeDwg(version, &body) || body.data() != bytes || body.bitPos() != bit)
+            return false;
+    return true;
+}
 
 DRW_LWPolyline makePolyline(unsigned i) {
     DRW_LWPolyline p;
@@ -39,10 +59,14 @@ struct Source final : LC3CompatCheck {
     void writeEntities() override {
         for (unsigned i = 0; i < 3u; ++i) {
             auto p = makePolyline(i);
+            if (identifiers)
+                for (std::size_t j = 0; j < p.vertlist.size(); ++j)
+                    p.vertlist[j]->identifier = static_cast<int>(100 + j);
             accepted = writer.writeLWPolyline(&p) && accepted;
         }
     }
     Writer& writer;
+    bool identifiers = false;
     bool accepted = true;
 };
 
@@ -85,6 +109,32 @@ struct Projection final : LC3CompatCheck {
 
 int main(int argc, char** argv) {
     std::cout << std::setprecision(17);
+    if (argc == 3 && std::string(argv[1]) == "--write-dwg-ids") {
+        if (!checkLegacyCodecRefusal()) return 1;
+        for (std::size_t i = 0; i < names.size(); ++i) {
+            const auto path = std::string(argv[2]) + "/" + names[i] + ".dwg";
+            if (versions[i] < DRW::AC1024) {
+                std::ofstream sentinel(path, std::ios::binary);
+                sentinel << "preserve destination";
+            }
+            dwgRW writer(path.c_str());
+            Source<dwgRW> source(writer);
+            source.identifiers = true;
+            const bool written = writer.write(&source, versions[i], true);
+            if (versions[i] >= DRW::AC1024) {
+                if (!written || !source.accepted) return 1;
+            } else {
+                std::ifstream input(path, std::ios::binary);
+                const std::string contents((std::istreambuf_iterator<char>(input)),
+                                           std::istreambuf_iterator<char>());
+                if (written || source.accepted || contents != "preserve destination") return 1;
+                input.close();
+                Source<dwgRW> retry(writer);
+                if (!writer.write(&retry, versions[i], true) || !retry.accepted) return 1;
+            }
+        }
+        return 0;
+    }
     if (argc == 3 && std::string(argv[1]) == "--write-dwg") {
         for (std::size_t i = 0; i < names.size(); ++i) {
             const auto path = std::string(argv[2]) + "/" + names[i] + ".dwg";
