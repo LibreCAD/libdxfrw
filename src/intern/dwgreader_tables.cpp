@@ -1026,15 +1026,9 @@ bool dwgReader::readDwgTables(DRW_Header &hdr, dwgBuffer *dbuf,
     publication.m_resolvedType = recordType;
     publication.m_isEntity = false;
     publication.m_recordName = recordName;
-    publication.setCommonLinkEvidence(drwDwgCommonLinkEvidenceForLinks(
-        tableRecord.hasDwgCommonLinkTail(), tableRecord.parentHandle,
-        tableRecord.reactorHandles, tableRecord.reactorCount(),
-        tableRecord.xDictHandle));
-    publication.m_parentHandle = tableRecord.parentHandle;
-    publication.m_reactorHandles = tableRecord.reactorHandles;
-    publication.m_xDictHandle = tableRecord.xDictHandle;
-    publication.m_numReactors = tableRecord.reactorCount();
-    publication.m_xDictFlag = tableRecord.extensionDictionaryFlag();
+    dwgReaderDetail::copyDwgFrameCommonLinks(
+        publication, tableRecord, tableRecord.reactorCount(),
+        tableRecord.extensionDictionaryFlag());
     publication.m_carrier = DRW_DwgFramePublication::Carrier::Typed;
     try {
       stagedTableFramePublications.push_back(std::move(publication));

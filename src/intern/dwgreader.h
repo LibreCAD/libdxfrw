@@ -58,6 +58,24 @@ public:
 
 namespace dwgReaderDetail {
 
+// Copy the same bounded common-link evidence into every typed frame receipt.
+// Entity and table headers expose their reactor count and dictionary flag
+// through different accessors.
+template <typename Record>
+inline void copyDwgFrameCommonLinks(DRW_DwgFramePublication &publication,
+                                    const Record &record, std::int32_t count,
+                                    std::uint8_t dictionaryFlag) {
+  publication.setCommonLinkEvidence(drwDwgCommonLinkEvidenceForLinks(
+      record.hasDwgCommonLinkTail(), record.parentHandle, record.reactorHandles,
+      count, record.xDictHandle));
+  publication.m_parentHandle = record.parentHandle;
+  publication.m_reactorHandles = record.reactorHandles;
+  publication.m_xDictHandle = record.xDictHandle;
+  publication.m_numReactors = count;
+  publication.m_xDictFlag = dictionaryFlag;
+}
+
+
 /// Class/version pairs whose CELLSTYLEMAP body is retained raw-only when its
 /// typed decoder refuses it. These are narrowly observed compatibility
 /// profiles; the caller must still validate the common object shell before
@@ -1953,14 +1971,8 @@ private:
           e.handle == m_activeEntityFrameCapture->publication.m_handle) {
         DRW_DwgFramePublication &publication =
             m_activeEntityFrameCapture->publication;
-        publication.setCommonLinkEvidence(drwDwgCommonLinkEvidenceForLinks(
-            e.hasDwgCommonLinkTail(), e.parentHandle, e.reactorHandles,
-            e.dwgReactorCount(), e.xDictHandle));
-        publication.m_parentHandle = e.parentHandle;
-        publication.m_reactorHandles = e.reactorHandles;
-        publication.m_xDictHandle = e.xDictHandle;
-        publication.m_numReactors = e.dwgReactorCount();
-        publication.m_xDictFlag = e.dwgXDictionaryFlag();
+        dwgReaderDetail::copyDwgFrameCommonLinks(
+            publication, e, e.dwgReactorCount(), e.dwgXDictionaryFlag());
         m_activeEntityFrameCapture->typedViewParsed = true;
       }
       nextEntLink = e.nextEntLink;

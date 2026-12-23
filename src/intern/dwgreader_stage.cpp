@@ -122,14 +122,8 @@ makeTypedEntityFramePublication(DRW::Version version, const objHandle &object,
   publication.m_encodedType = type;
   publication.m_resolvedType = type;
   publication.m_isEntity = true;
-  publication.setCommonLinkEvidence(drwDwgCommonLinkEvidenceForLinks(
-      entity.hasDwgCommonLinkTail(), entity.parentHandle, entity.reactorHandles,
-      entity.dwgReactorCount(), entity.xDictHandle));
-  publication.m_parentHandle = entity.parentHandle;
-  publication.m_reactorHandles = entity.reactorHandles;
-  publication.m_xDictHandle = entity.xDictHandle;
-  publication.m_numReactors = entity.dwgReactorCount();
-  publication.m_xDictFlag = entity.dwgXDictionaryFlag();
+  dwgReaderDetail::copyDwgFrameCommonLinks(
+      publication, entity, entity.dwgReactorCount(), entity.dwgXDictionaryFlag());
   publication.m_carrier = DRW_DwgFramePublication::Carrier::Typed;
   return publication;
 }

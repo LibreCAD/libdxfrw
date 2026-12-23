@@ -654,16 +654,9 @@ void dwgReader::readDwgCompoundEntity(
         // block-owner check, but still needs the same typed frame capture
         // before the staged aggregate may claim its source frame.
         parseAttribs(&vertex);
-        framePublication.publication.setCommonLinkEvidence(
-            drwDwgCommonLinkEvidenceForLinks(
-                vertex.hasDwgCommonLinkTail(), vertex.parentHandle,
-                vertex.reactorHandles, vertex.dwgReactorCount(),
-                vertex.xDictHandle));
-        framePublication.publication.m_parentHandle = vertex.parentHandle;
-        framePublication.publication.m_reactorHandles = vertex.reactorHandles;
-        framePublication.publication.m_xDictHandle = vertex.xDictHandle;
-        framePublication.publication.m_numReactors = vertex.dwgReactorCount();
-        framePublication.publication.m_xDictFlag = vertex.dwgXDictionaryFlag();
+        dwgReaderDetail::copyDwgFrameCommonLinks(
+            framePublication.publication, vertex, vertex.dwgReactorCount(),
+            vertex.dwgXDictionaryFlag());
         framePublication.typedViewParsed = true;
         DRW_DwgFramePublication vertexPublication;
         if (!framePublication.materialize(vertexPublication)) {

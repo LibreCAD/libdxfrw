@@ -994,15 +994,9 @@ bool dwgReader::readDwgObject(dwgBuffer *dbuf, objHandle &obj,
       publication.m_recordName = resolvedClass->recName;
       publication.m_className = resolvedClass->className;
     }
-    publication.setCommonLinkEvidence(drwDwgCommonLinkEvidenceForLinks(
-        commonObject.hasDwgCommonLinkTail(), commonObject.parentHandle,
-        commonObject.reactorHandles, commonObject.reactorCount(),
-        commonObject.xDictHandle));
-    publication.m_parentHandle = commonObject.parentHandle;
-    publication.m_reactorHandles = commonObject.reactorHandles;
-    publication.m_xDictHandle = commonObject.xDictHandle;
-    publication.m_numReactors = commonObject.reactorCount();
-    publication.m_xDictFlag = commonObject.extensionDictionaryFlag();
+    dwgReaderDetail::copyDwgFrameCommonLinks(
+        publication, commonObject, commonObject.reactorCount(),
+        commonObject.extensionDictionaryFlag());
     // All typed receipts describe the same independently bounded source frame.
     const auto stampReceipt = [&](auto& receipt) {
       receipt.m_version = version;
