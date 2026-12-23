@@ -67,6 +67,68 @@ public:
     }
 };
 
+class MLeaderStyleProbe final : public LC3CompatCheck {
+public:
+    void addMLeaderStyle(const DRW_MLeaderStyle* p) override {
+        if (!p) return;
+        std::cout << "{\"handle\":" << p->handle << ",\"owner\":" << p->parentHandle;
+        std::cout << ",\"version\":" << p->styleVersion;
+        std::cout << ",\"content\":" << p->contentType;
+        std::cout << ",\"order\":" << p->drawMLeaderOrder;
+        std::cout << ",\"leader_order\":" << p->drawLeaderOrder;
+        std::cout << ",\"max_points\":" << p->maxLeaderPoints;
+        std::cout << ",\"first_angle\":" << p->firstSegmentAngle;
+        std::cout << ",\"second_angle\":" << p->secondSegmentAngle;
+        std::cout << ",\"type\":" << p->leaderType;
+        std::cout << ",\"line_weight\":" << p->leaderLineWeight;
+        std::cout << ",\"landing\":" << p->landingEnabled;
+        std::cout << ",\"gap\":" << p->landingGap;
+        std::cout << ",\"dogleg\":" << p->autoIncludeLanding;
+        std::cout << ",\"distance\":" << p->landingDistance;
+        std::cout << ",\"arrow_size\":" << p->arrowHeadSize;
+        std::cout << ",\"left\":" << p->leftAttachment;
+        std::cout << ",\"right\":" << p->rightAttachment;
+        std::cout << ",\"angle\":" << p->textAngleType;
+        std::cout << ",\"alignment\":" << p->textAlignmentType;
+        std::cout << ",\"height\":" << p->textHeight;
+        std::cout << ",\"frame\":" << p->textFrameEnabled;
+        std::cout << ",\"always_left\":" << p->alwaysAlignTextLeft;
+        std::cout << ",\"align_space\":" << p->alignSpace;
+        std::cout << ",\"scale_enabled\":" << p->blockScaleEnabled;
+        std::cout << ",\"rotation\":" << p->blockRotation;
+        std::cout << ",\"rotation_enabled\":" << p->blockRotationEnabled;
+        std::cout << ",\"connection\":" << p->blockConnectionType;
+        std::cout << ",\"scale\":" << p->scaleFactor;
+        std::cout << ",\"changed\":" << p->propertyChanged;
+        std::cout << ",\"annotative\":" << p->isAnnotative;
+        std::cout << ",\"break_size\":" << p->breakSize;
+        std::cout << ",\"attach_dir\":" << p->attachmentDirection;
+        std::cout << ",\"top\":" << p->topAttachment;
+        std::cout << ",\"bottom\":" << p->bottomAttachment;
+        std::cout << ",\"description\":"; annotationHex(p->description);
+        std::cout << ",\"text\":"; annotationHex(p->textDefault);
+        std::cout << ",\"block_scale\":"; annotationPoint(p->blockScale);
+        std::cout << ",\"line_type\":[" << unsigned(p->leaderLineTypeHandle.rawCode)
+                  << ',' << p->leaderLineTypeHandle.ref << ']';
+        std::cout << ",\"arrow\":[" << unsigned(p->arrowHeadBlockHandle.rawCode)
+                  << ',' << p->arrowHeadBlockHandle.ref << ']';
+        std::cout << ",\"text_style\":[" << unsigned(p->textStyleHandle.rawCode)
+                  << ',' << p->textStyleHandle.ref << ']';
+        std::cout << ",\"colors\":[";
+        const auto color = [](int value, int rgb, unsigned method, unsigned index) {
+            std::cout << '[' << value << ',' << rgb << ',' << method << ',' << index << ']';
+        };
+        color(p->leaderColor, p->leaderColorRgb, p->leaderColorDwgMethod, p->leaderColorDwgIndex);
+        std::cout << ',';
+        color(p->textColor, p->textColorRgb, p->textColorDwgMethod, p->textColorDwgIndex);
+        std::cout << ',';
+        color(p->blockColor, p->blockColorRgb, p->blockColorDwgMethod, p->blockColorDwgIndex);
+        std::cout << ']';
+        std::cout << ",\"block\":[" << unsigned(p->blockHandle.rawCode)
+                  << ',' << p->blockHandle.ref << "]}\n";
+    }
+};
+
 class MLeaderProbe final : public LC3CompatCheck {
     static void breaks(const std::vector<std::pair<DRW_Coord, DRW_Coord>>& values) {
         std::cout << '[';
@@ -569,6 +631,11 @@ int main(int argc, char** argv) {
             if (!writer.write(&source, version, true) || !source.accepted) return 1;
         }
         return 0;
+    }
+    if (mode == "--inspect-mleaderstyles" && argc == 3) {
+        dwgRW input(argv[2]);
+        MLeaderStyleProbe probe;
+        return input.read(&probe, false) ? 0 : 1;
     }
     if (mode == "--inspect-mleaders" && argc == 3) {
         dwgRW input(argv[2]);

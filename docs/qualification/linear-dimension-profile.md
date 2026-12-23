@@ -73,3 +73,10 @@ of the style and text-style references. The control also reads and writes
 each drawing with an explicit caller-supplied style-handle mapping, checking
 the resulting graph and geometry again. General graph closure and automatic
 remapping remain outside this bounded generated profile.
+
+The pinned seven-version corpus also contains two MLEADERSTYLE objects per
+drawing. The comparison checks 14 public callbacks against LibreDWG, including
+style fields, three colors, resource links, dictionary membership and owner
+identity. The sample has one standard and one annotative dictionary entry.
+This source profile does not establish arbitrary style resources or automatic
+style remapping.

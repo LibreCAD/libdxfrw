@@ -108,6 +108,7 @@ def inspect(path, version, codec, reader):
                     raise AssertionError((path, kind, handle, key, callbacks[handle].get(key), value))
     inspect_annotations(path, version, codec, members, by_handle)
     inspect_mleaders(path, version, codec, members, by_handle)
+    inspect_mleader_styles(path, version, codec, by_handle)
 
 
 
@@ -140,6 +141,60 @@ def inspect_annotations(path, version, codec, members, by_handle):
             expected.update(style_handle=record["dimstyle"][-1], style_role=record["dimstyle"][0],
                 text=record["text_value"].encode().hex(), insertion=record["ins_pt"],
                 direction=record["x_direction"], extrusion=record["extrusion"])
+        for key, value in expected.items():
+            if not equivalent(row.get(key), value):
+                raise AssertionError((version, row["handle"], key, row.get(key), value))
+
+
+MLEADER_STYLE_FIELDS = {
+    "version": "class_version", "content": "content_type", "order": "mleader_order",
+    "leader_order": "leader_order", "max_points": "max_points", "first_angle": "first_seg_angle",
+    "second_angle": "second_seg_angle", "type": "leader_type", "line_weight": "linewt",
+    "landing": "has_landing", "gap": "landing_gap", "dogleg": "has_dogleg",
+    "distance": "landing_dist", "arrow_size": "arrow_head_size", "left": "attach_left",
+    "right": "attach_right", "angle": "text_angle_type", "alignment": "text_align_type",
+    "height": "text_height", "frame": "has_text_frame", "always_left": "text_always_left",
+    "align_space": "align_space", "scale_enabled": "use_block_scale", "rotation": "block_rotation",
+    "rotation_enabled": "use_block_rotation", "connection": "block_connection", "scale": "scale",
+    "changed": "is_changed", "annotative": "is_annotative", "break_size": "break_size",
+    "attach_dir": "attach_dir", "top": "attach_top", "bottom": "attach_bottom",
+    "block_scale": "block_scale",
+}
+
+
+def inspect_mleader_styles(path, version, codec, by_handle):
+    rows = [json.loads(line) for line in run(codec, "--inspect-mleaderstyles", str(path)).splitlines()]
+    styles = {h: o for h, o in by_handle.items() if o.get("object") == "MLEADERSTYLE"}
+    if len(styles) != 2 or len(rows) != 2 or {r["handle"] for r in rows} != styles.keys():
+        raise AssertionError((version, "multileader style identities"))
+    for row in rows:
+        record = styles[row["handle"]]
+        owner = by_handle.get(record["ownerhandle"][-1], {})
+        if (row["owner"] != record["ownerhandle"][-1] or owner.get("object") != "DICTIONARY"
+                or sum(ref[-1] == row["handle"] for ref in owner["items"].values()) != 1):
+            raise AssertionError((version, row["handle"], "multileader style ownership"))
+        expected = {key: record[field] for key, field in MLEADER_STYLE_FIELDS.items() if field in record}
+        for key, field in (("description", "description"), ("text", "text_default")):
+            expected[key] = record[field].encode().hex()
+        for key, field in (("line_type", "line_type"), ("arrow", "arrow_head"),
+                           ("text_style", "text_style"), ("block", "block")):
+            ref = record[field]
+            expected[key] = [ref[0], ref[-1]]
+        for key, target_type in (("line_type", "LTYPE"), ("text_style", "STYLE"),
+                                 ("arrow", "BLOCK_HEADER"), ("block", "BLOCK_HEADER")):
+            role, target = expected[key]
+            if target and (role != 5 or by_handle.get(target, {}).get("object") != target_type):
+                raise AssertionError((version, row["handle"], "style resource", key, target))
+        for i, field in enumerate(("line_color", "text_color", "block_color")):
+            value, rgb, method, index = row["colors"][i]
+            color = record[field]
+            if isinstance(color, int):
+                if value != color or index != color:
+                    raise AssertionError((version, row["handle"], field, row["colors"][i], color))
+            else:
+                packed = int(color["rgb"], 16)
+                if method != packed >> 24 or (method == 0xC2 and rgb != (packed & 0xFFFFFF)):
+                    raise AssertionError((version, row["handle"], field, row["colors"][i], color))
         for key, value in expected.items():
             if not equivalent(row.get(key), value):
                 raise AssertionError((version, row["handle"], key, row.get(key), value))

@@ -8355,7 +8355,7 @@
           "tests/split/dwg_local_roundtrip_part_20.inc",
           "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "AC1015 output carries four hard-pointer resource slots. A rooted style retains dictionary membership, null resources, text, gap, height and three indexed colors after ODA resave and LibreDWG readback. Non-null resource order is checked at the writer frame only. Native resource resolution and MLEADER entity use remain open. Generated styles check resource roles across six releases. Typed R2007 revision 2 uses a single registered ACAD_MLEADERVER group. Controls cover existing markers, duplicate refusal and table rollback. R2007 revision 1 controls read both unmarked styles and styles carrying unrelated EED, including the trailing block fields. General resource resolution remains open."
+        "reason": "AC1015 output carries four hard-pointer resource slots. A rooted style retains dictionary membership, null resources, text, gap, height and three indexed colors after ODA resave and LibreDWG readback. Non-null resource order is checked at the writer frame only. Native resource resolution and MLEADER entity use remain open. Generated styles check resource roles across six releases. Typed R2007 revision 2 uses a single registered ACAD_MLEADERVER group. Controls cover existing markers, duplicate refusal and table rollback. R2007 revision 1 controls read both unmarked styles and styles carrying unrelated EED, including the trailing block fields. General resource resolution remains open. Explicit caller remapping of a named style is checked in generated R2010, R2013 and R2018 graphs."
       },
       "dwg_decode": {
         "state": "partial",
@@ -8372,10 +8372,13 @@
           "tests/split/dwg_reader_matrix_part_00.inc",
           "tests/split/dwg_reader_matrix_part_12.inc",
           "tests/split/dwg_local_roundtrip_part_20.inc",
-          "tests/split/dwg_local_roundtrip_part_21.inc"
+          "tests/split/dwg_local_roundtrip_part_21.inc",
+          "tests/linear_dimension_profile_witness.cpp",
+          "tests/dwg_dimension_native_oracle.py",
+          "docs/qualification/linear-dimension-profile.md"
         ],
         "owner": "src/objects/drw_objects_layout.cpp",
-        "reason": "Generated styles check resource roles across six releases. Typed R2007 revision 2 uses a single registered ACAD_MLEADERVER group. Controls cover existing markers, duplicate refusal and table rollback. R2007 revision 1 controls read both unmarked styles and styles carrying unrelated EED, including the trailing block fields. General resource resolution remains open."
+        "reason": "Generated styles check resource roles across six releases. Typed R2007 revision 2 uses a single registered ACAD_MLEADERVER group. Controls cover existing markers, duplicate refusal and table rollback. R2007 revision 1 controls read both unmarked styles and styles carrying unrelated EED, including the trailing block fields. General resource resolution remains open. Seven pinned ACadSharp versions compare 14 style callbacks, fields, colors, resource links and dictionary ownership with LibreDWG. Arbitrary resources remain unqualified."
       }
     }
   },
@@ -8401,7 +8404,7 @@
           "tests/split/dwg_local_roundtrip_part_20.inc",
           "tests/split/dwg_local_roundtrip_part_21.inc"
         ],
-        "reason": "AC1015 output carries four hard-pointer resource slots. A rooted style retains dictionary membership, null resources, text, gap, height and three indexed colors after ODA resave and LibreDWG readback. Non-null resource order is checked at the writer frame only. Native resource resolution and MLEADER entity use remain open. Generated styles check resource roles across six releases. Typed R2007 revision 2 uses a single registered ACAD_MLEADERVER group. Controls cover existing markers, duplicate refusal and table rollback. R2007 revision 1 controls read both unmarked styles and styles carrying unrelated EED, including the trailing block fields. General resource resolution remains open."
+        "reason": "AC1015 output carries four hard-pointer resource slots. A rooted style retains dictionary membership, null resources, text, gap, height and three indexed colors after ODA resave and LibreDWG readback. Non-null resource order is checked at the writer frame only. Native resource resolution and MLEADER entity use remain open. Generated styles check resource roles across six releases. Typed R2007 revision 2 uses a single registered ACAD_MLEADERVER group. Controls cover existing markers, duplicate refusal and table rollback. R2007 revision 1 controls read both unmarked styles and styles carrying unrelated EED, including the trailing block fields. General resource resolution remains open. Explicit caller remapping of a named style is checked in generated R2010, R2013 and R2018 graphs."
       },
       "dwg_decode": {
         "state": "partial",
@@ -8418,10 +8421,13 @@
           "tests/split/dwg_reader_matrix_part_00.inc",
           "tests/split/dwg_reader_matrix_part_12.inc",
           "tests/split/dwg_local_roundtrip_part_20.inc",
-          "tests/split/dwg_local_roundtrip_part_21.inc"
+          "tests/split/dwg_local_roundtrip_part_21.inc",
+          "tests/linear_dimension_profile_witness.cpp",
+          "tests/dwg_dimension_native_oracle.py",
+          "docs/qualification/linear-dimension-profile.md"
         ],
         "owner": "src/objects/drw_objects_layout.cpp",
-        "reason": "Generated styles check resource roles across six releases. Typed R2007 revision 2 uses a single registered ACAD_MLEADERVER group. Controls cover existing markers, duplicate refusal and table rollback. R2007 revision 1 controls read both unmarked styles and styles carrying unrelated EED, including the trailing block fields. General resource resolution remains open."
+        "reason": "Generated styles check resource roles across six releases. Typed R2007 revision 2 uses a single registered ACAD_MLEADERVER group. Controls cover existing markers, duplicate refusal and table rollback. R2007 revision 1 controls read both unmarked styles and styles carrying unrelated EED, including the trailing block fields. General resource resolution remains open. Seven pinned ACadSharp versions compare 14 style callbacks, fields, colors, resource links and dictionary ownership with LibreDWG. Arbitrary resources remain unqualified."
       }
     }
   },
@@ -44058,7 +44064,7 @@
           "tests/dwg_dimension_native_oracle.py",
           "docs/qualification/linear-dimension-profile.md"
         ],
-        "reason": "Generated R2010, R2013 and R2018 controls check tail fields and a named MLEADERSTYLE graph through LibreDWG and public callbacks. General graphs and remapped replay remain unqualified."
+        "reason": "Generated R2010, R2013 and R2018 controls check tail fields and a named MLEADERSTYLE graph through LibreDWG and public callbacks. Explicit caller-remapped replay passes for the generated profile. General graphs and automatic remapping remain unqualified."
       }
     }
   },
@@ -44097,7 +44103,7 @@
           "tests/dwg_dimension_native_oracle.py",
           "docs/qualification/linear-dimension-profile.md"
         ],
-        "reason": "Generated R2010, R2013 and R2018 controls check tail fields and a named MLEADERSTYLE graph through LibreDWG and public callbacks. General graphs and remapped replay remain unqualified."
+        "reason": "Generated R2010, R2013 and R2018 controls check tail fields and a named MLEADERSTYLE graph through LibreDWG and public callbacks. Explicit caller-remapped replay passes for the generated profile. General graphs and automatic remapping remain unqualified."
       }
     }
   }
