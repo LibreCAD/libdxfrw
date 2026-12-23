@@ -558,20 +558,15 @@ if(LIBDXFRW_ENABLE_ODA_BASIC_GEOMETRY)
             --oda-converter ${LIBDXFRW_BASIC_GEOMETRY_ODA}
         LABELS "dwg;basic-geometry;native;independent-output"
         TIMEOUT 300)
-    libdxfrw_add_test(NAME libdxfrw_dwg_linear_dimension_profile_oda
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-            ${CMAKE_CURRENT_SOURCE_DIR}/linear_dimension_profile_oracle.py
-            --codec $<TARGET_FILE:libdxfrw_linear_dimension_profile_witness>
-            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
-            --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
-        LABELS "dwg;dimension;independent;native" TIMEOUT 300)
-    libdxfrw_add_test(NAME libdxfrw_dwg_aligned_dimension_profile_oda
-        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
-            ${CMAKE_CURRENT_SOURCE_DIR}/linear_dimension_profile_oracle.py --aligned
-            --codec $<TARGET_FILE:libdxfrw_linear_dimension_profile_witness>
-            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
-            --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
-        LABELS "dwg;dimension;independent;native" TIMEOUT 300)
+    foreach(kind linear aligned radial diametric)
+        libdxfrw_add_test(NAME libdxfrw_dwg_${kind}_dimension_profile_oda
+            COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+                ${CMAKE_CURRENT_SOURCE_DIR}/linear_dimension_profile_oracle.py --kind ${kind}
+                --codec $<TARGET_FILE:libdxfrw_linear_dimension_profile_witness>
+                --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+                --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
+            LABELS "dwg;dimension;independent;native" TIMEOUT 300)
+    endforeach()
     libdxfrw_add_test(NAME libdxfrw_dwg_leader_profile_oda
         COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
             ${CMAKE_CURRENT_SOURCE_DIR}/leader_profile_oracle.py

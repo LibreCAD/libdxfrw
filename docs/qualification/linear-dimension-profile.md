@@ -1,8 +1,9 @@
-# Linear and aligned dimension DWG qualification
+# Dimension DWG qualification
 
-The profiles cover horizontal model-space linear and aligned dimensions with planar
-definition and text points, explicit text, layer 0 and STANDARD or one named
-DIMSTYLE. It uses a null anonymous-block reference. Existing anonymous blocks,
+The profiles cover horizontal model-space linear, aligned, radial and diametric
+dimensions with planar definition and text points, explicit text, layer 0 and
+STANDARD or one named DIMSTYLE. Radial and diametric profiles include a nonzero
+leader length. They use a null anonymous-block reference. Existing anonymous blocks,
 other dimension types, overrides and general ownership graphs remain outside
 these profiles.
 
