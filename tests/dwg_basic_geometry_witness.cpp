@@ -112,6 +112,29 @@ struct GeometryCapture final : LC3CompatCheck {
     }
 };
 
+// Report the public source identities separately from the geometry values.
+// A space-mode entity may have an implicit owner and no explicit owner handle.
+struct GeometryGraphCapture final : LC3CompatCheck {
+    void row(const char* type, const DRW_Entity& entity) const {
+        std::cout << type << ' ' << entity.handle << ' ' << entity.parentHandle
+                  << ' ' << entity.dwgLayerHandle() << ' '
+                  << unsigned(entity.dwgLayerHandleRole()) << ' ';
+        if (entity.layer.empty()) std::cout << '-';
+        for (unsigned char c : entity.layer)
+            std::cout << std::hex << std::setw(2) << std::setfill('0') << int(c);
+        std::cout << std::dec << '\n';
+    }
+    void addLine(const DRW_Line& p) override { row("LINE", p); }
+    void addPoint(const DRW_Point& p) override { row("POINT", p); }
+    void addCircle(const DRW_Circle& p) override { row("CIRCLE", p); }
+    void addArc(const DRW_Arc& p) override { row("ARC", p); }
+    void addEllipse(const DRW_Ellipse& p) override { row("ELLIPSE", p); }
+    void addRay(const DRW_Ray& p) override { row("RAY", p); }
+    void addXline(const DRW_Xline& p) override { row("XLINE", p); }
+    void addSolid(const DRW_Solid& p) override { row("SOLID", p); }
+    void add3dFace(const DRW_3Dface& p) override { row("3DFACE", p); }
+};
+
 // Project only the geometry into a new drawing; source graph identities are
 // deliberately not carried into this scoped output control.
 template <typename Writer>
@@ -147,6 +170,11 @@ DRW::Version projectionVersion(const std::string& name) {
 }
 
 int main(int argc, char** argv) {
+    if (argc == 3 && std::string(argv[1]) == "--graph") {
+        GeometryGraphCapture capture;
+        dwgR reader(argv[2]);
+        return reader.read(&capture, false) ? 0 : 1;
+    }
     const bool readDxf = argc == 4 && std::string(argv[1]) == "--read-dxf";
     const bool projectDxf = argc == 6 && std::string(argv[2]) == "--project";
     const bool projectDwg = argc == 5 && std::string(argv[2]) == "--project-dwg";

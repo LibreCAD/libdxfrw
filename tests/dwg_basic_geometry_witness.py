@@ -179,6 +179,100 @@ def compare_polyline(reader, dwgread, path):
     return compare_polylines(reader, dwgread, path, 1)
 
 
+def geometry_graph(reader, dwgread, path):
+    """Compare public callback identities with independent physical records."""
+    output = subprocess.run([reader, "--graph", str(path)], check=True,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            text=True, timeout=90).stdout
+    rows = {}
+    for line in output.splitlines():
+        kind, handle, owner, layer, role, name = line.split()
+        handle = int(handle)
+        if handle in rows:
+            raise AssertionError((path, "duplicate callback", handle))
+        rows[handle] = (kind, int(owner), int(layer), int(role),
+                        bytes.fromhex(name).decode("utf-8") if name != "-" else "")
+    objects = json.loads(subprocess.run(
+        [dwgread, "-O", "JSON", str(path)], check=True, stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE, timeout=90).stdout)["OBJECTS"]
+    verify_geometry_graph(rows, objects, path)
+    # Check that the oracle rejects changes to a callback's link evidence.
+    handle = next(iter(rows))
+    kind, owner, layer, role, name = rows[handle]
+    for changed in ((kind, owner + 1, layer, role, name),
+                    (kind, owner, layer + 1, role, name),
+                    (kind, owner, layer, role ^ 1, name),
+                    (kind, owner, layer, role, name + "_changed")):
+        altered = dict(rows)
+        altered[handle] = changed
+        try:
+            verify_geometry_graph(altered, objects, path)
+        except AssertionError:
+            continue
+        raise AssertionError((path, "graph mutation accepted", changed))
+
+    # Removing a physical block membership must also invalidate the graph.
+    block_index = next(i for i, obj in enumerate(objects)
+                       if obj.get("object") == "BLOCK_HEADER"
+                       and any(ref[-1] == handle for ref in obj.get("entities", [])))
+    altered_objects = list(objects)
+    block = dict(objects[block_index])
+    block["entities"] = [ref for ref in block["entities"] if ref[-1] != handle]
+    altered_objects[block_index] = block
+    try:
+        verify_geometry_graph(rows, altered_objects, path)
+    except AssertionError:
+        pass
+    else:
+        raise AssertionError((path, "missing block membership accepted", handle))
+
+
+def verify_geometry_graph(rows, objects, path):
+    by_handle = {o["handle"][-1]: o for o in objects if "handle" in o}
+    if len(by_handle) != sum("handle" in o for o in objects):
+        raise AssertionError((path, "duplicate source handles"))
+    records = {h: o for h, o in by_handle.items() if o.get("entity") in KINDS}
+    if rows.keys() != records.keys():
+        raise AssertionError((path, "callback identities", rows.keys(), records.keys()))
+    counts = {kind: 0 for kind in COUNTS}
+    memberships = {}
+    for block in objects:
+        if block.get("object") != "BLOCK_HEADER":
+            continue
+        for ref in block.get("entities", []):
+            handle = ref[-1]
+            if handle in records:
+                memberships.setdefault(handle, []).append(block)
+    for handle, record in records.items():
+        kind, owner, layer, role, name = rows[handle]
+        expected_kind = KINDS[record["entity"]]
+        counts[expected_kind] += 1
+        layer_ref = record["layer"]
+        target = by_handle.get(layer_ref[-1], {})
+        blocks = memberships.get(handle, [])
+        mode = record.get("entmode")
+        if len(blocks) != 1 or target.get("object") != "LAYER":
+            raise AssertionError((path, handle, "source graph"))
+        block = blocks[0]
+        if mode == 2:
+            if block.get("name", "").upper() != "*MODEL_SPACE" or "ownerhandle" in record:
+                raise AssertionError((path, handle, "implicit model space"))
+            expected_owner = 0
+        elif mode == 0:
+            expected_owner = record["ownerhandle"][-1]
+            if expected_owner != block["handle"][-1]:
+                raise AssertionError((path, handle, "explicit block owner"))
+        else:
+            raise AssertionError((path, handle, "unreviewed entity mode", mode))
+        if (kind != record["entity"] or owner != expected_owner
+                or layer != layer_ref[-1] or role != layer_ref[0]
+                or name != target.get("name")):
+            raise AssertionError((path, handle, "callback graph", rows[handle],
+                                  expected_owner, layer_ref, target.get("name")))
+    if counts != COUNTS:
+        raise AssertionError((path, "source profile counts", counts))
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--reader", required=True)
@@ -194,8 +288,9 @@ def main():
     compare(actual, dxf_geometry(args.dxf), "DXF")
     if args.dwgread:
         compare(actual, libredwg_geometry(args.dwgread, args.dwg), "LibreDWG")
+        geometry_graph(args.reader, args.dwgread, args.dwg)
     print(f"{args.version}: 172 basic geometry records match"
-          + (" DXF and LibreDWG" if args.dwgread else " DXF"))
+          + (" DXF and LibreDWG, including block and layer links" if args.dwgread else " DXF"))
 
 
 if __name__ == "__main__":

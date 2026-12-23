@@ -13,12 +13,20 @@ radius, thickness, extrusion, edge flags and applicable angles within 1e-9. The 
 versions share the same geometry. These samples have default thickness and
 extrusion; the six-version generated wire controls exercise nondefault values.
 
+With LibreDWG available, the source witness also checks callback identities,
+explicit owner handles, layer handles and roles, layer names, and unique
+physical block membership. Each of the four pinned versions contains 46
+implicit model-space records and 126 explicitly owned block records in this
+geometry profile. The oracle rejects altered callback links and missing block
+membership. This is a bounded source graph check, and it does not qualify
+arbitrary graph closure.
+
 The source witness covers geometry fields in BLOCKS and ENTITIES. A separate
 generated whole-file check writes default and explicit geometry in six DWG
 versions for all nine types, then compares libdxfrw and, when available,
 LibreDWG readback to
-independent expected values. Neither check compares handles, ownership, layers
-or graph closure. Native CAD producer and consumer qualification remain open.
+independent expected values. The generated check does not establish general
+graph closure. Native CAD producer and consumer qualification remain open.
 
 Save the pinned `sample_ACxxxx.dwg` and `sample_ACxxxx_ascii.dxf` as
 `ACxxxx.dwg` and `ACxxxx.dxf` in one directory. Configure with
