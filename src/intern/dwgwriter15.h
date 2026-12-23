@@ -456,6 +456,9 @@ protected:
                            std::initializer_list<std::uint32_t> childHandles);
     bool emitControlObject(std::uint16_t oType, std::uint32_t handle, std::uint32_t numEntries,
                            const std::vector<std::uint32_t>& childHandles);
+    template <typename Range>
+    bool emitControlObjectRange(std::uint16_t oType, std::uint32_t handle,
+                                std::uint32_t numEntries, const Range& childHandles);
 
     /// Phase 4d helper: emit a full Block_Record at `handle` with the
     /// `block`/`endBlock` handles pointing at DRW_Block entities the
