@@ -978,6 +978,18 @@ libdxfrw_add_test(NAME libdxfrw_dwg_style_file_roundtrip
         --probe $<TARGET_FILE:libdxfrw_dwg_style_writer> ${_layer_oracle}
     LABELS "dwg;dxf;style;generated;independent-output"
     TIMEOUT 120)
+
+add_executable(libdxfrw_dxf_view_profile ${CMAKE_CURRENT_SOURCE_DIR}/dxf_view_profile.cpp)
+target_compile_features(libdxfrw_dxf_view_profile PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dxf_view_profile PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dxf_view_profile PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dxf_view_profile PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_dxf_view_profile
+    COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/dxf_view_profile.py
+        --probe $<TARGET_FILE:libdxfrw_dxf_view_profile>
+    LABELS "dxf;view;vport;generated;independent-output"
+    TIMEOUT 120)
 option(LIBDXFRW_ENABLE_ODA_STYLE "Check simple STYLE resaves with ODA and LibreDWG" OFF)
 if(LIBDXFRW_ENABLE_ODA_STYLE)
     find_program(LIBDXFRW_STYLE_ODA NAMES ODAFileConverter)

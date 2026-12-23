@@ -55,6 +55,7 @@ docs/qualification/spline-profile.md
 docs/qualification/style-simple-profile.md
 docs/qualification/text-profile.md
 docs/qualification/tolerance-profile.md
+docs/qualification/view-simple-profile.md
 docs/research/dwg-vx-fixed-libredwg-witness-2026-12-21.json
 docs/research/dwg-xrecord-ac1024-native-resave-2026-12-22.json
 docs/research/pr106-ac1024-class-witness.md
@@ -1022,6 +1023,8 @@ tests/dxf_sun_color_order_tests.cpp
 tests/dxf_symbol_output_tests.cpp
 tests/dxf_tablestyle_allocation_tests.cpp
 tests/dxf_thumbnail_section_tests.cpp
+tests/dxf_view_profile.cpp
+tests/dxf_view_profile.py
 tests/dxf_viewport_ambient_color_order_tests.cpp
 tests/dxf_viewport_status_domain_tests.cpp
 tests/dxf_whole_source_tests.cpp

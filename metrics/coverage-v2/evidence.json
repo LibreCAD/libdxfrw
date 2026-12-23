@@ -956,8 +956,8 @@
         "reason": "Named VIEW and VPORT records and a caller-supplied active viewport survive native ODA resave in six versions. Source and LibreDWG checks cover selected geometry, flags, UCS axes, elevation and distinct base/named references. Other resources and graph closure remain open."
       },
       "dxf_read": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -967,14 +967,55 @@
           "AC1032"
         ],
         "owner": "src/objects/drw_objects_block.cpp",
+        "reason": "Bounded geometry and UCS fields pass independent ASCII input and tag checks, table ownership and ASCII/binary callback readback. Named UCS and scene resources remain open.",
         "witnesses": [
+          "tests/dxf_view_profile.cpp",
+          "tests/dxf_view_profile.py",
+          "docs/qualification/view-simple-profile.md",
           "tests/vport_table_allocation_tests.cpp"
         ],
-        "reason": "Generated ASCII and binary VPORT readback and allocation retry; legacy HEADER projection remains unverified."
+        "qualification": {
+          "AC1015": {
+            "profile": "VPORT bounded geometry and UCS without named or scene references",
+            "fields": "tests/dxf_view_profile.cpp",
+            "independent": "tests/dxf_view_profile.py",
+            "graph": "docs/qualification/view-simple-profile.md"
+          },
+          "AC1018": {
+            "profile": "VPORT bounded geometry and UCS without named or scene references",
+            "fields": "tests/dxf_view_profile.cpp",
+            "independent": "tests/dxf_view_profile.py",
+            "graph": "docs/qualification/view-simple-profile.md"
+          },
+          "AC1021": {
+            "profile": "VPORT bounded geometry and UCS without named or scene references",
+            "fields": "tests/dxf_view_profile.cpp",
+            "independent": "tests/dxf_view_profile.py",
+            "graph": "docs/qualification/view-simple-profile.md"
+          },
+          "AC1024": {
+            "profile": "VPORT bounded geometry and UCS without named or scene references",
+            "fields": "tests/dxf_view_profile.cpp",
+            "independent": "tests/dxf_view_profile.py",
+            "graph": "docs/qualification/view-simple-profile.md"
+          },
+          "AC1027": {
+            "profile": "VPORT bounded geometry and UCS without named or scene references",
+            "fields": "tests/dxf_view_profile.cpp",
+            "independent": "tests/dxf_view_profile.py",
+            "graph": "docs/qualification/view-simple-profile.md"
+          },
+          "AC1032": {
+            "profile": "VPORT bounded geometry and UCS without named or scene references",
+            "fields": "tests/dxf_view_profile.cpp",
+            "independent": "tests/dxf_view_profile.py",
+            "graph": "docs/qualification/view-simple-profile.md"
+          }
+        }
       },
       "dxf_write": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -984,10 +1025,57 @@
           "AC1032"
         ],
         "owner": "src/dxf/libdxfrw_table_write.cpp",
+        "reason": "Bounded geometry and UCS fields pass independent ASCII input and tag checks, table ownership and ASCII/binary callback readback. Named UCS and scene resources remain open.",
         "witnesses": [
+          "tests/dxf_view_profile.cpp",
+          "tests/dxf_view_profile.py",
+          "docs/qualification/view-simple-profile.md",
           "tests/vport_table_allocation_tests.cpp"
         ],
-        "reason": "Generated ASCII and binary VPORT output and allocation retry; legacy HEADER projection remains unverified."
+        "qualification": {
+          "AC1015": {
+            "profile": "VPORT bounded geometry and UCS without named or scene references",
+            "fields": "tests/dxf_view_profile.cpp",
+            "independent": "tests/dxf_view_profile.py",
+            "graph": "docs/qualification/view-simple-profile.md",
+            "readback": "tests/dxf_view_profile.py"
+          },
+          "AC1018": {
+            "profile": "VPORT bounded geometry and UCS without named or scene references",
+            "fields": "tests/dxf_view_profile.cpp",
+            "independent": "tests/dxf_view_profile.py",
+            "graph": "docs/qualification/view-simple-profile.md",
+            "readback": "tests/dxf_view_profile.py"
+          },
+          "AC1021": {
+            "profile": "VPORT bounded geometry and UCS without named or scene references",
+            "fields": "tests/dxf_view_profile.cpp",
+            "independent": "tests/dxf_view_profile.py",
+            "graph": "docs/qualification/view-simple-profile.md",
+            "readback": "tests/dxf_view_profile.py"
+          },
+          "AC1024": {
+            "profile": "VPORT bounded geometry and UCS without named or scene references",
+            "fields": "tests/dxf_view_profile.cpp",
+            "independent": "tests/dxf_view_profile.py",
+            "graph": "docs/qualification/view-simple-profile.md",
+            "readback": "tests/dxf_view_profile.py"
+          },
+          "AC1027": {
+            "profile": "VPORT bounded geometry and UCS without named or scene references",
+            "fields": "tests/dxf_view_profile.cpp",
+            "independent": "tests/dxf_view_profile.py",
+            "graph": "docs/qualification/view-simple-profile.md",
+            "readback": "tests/dxf_view_profile.py"
+          },
+          "AC1032": {
+            "profile": "VPORT bounded geometry and UCS without named or scene references",
+            "fields": "tests/dxf_view_profile.cpp",
+            "independent": "tests/dxf_view_profile.py",
+            "graph": "docs/qualification/view-simple-profile.md",
+            "readback": "tests/dxf_view_profile.py"
+          }
+        }
       }
     }
   },
@@ -6833,6 +6921,126 @@
           "tests/dwg_class_witness.cpp"
         ],
         "reason": "Named VIEW and VPORT records and a caller-supplied active viewport survive native ODA resave in six versions. Source and LibreDWG checks cover selected geometry, flags, UCS axes, elevation and distinct base/named references. Other resources and graph closure remain open."
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/objects/drw_objects_view.cpp",
+        "reason": "Bounded geometry and UCS fields pass independent ASCII input and tag checks, table ownership and ASCII/binary callback readback. Named UCS and scene resources remain open.",
+        "witnesses": [
+          "tests/dxf_view_profile.cpp",
+          "tests/dxf_view_profile.py",
+          "docs/qualification/view-simple-profile.md"
+        ],
+        "qualification": {
+          "AC1015": {
+            "profile": "VIEW bounded geometry and UCS without named or scene references",
+            "fields": "tests/dxf_view_profile.cpp",
+            "independent": "tests/dxf_view_profile.py",
+            "graph": "docs/qualification/view-simple-profile.md"
+          },
+          "AC1018": {
+            "profile": "VIEW bounded geometry and UCS without named or scene references",
+            "fields": "tests/dxf_view_profile.cpp",
+            "independent": "tests/dxf_view_profile.py",
+            "graph": "docs/qualification/view-simple-profile.md"
+          },
+          "AC1021": {
+            "profile": "VIEW bounded geometry and UCS without named or scene references",
+            "fields": "tests/dxf_view_profile.cpp",
+            "independent": "tests/dxf_view_profile.py",
+            "graph": "docs/qualification/view-simple-profile.md"
+          },
+          "AC1024": {
+            "profile": "VIEW bounded geometry and UCS without named or scene references",
+            "fields": "tests/dxf_view_profile.cpp",
+            "independent": "tests/dxf_view_profile.py",
+            "graph": "docs/qualification/view-simple-profile.md"
+          },
+          "AC1027": {
+            "profile": "VIEW bounded geometry and UCS without named or scene references",
+            "fields": "tests/dxf_view_profile.cpp",
+            "independent": "tests/dxf_view_profile.py",
+            "graph": "docs/qualification/view-simple-profile.md"
+          },
+          "AC1032": {
+            "profile": "VIEW bounded geometry and UCS without named or scene references",
+            "fields": "tests/dxf_view_profile.cpp",
+            "independent": "tests/dxf_view_profile.py",
+            "graph": "docs/qualification/view-simple-profile.md"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/dxf/libdxfrw_table_write.cpp",
+        "reason": "Bounded geometry and UCS fields pass independent ASCII input and tag checks, table ownership and ASCII/binary callback readback. Named UCS and scene resources remain open.",
+        "witnesses": [
+          "tests/dxf_view_profile.cpp",
+          "tests/dxf_view_profile.py",
+          "docs/qualification/view-simple-profile.md"
+        ],
+        "qualification": {
+          "AC1015": {
+            "profile": "VIEW bounded geometry and UCS without named or scene references",
+            "fields": "tests/dxf_view_profile.cpp",
+            "independent": "tests/dxf_view_profile.py",
+            "graph": "docs/qualification/view-simple-profile.md",
+            "readback": "tests/dxf_view_profile.py"
+          },
+          "AC1018": {
+            "profile": "VIEW bounded geometry and UCS without named or scene references",
+            "fields": "tests/dxf_view_profile.cpp",
+            "independent": "tests/dxf_view_profile.py",
+            "graph": "docs/qualification/view-simple-profile.md",
+            "readback": "tests/dxf_view_profile.py"
+          },
+          "AC1021": {
+            "profile": "VIEW bounded geometry and UCS without named or scene references",
+            "fields": "tests/dxf_view_profile.cpp",
+            "independent": "tests/dxf_view_profile.py",
+            "graph": "docs/qualification/view-simple-profile.md",
+            "readback": "tests/dxf_view_profile.py"
+          },
+          "AC1024": {
+            "profile": "VIEW bounded geometry and UCS without named or scene references",
+            "fields": "tests/dxf_view_profile.cpp",
+            "independent": "tests/dxf_view_profile.py",
+            "graph": "docs/qualification/view-simple-profile.md",
+            "readback": "tests/dxf_view_profile.py"
+          },
+          "AC1027": {
+            "profile": "VIEW bounded geometry and UCS without named or scene references",
+            "fields": "tests/dxf_view_profile.cpp",
+            "independent": "tests/dxf_view_profile.py",
+            "graph": "docs/qualification/view-simple-profile.md",
+            "readback": "tests/dxf_view_profile.py"
+          },
+          "AC1032": {
+            "profile": "VIEW bounded geometry and UCS without named or scene references",
+            "fields": "tests/dxf_view_profile.cpp",
+            "independent": "tests/dxf_view_profile.py",
+            "graph": "docs/qualification/view-simple-profile.md",
+            "readback": "tests/dxf_view_profile.py"
+          }
+        }
       }
     }
   },
