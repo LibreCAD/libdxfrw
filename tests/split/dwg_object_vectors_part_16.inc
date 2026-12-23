@@ -1767,8 +1767,8 @@ bool roundTripR2018Attribute(T& source, std::uint8_t expectedType,
         t.expect(false, label + " missing style or application handle");
         return false;
     }
-    const auto& style = occurrences[occurrences.size() - (definition && hasPayload ? 3u : 2u)];
-    const auto& app = occurrences[occurrences.size() - (definition || !hasPayload ? 2u : 3u)];
+    const auto& style = occurrences[occurrences.size() - (hasPayload ? 3u : 2u)];
+    const auto& app = occurrences[occurrences.size() - 2u];
     t.expect(style.code == DRW::DwgHardPointer && style.reference == 0x13u
                  && (!hasPayload || (app.code == DRW::DwgHardPointer
                      && app.reference == source.m_r2018OuterAnnotativeAppHandle)),

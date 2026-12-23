@@ -931,7 +931,7 @@ bool DRW_Attrib::parseDwg(DRW::Version version, dwgBuffer *buf, std::uint32_t bs
     auto readStyle = [&] {
         return readBoundedDwgHandle(handleProbe, handleEndBit, 0, false, parsedStyleH);
     };
-    const bool earlyStyle = nativeDefinition || hasEmbeddedMText;
+    const bool earlyStyle = nativeDefinition || (hasEmbeddedMText && !definitionPrompt);
     if (earlyStyle && !readStyle())
         return fail();
 
@@ -1066,6 +1066,7 @@ bool DRW_Attrib::encodeDwg(DRW::Version version, dwgBufferW *buf,
 
     const bool nativeDefinition = definition && version >= DRW::AC1024
         && stringStage != buf && handleStage != buf && stringStage != handleStage;
+    const bool earlyStyle = nativeDefinition || (hasEmbeddedMText && !definition);
     if (nativeDefinition)
       buf->putRawChar8(0); // ATTDEF version (ODA §20.4.5)
     if (definition)
@@ -1074,14 +1075,14 @@ bool DRW_Attrib::encodeDwg(DRW::Version version, dwgBufferW *buf,
       return false;
 
     const auto styleRef = styleH.ref ? styleH.ref : DRW::DwgStandardTextStyleHandle;
-    if (nativeDefinition || hasEmbeddedMText)
+    if (earlyStyle)
       putHardPointerHandle(handleStage, styleRef);
     appendBitBuffer(handleStage, embeddedHandles);
     if (hasEmbeddedMText && !m_r2018OuterAnnotativeData.empty())
       putHardPointerHandle(handleStage, m_r2018OuterAnnotativeAppHandle == 0
                                    ? DRW::DwgAcadAppIdHandle
                                    : m_r2018OuterAnnotativeAppHandle);
-    if (!nativeDefinition && !hasEmbeddedMText)
+    if (!earlyStyle)
       putHardPointerHandle(handleStage, styleRef);
     if (!buf->isGood() || !stringStage->isGood() || !handleStage->isGood())
       return false;
