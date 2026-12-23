@@ -18,17 +18,19 @@ def expected():
             for i in range(3)]
 
 
-def inspect(reader, codec, path, version, resaved):
+def inspect(reader, codec, path, version, resaved, aligned):
     if path.read_bytes()[:6] != version.encode():
         raise AssertionError(("version", path))
-    actual = [json.loads(line) for line in run(codec, "--read-dwg", str(path)).splitlines()]
+    read_mode = "--read-aligned" if aligned else "--read-dwg"
+    actual = [json.loads(line) for line in run(codec, read_mode, str(path)).splitlines()]
     if actual != expected():
         raise AssertionError(("callbacks", path, actual, expected()))
     records = json.loads(run(reader, "-O", "JSON", str(path)))["OBJECTS"]
     model, = [r for r in records if r.get("object") == "BLOCK_HEADER" and r["name"] == "*Model_Space"]
     styles = {r["name"].upper(): ref(r["handle"]) for r in records if r.get("object") == "DIMSTYLE"}
     blocks = {ref(r["handle"]): r for r in records if r.get("object") == "BLOCK_HEADER"}
-    entities = [r for r in records if r.get("entity") == "DIMENSION_LINEAR"]
+    entity_type = "DIMENSION_ALIGNED" if aligned else "DIMENSION_LINEAR"
+    entities = [r for r in records if r.get("entity") == entity_type]
     ids = [ref(r["handle"]) for r in entities]
     if len(ids) != 3 or len(set(ids)) != 3:
         raise AssertionError(("dimensions", path, ids))
@@ -44,8 +46,8 @@ def inspect(reader, codec, path, version, resaved):
                 or r["user_text"] != e["text"] or r["def_pt"] != e["def"]
                 or [*r["text_midpt"], r["elevation"]] != e["mid"]
                 or r["xline1_pt"] != e["first"] or r["xline2_pt"] != e["second"]
-                or r["extrusion"] != [0, 0, 1] or r["oblique_angle"] != 0
-                or r["dim_rotation"] != 0 or block[0] != 5):
+                or r["extrusion"] != [0, 0, 1] or block[0] != 5
+                or (not aligned and (r["oblique_angle"] != 0 or r["dim_rotation"] != 0))):
             raise AssertionError(("fields", path, r, e))
         if resaved:
             target = blocks.get(ref(block))
@@ -62,18 +64,19 @@ def main():
     parser.add_argument("--codec", required=True)
     parser.add_argument("--dwgread", required=True)
     parser.add_argument("--oda", required=True)
+    parser.add_argument("--aligned", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         generated = root / "generated"
         generated.mkdir()
-        run(args.codec, "--write-dwg", str(generated))
+        run(args.codec, "--write-aligned" if args.aligned else "--write-dwg", str(generated))
         for version, year in VERSIONS:
             source = generated / (version + ".dwg")
-            inspect(args.dwgread, args.codec, source, version, False)
+            inspect(args.dwgread, args.codec, source, version, False, args.aligned)
             replay = root / (version + "-replay.dwg")
-            run(args.codec, "--replay-dwg", version, str(source), str(replay))
-            inspect(args.dwgread, args.codec, replay, version, False)
+            run(args.codec, "--replay-aligned" if args.aligned else "--replay-dwg", version, str(source), str(replay))
+            inspect(args.dwgread, args.codec, replay, version, False, args.aligned)
             incoming, outgoing = root / (version + "-in"), root / (version + "-out")
             incoming.mkdir()
             outgoing.mkdir()
@@ -82,8 +85,8 @@ def main():
             result = outgoing / source.name
             if not result.is_file() or result.with_suffix(".dwg.err").exists():
                 raise AssertionError(("ODA refused", version))
-            inspect(args.dwgread, args.codec, result, version, True)
-    print("6 linear dimension DWGs, 6 remapped replays and 6 ODA resaves passed")
+            inspect(args.dwgread, args.codec, result, version, True, args.aligned)
+    print(f"6 {'aligned' if args.aligned else 'linear'} dimension DWGs, 6 remapped replays and 6 ODA resaves passed")
 
 
 if __name__ == "__main__":

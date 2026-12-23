@@ -6,17 +6,19 @@
 #include <array>
 #include <iomanip>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace {
 using namespace geometry_profile;
 
+template<class Dimension>
 struct Source final : LC3CompatCheck {
     Source(dwgRW& writer, DRW::Version version) : writer(writer), version(version) {
         for (unsigned i = 0; i < dimensions.size(); ++i) {
             auto& d = dimensions[i];
             const double n = i + 1;
-            d.type = 0xA0;
+            d.type = std::is_same_v<Dimension, DRW_DimLinear> ? 0xA0 : 0xA1;
             d.setStyle(i == 2 ? "STANDARD" : "DIM_CUSTOM");
             d.setText("DIM " + std::to_string(i + 1));
             d.setDefPoint({10*n, 5*n, 0});
@@ -39,14 +41,20 @@ struct Source final : LC3CompatCheck {
     }
     dwgRW& writer;
     DRW::Version version;
-    std::array<DRW_DimLinear, 3> dimensions;
+    std::array<Dimension, 3> dimensions;
     bool accepted = true;
 };
 
+template<class Dimension>
 struct Capture final : LC3CompatCheck {
-    std::vector<DRW_DimLinear> dimensions;
+    std::vector<Dimension> dimensions;
     void addDimLinear(const DRW_DimLinear* d) override {
-        if (d) dimensions.push_back(*d);
+        if constexpr (std::is_same_v<Dimension, DRW_DimLinear>)
+            if (d) dimensions.push_back(*d);
+    }
+    void addDimAlign(const DRW_DimAligned* d) override {
+        if constexpr (std::is_same_v<Dimension, DRW_DimAligned>)
+            if (d) dimensions.push_back(*d);
     }
     static void point(const DRW_Coord& p) {
         std::cout << "[" << p.x << "," << p.y << "," << p.z << "]";
@@ -67,8 +75,9 @@ struct Capture final : LC3CompatCheck {
     }
 };
 
+template<class Dimension>
 struct Replay final : LC3CompatCheck {
-    Replay(dwgRW& writer, std::vector<DRW_DimLinear>& dimensions)
+    Replay(dwgRW& writer, std::vector<Dimension>& dimensions)
         : writer(writer), dimensions(dimensions) {}
     void writeHeader(DRW_Header& h) override { h.vars.clear(); }
     void writeDimstyles() override {
@@ -88,37 +97,49 @@ struct Replay final : LC3CompatCheck {
         }
     }
     dwgRW& writer;
-    std::vector<DRW_DimLinear>& dimensions;
+    std::vector<Dimension>& dimensions;
     bool accepted = true;
 };
-}
-
-int main(int argc, char** argv) {
-    std::cout << std::setprecision(17);
-    if (argc == 3 && std::string(argv[1]) == "--write-dwg") {
+template<class Dimension>
+int process(int argc, char** argv, const std::string& mode) {
+    if (argc == 3 && mode == "write") {
         for (std::size_t i = 0; i < names.size(); ++i) {
             const auto path = std::string(argv[2]) + "/" + names[i] + ".dwg";
             dwgRW writer(path.c_str());
-            Source source(writer, versions[i]);
+            Source<Dimension> source(writer, versions[i]);
             if (!writer.write(&source, versions[i], true) || !source.accepted) return 1;
         }
         return 0;
     }
-    if (argc == 3 && std::string(argv[1]) == "--read-dwg") {
+    if (argc == 3 && mode == "read") {
         dwgRW reader(argv[2]);
-        Capture capture;
+        Capture<Dimension> capture;
         const bool ok = reader.read(&capture, false);
         capture.report();
         return ok && capture.dimensions.size() == 3 ? 0 : 1;
     }
-    if (argc == 5 && std::string(argv[1]) == "--replay-dwg") {
+    if (argc == 5 && mode == "replay") {
         const auto version = versionFor(argv[2]);
         if (version == DRW::UNKNOWNV) return 2;
         dwgRW input(argv[3]), output(argv[4]);
-        Capture capture;
+        Capture<Dimension> capture;
         if (!input.read(&capture, false) || capture.dimensions.size() != 3) return 1;
-        Replay replay(output, capture.dimensions);
+        Replay<Dimension> replay(output, capture.dimensions);
         return output.write(&replay, version, true) && replay.accepted ? 0 : 1;
     }
+    return 2;
+}
+}
+
+int main(int argc, char** argv) {
+    std::cout << std::setprecision(17);
+    if (argc < 2) return 2;
+    const std::string mode = argv[1];
+    if (mode == "--write-dwg") return process<DRW_DimLinear>(argc, argv, "write");
+    if (mode == "--read-dwg") return process<DRW_DimLinear>(argc, argv, "read");
+    if (mode == "--replay-dwg") return process<DRW_DimLinear>(argc, argv, "replay");
+    if (mode == "--write-aligned") return process<DRW_DimAligned>(argc, argv, "write");
+    if (mode == "--read-aligned") return process<DRW_DimAligned>(argc, argv, "read");
+    if (mode == "--replay-aligned") return process<DRW_DimAligned>(argc, argv, "replay");
     return 2;
 }
