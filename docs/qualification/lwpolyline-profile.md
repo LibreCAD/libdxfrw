@@ -22,3 +22,25 @@ arbitrary graphs remain outside this profile.
 ```sh
 ctest -R 'libdxfrw_(independent_dxf_lwpolyline_profile|dwg_lwpolyline_(profile|vertex_ids)_oda)$' --output-on-failure
 ```
+
+## External read comparison
+
+The optional ACadSharp corpus test compares all 23 LWPOLYLINE records in each
+of seven hash-pinned drawings (AC1014 through AC1032) with LibreDWG. It checks
+ordered coordinates, widths, bulges, vertex IDs, flags, elevation, thickness,
+extrusion, layer identity and membership in model space or named blocks.
+Legacy block membership is reconstructed from the entity chain. Modern
+membership uses the block's entity list. Explicit owners are checked against
+that membership.
+
+The samples are the same pinned corpus used by
+`dwg_dimension_native_oracle.py`. Configure
+`LIBDXFRW_ACADSHARP_DIMENSION_CORPUS` to enable the test with `dwgread` on
+the path. Run `ctest -R libdxfrw_dwg_lwpolyline_native_corpus
+--output-on-failure`. This comparison qualifies the observed records and
+references only. It does not establish arbitrary graph or output support.
+
+LibreDWG exits successfully on the AC1032 sample but also emits buffer and
+unstable-class diagnostics. The comparison checks the selected LWPOLYLINE
+records and their resolved references only. It does not qualify the remaining
+objects in that drawing.

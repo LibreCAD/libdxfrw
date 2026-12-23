@@ -41683,9 +41683,10 @@
         "witnesses": [
           "tests/lwpolyline_profile_witness.cpp",
           "tests/lwpolyline_profile_oracle.py",
-          "docs/qualification/lwpolyline-profile.md"
+          "docs/qualification/lwpolyline-profile.md",
+          "tests/dwg_lwpolyline_native_oracle.py"
         ],
-        "reason": "Three bounded model-space profiles check ordered vertices, widths, bulges, flags, elevation, extrusion and display properties. DWG vertex IDs are checked from AC1024 onward and refused in earlier versions. Arbitrary graphs remain open.",
+        "reason": "Three bounded model-space profiles check ordered vertices, widths, bulges, flags, elevation, extrusion and display properties. DWG vertex IDs are checked from AC1024 onward and refused in earlier versions. Arbitrary graphs remain open. Seven hash-pinned ACadSharp drawings also match LibreDWG for 161 records and their layer and block membership.",
         "owner": "src/intern/dwgreader_entities.cpp",
         "qualification": {
           "AC1015": {

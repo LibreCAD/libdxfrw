@@ -518,6 +518,16 @@ target_compile_options(libdxfrw_lwpolyline_profile_witness PRIVATE ${LIBDXFRW_WA
 target_include_directories(libdxfrw_lwpolyline_profile_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(libdxfrw_lwpolyline_profile_witness PRIVATE dxfrw)
 
+if(LIBDXFRW_ACADSHARP_DIMENSION_CORPUS)
+    libdxfrw_add_test(NAME libdxfrw_dwg_lwpolyline_native_corpus
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_lwpolyline_native_oracle.py
+            --corpus ${LIBDXFRW_ACADSHARP_DIMENSION_CORPUS}
+            --codec $<TARGET_FILE:libdxfrw_lwpolyline_profile_witness>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+        LABELS "dwg;lwpolyline;independent;native-corpus" TIMEOUT 300)
+endif()
+
 add_executable(libdxfrw_text_profile_witness
     ${CMAKE_CURRENT_SOURCE_DIR}/text_profile_witness.cpp)
 target_compile_features(libdxfrw_text_profile_witness PRIVATE cxx_std_17)

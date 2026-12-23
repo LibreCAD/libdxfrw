@@ -144,6 +144,28 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
+    if (argc == 3 && std::string(argv[1]) == "--inspect-dwg") {
+        Capture capture;
+        dwgR reader(argv[2]);
+        if (!reader.read(&capture, false)) return 1;
+        for (const auto& p : capture.entries) {
+            std::cout << "{\"handle\":" << p.handle << ",\"parent\":" << p.parentHandle
+                      << ",\"layer\":" << std::quoted(p.layer) << ",\"flags\":" << p.flags
+                      << ",\"elevation\":" << p.elevation << ",\"thickness\":" << p.thickness
+                      << ",\"width\":" << p.width << ",\"extrusion\":[" << p.extPoint.x
+                      << ',' << p.extPoint.y << ',' << p.extPoint.z << "],\"vertices\":[";
+            bool first = true;
+            for (const auto& v : p.vertlist) {
+                if (!v) return 1;
+                if (!first) std::cout << ',';
+                first = false;
+                std::cout << '[' << v->x << ',' << v->y << ',' << v->stawidth << ','
+                          << v->endwidth << ',' << v->bulge << ',' << v->identifier << ']';
+            }
+            std::cout << "]}\n";
+        }
+        return 0;
+    }
     if (argc == 3 && (std::string(argv[1]) == "--read-dwg"
                       || std::string(argv[1]) == "--read-dxf")) {
         Capture capture;
