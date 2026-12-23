@@ -17777,10 +17777,13 @@
           "tests/split/dwg_object_vectors_part_15.inc",
           "tests/leader_profile_witness.cpp",
           "tests/leader_profile_oracle.py",
-          "docs/qualification/leader-profile.md"
+          "docs/qualification/leader-profile.md",
+          "tests/linear_dimension_profile_witness.cpp",
+          "tests/dwg_dimension_native_oracle.py",
+          "docs/qualification/linear-dimension-profile.md"
         ],
         "owner": "src/entities/drw_entities_dimensions.cpp",
-        "reason": "Bounded unannotated model-space leaders verify geometry, display and named DIMSTYLE references. Non-null annotation graphs and other payloads remain open.",
+        "reason": "Bounded unannotated model-space leaders verify geometry, display and named DIMSTYLE references. Non-null annotation graphs and other payloads remain open. A pinned source comparison also checks public geometry, layer and style links; LEADER annotation output remains unqualified.",
         "qualification": {
           "AC1015": {
             "profile": "AC1015 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
@@ -18029,10 +18032,13 @@
           "tests/split/dwg_object_vectors_part_15.inc",
           "tests/leader_profile_witness.cpp",
           "tests/leader_profile_oracle.py",
-          "docs/qualification/leader-profile.md"
+          "docs/qualification/leader-profile.md",
+          "tests/linear_dimension_profile_witness.cpp",
+          "tests/dwg_dimension_native_oracle.py",
+          "docs/qualification/linear-dimension-profile.md"
         ],
         "owner": "src/entities/drw_entities_dimensions.cpp",
-        "reason": "Bounded unannotated model-space leaders verify geometry, display and named DIMSTYLE references. Non-null annotation graphs and other payloads remain open.",
+        "reason": "Bounded unannotated model-space leaders verify geometry, display and named DIMSTYLE references. Non-null annotation graphs and other payloads remain open. A pinned source comparison also checks public geometry, layer and style links; LEADER annotation output remains unqualified.",
         "qualification": {
           "AC1015": {
             "profile": "AC1015 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
@@ -42236,10 +42242,13 @@
         "witnesses": [
           "tests/tolerance_profile_witness.cpp",
           "tests/tolerance_profile_oracle.py",
-          "docs/qualification/tolerance-profile.md"
+          "docs/qualification/tolerance-profile.md",
+          "tests/linear_dimension_profile_witness.cpp",
+          "tests/dwg_dimension_native_oracle.py",
+          "docs/qualification/linear-dimension-profile.md"
         ],
         "owner": "src/entities/drw_entities_annotation.cpp",
-        "reason": "Bounded unannotated model-space tolerances verify geometry, display and named DIMSTYLE references. Custom graphs, EED and other resources remain open.",
+        "reason": "Bounded unannotated model-space tolerances verify geometry, display and named DIMSTYLE references. Custom graphs, EED and other resources remain open. A pinned source comparison also checks public geometry, layer and style links; LEADER annotation output remains unqualified.",
         "qualification": {
           "AC1015": {
             "profile": "AC1015 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
@@ -42480,10 +42489,13 @@
         "witnesses": [
           "tests/tolerance_profile_witness.cpp",
           "tests/tolerance_profile_oracle.py",
-          "docs/qualification/tolerance-profile.md"
+          "docs/qualification/tolerance-profile.md",
+          "tests/linear_dimension_profile_witness.cpp",
+          "tests/dwg_dimension_native_oracle.py",
+          "docs/qualification/linear-dimension-profile.md"
         ],
         "owner": "src/entities/drw_entities_annotation.cpp",
-        "reason": "Bounded unannotated model-space tolerances verify geometry, display and named DIMSTYLE references. Custom graphs, EED and other resources remain open.",
+        "reason": "Bounded unannotated model-space tolerances verify geometry, display and named DIMSTYLE references. Custom graphs, EED and other resources remain open. A pinned source comparison also checks public geometry, layer and style links; LEADER annotation output remains unqualified.",
         "qualification": {
           "AC1015": {
             "profile": "AC1015 model-space TOLERANCE, layer 0, built-in linetypes and named DIMSTYLE",
@@ -44008,6 +44020,52 @@
             "graph": "tests/dwg_dimension_native_oracle.py"
           }
         }
+      }
+    }
+  },
+  "core:ENTITY:MULTILEADER": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_leaders.cpp",
+        "witnesses": [
+          "tests/linear_dimension_profile_witness.cpp",
+          "tests/dwg_dimension_native_oracle.py",
+          "docs/qualification/linear-dimension-profile.md"
+        ],
+        "reason": "Seven pinned ACadSharp versions compare 105 MULTILEADER source callbacks, layer and style roles, context values and root geometry with LibreDWG. Output and general graph closure remain open."
+      }
+    }
+  },
+  "oda:20.4.48:MLEADER": {
+    "operations": {
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 0,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "owner": "src/entities/drw_entities_leaders.cpp",
+        "witnesses": [
+          "tests/linear_dimension_profile_witness.cpp",
+          "tests/dwg_dimension_native_oracle.py",
+          "docs/qualification/linear-dimension-profile.md"
+        ],
+        "reason": "Seven pinned ACadSharp versions compare 105 MULTILEADER source callbacks, layer and style roles, context values and root geometry with LibreDWG. Output and general graph closure remain open."
       }
     }
   }

@@ -38,6 +38,8 @@ def run(*args):
 
 
 def equivalent(actual, expected):
+    if isinstance(actual, dict) and isinstance(expected, dict):
+        return actual.keys() == expected.keys() and all(equivalent(actual[k], expected[k]) for k in actual)
     if isinstance(actual, list) and isinstance(expected, list):
         return len(actual) == len(expected) and all(equivalent(a, b) for a, b in zip(actual, expected))
     if isinstance(actual, (int, float)) and isinstance(expected, (int, float)):
@@ -104,6 +106,7 @@ def inspect(path, version, codec, reader):
                 if not equivalent(callbacks[handle].get(key), value):
                     raise AssertionError((path, kind, handle, key, callbacks[handle].get(key), value))
     inspect_annotations(path, version, codec, members, by_handle)
+    inspect_mleaders(path, version, codec, members, by_handle)
 
 
 
@@ -140,6 +143,35 @@ def inspect_annotations(path, version, codec, members, by_handle):
             if not equivalent(row.get(key), value):
                 raise AssertionError((version, row["handle"], key, row.get(key), value))
 
+
+def inspect_mleaders(path, version, codec, members, by_handle):
+    rows = [json.loads(line) for line in run(codec, "--inspect-mleaders", str(path)).splitlines()]
+    records = {h: o for h, o in by_handle.items() if o.get("entity") == "MULTILEADER"}
+    if len(records) != 15 or len(rows) != 15 or {r["handle"] for r in rows} != records.keys():
+        raise AssertionError((version, "multileader identities"))
+    for row in rows:
+        record = records[row["handle"]]
+        style = by_handle.get(record["mleaderstyle"][-1], {})
+        layer = by_handle.get(record["layer"][-1], {})
+        if (row["handle"] not in members or record.get("entmode") != 2
+                or style.get("object") != "MLEADERSTYLE" or layer.get("object") != "LAYER"):
+            raise AssertionError((version, row["handle"], "multileader graph"))
+        expected = {"layer": record["layer"][-1], "layer_role": record["layer"][0],
+                    "style": record["mleaderstyle"][-1], "style_role": record["mleaderstyle"][0],
+                    "scale": record["ctx.scale_factor"], "base": record["ctx.content_base"],
+                    "height": record["ctx.text_height"], "arrow": record["ctx.arrow_size"],
+                    "gap": record["ctx.landing_gap"]}
+        if "class_version" in record:
+            expected["version"] = record["class_version"]
+        expected["roots"] = [
+            {"connection": root.get("lastleaderlinepoint"), "direction": root.get("dogleg_vector"),
+             "index": root["branch_index"], "distance": root.get("dogleg_length", 0),
+             "lines": [{"points": line["points"]} for line in root["lines"]]}
+            for root in record["ctx.leaders"]]
+        for key, value in expected.items():
+            if not equivalent(row.get(key), value):
+                raise AssertionError((version, row["handle"], key, row.get(key), value))
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--corpus", type=Path, required=True,
@@ -153,7 +185,7 @@ def main():
         if data[:6] != version.encode() or hashlib.sha256(data).hexdigest() != digest:
             raise AssertionError((path, "source identity"))
         inspect(path, version, args.codec, args.dwgread)
-    print(f"{len(SAMPLES)} pinned ACadSharp drawings, {sum(k[1] for k in KINDS.values()) * len(SAMPLES)} dimensions and {4 * len(SAMPLES)} leader/tolerance records matched")
+    print(f"{len(SAMPLES)} pinned ACadSharp drawings, {sum(k[1] for k in KINDS.values()) * len(SAMPLES)} dimensions and {4 * len(SAMPLES)} leader/tolerance records and {15 * len(SAMPLES)} multileaders matched")
 
 
 if __name__ == "__main__":

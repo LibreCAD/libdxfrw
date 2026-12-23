@@ -67,6 +67,47 @@ public:
     }
 };
 
+class MLeaderProbe final : public LC3CompatCheck {
+public:
+    void addMLeader(const DRW_MLeader* p) override {
+        if (!p) return;
+        const auto& c = p->context;
+        std::cout << "{\"handle\":" << p->handle << ",\"layer\":" << p->dwgLayerHandle()
+                  << ",\"layer_role\":" << unsigned(p->dwgLayerHandleRole())
+                  << ",\"style\":" << p->styleHandle.ref
+                  << ",\"style_role\":" << unsigned(p->styleHandle.rawCode)
+                  << ",\"version\":" << p->classVersion
+                  << ",\"scale\":" << c.overallScale << ",\"base\":";
+        annotationPoint(c.contentBasePoint);
+        std::cout << ",\"height\":" << c.textHeight << ",\"arrow\":" << c.arrowHeadSize
+                  << ",\"gap\":" << c.landingGap << ",\"roots\":[";
+        bool first = true;
+        for (const auto& root : c.roots) {
+            if (!first) std::cout << ',';
+            first = false;
+            std::cout << "{\"connection\":"; annotationPoint(root.connectionPoint);
+            std::cout << ",\"direction\":"; annotationPoint(root.direction);
+            std::cout << ",\"index\":" << root.leaderIndex << ",\"distance\":" << root.landingDistance
+                      << ",\"lines\":[";
+            bool firstLine = true;
+            for (const auto& line : root.leaderLines) {
+                if (!firstLine) std::cout << ',';
+                firstLine = false;
+                std::cout << "{\"points\":[";
+                bool firstPoint = true;
+                for (const auto& pnt : line.points) {
+                    if (!firstPoint) std::cout << ',';
+                    firstPoint = false; annotationPoint(pnt);
+                }
+                std::cout << "]}";
+            }
+            std::cout << "]}";
+        }
+        std::cout << "]}\n";
+    }
+};
+
+
 template<class Dimension>
 struct Source final : LC3CompatCheck {
     Source(dwgRW& writer, DRW::Version version) : writer(writer), version(version) {
@@ -274,6 +315,11 @@ int main(int argc, char** argv) {
     std::cout << std::setprecision(17);
     if (argc < 2) return 2;
     const std::string mode = argv[1];
+    if (mode == "--inspect-mleaders" && argc == 3) {
+        dwgRW input(argv[2]);
+        MLeaderProbe probe;
+        return input.read(&probe, false) ? 0 : 1;
+    }
     if (mode == "--inspect-annotations" && argc == 3) {
         dwgRW input(argv[2]);
         AnnotationProbe probe;

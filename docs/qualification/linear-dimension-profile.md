@@ -51,3 +51,9 @@ It verifies public geometry, text, style names, layer links and model-space
 membership. The LEADER check also verifies its annotation reference against
 an MTEXT record, and TOLERANCE checks the DIMSTYLE handle and role. This
 source-only evidence leaves output and general graph qualification open.
+
+
+The pinned comparison also checks 105 MULTILEADER callbacks across seven
+versions. It compares layer and MLEADERSTYLE handle roles, context values,
+root geometry and leader-line points against LibreDWG. This evidence covers
+the source records and their model-space membership.
