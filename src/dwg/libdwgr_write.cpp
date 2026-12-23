@@ -104,6 +104,33 @@ struct dwgRW::DwgExceptionRollback {
 struct dwgRW::DwgGuardedCompoundCommit {
     enum class Profile { LegacyInsert, LegacyPolyline, ModernPolyline };
 
+    // The remaining profiles use either per-frame rollback or a compound
+    // checkpoint. Preserve the existing publication and allocation order.
+    static bool finishWithOptionalFrameRollback(dwgRW& owner, dwgWriter::CompoundWriteCheckpoint& checkpoint,
+                            const std::vector<DwgEntityWriteState>& mutations,
+                            DRW::DwgObjectFrameReceipt& frame,
+                            DRW::DwgCompoundEntityWriteReceipt& receipt, std::uint32_t handle,
+                            dwgWriter15* objectWriter, bool batch,
+                            std::vector<dwgWriter15::EntityFrameCheckpoint>& frames) {
+        ++owner.m_successfulEntityWrites;
+        owner.m_lastSuccessfulEntityHandle = handle;
+        owner.m_lastDwgObjectFrame = std::move(frame);
+        owner.m_lastDwgObjectFrameValid = true;
+        owner.m_lastDwgCompoundEntityWriteReceipt = std::move(receipt);
+        auto transaction = std::make_unique<DwgWriteTransaction>();
+        if (batch)
+            transaction->entityFrameBatchRollback =
+                [objectWriter, frameCheckpoints = std::move(frames)]() {
+                    return objectWriter->rollbackEntityFrameBatch(frameCheckpoints);
+                };
+        else
+            transaction->checkpoint = std::move(checkpoint);
+        transaction->entityMutations = mutations;
+        owner.rememberCallerMutations(mutations);
+        owner.m_lastWriteTransaction = std::move(transaction);
+        return owner.recordWriteResult(WriteSkipKind::Entity, true);
+    }
+
     static bool finish(dwgRW& owner, dwgWriter::CompoundWriteCheckpoint& checkpoint,
                        const std::vector<DwgEntityWriteState>& mutations,
                        DRW::DwgObjectFrameReceipt& frame,
@@ -1732,24 +1759,8 @@ bool dwgRW::writeInsert(DRW_Insert *ent) {
     if (legacyChain)
         return DwgGuardedCompoundCommit::finish(*this, checkpoint, mutations, parentFrame,
             receipt, ent->handle, DwgGuardedCompoundCommit::Profile::LegacyInsert);
-    ++m_successfulEntityWrites;
-    m_lastSuccessfulEntityHandle = ent->handle;
-    m_lastDwgObjectFrame = std::move(parentFrame);
-    m_lastDwgObjectFrameValid = true;
-    m_lastDwgCompoundEntityWriteReceipt = std::move(receipt);
-    auto transaction = std::make_unique<DwgWriteTransaction>();
-    if (useEntityFrameBatchRollback) {
-        transaction->entityFrameBatchRollback =
-            [objectWriter, frameCheckpoints = std::move(frameCheckpoints)]() {
-                return objectWriter->rollbackEntityFrameBatch(frameCheckpoints);
-            };
-    } else {
-        transaction->checkpoint = std::move(checkpoint);
-    }
-    transaction->entityMutations = mutations;
-    rememberCallerMutations(mutations);
-    m_lastWriteTransaction = std::move(transaction);
-    return recordWriteResult(WriteSkipKind::Entity, true);
+    return DwgGuardedCompoundCommit::finishWithOptionalFrameRollback(*this, checkpoint, mutations, parentFrame,
+        receipt, ent->handle, objectWriter, useEntityFrameBatchRollback, frameCheckpoints);
 }
 
 bool dwgRW::registerTableEntityClassForWrite(DRW_Table *table) {
@@ -2303,22 +2314,6 @@ bool dwgRW::writePolyline(DRW_Polyline *ent) {
         return DwgGuardedCompoundCommit::finish(*this, checkpoint, mutations, parentFrame,
             receipt, ent->handle, legacyChain ? DwgGuardedCompoundCommit::Profile::LegacyPolyline
                                             : DwgGuardedCompoundCommit::Profile::ModernPolyline);
-    ++m_successfulEntityWrites;
-    m_lastSuccessfulEntityHandle = ent->handle;
-    m_lastDwgObjectFrame = std::move(parentFrame);
-    m_lastDwgObjectFrameValid = true;
-    m_lastDwgCompoundEntityWriteReceipt = std::move(receipt);
-    auto transaction = std::make_unique<DwgWriteTransaction>();
-    if (useEntityFrameBatchRollback) {
-        transaction->entityFrameBatchRollback =
-            [objectWriter, frameCheckpoints = std::move(frameCheckpoints)]() {
-                return objectWriter->rollbackEntityFrameBatch(frameCheckpoints);
-            };
-    } else {
-        transaction->checkpoint = std::move(checkpoint);
-    }
-    transaction->entityMutations = mutations;
-    rememberCallerMutations(mutations);
-    m_lastWriteTransaction = std::move(transaction);
-    return recordWriteResult(WriteSkipKind::Entity, true);
+    return DwgGuardedCompoundCommit::finishWithOptionalFrameRollback(*this, checkpoint, mutations, parentFrame,
+        receipt, ent->handle, objectWriter, useEntityFrameBatchRollback, frameCheckpoints);
 }
