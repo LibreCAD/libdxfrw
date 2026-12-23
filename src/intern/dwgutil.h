@@ -122,6 +122,8 @@ public:
     std::uint32_t decompressedBytes() const { return decompPos; }
 
 private:
+    bool beginDecompression(const std::uint8_t *cbuf, std::uint8_t *dbuf,
+                            std::uint64_t csize, std::uint64_t dsize);
     std::uint64_t litLength18();
     std::uint32_t litLength21(std::uint8_t opCode);
     bool copyCompBytes21(std::uint32_t length);
