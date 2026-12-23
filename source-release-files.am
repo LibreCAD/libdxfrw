@@ -44,6 +44,7 @@ EXTRA_DIST = \
     docs/qualification/header-scales.md \
     docs/qualification/header-units.md \
     docs/qualification/insert-profile.md \
+    docs/qualification/leader-profile.md \
     docs/qualification/line-profile.md \
     docs/qualification/lwpolyline-profile.md \
     docs/qualification/mtext-profile.md \
@@ -1141,6 +1142,8 @@ EXTRA_DIST = \
     tests/layout_dependency_controls.h \
     tests/layout_source_controls.h \
     tests/lc3_compat_check.cpp \
+    tests/leader_profile_oracle.py \
+    tests/leader_profile_witness.cpp \
     tests/legacy_attdef_scope_controls.h \
     tests/legacy_blockref_relation_tests.cpp \
     tests/legacy_codepage_consumer_tests.cpp \

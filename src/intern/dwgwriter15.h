@@ -343,7 +343,7 @@ protected:
                                 std::uint32_t& handle) const;
     struct ScopedEntityDimensionStyle {
         ~ScopedEntityDimensionStyle();
-        DRW_Dimension* dimension{nullptr};
+        dwgHandle* target{nullptr};
         dwgHandle original;
     };
     bool resolveEntityDimensionStyle(DRW_Entity& entity,

@@ -17695,8 +17695,8 @@
   "core:ENTITY:LEADER": {
     "operations": {
       "dwg_encode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -17708,14 +17708,61 @@
         "witnesses": [
           "tests/split/dwg_local_roundtrip_part_19.inc",
           "tests/split/dwg_local_roundtrip_part_21.inc",
-          "tests/split/dwg_object_vectors_part_15.inc"
+          "tests/split/dwg_object_vectors_part_15.inc",
+          "tests/leader_profile_witness.cpp",
+          "tests/leader_profile_oracle.py",
+          "docs/qualification/leader-profile.md"
         ],
         "owner": "src/entities/drw_entities_dimensions.cpp",
-        "reason": "Absent annotation and STANDARD have hard-pointer roles. Unresolved annotation is rejected before emission. Isolated native resaves retained both vertices. Non-null annotation remapping and rendering remain open."
+        "reason": "Bounded unannotated model-space leaders verify geometry, display and named DIMSTYLE references. Non-null annotation graphs and other payloads remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md",
+            "readback": "tests/leader_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md",
+            "readback": "tests/leader_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md",
+            "readback": "tests/leader_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md",
+            "readback": "tests/leader_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md",
+            "readback": "tests/leader_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md",
+            "readback": "tests/leader_profile_oracle.py"
+          }
+        }
       },
       "dwg_decode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -17727,42 +17774,181 @@
         "witnesses": [
           "tests/split/dwg_local_roundtrip_part_19.inc",
           "tests/split/dwg_local_roundtrip_part_21.inc",
-          "tests/split/dwg_object_vectors_part_15.inc"
+          "tests/split/dwg_object_vectors_part_15.inc",
+          "tests/leader_profile_witness.cpp",
+          "tests/leader_profile_oracle.py",
+          "docs/qualification/leader-profile.md"
         ],
         "owner": "src/entities/drw_entities_dimensions.cpp",
-        "reason": "File callback, R2007 and earlier box metrics, the following tolerance and newer compact tails have generated readback. Isolated native resaves retained both vertices. Non-null annotation remapping and rendering remain open."
+        "reason": "Bounded unannotated model-space leaders verify geometry, display and named DIMSTYLE references. Non-null annotation graphs and other payloads remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md"
+          }
+        }
       },
       "dxf_read": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
-          "AC1024"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "witnesses": [
-          "tests/split/dxf_fixture_part_07.inc"
+          "tests/split/dxf_fixture_part_07.inc",
+          "tests/leader_profile_witness.cpp",
+          "tests/leader_profile_oracle.py",
+          "docs/qualification/leader-profile.md"
         ],
         "owner": "src/entities/drw_entities_dimensions.cpp",
-        "reason": "ASCII and binary controls check annotation identity in both record orders for MTEXT, TOLERANCE and INSERT. Missing and ambiguous targets are refused. Other fields and independent interoperability remain open."
+        "reason": "Bounded unannotated model-space leaders verify geometry, display and named DIMSTYLE references. Non-null annotation graphs and other payloads remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md"
+          }
+        }
       },
       "dxf_write": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
-          "AC1024"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "witnesses": [
-          "tests/split/dxf_fixture_part_07.inc"
+          "tests/split/dxf_fixture_part_07.inc",
+          "tests/leader_profile_witness.cpp",
+          "tests/leader_profile_oracle.py",
+          "docs/qualification/leader-profile.md"
         ],
         "owner": "src/dxf/libdxfrw_block_write.cpp",
-        "reason": "ASCII and binary controls check annotation identity in both record orders for MTEXT, TOLERANCE and INSERT. Missing and ambiguous targets are refused. Other fields and independent interoperability remain open."
+        "reason": "Bounded unannotated model-space leaders verify geometry, display and named DIMSTYLE references. Non-null annotation graphs and other payloads remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md",
+            "readback": "tests/leader_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md",
+            "readback": "tests/leader_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md",
+            "readback": "tests/leader_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md",
+            "readback": "tests/leader_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md",
+            "readback": "tests/leader_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md",
+            "readback": "tests/leader_profile_oracle.py"
+          }
+        }
       }
     }
   },
   "oda:20.4.47:LEADER": {
     "operations": {
       "dwg_encode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -17774,14 +17960,61 @@
         "witnesses": [
           "tests/split/dwg_local_roundtrip_part_19.inc",
           "tests/split/dwg_local_roundtrip_part_21.inc",
-          "tests/split/dwg_object_vectors_part_15.inc"
+          "tests/split/dwg_object_vectors_part_15.inc",
+          "tests/leader_profile_witness.cpp",
+          "tests/leader_profile_oracle.py",
+          "docs/qualification/leader-profile.md"
         ],
         "owner": "src/entities/drw_entities_dimensions.cpp",
-        "reason": "Absent annotation and STANDARD have hard-pointer roles. Unresolved annotation is rejected before emission. Isolated native resaves retained both vertices. Non-null annotation remapping and rendering remain open."
+        "reason": "Bounded unannotated model-space leaders verify geometry, display and named DIMSTYLE references. Non-null annotation graphs and other payloads remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md",
+            "readback": "tests/leader_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md",
+            "readback": "tests/leader_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md",
+            "readback": "tests/leader_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md",
+            "readback": "tests/leader_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md",
+            "readback": "tests/leader_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md",
+            "readback": "tests/leader_profile_oracle.py"
+          }
+        }
       },
       "dwg_decode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
           "AC1015",
           "AC1018",
@@ -17793,10 +18026,51 @@
         "witnesses": [
           "tests/split/dwg_local_roundtrip_part_19.inc",
           "tests/split/dwg_local_roundtrip_part_21.inc",
-          "tests/split/dwg_object_vectors_part_15.inc"
+          "tests/split/dwg_object_vectors_part_15.inc",
+          "tests/leader_profile_witness.cpp",
+          "tests/leader_profile_oracle.py",
+          "docs/qualification/leader-profile.md"
         ],
         "owner": "src/entities/drw_entities_dimensions.cpp",
-        "reason": "File callback, R2007 and earlier box metrics, the following tolerance and newer compact tails have generated readback. Isolated native resaves retained both vertices. Non-null annotation remapping and rendering remain open."
+        "reason": "Bounded unannotated model-space leaders verify geometry, display and named DIMSTYLE references. Non-null annotation graphs and other payloads remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 unannotated model-space LEADER, layer 0, built-in linetypes and named DIMSTYLE",
+            "fields": "tests/leader_profile_witness.cpp",
+            "independent": "tests/leader_profile_oracle.py",
+            "graph": "docs/qualification/leader-profile.md"
+          }
+        }
       }
     }
   },

@@ -1603,18 +1603,37 @@ bool dwgWriter15::recordRawBlockOwnedEntity(
 }
 
 dwgWriter15::ScopedEntityDimensionStyle::~ScopedEntityDimensionStyle() {
-    if (dimension != nullptr)
-        dimension->dimStyleH = original;
+    if (target != nullptr)
+        *target = original;
 }
 
 bool dwgWriter15::resolveEntityDimensionStyle(
         DRW_Entity& entity, ScopedEntityDimensionStyle& restore) {
     auto* dimension = dynamic_cast<DRW_Dimension*>(&entity);
-    if (dimension == nullptr)
+    auto* leader = dynamic_cast<DRW_Leader*>(&entity);
+    if (dimension == nullptr && leader == nullptr)
         return true;
-    const auto& handle = dimension->dimStyleH;
+    dwgHandle& handle = dimension != nullptr ? dimension->dimStyleH : leader->dimStyleH;
+    const std::string& style = dimension != nullptr ? dimension->style : leader->style;
     if (handle.ref64 != 0u && handle.ref64 != handle.ref)
         return false;
+    if (leader != nullptr && !style.empty()
+        && (handle.ref == 0u || handle.rawCode != 0u)) {
+        const auto named = m_writingCtx.dimstyleMap.find(toUpperCase(style));
+        if (named == m_writingCtx.dimstyleMap.end()
+            || (m_dwgTableRecordsComplete
+                && m_emittedDwgTableRecordHandles.count(named->second) != 1u))
+            return false;
+        // A decoded handle belongs to the source drawing. Resolve the name
+        // again when the destination has assigned a different table identity.
+        if (handle.ref != named->second) {
+            restore.target = &handle;
+            restore.original = handle;
+            handle = dwgHandle{};
+            handle.ref = named->second;
+        }
+        return true;
+    }
     if (handle.ref != 0u) {
         // Preserve unresolved explicit handles used for drawing replay. An
         // emitted table record at that identity must actually be a DIMSTYLE.
@@ -1627,17 +1646,17 @@ bool dwgWriter15::resolveEntityDimensionStyle(
             [](const auto& row, std::uint32_t target) { return row.first < target; });
         return record != m_pendingDimstyles.cend() && record->first == handle.ref;
     }
-    if (dimension->style.empty())
+    if (style.empty())
         return true;
-    const auto named = m_writingCtx.dimstyleMap.find(toUpperCase(dimension->style));
+    const auto named = m_writingCtx.dimstyleMap.find(toUpperCase(style));
     if (named == m_writingCtx.dimstyleMap.end())
         return true;
     if (m_dwgTableRecordsComplete
         && m_emittedDwgTableRecordHandles.count(named->second) != 1u)
         return false;
-    restore.dimension = dimension;
+    restore.target = &handle;
     restore.original = handle;
-    dimension->dimStyleH.ref = named->second;
+    handle.ref = named->second;
     return true;
 }
 

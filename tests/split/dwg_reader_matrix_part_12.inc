@@ -645,13 +645,13 @@ void testStandardDimstyleDefaults(TestContext& t, DRW::Version version,
         t.expect(read && sink.standardDimstyles == 1u && sink.lines == 1u
                      && sink.standardDimFlag == expectedFlag
                      && sink.standardDimTextStyle == expectedStyle
-                     && sink.standardDimTextCode == ((expectedStyle != 0 || synthesized) ? DRW::DwgHardPointer : 0u)
+                     && sink.standardDimTextCode == DRW::DwgHardPointer
                      && (mode != 6 || (sink.currentNames[1] == "CUSTOM"
                                           && sink.standardStyleFont == "caller-standard.shx"))
                      && (version != DRW::AC1015 || !syntheticRecord
                          || (sink.standardStyles == 1u
                              && sink.standardStyleHandle == sink.standardDimTextStyle))
-                     && sink.standardDimArrowCode == (synthesized ? DRW::DwgHardPointer : 0u)
+                     && sink.standardDimArrowCode == DRW::DwgHardPointer
                      && sink.standardDimReactors == (mode == 4
                             ? std::vector<std::uint32_t>{DRW::DwgLayer0Handle}
                             : std::vector<std::uint32_t>{})

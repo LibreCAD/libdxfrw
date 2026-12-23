@@ -1938,7 +1938,8 @@ bool dwgWriter15::emitTableRecord(std::uint32_t handle, const T& source,
                             object.hasDataStorageBinaryData(), &object.extData,
                             &appIdRefs, &layerRefs, fileCodePageId()))
         return false;
-    if constexpr (std::is_same_v<T, DRW_UCS> || std::is_same_v<T, DRW_View>
+    if constexpr (std::is_same_v<T, DRW_Dimstyle> || std::is_same_v<T, DRW_UCS>
+                  || std::is_same_v<T, DRW_View>
                   || std::is_same_v<T, DRW_Vport> || std::is_same_v<T, DRW_Textstyle>
                   || std::is_same_v<T, DRW_AppId>) {
         if (!object.encodeDwgForWriter(m_version, &body, sb, hb, true))
