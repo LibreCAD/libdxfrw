@@ -300,6 +300,21 @@ bool inspectMLeaderRootWire(DRW::Version version,
     const double entityBlockRotation = wire.getBitDouble();
     const std::uint16_t entityAttachmentType = wire.getBitShort();
     const bool entityAnnotative = wire.getBit() != 0u;
+    const std::int32_t blockLabelCount = wire.getBitLong();
+    if (blockLabelCount < 0
+        || static_cast<std::size_t>(blockLabelCount) != expectedEntity.blockLabels.size())
+        return false;
+    for (const auto& label : expectedEntity.blockLabels) {
+        const std::string text = wireStrings.getVariableText(version, false);
+        const std::uint16_t index = wire.getBitShort();
+        const double width = wire.getBitDouble();
+        if (text != label.labelText || index != label.uiIndex || width != label.width)
+            return false;
+    }
+    const bool negative = wire.getBit() != 0u;
+    const std::uint16_t ipe = wire.getBitShort();
+    const std::uint16_t justification = wire.getBitShort();
+    const double scaleFactor = wire.getBitDouble();
     const std::uint16_t entityAttachmentDirection = wire.getBitShort();
     const std::uint16_t entityTopAttach = wire.getBitShort();
     const std::uint16_t entityBottomAttach = wire.getBitShort();
@@ -468,6 +483,10 @@ bool inspectMLeaderRootWire(DRW::Version version,
         && entityBlockRotation == expectedEntity.styleBlockRotation
         && entityAttachmentType == expectedEntity.styleAttachmentType
         && entityAnnotative == expectedEntity.isAnnotative
+        && negative == expectedEntity.isTextDirectionNegative
+        && ipe == expectedEntity.ipeAlign
+        && justification == expectedEntity.justification
+        && scaleFactor == expectedEntity.scaleFactor
         && entityAttachmentDirection == expectedEntity.attachmentDirection
         && entityTopAttach == expectedEntity.styleTopAttach
         && entityBottomAttach == expectedEntity.styleBottomAttach
