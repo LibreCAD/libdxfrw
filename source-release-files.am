@@ -40,6 +40,7 @@ EXTRA_DIST = \
     docs/qualification/header-orthographic-ucs.md \
     docs/qualification/header-scales.md \
     docs/qualification/header-units.md \
+    docs/qualification/line-profile.md \
     docs/research/dwg-vx-fixed-libredwg-witness-2026-12-21.json \
     docs/research/dwg-xrecord-ac1024-native-resave-2026-12-22.json \
     docs/research/pr106-ac1024-class-witness.md \
@@ -1126,6 +1127,8 @@ EXTRA_DIST = \
     tests/legacy_identity_controls.h \
     tests/legacy_layout_handle_tests.cpp \
     tests/light_dxf_proxy_replay_tests.cpp \
+    tests/line_profile_oracle.py \
+    tests/line_profile_witness.cpp \
     tests/ltype_string_area_test_helpers.h \
     tests/ltype_table_allocation_tests.cpp \
     tests/material_dwg_test_helpers.h \

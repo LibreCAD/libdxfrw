@@ -853,17 +853,11 @@ int main(){
    Reader retry;if(!input.read(&retry,false)||retry.materials.size()!=1u||retry.raw.size()!=1u)return 141;
   }
  }
- // The same body in AC1018 remains out of scope even with raw capture enabled.
- for(bool binary:{false,true}){
-  const auto path=dir/"ezdxf-ac1018.dxf";
-  if(!ezdxfDefaultSource(path,binary,0,"1F","AC1018"))return 45;
-  dxfRW input(path.string().c_str());Reader enabled;
-  if(input.read(&enabled,false)||!enabled.materials.empty()||!enabled.raw.empty())return 46;
- }
- for(bool binary:{false,true})for(const auto version:{DRW::AC1021,DRW::AC1024,DRW::AC1027,DRW::AC1032}){
+ for(bool binary:{false,true})for(const auto version:{DRW::AC1015,DRW::AC1018,DRW::AC1021,DRW::AC1024,DRW::AC1027,DRW::AC1032}){
   const auto inputPath=dir/(binary?"ezdxf-binary.dxf":"ezdxf-ascii.dxf");
   const auto inputName=inputPath.string();dxfRW input(inputName.c_str());Reader sink;
-  const char* versionName=version==DRW::AC1021?"AC1021":version==DRW::AC1024?"AC1024":
+  const char* versionName=version==DRW::AC1015?"AC1015":version==DRW::AC1018?"AC1018":
+                          version==DRW::AC1021?"AC1021":version==DRW::AC1024?"AC1024":
                           version==DRW::AC1027?"AC1027":"AC1032";
   for(int mode:{1,2,3,4,5,6,7,8,9,0}){
    if(!ezdxfDefaultSource(inputPath,binary,mode,"1F",versionName))return 45;

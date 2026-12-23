@@ -415,6 +415,13 @@ target_compile_options(libdxfrw_header_orthographic_ucs_witness PRIVATE ${LIBDXF
 target_include_directories(libdxfrw_header_orthographic_ucs_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(libdxfrw_header_orthographic_ucs_witness PRIVATE dxfrw)
 
+add_executable(libdxfrw_line_profile_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/line_profile_witness.cpp)
+target_compile_features(libdxfrw_line_profile_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_line_profile_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_line_profile_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_line_profile_witness PRIVATE dxfrw)
+
 add_executable(libdxfrw_header_scales_witness
     ${CMAKE_CURRENT_SOURCE_DIR}/header_scales_witness.cpp)
 target_compile_features(libdxfrw_header_scales_witness PRIVATE cxx_std_17)
@@ -450,6 +457,13 @@ if(LIBDXFRW_ENABLE_ODA_BASIC_GEOMETRY)
             --oda-converter ${LIBDXFRW_BASIC_GEOMETRY_ODA}
         LABELS "dwg;basic-geometry;native;independent-output"
         TIMEOUT 300)
+    libdxfrw_add_test(NAME libdxfrw_dwg_line_profile_oda
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/line_profile_oracle.py --dwg
+            --codec $<TARGET_FILE:libdxfrw_line_profile_witness>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+            --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
+        LABELS "dwg;line;independent;native" TIMEOUT 300)
 endif()
 
 option(LIBDXFRW_ENABLE_DWG_HEADER_UNITS_ORACLE
@@ -583,6 +597,11 @@ endif()
 
 set(_polyline_width_oracle)
 if(LIBDXFRW_ENABLE_INDEPENDENT_DXF_ORACLE)
+libdxfrw_add_test(NAME libdxfrw_independent_dxf_line_profile
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/line_profile_oracle.py --dxf
+        --codec $<TARGET_FILE:libdxfrw_line_profile_witness>
+    LABELS "advisory;independent;dxf;line" TIMEOUT 120)
     list(APPEND _polyline_width_oracle --oracle-python ${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE})
 endif()
 foreach(version AC1015 AC1018)

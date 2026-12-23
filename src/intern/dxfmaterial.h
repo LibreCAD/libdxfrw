@@ -43,10 +43,11 @@ public:
     bool writeDouble(int code, double value) override { groups.emplace_back(code, value); return true; }
     bool writeBool(int code, bool value) override { return writeInt16(code, value ? 1 : 0); }
 };
-// ezdxf 1.4.4 uses this exact default shape for R2007 through R2018.
+// ezdxf 1.4.4 uses this exact default shape for the tracked R2000–R2018 versions.
 // Its second 73 is ambiguous. Preserve the complete source as opaque data.
 constexpr bool supportsEzdxfDefaultVersion(DRW::Version version) noexcept {
-    return version == DRW::AC1021 || version == DRW::AC1024
+    return version == DRW::AC1015 || version == DRW::AC1018
+        || version == DRW::AC1021 || version == DRW::AC1024
         || version == DRW::AC1027 || version == DRW::AC1032;
 }
 constexpr int ezdxfDefaultCodes[] = {5,102,330,102,330,100,1,2,70,40,
