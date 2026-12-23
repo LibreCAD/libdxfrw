@@ -904,6 +904,8 @@ public:
         interlin = 1;
         alignV = (VAlign)TopLeft;
         textgen = 1;
+        // MTEXT uses group 72 for drawing direction, whose DXF default is 1.
+        alignH = HCenter;
         hasXAxisVec = false; // if true need to calculate angle from secPoint vector
     }
 

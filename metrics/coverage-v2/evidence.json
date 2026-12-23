@@ -16177,56 +16177,252 @@
   "core:ENTITY:MTEXT": {
     "operations": {
       "dxf_read": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
           "AC1032"
         ],
         "witnesses": [
+          "tests/mtext_profile_witness.cpp",
+          "tests/mtext_profile_oracle.py",
+          "docs/qualification/mtext-profile.md",
           "tests/split/dxf_fixture_part_06.inc"
         ],
+        "reason": "Three bounded model-space MTEXT profiles check content, orientation, attachment, drawing direction, spacing, style and display with independent readers and ownership checks. Columns, backgrounds and arbitrary graphs remain open.",
         "owner": "src/entities/drw_entities_embedded_text.cpp",
-        "reason": "ASCII and binary AC1032 orientation controls check rotation, direction and their order through read and write. General annotation graphs and independent interoperability remain open."
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space MTEXT, STANDARD style, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/mtext_profile_witness.cpp",
+            "independent": "tests/mtext_profile_oracle.py",
+            "graph": "docs/qualification/mtext-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space MTEXT, STANDARD style, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/mtext_profile_witness.cpp",
+            "independent": "tests/mtext_profile_oracle.py",
+            "graph": "docs/qualification/mtext-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space MTEXT, STANDARD style, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/mtext_profile_witness.cpp",
+            "independent": "tests/mtext_profile_oracle.py",
+            "graph": "docs/qualification/mtext-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space MTEXT, STANDARD style, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/mtext_profile_witness.cpp",
+            "independent": "tests/mtext_profile_oracle.py",
+            "graph": "docs/qualification/mtext-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space MTEXT, STANDARD style, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/mtext_profile_witness.cpp",
+            "independent": "tests/mtext_profile_oracle.py",
+            "graph": "docs/qualification/mtext-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space MTEXT, STANDARD style, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/mtext_profile_witness.cpp",
+            "independent": "tests/mtext_profile_oracle.py",
+            "graph": "docs/qualification/mtext-profile.md"
+          }
+        }
       },
       "dxf_write": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
           "AC1032"
         ],
         "witnesses": [
+          "tests/mtext_profile_witness.cpp",
+          "tests/mtext_profile_oracle.py",
+          "docs/qualification/mtext-profile.md",
           "tests/split/dxf_fixture_part_06.inc"
         ],
+        "reason": "Three bounded model-space MTEXT profiles check content, orientation, attachment, drawing direction, spacing, style and display with independent readers and ownership checks. Columns, backgrounds and arbitrary graphs remain open.",
         "owner": "src/dxf/libdxfrw_text.cpp",
-        "reason": "ASCII and binary AC1032 orientation controls check rotation, direction and their order through read and write. General annotation graphs and independent interoperability remain open."
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space MTEXT, STANDARD style, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/mtext_profile_witness.cpp",
+            "independent": "tests/mtext_profile_oracle.py",
+            "graph": "docs/qualification/mtext-profile.md",
+            "readback": "tests/mtext_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space MTEXT, STANDARD style, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/mtext_profile_witness.cpp",
+            "independent": "tests/mtext_profile_oracle.py",
+            "graph": "docs/qualification/mtext-profile.md",
+            "readback": "tests/mtext_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space MTEXT, STANDARD style, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/mtext_profile_witness.cpp",
+            "independent": "tests/mtext_profile_oracle.py",
+            "graph": "docs/qualification/mtext-profile.md",
+            "readback": "tests/mtext_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space MTEXT, STANDARD style, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/mtext_profile_witness.cpp",
+            "independent": "tests/mtext_profile_oracle.py",
+            "graph": "docs/qualification/mtext-profile.md",
+            "readback": "tests/mtext_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space MTEXT, STANDARD style, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/mtext_profile_witness.cpp",
+            "independent": "tests/mtext_profile_oracle.py",
+            "graph": "docs/qualification/mtext-profile.md",
+            "readback": "tests/mtext_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space MTEXT, STANDARD style, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/mtext_profile_witness.cpp",
+            "independent": "tests/mtext_profile_oracle.py",
+            "graph": "docs/qualification/mtext-profile.md",
+            "readback": "tests/mtext_profile_oracle.py"
+          }
+        }
       },
       "dwg_decode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "witnesses": [
+          "tests/mtext_profile_witness.cpp",
+          "tests/mtext_profile_oracle.py",
+          "docs/qualification/mtext-profile.md",
           "tests/dwg_legacy_compound_oda.py",
           "tests/dwg_legacy_model_chain_optin_tests.cpp",
           "tests/dwg_basic_geometry_writer.py"
         ],
+        "reason": "Three bounded model-space MTEXT profiles check content, orientation, attachment, drawing direction, spacing, style and display with independent readers and ownership checks. Columns, backgrounds and arbitrary graphs remain open.",
         "owner": "src/entities/drw_entities_mtext_hatch.cpp",
-        "reason": "AC1015 bounded TEXT and MTEXT controls check values, positions, heights and named styles in a named block and paper space. LibreDWG verifies ownership and legacy links and checks the ODA AC1032 resave. Other fields and general graph closure remain open."
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space MTEXT, STANDARD style, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/mtext_profile_witness.cpp",
+            "independent": "tests/mtext_profile_oracle.py",
+            "graph": "docs/qualification/mtext-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space MTEXT, STANDARD style, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/mtext_profile_witness.cpp",
+            "independent": "tests/mtext_profile_oracle.py",
+            "graph": "docs/qualification/mtext-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space MTEXT, STANDARD style, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/mtext_profile_witness.cpp",
+            "independent": "tests/mtext_profile_oracle.py",
+            "graph": "docs/qualification/mtext-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space MTEXT, STANDARD style, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/mtext_profile_witness.cpp",
+            "independent": "tests/mtext_profile_oracle.py",
+            "graph": "docs/qualification/mtext-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space MTEXT, STANDARD style, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/mtext_profile_witness.cpp",
+            "independent": "tests/mtext_profile_oracle.py",
+            "graph": "docs/qualification/mtext-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space MTEXT, STANDARD style, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/mtext_profile_witness.cpp",
+            "independent": "tests/mtext_profile_oracle.py",
+            "graph": "docs/qualification/mtext-profile.md"
+          }
+        }
       },
       "dwg_encode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
-          "AC1015"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "witnesses": [
+          "tests/mtext_profile_witness.cpp",
+          "tests/mtext_profile_oracle.py",
+          "docs/qualification/mtext-profile.md",
           "tests/dwg_legacy_compound_oda.py",
           "tests/dwg_legacy_model_chain_optin_tests.cpp",
           "tests/dwg_basic_geometry_writer.py"
         ],
+        "reason": "Three bounded model-space MTEXT profiles check content, orientation, attachment, drawing direction, spacing, style and display with independent readers and ownership checks. Columns, backgrounds and arbitrary graphs remain open.",
         "owner": "src/entities/drw_entities_common_writer.cpp",
-        "reason": "AC1015 bounded TEXT and MTEXT controls check values, positions, heights and named styles in a named block and paper space. LibreDWG verifies ownership and legacy links and checks the ODA AC1032 resave. Other fields and general graph closure remain open."
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space MTEXT, STANDARD style, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/mtext_profile_witness.cpp",
+            "independent": "tests/mtext_profile_oracle.py",
+            "graph": "docs/qualification/mtext-profile.md",
+            "readback": "tests/mtext_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space MTEXT, STANDARD style, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/mtext_profile_witness.cpp",
+            "independent": "tests/mtext_profile_oracle.py",
+            "graph": "docs/qualification/mtext-profile.md",
+            "readback": "tests/mtext_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space MTEXT, STANDARD style, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/mtext_profile_witness.cpp",
+            "independent": "tests/mtext_profile_oracle.py",
+            "graph": "docs/qualification/mtext-profile.md",
+            "readback": "tests/mtext_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space MTEXT, STANDARD style, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/mtext_profile_witness.cpp",
+            "independent": "tests/mtext_profile_oracle.py",
+            "graph": "docs/qualification/mtext-profile.md",
+            "readback": "tests/mtext_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space MTEXT, STANDARD style, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/mtext_profile_witness.cpp",
+            "independent": "tests/mtext_profile_oracle.py",
+            "graph": "docs/qualification/mtext-profile.md",
+            "readback": "tests/mtext_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space MTEXT, STANDARD style, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/mtext_profile_witness.cpp",
+            "independent": "tests/mtext_profile_oracle.py",
+            "graph": "docs/qualification/mtext-profile.md",
+            "readback": "tests/mtext_profile_oracle.py"
+          }
+        }
       }
     }
   },

@@ -443,6 +443,13 @@ target_compile_options(libdxfrw_text_profile_witness PRIVATE ${LIBDXFRW_WARNING_
 target_include_directories(libdxfrw_text_profile_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(libdxfrw_text_profile_witness PRIVATE dxfrw)
 
+add_executable(libdxfrw_mtext_profile_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/mtext_profile_witness.cpp)
+target_compile_features(libdxfrw_mtext_profile_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_mtext_profile_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_mtext_profile_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_mtext_profile_witness PRIVATE dxfrw)
+
 add_executable(libdxfrw_additional_geometry_profile_witness
     ${CMAKE_CURRENT_SOURCE_DIR}/additional_geometry_profile_witness.cpp)
 target_compile_features(libdxfrw_additional_geometry_profile_witness PRIVATE cxx_std_17)
@@ -510,6 +517,13 @@ if(LIBDXFRW_ENABLE_ODA_BASIC_GEOMETRY)
         COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
             ${CMAKE_CURRENT_SOURCE_DIR}/text_profile_oracle.py --dwg
             --codec $<TARGET_FILE:libdxfrw_text_profile_witness>
+            --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
+            --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
+        LABELS "dwg;text;independent;native" TIMEOUT 300)
+    libdxfrw_add_test(NAME libdxfrw_dwg_mtext_profile_oda
+        COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/mtext_profile_oracle.py --dwg
+            --codec $<TARGET_FILE:libdxfrw_mtext_profile_witness>
             --dwgread ${LIBDXFRW_BASIC_GEOMETRY_DWGREAD}
             --oda ${LIBDXFRW_BASIC_GEOMETRY_ODA}
         LABELS "dwg;text;independent;native" TIMEOUT 300)
@@ -664,6 +678,11 @@ libdxfrw_add_test(NAME libdxfrw_independent_dxf_text_profile
     COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
         ${CMAKE_CURRENT_SOURCE_DIR}/text_profile_oracle.py --dxf
         --codec $<TARGET_FILE:libdxfrw_text_profile_witness>
+    LABELS "advisory;independent;dxf;text" TIMEOUT 120)
+libdxfrw_add_test(NAME libdxfrw_independent_dxf_mtext_profile
+    COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/mtext_profile_oracle.py --dxf
+        --codec $<TARGET_FILE:libdxfrw_mtext_profile_witness>
     LABELS "advisory;independent;dxf;text" TIMEOUT 120)
 libdxfrw_add_test(NAME libdxfrw_independent_dxf_lwpolyline_profile
     COMMAND "${LIBDXFRW_EZDXF_PYTHON_EXECUTABLE}" -I -B
