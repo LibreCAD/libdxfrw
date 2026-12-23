@@ -21,7 +21,10 @@ struct Source final : LC3CompatCheck {
             if constexpr (std::is_same_v<Dimension, DRW_DimLinear>) d.type = 0xA0;
             else if constexpr (std::is_same_v<Dimension, DRW_DimAligned>) d.type = 0xA1;
             else if constexpr (std::is_same_v<Dimension, DRW_DimRadial>) d.type = 0xA4;
-            else d.type = 0xA3;
+            else if constexpr (std::is_same_v<Dimension, DRW_DimDiametric>) d.type = 0xA3;
+            else if constexpr (std::is_same_v<Dimension, DRW_DimAngular>) d.type = 0xA2;
+            else if constexpr (std::is_same_v<Dimension, DRW_DimAngular3p>) d.type = 0xA5;
+            else d.type = i == 1 ? 0xE6 : 0xA6;
             d.setStyle(i == 2 ? "STANDARD" : "DIM_CUSTOM");
             d.setText("DIM " + std::to_string(i + 1));
             d.setDefPoint({10*n, 5*n, 0});
@@ -30,11 +33,24 @@ struct Source final : LC3CompatCheck {
                 || std::is_same_v<Dimension, DRW_DimAligned>) {
                 d.setDef1Point({0, 0, 0});
                 d.setDef2Point({10*n, 0, 0});
-            } else {
+            } else if constexpr (std::is_same_v<Dimension, DRW_DimRadial>
+                || std::is_same_v<Dimension, DRW_DimDiametric>) {
                 if constexpr (std::is_same_v<Dimension, DRW_DimRadial>)
                     d.setDiameterPoint({20*n, 5*n, 0});
                 else d.setDiameter1Point({20*n, 5*n, 0});
                 d.setLeaderLength(n + 0.5);
+            } else if constexpr (std::is_same_v<Dimension, DRW_DimAngular>) {
+                d.setFirstLine1({0, 0, 0});
+                d.setFirstLine2({10*n, 0, 0});
+                d.setSecondLine1({0, 0, 0});
+                d.setDimPoint({15*n, 10*n, 0});
+            } else if constexpr (std::is_same_v<Dimension, DRW_DimAngular3p>) {
+                d.setFirstLine({10*n, 0, 0});
+                d.setSecondLine({0, 10*n, 0});
+                d.SetVertexPoint({0, 0, 0});
+            } else {
+                d.setFirstLine({20*n, 5*n, 0});
+                d.setSecondLine({25*n, 10*n, 0});
             }
         }
     }
@@ -75,6 +91,18 @@ struct Capture final : LC3CompatCheck {
         if constexpr (std::is_same_v<Dimension, DRW_DimDiametric>)
             if (d) dimensions.push_back(*d);
     }
+    void addDimAngular(const DRW_DimAngular* d) override {
+        if constexpr (std::is_same_v<Dimension, DRW_DimAngular>)
+            if (d) dimensions.push_back(*d);
+    }
+    void addDimAngular3P(const DRW_DimAngular3p* d) override {
+        if constexpr (std::is_same_v<Dimension, DRW_DimAngular3p>)
+            if (d) dimensions.push_back(*d);
+    }
+    void addDimOrdinate(const DRW_DimOrdinate* d) override {
+        if constexpr (std::is_same_v<Dimension, DRW_DimOrdinate>)
+            if (d) dimensions.push_back(*d);
+    }
     static void point(const DRW_Coord& p) {
         std::cout << "[" << p.x << "," << p.y << "," << p.z << "]";
     }
@@ -91,12 +119,26 @@ struct Capture final : LC3CompatCheck {
                 point(d.getDef1Point());
                 std::cout << ",\"second\":";
                 point(d.getDef2Point());
-            } else {
+            } else if constexpr (std::is_same_v<Dimension, DRW_DimRadial>
+                || std::is_same_v<Dimension, DRW_DimDiametric>) {
                 std::cout << ",\"chord\":";
                 if constexpr (std::is_same_v<Dimension, DRW_DimRadial>)
                     point(d.getDiameterPoint());
                 else point(d.getDiameter1Point());
                 std::cout << ",\"leader\":" << d.getLeaderLength();
+            } else if constexpr (std::is_same_v<Dimension, DRW_DimAngular>) {
+                std::cout << ",\"first\":"; point(d.getFirstLine1());
+                std::cout << ",\"second\":"; point(d.getFirstLine2());
+                std::cout << ",\"third\":"; point(d.getSecondLine1());
+                std::cout << ",\"arc\":"; point(d.getDimPoint());
+            } else if constexpr (std::is_same_v<Dimension, DRW_DimAngular3p>) {
+                std::cout << ",\"first\":"; point(d.getFirstLine());
+                std::cout << ",\"second\":"; point(d.getSecondLine());
+                std::cout << ",\"third\":"; point(d.getVertexPoint());
+            } else {
+                std::cout << ",\"first\":"; point(d.getFirstLine());
+                std::cout << ",\"second\":"; point(d.getSecondLine());
+                std::cout << ",\"x_axis\":" << ((d.type & 0x40) ? 1 : 0);
             }
             std::cout << "}\n";
         }
@@ -175,5 +217,14 @@ int main(int argc, char** argv) {
     if (mode == "--write-diametric") return process<DRW_DimDiametric>(argc, argv, "write");
     if (mode == "--read-diametric") return process<DRW_DimDiametric>(argc, argv, "read");
     if (mode == "--replay-diametric") return process<DRW_DimDiametric>(argc, argv, "replay");
+    if (mode == "--write-angular") return process<DRW_DimAngular>(argc, argv, "write");
+    if (mode == "--read-angular") return process<DRW_DimAngular>(argc, argv, "read");
+    if (mode == "--replay-angular") return process<DRW_DimAngular>(argc, argv, "replay");
+    if (mode == "--write-angular3p") return process<DRW_DimAngular3p>(argc, argv, "write");
+    if (mode == "--read-angular3p") return process<DRW_DimAngular3p>(argc, argv, "read");
+    if (mode == "--replay-angular3p") return process<DRW_DimAngular3p>(argc, argv, "replay");
+    if (mode == "--write-ordinate") return process<DRW_DimOrdinate>(argc, argv, "write");
+    if (mode == "--read-ordinate") return process<DRW_DimOrdinate>(argc, argv, "read");
+    if (mode == "--replay-ordinate") return process<DRW_DimOrdinate>(argc, argv, "replay");
     return 2;
 }

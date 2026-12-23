@@ -43515,5 +43515,257 @@
         }
       }
     }
+  },
+  "core:ENTITY:DIMENSION_ANG2LN": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 2,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/linear_dimension_profile_witness.cpp",
+          "tests/linear_dimension_profile_oracle.py",
+          "docs/qualification/linear-dimension-profile.md"
+        ],
+        "owner": "src/entities/drw_entities_dimensions.cpp",
+        "reason": "Generated planar geometry and remapped replay match independent LibreDWG. ODA normalizes placement points on resave. Producer files and original placement preservation remain unqualified."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 2,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/linear_dimension_profile_witness.cpp",
+          "tests/linear_dimension_profile_oracle.py",
+          "docs/qualification/linear-dimension-profile.md"
+        ],
+        "owner": "src/entities/drw_entities_dimensions.cpp",
+        "reason": "Generated planar geometry and remapped replay match independent LibreDWG. ODA normalizes placement points on resave. Producer files and original placement preservation remain unqualified."
+      }
+    }
+  },
+  "core:ENTITY:DIMENSION_ANG3PT": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 2,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/linear_dimension_profile_witness.cpp",
+          "tests/linear_dimension_profile_oracle.py",
+          "docs/qualification/linear-dimension-profile.md"
+        ],
+        "owner": "src/entities/drw_entities_dimensions.cpp",
+        "reason": "Generated planar geometry and remapped replay match independent LibreDWG. ODA normalizes placement points on resave. Producer files and original placement preservation remain unqualified."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 2,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/linear_dimension_profile_witness.cpp",
+          "tests/linear_dimension_profile_oracle.py",
+          "docs/qualification/linear-dimension-profile.md"
+        ],
+        "owner": "src/entities/drw_entities_dimensions.cpp",
+        "reason": "Generated planar geometry and remapped replay match independent LibreDWG. ODA normalizes placement points on resave. Producer files and original placement preservation remain unqualified."
+      }
+    }
+  },
+  "core:ENTITY:DIMENSION_ORDINATE": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 2,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/linear_dimension_profile_witness.cpp",
+          "tests/linear_dimension_profile_oracle.py",
+          "docs/qualification/linear-dimension-profile.md"
+        ],
+        "owner": "src/entities/drw_entities_dimensions.cpp",
+        "reason": "Generated planar geometry and remapped replay match independent LibreDWG. ODA normalizes placement points on resave. Producer files and original placement preservation remain unqualified."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 2,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/linear_dimension_profile_witness.cpp",
+          "tests/linear_dimension_profile_oracle.py",
+          "docs/qualification/linear-dimension-profile.md"
+        ],
+        "owner": "src/entities/drw_entities_dimensions.cpp",
+        "reason": "Generated planar geometry and remapped replay match independent LibreDWG. ODA normalizes placement points on resave. Producer files and original placement preservation remain unqualified."
+      }
+    }
+  },
+  "oda:20.4.27:DIMENSION_ANGULAR_2LINE": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 2,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/linear_dimension_profile_witness.cpp",
+          "tests/linear_dimension_profile_oracle.py",
+          "docs/qualification/linear-dimension-profile.md"
+        ],
+        "owner": "src/entities/drw_entities_dimensions.cpp",
+        "reason": "Generated planar geometry and remapped replay match independent LibreDWG. ODA normalizes placement points on resave. Producer files and original placement preservation remain unqualified."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 2,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/linear_dimension_profile_witness.cpp",
+          "tests/linear_dimension_profile_oracle.py",
+          "docs/qualification/linear-dimension-profile.md"
+        ],
+        "owner": "src/entities/drw_entities_dimensions.cpp",
+        "reason": "Generated planar geometry and remapped replay match independent LibreDWG. ODA normalizes placement points on resave. Producer files and original placement preservation remain unqualified."
+      }
+    }
+  },
+  "oda:20.4.26:DIMENSION_ANGULAR_3PT": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 2,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/linear_dimension_profile_witness.cpp",
+          "tests/linear_dimension_profile_oracle.py",
+          "docs/qualification/linear-dimension-profile.md"
+        ],
+        "owner": "src/entities/drw_entities_dimensions.cpp",
+        "reason": "Generated planar geometry and remapped replay match independent LibreDWG. ODA normalizes placement points on resave. Producer files and original placement preservation remain unqualified."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 2,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/linear_dimension_profile_witness.cpp",
+          "tests/linear_dimension_profile_oracle.py",
+          "docs/qualification/linear-dimension-profile.md"
+        ],
+        "owner": "src/entities/drw_entities_dimensions.cpp",
+        "reason": "Generated planar geometry and remapped replay match independent LibreDWG. ODA normalizes placement points on resave. Producer files and original placement preservation remain unqualified."
+      }
+    }
+  },
+  "oda:20.4.23:DIMENSION_ORDINATE": {
+    "operations": {
+      "dwg_encode": {
+        "state": "partial",
+        "depth": 2,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/linear_dimension_profile_witness.cpp",
+          "tests/linear_dimension_profile_oracle.py",
+          "docs/qualification/linear-dimension-profile.md"
+        ],
+        "owner": "src/entities/drw_entities_dimensions.cpp",
+        "reason": "Generated planar geometry and remapped replay match independent LibreDWG. ODA normalizes placement points on resave. Producer files and original placement preservation remain unqualified."
+      },
+      "dwg_decode": {
+        "state": "partial",
+        "depth": 2,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/linear_dimension_profile_witness.cpp",
+          "tests/linear_dimension_profile_oracle.py",
+          "docs/qualification/linear-dimension-profile.md"
+        ],
+        "owner": "src/entities/drw_entities_dimensions.cpp",
+        "reason": "Generated planar geometry and remapped replay match independent LibreDWG. ODA normalizes placement points on resave. Producer files and original placement preservation remain unqualified."
+      }
+    }
   }
 }

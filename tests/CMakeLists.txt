@@ -558,7 +558,7 @@ if(LIBDXFRW_ENABLE_ODA_BASIC_GEOMETRY)
             --oda-converter ${LIBDXFRW_BASIC_GEOMETRY_ODA}
         LABELS "dwg;basic-geometry;native;independent-output"
         TIMEOUT 300)
-    foreach(kind linear aligned radial diametric)
+    foreach(kind linear aligned radial diametric angular angular3p ordinate)
         libdxfrw_add_test(NAME libdxfrw_dwg_${kind}_dimension_profile_oda
             COMMAND ${LIBDXFRW_PYTHON_EXECUTABLE} -B
                 ${CMAKE_CURRENT_SOURCE_DIR}/linear_dimension_profile_oracle.py --kind ${kind}
