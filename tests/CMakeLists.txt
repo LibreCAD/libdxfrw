@@ -9702,6 +9702,31 @@ libdxfrw_add_test(NAME libdxfrw_dxf_idbuffer_reference_order
     LABELS "dxf;fast;generated;idbuffer"
 )
 
+add_executable(libdxfrw_dwg_table_entity_witness
+    ${CMAKE_CURRENT_SOURCE_DIR}/dwg_table_entity_witness.cpp)
+target_compile_features(libdxfrw_dwg_table_entity_witness PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dwg_table_entity_witness PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dwg_table_entity_witness PRIVATE
+    ${CMAKE_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(libdxfrw_dwg_table_entity_witness PRIVATE dxfrw)
+set(LIBDXFRW_LIBREDWG_TABLE_ENTITY_DIR "" CACHE PATH
+    "Optional directory containing the pinned AC1021 table entity witnesses")
+if(Python3_Interpreter_FOUND)
+    libdxfrw_add_test(NAME libdxfrw_dwg_table_entity_comparator
+        COMMAND ${Python3_EXECUTABLE} -B
+            ${CMAKE_CURRENT_SOURCE_DIR}/dwg_table_entity_reference.py --self-test
+        LABELS "dwg;table;fast" TIMEOUT 30)
+    if(LIBDXFRW_DWGREAD_EXECUTABLE AND LIBDXFRW_LIBREDWG_TABLE_ENTITY_DIR)
+        libdxfrw_add_test(NAME libdxfrw_dwg_table_entity_libredwg_reference
+            COMMAND ${Python3_EXECUTABLE} -B
+                ${CMAKE_CURRENT_SOURCE_DIR}/dwg_table_entity_reference.py
+                --probe $<TARGET_FILE:libdxfrw_dwg_table_entity_witness>
+                --dwgread ${LIBDXFRW_DWGREAD_EXECUTABLE}
+                --dir ${LIBDXFRW_LIBREDWG_TABLE_ENTITY_DIR}
+            LABELS "dwg;table;source;external" TIMEOUT 180)
+    endif()
+endif()
+
 add_executable(libdxfrw_dwg_plotsettings_oracle_dump
     ${CMAKE_CURRENT_SOURCE_DIR}/dwg_plotsettings_oracle_dump.cpp)
 target_compile_features(libdxfrw_dwg_plotsettings_oracle_dump PRIVATE cxx_std_17)
