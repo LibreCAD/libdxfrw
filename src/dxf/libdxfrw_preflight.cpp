@@ -427,6 +427,21 @@ bool dxfRW::preflightTableEntry(const DRW_TableEntry *ent) {
     return true;
 }
 
+void drw_detail::writeDxfEntityDisplayFields(
+        dxfWriter& writer, DRW::Version version, const DRW_Entity& entity) {
+    writer.writeInt16(62, entity.color);
+    if (version > DRW::AC1015 && entity.color24 >= 0)
+        writer.writeInt32(420, entity.color24);
+    if (version > DRW::AC1015 && !entity.colorName.empty())
+        writer.writeUtf8String(430, entity.colorName);
+    if (version > DRW::AC1009 && entity.ltypeScale != 1.0)
+        writer.writeDouble(48, entity.ltypeScale);
+    if (version > DRW::AC1009 && !entity.visible)
+        writer.writeInt16(60, 1);
+    if (version > DRW::AC1018 && entity.shadow != DRW::CastAndReceieveShadows)
+        writer.writeInt16(284, static_cast<int>(entity.shadow));
+}
+
 bool dxfRW::writeEntity(DRW_Entity *ent, bool captureSourceHandle,
                         std::uint32_t ownerOverride) {
     if (!preflightEntity(ent))
@@ -629,26 +644,7 @@ bool dxfRW::writeEntity(DRW_Entity *ent, bool captureSourceHandle,
             8, std::string(dxfLayerNameForWrite(ent->layer)));
         writer->writeUtf8Caps(6, ent->lineType);
     }
-    writer->writeInt16(62, ent->color);
-    if (version > DRW::AC1015 && ent->color24 >= 0) {
-        writer->writeInt32(420, ent->color24);
-    }
-    if (version > DRW::AC1015 && !ent->colorName.empty()) {
-        writer->writeUtf8String(430, ent->colorName);
-    }
-    // linetype scale(48) + visibility(60) — both read by DRW_Entity::parseCode
-    // and symmetric on the DWG path; previously dropped on DXF save, so a
-    // per-entity linetype scale or an invisible entity was lost on DWG→DXF.
-    // 60: 0=visible (default, omitted), 1=invisible. (write-review pass-2 #11)
-    if (version > DRW::AC1009 && ent->ltypeScale != 1.0) {
-        writer->writeDouble(48, ent->ltypeScale);
-    }
-    if (version > DRW::AC1009 && !ent->visible) {
-        writer->writeInt16(60, 1);
-    }
-    if (version > DRW::AC1018 && ent->shadow != DRW::CastAndReceieveShadows) {
-        writer->writeInt16(284, static_cast<int>(ent->shadow));
-    }
+    drw_detail::writeDxfEntityDisplayFields(*writer, version, *ent);
     // Material (347) is an R2007+ AcDbEntity field (ezdxf acdb_entity:347 ->
     // DXF2007); emitting it at R2004 is non-conformant.
     if (version > DRW::AC1018 && ent->material != DRW::MaterialByLayer) {
