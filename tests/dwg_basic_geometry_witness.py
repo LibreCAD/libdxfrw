@@ -179,9 +179,9 @@ def compare_polyline(reader, dwgread, path):
     return compare_polylines(reader, dwgread, path, 1)
 
 
-def geometry_graph(reader, dwgread, path):
+def geometry_graph(reader, dwgread, path, kinds=KINDS, counts=COUNTS, mode="--graph"):
     """Compare public callback identities with independent physical records."""
-    output = subprocess.run([reader, "--graph", str(path)], check=True,
+    output = subprocess.run([reader, mode, str(path)], check=True,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             text=True, timeout=90).stdout
     rows = {}
@@ -195,7 +195,7 @@ def geometry_graph(reader, dwgread, path):
     objects = json.loads(subprocess.run(
         [dwgread, "-O", "JSON", str(path)], check=True, stdout=subprocess.PIPE,
         stderr=subprocess.PIPE, timeout=90).stdout)["OBJECTS"]
-    verify_entity_graph(rows, objects, path)
+    verify_entity_graph(rows, objects, path, kinds, counts)
     # Check that the oracle rejects changes to a callback's link evidence.
     handle = next(iter(rows))
     kind, owner, layer, role, name = rows[handle]
@@ -206,7 +206,7 @@ def geometry_graph(reader, dwgread, path):
         altered = dict(rows)
         altered[handle] = changed
         try:
-            verify_entity_graph(altered, objects, path)
+            verify_entity_graph(altered, objects, path, kinds, counts)
         except AssertionError:
             continue
         raise AssertionError((path, "graph mutation accepted", changed))
@@ -220,7 +220,7 @@ def geometry_graph(reader, dwgread, path):
     block["entities"] = [ref for ref in block["entities"] if ref[-1] != handle]
     altered_objects[block_index] = block
     try:
-        verify_entity_graph(rows, altered_objects, path)
+        verify_entity_graph(rows, altered_objects, path, kinds, counts)
     except AssertionError:
         pass
     else:
@@ -289,6 +289,9 @@ def main():
     if args.dwgread:
         compare(actual, libredwg_geometry(args.dwgread, args.dwg), "LibreDWG")
         geometry_graph(args.reader, args.dwgread, args.dwg)
+        geometry_graph(args.reader, args.dwgread, args.dwg,
+                       {"LWPOLYLINE": "LWPOLYLINE"}, {"LWPOLYLINE": 23},
+                       "--polyline-graph")
     print(f"{args.version}: 172 basic geometry records match"
           + (" DXF and LibreDWG, including block and layer links" if args.dwgread else " DXF"))
 

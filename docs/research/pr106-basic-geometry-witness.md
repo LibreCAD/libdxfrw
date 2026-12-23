@@ -21,6 +21,10 @@ geometry profile. The oracle rejects altered callback links and missing block
 membership. This is a bounded source graph check, and it does not qualify
 arbitrary graph closure.
 
+The same check covers 23 LWPOLYLINE records per version, with 21 implicit
+model-space and two explicitly owned block records. It checks callback
+identity, layer links and unique block membership, including mutation controls.
+
 The source witness covers geometry fields in BLOCKS and ENTITIES. A separate
 generated whole-file check writes default and explicit geometry in six DWG
 versions for all nine types, then compares libdxfrw and, when available,

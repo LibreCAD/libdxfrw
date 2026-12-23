@@ -149,6 +149,12 @@ struct TextGraphCapture final : LC3CompatCheck {
     void addMText(const DRW_MText& p) override { EntityGraphCapture::row("MTEXT", p, &p); }
 };
 
+struct PolylineGraphCapture final : LC3CompatCheck {
+    void addLWPolyline(const DRW_LWPolyline& p) override {
+        EntityGraphCapture::row("LWPOLYLINE", p);
+    }
+};
+
 // Project only the geometry into a new drawing; source graph identities are
 // deliberately not carried into this scoped output control.
 template <typename Writer>
@@ -184,6 +190,11 @@ DRW::Version projectionVersion(const std::string& name) {
 }
 
 int main(int argc, char** argv) {
+    if (argc == 3 && std::string(argv[1]) == "--polyline-graph") {
+        PolylineGraphCapture capture;
+        dwgR reader(argv[2]);
+        return reader.read(&capture, false) ? 0 : 1;
+    }
     if (argc == 3 && std::string(argv[1]) == "--text-graph") {
         TextGraphCapture capture;
         dwgR reader(argv[2]);
