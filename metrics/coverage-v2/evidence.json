@@ -1049,7 +1049,7 @@
           "AC1032"
         ],
         "owner": "src/objects/drw_objects_block.cpp",
-        "reason": "Bounded geometry and UCS fields pass independent ASCII input and tag checks, table ownership and ASCII/binary callback readback. Named UCS and scene resources remain open.",
+        "reason": "Bounded geometry and UCS fields pass independent ASCII input and tag checks, table ownership, distinct named/base UCS links and ASCII/binary callback readback. Scene resources remain open.",
         "witnesses": [
           "tests/dxf_view_profile.cpp",
           "tests/dxf_view_profile.py",
@@ -1107,7 +1107,7 @@
           "AC1032"
         ],
         "owner": "src/dxf/libdxfrw_table_write.cpp",
-        "reason": "Bounded geometry and UCS fields pass independent ASCII input and tag checks, table ownership and ASCII/binary callback readback. Named UCS and scene resources remain open.",
+        "reason": "Bounded geometry and UCS fields pass independent ASCII input and tag checks, table ownership, distinct named/base UCS links and ASCII/binary callback readback. Scene resources remain open.",
         "witnesses": [
           "tests/dxf_view_profile.cpp",
           "tests/dxf_view_profile.py",
@@ -7184,7 +7184,7 @@
           "AC1032"
         ],
         "owner": "src/objects/drw_objects_view.cpp",
-        "reason": "Bounded geometry and UCS fields pass independent ASCII input and tag checks, table ownership and ASCII/binary callback readback. Named UCS and scene resources remain open.",
+        "reason": "Bounded geometry and UCS fields pass independent ASCII input and tag checks, table ownership, distinct named/base UCS links and ASCII/binary callback readback. Scene resources remain open.",
         "witnesses": [
           "tests/dxf_view_profile.cpp",
           "tests/dxf_view_profile.py",
@@ -7241,7 +7241,7 @@
           "AC1032"
         ],
         "owner": "src/dxf/libdxfrw_table_write.cpp",
-        "reason": "Bounded geometry and UCS fields pass independent ASCII input and tag checks, table ownership and ASCII/binary callback readback. Named UCS and scene resources remain open.",
+        "reason": "Bounded geometry and UCS fields pass independent ASCII input and tag checks, table ownership, distinct named/base UCS links and ASCII/binary callback readback. Scene resources remain open.",
         "witnesses": [
           "tests/dxf_view_profile.cpp",
           "tests/dxf_view_profile.py",

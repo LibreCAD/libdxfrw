@@ -2,12 +2,14 @@
 
 The profile covers a named VIEW and an active VPORT with nondefault view
 geometry, lens and clipping values, twist, view mode and UCS axes, origin,
-elevation and orthographic type. It excludes named UCS and scene-resource
-references, lighting overrides and application data.
+elevation and orthographic type. The DXF profile also checks distinct named
+and base UCS links. Scene-resource references, lighting overrides and
+application data remain outside this profile.
 
 `libdxfrw_dxf_view_profile` checks six versions from AC1015 through AC1032.
-It reads independently assembled ASCII records, checks ASCII output tags and
-table ownership, and reads ASCII and binary output through public callbacks.
+It reads independently assembled ASCII records, checks ASCII output tags,
+table ownership and remapped UCS links, and reads ASCII and binary output
+through public callbacks. A wrong-target control checks the graph comparison.
 The test does not qualify arbitrary VIEW/VPORT resources or whole drawings.
 
 ```sh

@@ -64,7 +64,50 @@ def check_tags(path, handles):
             assert float(tags[code]) == value, (kind, code, tags[code], value)
 
 
-def independent_input(path, version):
+def check_graph(probe, path, source=False, binary=False):
+    rows = {}
+    for line in run(probe, "--graph", str(path)).splitlines():
+        name, *values = line.split()
+        assert name not in rows
+        rows[name] = list(map(int, values))
+    assert set(rows) == {"VIEW", "VPORT", "NAMED_UCS", "BASE_UCS"}
+    named, named_owner = rows["NAMED_UCS"]
+    base, base_owner = rows["BASE_UCS"]
+    assert named != base and named and base and named_owner == base_owner
+    if source:
+        assert (named, base, named_owner) == (0xE3, 0xE4, 7)
+    for kind, owner in (("VIEW", 6), ("VPORT", 8)):
+        handle, actual_owner, named_ref, base_ref = rows[kind]
+        assert handle and actual_owner == owner and (named_ref, base_ref) == (named, base)
+    if binary:
+        return
+    # Check physical tags separately from the public reader, including
+    # remapped target identities and their owning UCS table.
+    lines = path.read_text(encoding="ascii").splitlines()
+    pairs = [(int(lines[i]), lines[i + 1].strip()) for i in range(0, len(lines), 2)]
+    found = set()
+    for i, (code, kind) in enumerate(pairs):
+        if code or kind not in ("VIEW", "VPORT", "UCS"):
+            continue
+        end = i + 1
+        while end < len(pairs) and pairs[end][0]:
+            end += 1
+        tags = dict(pairs[i + 1:end])
+        if 2 not in tags or 5 not in tags:
+            continue
+        name = tags[2] if kind == "UCS" else kind
+        if name not in rows:
+            continue
+        assert name not in found
+        found.add(name)
+        handle, owner, *refs = rows[name]
+        assert (int(tags[5], 16), int(tags[330], 16)) == (handle, owner)
+        if refs:
+            assert [int(tags[code], 16) for code in (345, 346)] == refs
+    assert found == set(rows)
+
+
+def independent_input(path, version, linked=False):
     pairs = [(0, "SECTION"), (2, "HEADER"), (9, "$ACADVER"), (1, version),
              (0, "ENDSEC"), (0, "SECTION"), (2, "TABLES")]
     shared = [(42, 50), (43, .25), (44, 100), (71, 5), (79, 3), (146, 2.5),
@@ -80,9 +123,31 @@ def independent_input(path, version):
         pairs += [(0, "TABLE"), (2, kind), (5, owner), (330, "0"), (70, 1),
                   (0, kind), (5, handle), (330, owner), (100, "AcDbSymbolTableRecord"),
                   (100, "AcDbViewTableRecord" if kind == "VIEW" else "AcDbViewportTableRecord"),
-                  (2, name), (70, 0), *fields, *shared, (0, "ENDTAB")]
+                  (2, name), (70, 0), *fields, *shared]
+        if linked:
+            pairs += [(345, "E3"), (346, "E4")]
+        pairs.append((0, "ENDTAB"))
+    if linked:
+        pairs += [(0, "TABLE"), (2, "UCS"), (5, "7"), (330, "0"), (70, 2)]
+        for name, handle in (("NAMED_UCS", "E3"), ("BASE_UCS", "E4")):
+            pairs += [(0, "UCS"), (5, handle), (330, "7"), (100, "AcDbSymbolTableRecord"),
+                      (100, "AcDbUCSTableRecord"), (2, name), (70, 0),
+                      (10, 0), (20, 0), (30, 0), (11, 1), (21, 0), (31, 0),
+                      (12, 0), (22, 1), (32, 0), (79, 0), (146, 0)]
+        pairs.append((0, "ENDTAB"))
     pairs += [(0, "ENDSEC"), (0, "EOF")]
     path.write_text("".join(f"{code:3d}\n{value}\n" for code, value in pairs), encoding="ascii")
+
+
+def check_wrong_target(probe, source, target):
+    text = source.read_text(encoding="ascii")
+    assert "345\nE3" in text
+    target.write_text(text.replace("345\nE3", "345\nE4", 1), encoding="ascii")
+    try:
+        check_graph(probe, target)
+    except AssertionError:
+        return
+    raise AssertionError("A named UCS reference to the base UCS was accepted")
 
 
 def main():
@@ -95,13 +160,19 @@ def main():
             source = root / (version + "-source.dxf")
             independent_input(source, version)
             read(args.probe, source, {"VIEW": 0xE1, "VPORT": 0xE2})
+            independent_input(source, version, linked=True)
+            check_graph(args.probe, source, source=True)
+            check_wrong_target(args.probe, source, root / "wrong-target.dxf")
             for encoding in ("ascii", "binary"):
                 path = root / (version + "-" + encoding + ".dxf")
                 run(args.probe, "--write", str(path), version, encoding)
                 handles = read(args.probe, path)
                 if encoding == "ascii":
                     check_tags(path, handles)
-    print("Six VIEW/VPORT versions: independent input, ASCII tags and binary callbacks match")
+                linked = root / (version + "-linked-" + encoding + ".dxf")
+                run(args.probe, "--write-linked", str(linked), version, encoding)
+                check_graph(args.probe, linked, binary=encoding == "binary")
+    print("Six VIEW/VPORT versions: geometry, UCS links, ASCII tags and binary callbacks match")
 
 
 if __name__ == "__main__":

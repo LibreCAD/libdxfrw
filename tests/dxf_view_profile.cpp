@@ -26,8 +26,9 @@ template<class T> void common(T& v) {
     v.viewMode = 5;
 }
 struct Source final : LC3CompatCheck {
-    explicit Source(dxfRW& out) : out(out) {}
+    explicit Source(dxfRW& out, bool linked) : out(out), linked(linked) {}
     dxfRW& out;
+    bool linked;
     bool ok = true;
     void writeHeader(DRW_Header& header) override { header.vars.clear(); }
     void writeViews() override {
@@ -44,7 +45,25 @@ struct Source final : LC3CompatCheck {
         v.backClippingPlaneOffset = 100;
         v.twistAngle = 30;
         v.hasUCS = true;
+        if (linked) {
+            v.namedUCS_ID = 0xE3;
+            v.baseUCS_ID = 0xE4;
+        }
         ok = out.writeView(&v) && ok;
+    }
+    void writeUCSs() override {
+        if (!linked) return;
+        DRW_UCS named, base;
+        named.name = "NAMED_UCS";
+        named.handle = 0xE3;
+        named.xAxisDirection = {1, 0, 0};
+        named.yAxisDirection = {0, 1, 0};
+        base.name = "BASE_UCS";
+        base.handle = 0xE4;
+        base.xAxisDirection = {1, 0, 0};
+        base.yAxisDirection = {0, 1, 0};
+        ok = out.writeUCS(&named) && ok;
+        ok = out.writeUCS(&base) && ok;
     }
     void writeVports() override {
         DRW_Vport v;
@@ -61,6 +80,10 @@ struct Source final : LC3CompatCheck {
         v.backClip = 100;
         v.twistAngle = 30;
         v.ucsPerVP = true;
+        if (linked) {
+            v.namedUcsHandle = 0xE3;
+            v.baseUcsHandle = 0xE4;
+        }
         ok = out.writeVport(&v) && ok;
     }
     bool finalizeDxfWrite() override { return ok; }
@@ -105,19 +128,45 @@ struct Capture final : LC3CompatCheck {
         std::cout << '\n';
     }
 };
+struct GraphCapture final : LC3CompatCheck {
+    unsigned count = 0;
+    void addView(const DRW_View& v) override {
+        if (v.name != "PROFILE_VIEW") return;
+        ++count;
+        std::cout << "VIEW " << v.handle << ' ' << v.parentHandle << ' '
+                  << v.namedUCS_ID << ' ' << v.baseUCS_ID << '\n';
+    }
+    void addVport(const DRW_Vport& v) override {
+        if (v.name != "*ACTIVE") return;
+        ++count;
+        std::cout << "VPORT " << v.handle << ' ' << v.parentHandle << ' '
+                  << v.namedUcsHandle << ' ' << v.baseUcsHandle << '\n';
+    }
+    void addUCS(const DRW_UCS& v) override {
+        if (v.name != "NAMED_UCS" && v.name != "BASE_UCS") return;
+        ++count;
+        std::cout << v.name << ' ' << v.handle << ' ' << v.parentHandle << '\n';
+    }
+};
 }
 
 int main(int argc, char** argv) {
+    if (argc == 3 && std::string(argv[1]) == "--graph") {
+        GraphCapture capture;
+        dxfRW input(argv[2]);
+        return input.read(&capture, false) && capture.count == 4 ? 0 : 1;
+    }
     if (argc == 3 && std::string(argv[1]) == "--read") {
         Capture capture;
         dxfRW input(argv[2]);
         std::cout << std::setprecision(17);
         return input.read(&capture, false) && capture.count == 2 ? 0 : 1;
     }
-    if (argc != 5 || std::string(argv[1]) != "--write") return 2;
+    if (argc != 5 || (std::string(argv[1]) != "--write"
+                      && std::string(argv[1]) != "--write-linked")) return 2;
     const auto v = version(argv[3]);
     if (v == DRW::UNKNOWNV) return 2;
     dxfRW output(argv[2]);
-    Source source(output);
+    Source source(output, std::string(argv[1]) == "--write-linked");
     return output.write(&source, v, std::string(argv[4]) == "binary") && source.ok ? 0 : 1;
 }
