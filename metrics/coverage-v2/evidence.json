@@ -4430,22 +4430,68 @@
   "core:OBJECT:LAYER": {
     "operations": {
       "dwg_decode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
-          "AC1024"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_block.cpp",
         "witnesses": [
+          "tests/dwg_layer_writer.cpp",
+          "tests/dwg_layer_writer.py",
           "tests/dwg_layer_witness.py",
+          "docs/qualification/layer-simple-profile.md",
           "tests/dwg_class_witness.cpp",
           "docs/research/pr106-ac1024-class-witness.md"
         ],
-        "reason": "Nine pinned local files: all 36 LAYER names, flags, colors, lineweights, plot flags and selected handles match LibreDWG. Other fields, graph closure and native producer qualification remain open."
+        "reason": "Bounded default and explicit layers pass independent DXF tag, LibreDWG field and graph checks and ODA resaves. The pinned AC1024 source observations remain useful. Custom resources and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 default and explicit layers, flags, indexed color, plot and lineweight, named linetype; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md"
+          }
+        }
       },
       "dwg_encode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -4459,62 +4505,251 @@
           "tests/dwg_layer_writer.cpp",
           "tests/dwg_layer_writer.py",
           "tests/dwg_layer_witness.py",
+          "docs/qualification/layer-simple-profile.md",
           "tests/dwg_ac1015_object_nulls_tests.cpp",
           "tests/dwg_ac1015_object_nulls_native.py"
         ],
-        "reason": "Generated flags, indexed color, supported RGB, plot flag, lineweight and selected handles match libdxfrw and LibreDWG across six versions. One AC1015 caller layer retains identity, control, linetype, indexed color and xref role after ODA resave. Other graphs, fields and producer qualification remain open."
+        "reason": "Bounded default and explicit layers pass independent DXF tag, LibreDWG field and graph checks and ODA resaves. The pinned AC1024 source observations remain useful. Custom resources and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 default and explicit layers, flags, indexed color, plot and lineweight, named linetype; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md",
+            "readback": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md",
+            "readback": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md",
+            "readback": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md",
+            "readback": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md",
+            "readback": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md",
+            "readback": "docs/qualification/layer-simple-profile.md"
+          }
+        }
       },
       "dxf_read": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
           "AC1027",
           "AC1032"
         ],
         "owner": "src/objects/drw_objects_layer.cpp",
         "witnesses": [
+          "tests/dwg_layer_writer.cpp",
+          "tests/dwg_layer_writer.py",
+          "tests/dwg_layer_witness.py",
+          "docs/qualification/layer-simple-profile.md",
           "tools/run_independent_dxf.py",
           "tests/CMakeLists.txt",
           "CMakeLists.txt"
         ],
-        "reason": "Independent generated AC1027 and AC1032 same-version ASCII/binary conversion and repeat preserve the Normal plot-style dictionary, owner and layer references. Other graphs and native producers remain unqualified."
+        "reason": "Bounded default and explicit layers pass independent DXF tag, LibreDWG field and graph checks and ODA resaves. The pinned AC1024 source observations remain useful. Custom resources and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 default and explicit layers, flags, indexed color, plot and lineweight, named linetype; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md"
+          }
+        }
       },
       "dxf_write": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
           "AC1027",
           "AC1032"
         ],
         "owner": "dwg2dxf/dx_iface/part_35_part_01.inc",
         "witnesses": [
+          "tests/dwg_layer_writer.cpp",
+          "tests/dwg_layer_writer.py",
+          "tests/dwg_layer_witness.py",
+          "docs/qualification/layer-simple-profile.md",
           "tools/run_independent_dxf.py",
           "tests/CMakeLists.txt",
           "CMakeLists.txt"
         ],
-        "reason": "Independent generated AC1027 and AC1032 same-version ASCII/binary conversion and repeat preserve the Normal plot-style dictionary, owner and layer references. Other graphs and native producers remain unqualified."
+        "reason": "Bounded default and explicit layers pass independent DXF tag, LibreDWG field and graph checks and ODA resaves. The pinned AC1024 source observations remain useful. Custom resources and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 default and explicit layers, flags, indexed color, plot and lineweight, named linetype; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md",
+            "readback": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md",
+            "readback": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md",
+            "readback": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md",
+            "readback": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md",
+            "readback": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md",
+            "readback": "docs/qualification/layer-simple-profile.md"
+          }
+        }
       }
     }
   },
   "oda:20.4.54:LAYER": {
     "operations": {
       "dwg_decode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
-          "AC1024"
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
         ],
         "owner": "src/objects/drw_objects_block.cpp",
         "witnesses": [
+          "tests/dwg_layer_writer.cpp",
+          "tests/dwg_layer_writer.py",
           "tests/dwg_layer_witness.py",
+          "docs/qualification/layer-simple-profile.md",
           "tests/dwg_class_witness.cpp",
           "docs/research/pr106-ac1024-class-witness.md"
         ],
-        "reason": "Nine pinned local files: all 36 LAYER names, flags, colors, lineweights, plot flags and selected handles match LibreDWG. Other fields, graph closure and native producer qualification remain open."
+        "reason": "Bounded default and explicit layers pass independent DXF tag, LibreDWG field and graph checks and ODA resaves. The pinned AC1024 source observations remain useful. Custom resources and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 default and explicit layers, flags, indexed color, plot and lineweight, named linetype; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md"
+          }
+        }
       },
       "dwg_encode": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
           "AC1015",
           "AC1018",
@@ -4528,40 +4763,183 @@
           "tests/dwg_layer_writer.cpp",
           "tests/dwg_layer_writer.py",
           "tests/dwg_layer_witness.py",
+          "docs/qualification/layer-simple-profile.md",
           "tests/dwg_ac1015_object_nulls_tests.cpp",
           "tests/dwg_ac1015_object_nulls_native.py"
         ],
-        "reason": "Generated flags, indexed color, supported RGB, plot flag, lineweight and selected handles match libdxfrw and LibreDWG across six versions. One AC1015 caller layer retains identity, control, linetype, indexed color and xref role after ODA resave. Other graphs, fields and producer qualification remain open."
+        "reason": "Bounded default and explicit layers pass independent DXF tag, LibreDWG field and graph checks and ODA resaves. The pinned AC1024 source observations remain useful. Custom resources and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 default and explicit layers, flags, indexed color, plot and lineweight, named linetype; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md",
+            "readback": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md",
+            "readback": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md",
+            "readback": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md",
+            "readback": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md",
+            "readback": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md",
+            "readback": "docs/qualification/layer-simple-profile.md"
+          }
+        }
       },
       "dxf_read": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 3,
         "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
           "AC1027",
           "AC1032"
         ],
         "owner": "src/objects/drw_objects_layer.cpp",
         "witnesses": [
+          "tests/dwg_layer_writer.cpp",
+          "tests/dwg_layer_writer.py",
+          "tests/dwg_layer_witness.py",
+          "docs/qualification/layer-simple-profile.md",
           "tools/run_independent_dxf.py",
           "tests/CMakeLists.txt",
           "CMakeLists.txt"
         ],
-        "reason": "Independent generated AC1027 and AC1032 same-version ASCII/binary conversion and repeat preserve the Normal plot-style dictionary, owner and layer references. Other graphs and native producers remain unqualified."
+        "reason": "Bounded default and explicit layers pass independent DXF tag, LibreDWG field and graph checks and ODA resaves. The pinned AC1024 source observations remain useful. Custom resources and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 default and explicit layers, flags, indexed color, plot and lineweight, named linetype; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md"
+          }
+        }
       },
       "dxf_write": {
-        "state": "partial",
-        "depth": 0,
+        "state": "verified",
+        "depth": 4,
         "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
           "AC1027",
           "AC1032"
         ],
         "owner": "dwg2dxf/dx_iface/part_35_part_01.inc",
         "witnesses": [
+          "tests/dwg_layer_writer.cpp",
+          "tests/dwg_layer_writer.py",
+          "tests/dwg_layer_witness.py",
+          "docs/qualification/layer-simple-profile.md",
           "tools/run_independent_dxf.py",
           "tests/CMakeLists.txt",
           "CMakeLists.txt"
         ],
-        "reason": "Independent generated AC1027 and AC1032 same-version ASCII/binary conversion and repeat preserve the Normal plot-style dictionary, owner and layer references. Other graphs and native producers remain unqualified."
+        "reason": "Bounded default and explicit layers pass independent DXF tag, LibreDWG field and graph checks and ODA resaves. The pinned AC1024 source observations remain useful. Custom resources and arbitrary graphs remain open.",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 default and explicit layers, flags, indexed color, plot and lineweight, named linetype; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md",
+            "readback": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md",
+            "readback": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md",
+            "readback": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md",
+            "readback": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md",
+            "readback": "docs/qualification/layer-simple-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 default and explicit layers, flags, indexed color, plot and lineweight, named linetype, RGB; no supplied EED or custom resources",
+            "fields": "tests/dwg_layer_writer.cpp",
+            "independent": "docs/qualification/layer-simple-profile.md",
+            "graph": "docs/qualification/layer-simple-profile.md",
+            "readback": "docs/qualification/layer-simple-profile.md"
+          }
+        }
       }
     }
   },

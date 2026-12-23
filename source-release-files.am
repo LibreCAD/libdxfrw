@@ -44,6 +44,7 @@ EXTRA_DIST = \
     docs/qualification/header-scales.md \
     docs/qualification/header-units.md \
     docs/qualification/insert-profile.md \
+    docs/qualification/layer-simple-profile.md \
     docs/qualification/leader-profile.md \
     docs/qualification/line-profile.md \
     docs/qualification/linear-dimension-profile.md \
