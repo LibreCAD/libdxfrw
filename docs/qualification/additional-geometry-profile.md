@@ -1,8 +1,8 @@
-# ELLIPSE, RAY, XLINE, SOLID and 3DFACE profiles
+# ELLIPSE, RAY, XLINE, SOLID, 3DFACE and TRACE profiles
 
 Three model-space instances of each type exercise ellipse center, major axis,
 normal, ratio and parameters, ray and xline origins and directions, solid
-vertices, thickness and normal, and face vertices and edge visibility. The
+vertices, thickness and normal, face vertices and edge visibility, and trace vertices, thickness and normal. The
 common properties cover ACI color, lineweight, linetype scale, visibility and
 the three built-in linetype modes. The graph is limited to layer 0 and model
 space. Custom references, EED, reactors, extension dictionaries, truecolor and

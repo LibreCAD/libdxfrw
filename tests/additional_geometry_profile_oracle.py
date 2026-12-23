@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Check ELLIPSE, RAY, XLINE, SOLID and 3DFACE display and geometry profiles."""
+"""Check bounded ELLIPSE, RAY, XLINE, SOLID, 3DFACE and TRACE profiles."""
 import argparse
 import json
 from pathlib import Path
@@ -10,9 +10,9 @@ import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from round_geometry_profile_oracle import VERSIONS, common, equal, ref, run
 
-KINDS = ("ELLIPSE", "RAY", "XLINE", "SOLID", "3DFACE")
-TAGS = dict(zip("ERXSF", KINDS))
-COUNTS = dict(zip(KINDS, (12, 6, 6, 16, 13)))
+KINDS = ("ELLIPSE", "RAY", "XLINE", "SOLID", "3DFACE", "TRACE")
+TAGS = dict(zip("ERXSFT", KINDS))
+COUNTS = dict(zip(KINDS, (12, 6, 6, 16, 13, 16)))
 
 
 def geometry(kind, i):
@@ -24,7 +24,7 @@ def geometry(kind, i):
                 6.283185307179586 if i == 0 else 0.75*n)
     if kind in ("RAY", "XLINE"):
         return (*center, *((0, 1, 0) if kind == "RAY" else (1, 0, 0)))
-    if kind == "SOLID":
+    if kind in ("SOLID", "TRACE"):
         return (*vertices, 0 if i == 0 else 0.5*n, 0, 0, 1)
     return (*vertices, (0, 5, 10)[i])
 
@@ -68,9 +68,10 @@ def dxf_source(path, version, mode, whole):
             space.add_ray(g[:3], g[3:6], attr)
         elif kind == "XLINE":
             space.add_xline(g[:3], g[3:6], attr)
-        elif kind == "SOLID":
-            space.add_solid([g[i:i+3] for i in range(0, 12, 3)],
-                            dict(attr, thickness=g[12], extrusion=g[13:16]))
+        elif kind in ("SOLID", "TRACE"):
+            add = space.add_solid if kind == "SOLID" else space.add_trace
+            add([g[i:i+3] for i in range(0, 12, 3)],
+                dict(attr, thickness=g[12], extrusion=g[13:16]))
         else:
             space.add_3dface([g[i:i+3] for i in range(0, 12, 3)],
                              dict(attr, invisible_edges=int(g[12])))
@@ -107,9 +108,9 @@ def dxf_inspect(path, version):
             g = (*d.center, *d.major_axis, *d.extrusion, d.ratio, d.start_param, d.end_param)
         elif kind in ("RAY", "XLINE"):
             g = (*d.start, *d.unit_vector)
-        elif kind in ("SOLID", "3DFACE"):
+        elif kind in ("SOLID", "TRACE", "3DFACE"):
             g = (*d.vtx0, *d.vtx1, *d.vtx2, *d.vtx3)
-            if kind == "SOLID":
+            if kind in ("SOLID", "TRACE"):
                 g += (d.thickness, *d.extrusion)
             else:
                 g += (d.invisible_edges,)
@@ -128,7 +129,7 @@ def dwg_inspect(reader, path, version):
     layer, = [r for r in records if r.get("object") == "LAYER" and r["name"] == "0"]
     entities = [r for r in records if r.get("entity") not in (None, "BLOCK", "ENDBLK")]
     ids = [ref(r["handle"]) for r in entities]
-    if len(ids) != 15 or len(set(ids)) != 15:
+    if len(ids) != 3 * len(KINDS) or len(set(ids)) != len(ids):
         raise AssertionError(("identities", path, ids))
     if version == "AC1015":
         if (ref(model["first_entity"]), ref(model["last_entity"])) != (ids[0], ids[-1]):
@@ -152,7 +153,7 @@ def dwg_inspect(reader, path, version):
             g = (*r["center"], *r["sm_axis"], *normal, r["axis_ratio"], r["start_angle"], r["end_angle"])
         elif kind in ("RAY", "XLINE"):
             g = (*r["point"], *r["vector"])
-        elif kind == "SOLID":
+        elif kind in ("SOLID", "TRACE"):
             g = (*[v for i in range(1, 5) for v in (*r[f"corner{i}"], r["elevation"])], thickness, *normal)
         elif kind == "3DFACE":
             g = (*[v for i in range(1, 5) for v in r[f"corner{i}"]], r.get("invis_flags", 0))
@@ -184,7 +185,7 @@ def check_dxf(codec, root):
                     dxf_inspect(output, version)
                     callbacks(codec, "--read-dxf", output)
                     count += 1
-    print(f"{count} independent ELLIPSE/RAY/XLINE/SOLID/3DFACE DXF conversions passed")
+    print(f"{count} independent ELLIPSE/RAY/XLINE/SOLID/3DFACE/TRACE DXF conversions passed")
 
 
 def check_dwg(codec, reader, oda, root):

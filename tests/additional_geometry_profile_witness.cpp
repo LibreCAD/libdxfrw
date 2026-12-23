@@ -66,6 +66,18 @@ struct Source final : LC3CompatCheck {
             style(p, i);
             accepted = writer.write3dface(&p) && accepted;
         }
+        for (unsigned i = 0; i < 3u; ++i) {
+            const double n = i + 1u;
+            DRW_Trace p;
+            p.basePoint = {n, 2*n, 3*n};
+            p.secPoint = {4*n, 2*n, 3*n};
+            p.thirdPoint = {n, 5*n, 3*n};
+            p.fourPoint = {4*n, 5*n, 3*n};
+            p.thickness = i == 0u ? 0 : 0.5*n;
+            p.extPoint = {0, 0, 1};
+            style(p, i);
+            accepted = writer.writeTrace(&p) && accepted;
+        }
     }
     Writer& writer;
     bool accepted = true;
@@ -78,14 +90,16 @@ struct Capture : LC3CompatCheck, DRW_DxfSparseMaterialRawPolicy, Report {
     std::vector<DRW_Xline> xlines;
     std::vector<DRW_Solid> solids;
     std::vector<DRW_3Dface> faces;
+    std::vector<DRW_Trace> traces;
     void addEllipse(const DRW_Ellipse& p) override { ellipses.push_back(p); }
     void addRay(const DRW_Ray& p) override { rays.push_back(p); }
     void addXline(const DRW_Xline& p) override { xlines.push_back(p); }
     void addSolid(const DRW_Solid& p) override { solids.push_back(p); }
     void add3dFace(const DRW_3Dface& p) override { faces.push_back(p); }
+    void addTrace(const DRW_Trace& p) override { traces.push_back(p); }
     bool complete() const {
         return ellipses.size() == 3 && rays.size() == 3 && xlines.size() == 3
-            && solids.size() == 3 && faces.size() == 3;
+            && solids.size() == 3 && faces.size() == 3 && traces.size() == 3;
     }
     void report() const {
         for (const auto& p : ellipses) {
@@ -106,6 +120,10 @@ struct Capture : LC3CompatCheck, DRW_DxfSparseMaterialRawPolicy, Report {
             std::cout << "F"; coord(p.basePoint); coord(p.secPoint); coord(p.thirdPoint);
             coord(p.fourPoint); std::cout << ' ' << int(p.edgeFlags()); common(p);
         }
+        for (const auto& p : traces) {
+            std::cout << "T"; coord(p.basePoint); coord(p.secPoint); coord(p.thirdPoint);
+            coord(p.fourPoint); std::cout << ' ' << p.thickness; coord(p.extPoint); common(p);
+        }
     }
 };
 
@@ -125,6 +143,7 @@ struct Projection final : Capture {
         write(xlines, &dxfRW::writeXline);
         write(solids, &dxfRW::writeSolid);
         write(faces, &dxfRW::write3dface);
+        write(traces, &dxfRW::writeTrace);
     }
     dxfRW& writer;
     bool accepted = true;

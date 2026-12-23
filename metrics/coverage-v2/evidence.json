@@ -38826,5 +38826,250 @@
         }
       }
     }
+  },
+  "core:ENTITY:TRACE": {
+    "aliases": [],
+    "operations": {
+      "dwg_decode": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/additional_geometry_profile_witness.cpp",
+          "tests/additional_geometry_profile_oracle.py",
+          "docs/qualification/additional-geometry-profile.md"
+        ],
+        "reason": "Three model-space TRACE profiles check corners, thickness, normal and display properties with independent readers and ownership checks. Other common data and arbitrary graphs remain open.",
+        "owner": "src/intern/dwgreader_entities.cpp",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space TRACE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/additional_geometry_profile_witness.cpp",
+            "independent": "tests/additional_geometry_profile_oracle.py",
+            "graph": "docs/qualification/additional-geometry-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space TRACE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/additional_geometry_profile_witness.cpp",
+            "independent": "tests/additional_geometry_profile_oracle.py",
+            "graph": "docs/qualification/additional-geometry-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space TRACE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/additional_geometry_profile_witness.cpp",
+            "independent": "tests/additional_geometry_profile_oracle.py",
+            "graph": "docs/qualification/additional-geometry-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space TRACE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/additional_geometry_profile_witness.cpp",
+            "independent": "tests/additional_geometry_profile_oracle.py",
+            "graph": "docs/qualification/additional-geometry-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space TRACE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/additional_geometry_profile_witness.cpp",
+            "independent": "tests/additional_geometry_profile_oracle.py",
+            "graph": "docs/qualification/additional-geometry-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space TRACE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/additional_geometry_profile_witness.cpp",
+            "independent": "tests/additional_geometry_profile_oracle.py",
+            "graph": "docs/qualification/additional-geometry-profile.md"
+          }
+        }
+      },
+      "dwg_encode": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/additional_geometry_profile_witness.cpp",
+          "tests/additional_geometry_profile_oracle.py",
+          "docs/qualification/additional-geometry-profile.md"
+        ],
+        "reason": "Three model-space TRACE profiles check corners, thickness, normal and display properties with independent readers and ownership checks. Other common data and arbitrary graphs remain open.",
+        "owner": "src/dwg/libdwgr_write.cpp",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space TRACE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/additional_geometry_profile_witness.cpp",
+            "independent": "tests/additional_geometry_profile_oracle.py",
+            "graph": "docs/qualification/additional-geometry-profile.md",
+            "readback": "tests/additional_geometry_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space TRACE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/additional_geometry_profile_witness.cpp",
+            "independent": "tests/additional_geometry_profile_oracle.py",
+            "graph": "docs/qualification/additional-geometry-profile.md",
+            "readback": "tests/additional_geometry_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space TRACE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/additional_geometry_profile_witness.cpp",
+            "independent": "tests/additional_geometry_profile_oracle.py",
+            "graph": "docs/qualification/additional-geometry-profile.md",
+            "readback": "tests/additional_geometry_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space TRACE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/additional_geometry_profile_witness.cpp",
+            "independent": "tests/additional_geometry_profile_oracle.py",
+            "graph": "docs/qualification/additional-geometry-profile.md",
+            "readback": "tests/additional_geometry_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space TRACE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/additional_geometry_profile_witness.cpp",
+            "independent": "tests/additional_geometry_profile_oracle.py",
+            "graph": "docs/qualification/additional-geometry-profile.md",
+            "readback": "tests/additional_geometry_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space TRACE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/additional_geometry_profile_witness.cpp",
+            "independent": "tests/additional_geometry_profile_oracle.py",
+            "graph": "docs/qualification/additional-geometry-profile.md",
+            "readback": "tests/additional_geometry_profile_oracle.py"
+          }
+        }
+      },
+      "dxf_read": {
+        "state": "verified",
+        "depth": 3,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/additional_geometry_profile_witness.cpp",
+          "tests/additional_geometry_profile_oracle.py",
+          "docs/qualification/additional-geometry-profile.md"
+        ],
+        "reason": "Three model-space TRACE profiles check corners, thickness, normal and display properties with independent readers and ownership checks. Other common data and arbitrary graphs remain open.",
+        "owner": "src/entities/drw_entities_basic.cpp",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space TRACE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/additional_geometry_profile_witness.cpp",
+            "independent": "tests/additional_geometry_profile_oracle.py",
+            "graph": "docs/qualification/additional-geometry-profile.md"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space TRACE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/additional_geometry_profile_witness.cpp",
+            "independent": "tests/additional_geometry_profile_oracle.py",
+            "graph": "docs/qualification/additional-geometry-profile.md"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space TRACE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/additional_geometry_profile_witness.cpp",
+            "independent": "tests/additional_geometry_profile_oracle.py",
+            "graph": "docs/qualification/additional-geometry-profile.md"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space TRACE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/additional_geometry_profile_witness.cpp",
+            "independent": "tests/additional_geometry_profile_oracle.py",
+            "graph": "docs/qualification/additional-geometry-profile.md"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space TRACE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/additional_geometry_profile_witness.cpp",
+            "independent": "tests/additional_geometry_profile_oracle.py",
+            "graph": "docs/qualification/additional-geometry-profile.md"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space TRACE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/additional_geometry_profile_witness.cpp",
+            "independent": "tests/additional_geometry_profile_oracle.py",
+            "graph": "docs/qualification/additional-geometry-profile.md"
+          }
+        }
+      },
+      "dxf_write": {
+        "state": "verified",
+        "depth": 4,
+        "versions": [
+          "AC1015",
+          "AC1018",
+          "AC1021",
+          "AC1024",
+          "AC1027",
+          "AC1032"
+        ],
+        "witnesses": [
+          "tests/additional_geometry_profile_witness.cpp",
+          "tests/additional_geometry_profile_oracle.py",
+          "docs/qualification/additional-geometry-profile.md"
+        ],
+        "reason": "Three model-space TRACE profiles check corners, thickness, normal and display properties with independent readers and ownership checks. Other common data and arbitrary graphs remain open.",
+        "owner": "src/dxf/libdxfrw_block_write.cpp",
+        "qualification": {
+          "AC1015": {
+            "profile": "AC1015 model-space TRACE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/additional_geometry_profile_witness.cpp",
+            "independent": "tests/additional_geometry_profile_oracle.py",
+            "graph": "docs/qualification/additional-geometry-profile.md",
+            "readback": "tests/additional_geometry_profile_oracle.py"
+          },
+          "AC1018": {
+            "profile": "AC1018 model-space TRACE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/additional_geometry_profile_witness.cpp",
+            "independent": "tests/additional_geometry_profile_oracle.py",
+            "graph": "docs/qualification/additional-geometry-profile.md",
+            "readback": "tests/additional_geometry_profile_oracle.py"
+          },
+          "AC1021": {
+            "profile": "AC1021 model-space TRACE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/additional_geometry_profile_witness.cpp",
+            "independent": "tests/additional_geometry_profile_oracle.py",
+            "graph": "docs/qualification/additional-geometry-profile.md",
+            "readback": "tests/additional_geometry_profile_oracle.py"
+          },
+          "AC1024": {
+            "profile": "AC1024 model-space TRACE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/additional_geometry_profile_witness.cpp",
+            "independent": "tests/additional_geometry_profile_oracle.py",
+            "graph": "docs/qualification/additional-geometry-profile.md",
+            "readback": "tests/additional_geometry_profile_oracle.py"
+          },
+          "AC1027": {
+            "profile": "AC1027 model-space TRACE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/additional_geometry_profile_witness.cpp",
+            "independent": "tests/additional_geometry_profile_oracle.py",
+            "graph": "docs/qualification/additional-geometry-profile.md",
+            "readback": "tests/additional_geometry_profile_oracle.py"
+          },
+          "AC1032": {
+            "profile": "AC1032 model-space TRACE, layer 0, built-in linetypes, no supplied EED or custom references",
+            "fields": "tests/additional_geometry_profile_witness.cpp",
+            "independent": "tests/additional_geometry_profile_oracle.py",
+            "graph": "docs/qualification/additional-geometry-profile.md",
+            "readback": "tests/additional_geometry_profile_oracle.py"
+          }
+        }
+      }
+    }
   }
 }
