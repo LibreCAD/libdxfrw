@@ -111,3 +111,9 @@ source diff hash and patch hashes. The stock-test bootstrap applies only to
 the separate bundled-provider comparison.
 
 The source-provider run at `7856f36af` matched every outcome from the preceding run across all 737 fast and 139 round-trip cases. The common audit remains 514 passes, 153 failures and four skips. The shared INSERT rejection change did not alter these application results.
+
+The supplemental `librecad-107-r14-dictionary-boundary.patch` supplies the
+R14 synthetic DICTIONARYWDFLT fixture with its actual data/handle boundary.
+The previous fixture wrote zero in that required field. With the corrected
+fixture, the isolated public-provider probe passes the original 18 assertions.
+The full private suite still requires migration to the standalone API.

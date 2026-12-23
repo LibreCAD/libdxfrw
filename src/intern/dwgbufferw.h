@@ -292,13 +292,8 @@ public:
     /// Overwrite 32-bit little-endian at byte offset (no bit shift).
     void patchRawLong32(size_t byteOffset, std::uint32_t v);
 
-    /// Back-patch the RL objSize field at the given stream-bit offset.
-    /// The RL straddles bytes [bitOffset/8 .. bitOffset/8+4], each shifted
-    /// `bitOffset % 8` bits to the right relative to byte boundaries.
-    /// Precondition: bitOffset % 8 == 2 (all BS forms that appear in our
-    /// writer leave a remainder of 2: "01"+RC = 10 bits, "00"+RS = 18 bits,
-    /// "10"/"11" = 2 bits — the byte+2-bit shift is always 2).
-    /// Call this BEFORE alignToByte().
+    /// Back-patch a little-endian RL at any stream-bit offset before
+    /// alignment. An out-of-range field leaves the buffer unchanged.
     void patchRawLong32AtBit(size_t bitOffset, std::uint32_t val);
 
     /// Replace byte-aligned raw values at an arbitrary stream-bit offset

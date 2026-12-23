@@ -815,17 +815,23 @@ void dwgBufferW::patchRawLong32(size_t byteOffset, std::uint32_t v) {
 }
 
 void dwgBufferW::patchRawLong32AtBit(size_t bitOffset, std::uint32_t val) {
-    // Write 32 bits of val into the stream starting at stream-bit bitOffset.
-    // Precondition: bitOffset % 8 == 2 (all BS widths in our writer leave a
-    // 2-bit sub-byte remainder: "01"+RC = 10 bits, "00"+RS = 18 bits,
-    // "10"/"11" = 2 bits).
-    // In MSB-first packing each byte of val spreads across two adjacent output
-    // bytes, shifted 2 bits right relative to byte boundaries:
-    //   buf[byteIdx]  : high 2 bits preserved, low 6 = val_byte_hi_bits
-    //   buf[byteIdx+1..3]: full cross-byte blending
-    //   buf[byteIdx+4]: high 2 = remaining 2 bits, low 6 bits preserved
+    const auto endBit = currentBitOffset();
+    if (bitOffset > endBit || endBit - bitOffset < 32u)
+        return;
+    // The common offset has a fast path. Other offsets use the general
+    // bit patcher so callers can safely patch any valid stream position.
+    if ((bitOffset & 7u) != 2u) {
+        const std::uint8_t bytes[] = {
+            static_cast<std::uint8_t>(val),
+            static_cast<std::uint8_t>(val >> 8),
+            static_cast<std::uint8_t>(val >> 16),
+            static_cast<std::uint8_t>(val >> 24)
+        };
+        (void)patchRawBytesAtBit(bitOffset, bytes, sizeof(bytes));
+        return;
+    }
     size_t byteIdx = bitOffset / 8;
-    if (byteIdx + 4 >= m_buf.size()) return;
+    if (byteIdx >= m_buf.size() || m_buf.size() - byteIdx < 5u) return;
     std::uint8_t b0 = static_cast<std::uint8_t>(val & 0xFF);
     std::uint8_t b1 = static_cast<std::uint8_t>((val >> 8) & 0xFF);
     std::uint8_t b2 = static_cast<std::uint8_t>((val >> 16) & 0xFF);
