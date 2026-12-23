@@ -66,6 +66,40 @@ void testSectionLinks(TestContext& t) {
              "SECTION_SETTINGS native no-string boundary and retry");
 }
 
+void testOpaqueDwgRawStorage(TestContext& t) {
+    const auto check = [&](auto& object) {
+        const std::vector<std::uint8_t> initial{0xA5u, 0x58u};
+        if (object.hasDwgRawData()
+            || !object.setDwgRawData(initial, 13u, DRW::AC1027))
+            return false;
+        for (const auto version : {DRW::UNKNOWNV, DRW::AC1015, DRW::AC1018}) {
+            if (object.setDwgRawData({0xFFu}, 8u, version)
+                || object.dwgRawData() != initial
+                || object.dwgRawDataBitSize() != 13u
+                || object.dwgRawDataVersion() != DRW::AC1027
+                || !object.hasDwgRawData())
+                return false;
+        }
+        if (object.setDwgRawData({0xFFu}, 9u, DRW::AC1032)
+            || object.dwgRawData() != initial
+            || object.dwgRawDataBitSize() != 13u
+            || object.dwgRawDataVersion() != DRW::AC1027)
+            return false;
+        return object.setDwgRawData({}, 0u, DRW::AC1021)
+            && object.hasDwgRawData() && object.dwgRawData().empty()
+            && object.dwgRawDataBitSize() == 0u
+            && object.dwgRawDataVersion() == DRW::AC1021;
+    };
+    DRW_VxControl control;
+    DRW_VxTableRecord record;
+    DRW_Material material;
+    DRW_RenderSettings render;
+    DRW_Section section;
+    t.expect(check(control) && check(record) && check(material)
+                 && check(render) && check(section),
+             "opaque DWG bodies validate and preserve prior state");
+}
+
 void testDeviceAndVxLinks(TestContext& t) {
     DRW_Header header;
     for (const bool missing : {false, true}) {
@@ -1983,6 +2017,7 @@ int main(int argc, char** argv) {
     testScaleDwgPositiveUnitDomain(context);
     testSunStudyRoles(context);
     testSectionLinks(context);
+    testOpaqueDwgRawStorage(context);
     testDeviceAndVxLinks(context);
     testPathAndIndexLinks(context);
     testGroupVectors(context);

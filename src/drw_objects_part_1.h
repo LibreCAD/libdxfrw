@@ -293,6 +293,23 @@ public:
   }
 
 protected:
+  // Store an opaque DWG body only after validating its version and bit count.
+  static bool storeDwgRawData(std::vector<std::uint8_t>&& bytes,
+                              std::uint32_t bitSize, DRW::Version version,
+                              std::vector<std::uint8_t>& destination,
+                              std::uint32_t& storedBitSize, bool& valid,
+                              DRW::Version& storedVersion) {
+    if (version <= DRW::AC1018 || version == DRW::UNKNOWNV ||
+        bytes.size() > (std::numeric_limits<std::uint32_t>::max)() / 8u ||
+        bitSize > bytes.size() * 8u)
+      return false;
+    destination = std::move(bytes);
+    storedBitSize = bitSize;
+    valid = true;
+    storedVersion = version;
+    return true;
+  }
+
   // Derived table records use the same shared lease as common name/XDATA
   // fields for parsed strings that outlive the current DXF record.
   bool replaceDxfRetainedStringField(
