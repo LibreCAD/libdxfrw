@@ -422,6 +422,16 @@ target_compile_options(libdxfrw_line_profile_witness PRIVATE ${LIBDXFRW_WARNING_
 target_include_directories(libdxfrw_line_profile_witness PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(libdxfrw_line_profile_witness PRIVATE dxfrw)
 
+add_executable(libdxfrw_dimension_wire_profile_tests
+    ${CMAKE_CURRENT_SOURCE_DIR}/dimension_wire_profile_tests.cpp)
+target_compile_features(libdxfrw_dimension_wire_profile_tests PRIVATE cxx_std_17)
+target_compile_options(libdxfrw_dimension_wire_profile_tests PRIVATE ${LIBDXFRW_WARNING_FLAGS})
+target_include_directories(libdxfrw_dimension_wire_profile_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(libdxfrw_dimension_wire_profile_tests PRIVATE dxfrw)
+libdxfrw_add_test(NAME libdxfrw_dimension_wire_profile
+    COMMAND libdxfrw_dimension_wire_profile_tests
+    LABELS "dwg;dimension;wire;fast" TIMEOUT 30)
+
 add_executable(libdxfrw_leader_profile_witness
     ${CMAKE_CURRENT_SOURCE_DIR}/leader_profile_witness.cpp)
 target_compile_features(libdxfrw_leader_profile_witness PRIVATE cxx_std_17)

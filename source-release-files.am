@@ -712,6 +712,7 @@ EXTRA_DIST = \
     tests/dimassoc_duplicate_dxf_tests.cpp \
     tests/dimassoc_dwg_encoder_allocation_tests.cpp \
     tests/dimassoc_physical_transport_tests.cpp \
+    tests/dimension_wire_profile_tests.cpp \
     tests/dimstyle_optional_handle_tests.cpp \
     tests/dimstyle_table_allocation_tests.cpp \
     tests/dwg2dxf_ac1012_ownership_generated.py \

@@ -1182,6 +1182,10 @@ protected:
     virtual bool parseDwg(DRW::Version version, dwgBuffer* buf, std::uint32_t bs=0) override;
     bool encodeDwgDimBase(DRW::Version version, dwgBufferW *buf,
                           dwgBufferW *strBuf = nullptr) const;
+    template <typename WriteFields>
+    bool encodeDwgDimension(DRW::Version version, dwgBufferW* buf, dwgBufferW* strBuf,
+                            dwgBufferW* handleBuf, std::int16_t objectType,
+                            WriteFields&& writeFields);
 
 public:
     DRW_Coord getDefPoint() const {return defPoint;}      /*!< Definition point, code 10, 20 & 30 */
